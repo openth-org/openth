@@ -2117,6 +2117,16 @@ local function run()
               picked[#picked + 1] = tostring(hunt.picked.profile:getFullName())
             end
             shot("headhunt")
+            -- The first row as shown, and a consultant with every specialism
+            -- (the longest line: shortened to fit its row).
+            local panel = hunt.rows[1].panel_for_sprite
+            local row_w = (panel.w - 8) * TheApp.gfx:getUIScale()
+            local long = hunt_class.rowText({profile = {humanoid_class = "Doctor", is_consultant = 1,
+                is_surgeon = 1, is_psychiatrist = 1, is_researcher = 1, skill = 0.99, wage = 1250,
+                getFullName = function() return "W. LONGBOTTOMSMITH" end}},
+                function(t) return panel.label_font:sizeOf(t) <= row_w end)
+            log(string.format("UI: headhunt row 1 %q; every specialism %q (%d of %d px)", tostring(panel.label),
+                long, (panel.label_font:sizeOf(long)), row_w))
             hunt:send()
           end
           log(string.format("UI: dirty trick %s level %s against hospital %s at step %d: %s%s", trick, level, to,
