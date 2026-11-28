@@ -2291,8 +2291,8 @@ multiplayer_window.race_won_together = "Együtt sikerrel jártatok! Szép munka!
 multiplayer_window.race_won_together_first = "Együtt megcsináltátok! Remek munka!"
 multiplayer_window.race_won_well_done = "Szép munka!"
 multiplayer_window.rat_attacks = "patkánytámadások"
-multiplayer_window.rats_off = "Patkánytámadás (versenyek): tiltva"
-multiplayer_window.rats_on = "Patkánytámadás (versenyek): engedélyezve"
+multiplayer_window.rats_off = "Patkánytámadás: tiltva"
+multiplayer_window.rats_on = "Patkánytámadás: engedélyezve"
 multiplayer_window.ready = "Kész"
 multiplayer_window.rebuild_destroyed_room = "Ez a szoba megsemmisült. Elbontod és újraépíted? Ára: $%d."
 multiplayer_window.recommendation = "Legfeljebb %s; a műveletek ideje: %s ms"
@@ -2354,7 +2354,7 @@ multiplayer_window.sabotage_boiler = "Elromlott kazán"
 multiplayer_window.sabotage_boiler_notice = "A kazán elromlott, és ez nem baleset volt. A gondnokaid javítják: minél többen vannak, annál hamarabb végeznek."
 multiplayer_window.sabotage_caption = "Piszkos trükkök ellene: %s"
 multiplayer_window.sabotage_caught = "Kidobtál egy gondnokot, aki nem a tiéd volt: %s küldte. Visszamegy hozzá."
-multiplayer_window.sabotage_caught_owner = "%s elkapta a gonosz gondnokodat. Visszatér, és újra neked dolgozik."
+multiplayer_window.sabotage_caught_owner = "A gonosz gondnokod visszatért tőle: %s. Rendetlenséget csinált ott, amíg el nem kapták. Újra neked dolgozik."
 multiplayer_window.sabotage_close = "Bezár"
 multiplayer_window.sabotage_done.boiler = "%s kazánja elromlott."
 multiplayer_window.sabotage_done.emergency = "Vészhelyzet indult %s kórháza felé."
@@ -2419,11 +2419,22 @@ multiplayer_window.sabotage_sent = "Megrendelve. Akkor fizetsz, ha megtörtént.
 multiplayer_window.sabotage_smear = "Lejárató kampány"
 multiplayer_window.sabotage_smear_notice = "Rossz sajtó: a kórház elleni lejárató kampány távol tart néhány beteget (hónapok: %d)."
 multiplayer_window.sabotage_smear_over = "A lejárató kampánynak vége: a betegek újra úgy jönnek a kórházba, mint azelőtt."
+multiplayer_window.sabotage_smear_done = "A lejárató kampányod %s ellen véget ért: %d beteg ment inkább más kórházba."
 multiplayer_window.sabotage_spy_caption = "Kémkedés: %s, választható: %d"
 multiplayer_window.sabotage_spy_pick = "Válaszd ki, mit másoljon le a kémed, aztán nyomd meg a Lopás gombot."
 multiplayer_window.sabotage_spy_steal = "Lopás ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Fejvadász ide: %s. Kit?"
+multiplayer_window.sabotage_headhunt_pick = "Válaszd ki, kit csábítson el, aztán nyomd meg a Küldés gombot."
+multiplayer_window.sabotage_headhunt_send = "Küldés ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): ügyesség %d%%, havi $%d"
+multiplayer_window.sabotage_headhunter_left_to = "%s átment dolgozni ide: %s, mert ott többet ajánlottak."
+multiplayer_window.sabotage_headhunter_won_to = "A fejvadászod sikerrel járt: %s úton van hozzád, havi $%d fizetésért."
+multiplayer_window.sabotage_headhunter_kept = "%s megadta a fizetésemelést (%s): a fejvadászod üres kézzel tért vissza."
+multiplayer_window.sabotage_epidemic_declared = "%s bejelentette a küldött járványt, és $%d bírságot fizetett."
+multiplayer_window.sabotage_epidemic_hidden = "%s eltussolta a küldött járványt, és megúszta."
+multiplayer_window.sabotage_epidemic_caught = "%s megpróbálta eltussolni a küldött járványt: az ellenőr $%d bírságot szabott ki."
 multiplayer_window.sabotage_transaction = "Piszkos trükkök"
-multiplayer_window.sabotage_went_home = "A gonosz gondnokod ideje %s kórházában lejárt. Hazament."
+multiplayer_window.sabotage_went_home = "A gonosz gondnokod ideje %s kórházában lejárt, és senki sem kapta el: küldetés teljesítve. Hazament."
 multiplayer_window.sabotage_litter_bomb = "Szemétbomba"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Elhelyezed az egyik folyosójukon. A kanóca 16 napig ég, aztán 15 darab szemetet szór szét maga körül. Ha előbb megtalálják, továbbdobhatják egy riválisnak, akár vissza is neked."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Mint az L1, de 25 darab szemetet szór szét, messzebbre."
@@ -2577,7 +2588,7 @@ tooltip.multiplayer_window.password = "A csatlakozandó vagy létrehozandó szob
 tooltip.multiplayer_window.player_row = "Kattintás: a játékos kórházának megtekintése (N: a következő kórház)"
 tooltip.multiplayer_window.chat_target = "Kinek szól az üzenet: mindenkinek, a csapatodnak (csapatversenyben) vagy egy játékosnak. Kattints vagy nyomd meg a Tabot a következőhöz"
 tooltip.multiplayer_window.players = "Hány játékosnak készül a szoba"
-tooltip.multiplayer_window.rats = "A házigazda dönt: piszkos trükkös versenyben a játékosok patkányokat ereszthetnek a riválisok kórházába (hírnévbe kerül nekik), vagy nem"
+tooltip.multiplayer_window.rats = "A házigazda dönt: piszkos trükkös versenyben a játékosok patkányokat ereszthetnek a riválisok kórházába (hírnévbe kerül nekik), vagy nem; ugyanez vonatkozik a 6. pálya patkányrajaira"
 tooltip.multiplayer_window.ready = "Jelezd a házigazdának, hogy készen állsz az indulásra"
 tooltip.multiplayer_window.refer_button = "Felajánlod ezt a beteget egy másik játékos kórházának. El kell fogadnia."
 tooltip.multiplayer_window.room_chat = "Írj ide, és nyomj Entert, hogy a szobában mindenkihez szólj"
@@ -2611,6 +2622,10 @@ bot_chat = {
           "Elromlott kazán, {name}? Van takarónk.",
           "Hideg kórház? Meleg szívek, {name}. A kazánt már javítják.",
           "Ha, {name}, hidegfront. A gondnokaim imádják a kihívásokat."},
+      boiler_hot = {"Valaki elrontotta a kazánomat: teljes gőzzel fűt. Nagyon vicces, {name}. A gondnokaim már dolgoznak rajta.",
+          "Szauna a kórházamban, {name}? A gondnokok már izzadnak rajta.",
+          "Meleg van itt, {name}. Nem sokáig: a gondnokaim javítják a kazánt.",
+          "Szép próbálkozás, {name}. A betegeim túlélnek egy hőhullámot."},
       smear = {"Rossz sajtó, {name}? A betegeim visszajönnek.", "Szép lejárató kampány, {name}. Az enyém jobb lesz.",
           "Bulvárlapok, {name}? Olcsó. A betegeim okosabbak ennél.",
           "A pletyka senkit sem gyógyít meg, {name}. Az orvosaim igen."},
@@ -2632,6 +2647,9 @@ bot_chat = {
       boiler = {"Valaki elrontotta a kazánomat. Akárki volt: van takarónk.",
           "Elromlott a kazánom. Aki ezt tette: nagyon vicces.",
           "Egy-két napig hideg lesz a kórházban. Akárki tette, a gondnokaim már dolgoznak rajta."},
+      boiler_hot = {"Valaki elrontotta a kazánomat: teljes gőzzel fűt. Akárki volt: a gondnokaim már dolgoznak rajta.",
+          "A kórházam ma egy szauna. Aki ezt tette: nagyon vicces.",
+          "Egy-két napig forró kórház. Akárki volt, a gondnokaim már dolgoznak rajta."},
       smear = {"Valaki hazugságokat terjeszt a kórházamról. A betegek látni fogják az igazat.",
           "Rossz sajtó a semmiből. A betegeim visszajönnek.",
           "Aki a kórházamról pletykál: az orvosaim majd felelnek."},
@@ -3089,6 +3107,129 @@ bot_chat = {
         "{name}, a(z) {plot}. telek sosem üres sokáig. Kérdezz meg újra később."},
   },
   -- Mostly used after a colon or in brackets, so no article or case ending is needed.
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Sziasztok, Agnes vagyok. Lassan építkezem, de sok szeretettel.",
+          "Sziasztok! Ráérünk, jut beteg mindenkinek.",
+          "Jó napot mindenkinek! Szóljatok, ha segíthetek. Kicsit lassú vagyok, de jó szándékú."},
+      remark = {"Lassan, de biztosan. A betegeim várakozás közben egy csésze teát kapnak.",
+          "Itt senki sem siet. Egy elégedett beteg megéri a várakozást.",
+          "Remélem, mindenki jól van. Az ápolóim üdvözletüket küldik."},
+      replies = {
+        greet = {"Szia, {name}, drágám! De jó látni téged.", "Szia {name}! Ülj le, a tea még meleg."},
+        how = {"Lassan, de biztosan, {name}, odaérünk. És te?", "Minden rendben, {name}. A betegeim türelmesek velem."},
+        thanks = {"Ó, igazán semmiség, {name}.", "Bármikor, {name}. Ezért vannak a barátok."},
+        insult = {"Jaj, {name}. Remélem, jobb lesz a napod.", "Ez nem volt túl kedves, {name}, de megbocsátok."},
+        other = {"Milyen kedves, {name}.", "Majd átgondolom, {name}. Lassan."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie megérkezett, drágáim. Próbáljatok lépést tartani.",
+          "Nahát, kórházverseny. Milyen aranyos. Megnyerem.",
+          "Szia, szia! Szép kórházak, mindenki. Az enyém szebb lesz."},
+      remark = {"Most néztem meg a tabellát. Mesésen mutatok rajta.",
+          "A recepciósom szerint az egész város a kórházamról beszél. Természetesen.",
+          "Csak nekem tűnik úgy, vagy mindenki másnál egyre hosszabbak a sorok?"},
+      replies = {
+        greet = {"Nahát, szia, {name}. A kórházamat jöttél megcsodálni?", "{name}, drágaságom! Még mindig itt vagy?"},
+        how = {"Mesésen, {name}. Mint mindig.", "Jobban, mint a várótermed, {name}."},
+        thanks = {"Tudom, {name}. Csodálatos vagyok.", "Szóra sem érdemes, {name}. Tényleg nem."},
+        insult = {"Cuki, {name}. Begyakoroltad?", "Aú, {name}. Majdnem."},
+        other = {"Lenyűgöző, {name}. Tényleg. Szóval...", "Aha, {name}. Mondd el a recepciósomnak."},
+      },
+    },
+    clive = {
+      greet = {"Üdvözletem! Itt Clive. A kutatórészlegem már bemelegít.",
+          "Sziasztok! Előbb a tudomány, aztán a kávé. Na jó, talán előbb a kávé.",
+          "Jó napot! Ha valakinek fel kell fedezni egy gyógymódot, tudjátok, hol a laborom."},
+      remark = {"A kutatóim szerint valaminek a nyomára bukkantak. Lenyűgöző!",
+          "Újabb nap a laborban. A mikroszkópok kellemesen zümmögnek.",
+          "Kutatási tipp: négy asztal többet ér kettőnél. Megszámoltam."},
+      replies = {
+        greet = {"Á, {name}! Láttad már a laboromat?", "Szia {name}! Épp egy lenyűgöző cikket olvasok."},
+        how = {"Sok a dolog a laborban, {name}. Közel vagyunk valamihez!", "Nagyon jól, {name}. Egy új felfedezés majdnem kész."},
+        thanks = {"Szívesen, {name}. A tudomány arra való, hogy megosszuk.", "Nincs mit, {name}. A tudás nő, ha megosztják."},
+        insult = {"Érdekes hipotézis, {name}. Csak bizonyíték nélkül.", "Feljegyeztem, {name}. A 'nem bizonyított' rovatba."},
+        other = {"Lenyűgöző, {name}. Vannak erről adataid?", "Hmm, {name}, ez kísérletet kíván."},
+      },
+    },
+    dora = {
+      greet = {"Sziasztok, itt Dora. Ne feledjétek: sok kicsi sokra megy.",
+          "Jó napot! A város legolcsóbb padjait már megtaláltam.",
+          "Sziasztok. Költsetek okosan. Én biztosan így teszek."},
+      remark = {"Megint átnéztem a könyvelést. Minden fillér a helyén van.",
+          "Minek venni egy flancos növényt, ha egy italautomata kitermeli az árát?",
+          "A bankárom mostanában rám mosolyog. Ez tetszik."},
+      replies = {
+        greet = {"Szia {name}. Tudtad, hogy akciósak a padok?", "Szia {name}. Megnézted ma az egyenlegedet?"},
+        how = {"Takarékosan és sikeresen, {name}.", "Jól, {name}. A kereten belül, mint mindig."},
+        thanks = {"Szívesen, {name}. Semmibe sem került.", "Semmi gond, {name}. Az ingyen segítség a legjobb."},
+        insult = {"A szavak ingyen vannak, {name}. Elfogadom őket.", "Vigyázz, {name}. A modortalanság nem fizetődik ki."},
+        other = {"Drága az, {name}?", "Hmm, {name}. És mennyibe kerülne?"},
+      },
+    },
+    edna = {
+      greet = {"Sziasztok, drágáim! Feltettem a teavizet, és feljebb vettem a fűtést.",
+          "Sziasztok! Meleg folyosó és kényelmes pad, ez a titkom.",
+          "Jó reggelt, drágáim. Ne felejtsetek pihenőt adni a személyzetnek."},
+      remark = {"A pihenőszobámban vannak a város legkényelmesebb fotelei. Mindenkinek kell a pihenés.",
+          "Még egy növény a folyosóra. Feldobja a betegek napját.",
+          "Az én kórházamban senki sem vár állva. Mindig van egy pad."},
+      replies = {
+        greet = {"Szia, {name}, kincsem! Vegyél egy kekszet.", "Hát itt vagy, {name}! Gyere be a hidegről."},
+        how = {"Melegen és kényelmesen, {name}. A személyzetem épp jól kipihente magát.", "Remekül, {name}. Minden betegnek jut pad."},
+        thanks = {"Szívesen, {name}, kincsem.", "Ó, igazán nem volt fáradság, {name}."},
+        insult = {"Ugyan, ugyan, {name}. Igyál egy teát, és nyugodj meg.", "Te jó ég, {name}. Valakinek pihenés kell."},
+        other = {"Milyen kedves, {name}, kincsem.", "Öltözz melegen, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Itt Fergus! A város legnagyobb kórháza, már jön is.",
+          "Sziasztok! Remélem, tetszik a kilátás az új telkeimre.",
+          "Sok sikert mindenkinek. Most nagyban gondolkodom. Nagyon nagyban."},
+      remark = {"Több telek, több szoba, több beteg. Ez a terv.",
+          "Hitel? Befektetés a nagyságba.",
+          "A kórházam gyorsabban nő, mint a várólistám."},
+      replies = {
+        greet = {"{name}! Láttad, mekkora a kórházam?", "Szia {name}. Ma még nagyobbak a terveim, mint tegnap."},
+        how = {"Növekszem, {name}. Folyton növekszem.", "Remekül, {name}. Épp most vettem még földet."},
+        thanks = {"Semmi gond, {name}. Nagyban gondolkodom, nagyban adok.", "Bármikor, {name}. Van még bőven."},
+        insult = {"Nagy szavak, {name}. A kórházam nagyobb.", "Ha! Építettem én már rosszabb talajra is, {name}."},
+        other = {"Gondolkodjunk nagyobban, {name}.", "Jó, {name}. Most képzeld el kétszer akkorában."},
+      },
+    },
+    gwen = {
+      greet = {"Sziasztok, itt Gwen! Szóljatok, ha kell valami, szívesen segítek.",
+          "Sziasztok! Ha valakinek kevés a személyzete vagy a kutatása, csak kérjen.",
+          "Sziasztok! Legyen ez egy emlékezetes játék."},
+      remark = {"Hogy vagytok? Szóljatok, ha segítség kell.",
+          "Ne feledjétek, itt senkinek sem kell egyedül boldogulnia.",
+          "A jó csapatmunka mindig legyőzi a nagy költségvetést."},
+      replies = {
+        greet = {"Szia {name}! Kell valami?", "Szia {name}! Örülök, hogy itt vagy."},
+        how = {"Jól, {name}! Kész vagyok segíteni annak, akinek kell.", "Jól, köszi, {name}. Miben segíthetek?"},
+        thanks = {"Szívesen segítek, {name}! Kérj nyugodtan máskor is.", "Bármikor, {name}. Összetartunk."},
+        insult = {"Nehéz napod van, {name}? Szólj, ha segíthetek.", "Semmi harag, {name}. Mindenkinek vannak ilyen napjai."},
+        other = {"Jó meglátás, {name}!", "Jól hangzik, {name}. Benne vagyok."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Harminc év kórházakban. Lássunk neki.",
+          "Hmm. Még egy játék. Rendben. Előbb a rendelők, a butaságok később.",
+          "Jó napot. Csevegésre ne számítsatok."},
+      remark = {"Növények. Italautomaták. Az én időmben elég volt egy orvos és egy szék.",
+          "Túl sok fecsegés, túl kevés gyógyítás.",
+          "A rendelőim működnek. Egy kórháznak ennyi kell."},
+      replies = {
+        greet = {"{name}.", "Hmm. Szia, {name}."},
+        how = {"Elfoglalt vagyok. Következő kérdés, {name}.", "Megvagyok, {name}. Lehetne rosszabb. Általában az."},
+        thanks = {"Hmm. Rendben, {name}.", "Ne szokj hozzá, {name}."},
+        insult = {"Hallottam már rosszabbat, {name}. Jobbaktól.", "Az én időmben, {name}, volt modor."},
+        other = {"Ha te mondod, {name}.", "Hmm. Vissza a munkához, {name}."},
+      },
+    },
+  },
   words = {
     list_and = "%s és %s",
     list_comma = "%s, %s",

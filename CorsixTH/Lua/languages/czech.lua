@@ -4238,8 +4238,8 @@ multiplayer_window.race_won_together = "Dokázali jste to společně! Dobrá pr�
 multiplayer_window.race_won_together_first = "Dokázali jste to společně! Skvělá práce!"
 multiplayer_window.race_won_well_done = "Dobrá práce!"
 multiplayer_window.rat_attacks = "útoky krys"
-multiplayer_window.rats_off = "Útok krys (závody): nepovolen"
-multiplayer_window.rats_on = "Útok krys (závody): povolen"
+multiplayer_window.rats_off = "Útok krys: nepovolen"
+multiplayer_window.rats_on = "Útok krys: povolen"
 multiplayer_window.ready = "Připraven"
 multiplayer_window.rebuild_destroyed_room = "Tato místnost byla zničena. Odklidit ji za $%d a postavit znovu?"
 multiplayer_window.recommendation = "Až %s; akce trvají %s ms"
@@ -4301,7 +4301,7 @@ multiplayer_window.sabotage_boiler = "Rozbitý bojler"
 multiplayer_window.sabotage_boiler_notice = "Bojler se rozbil, a nebyla to náhoda. Vaši údržbáři ho opravují: čím víc jich je, tím dřív to bude."
 multiplayer_window.sabotage_caption = "Špinavé triky proti hráči %s"
 multiplayer_window.sabotage_caught = "Vyhodili jste údržbáře, který nebyl váš: poslal ho hráč %s. Vrací se k němu."
-multiplayer_window.sabotage_caught_owner = "Hráč %s přistihl vašeho zlého údržbáře. Vrací se pracovat pro vás."
+multiplayer_window.sabotage_caught_owner = "Váš zlý údržbář se vrátil od hráče %s: dělal tam nepořádek, dokud ho nepřistihli. Znovu pracuje pro vás."
 multiplayer_window.sabotage_close = "Zavřít"
 multiplayer_window.sabotage_done.boiler = "Bojler u hráče %s se porouchal."
 multiplayer_window.sabotage_done.emergency = "K hráči %s míří pohotovost."
@@ -4366,11 +4366,22 @@ multiplayer_window.sabotage_sent = "Objednáno. Platí se po provedení."
 multiplayer_window.sabotage_smear = "Pomlouvačná kampaň"
 multiplayer_window.sabotage_smear_notice = "Špatný tisk: pomlouvačná kampaň proti nemocnici odhání část pacientů (měsíců: %d)."
 multiplayer_window.sabotage_smear_over = "Pomlouvačná kampaň skončila: pacienti chodí do nemocnice jako dřív."
+multiplayer_window.sabotage_smear_done = "Vaše pomlouvačná kampaň proti hráči %s skončila: %d pacientů místo toho odešlo do jiných nemocnic."
 multiplayer_window.sabotage_spy_caption = "Špehovat hráče %s: vyberte %d"
 multiplayer_window.sabotage_spy_pick = "Vyberte, co má váš špión zkopírovat, a stiskněte Ukrást."
 multiplayer_window.sabotage_spy_steal = "Ukrást ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Lovec hlav u hráče %s: koho?"
+multiplayer_window.sabotage_headhunt_pick = "Vyberte, koho přetáhnout, a stiskněte Poslat."
+multiplayer_window.sabotage_headhunt_send = "Poslat ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): dovednost %d%%, $%d měsíčně"
+multiplayer_window.sabotage_headhunter_left_to = "%s teď pracuje pro hráče %s, který nabídl víc."
+multiplayer_window.sabotage_headhunter_won_to = "Váš lovec hlav uspěl: %s je na cestě k vám, za $%d měsíčně."
+multiplayer_window.sabotage_headhunter_kept = "Hráč %s zvýšil plat (%s): váš lovec hlav se vrátil s prázdnou."
+multiplayer_window.sabotage_epidemic_declared = "Hráč %s ohlásil epidemii, kterou jste mu poslali, a zaplatil pokutu $%d."
+multiplayer_window.sabotage_epidemic_hidden = "Hráč %s ututlal epidemii, kterou jste mu poslali, a prošlo mu to."
+multiplayer_window.sabotage_epidemic_caught = "Hráč %s se pokusil ututlat epidemii, kterou jste mu poslali: inspektor mu dal pokutu $%d."
 multiplayer_window.sabotage_transaction = "Špinavé triky"
-multiplayer_window.sabotage_went_home = "Čas vašeho zlého údržbáře u hráče %s vypršel. Odešel domů."
+multiplayer_window.sabotage_went_home = "Čas vašeho zlého údržbáře u hráče %s vypršel a nikdo ho nepřistihl: mise splněna. Odešel domů."
 multiplayer_window.sabotage_litter_bomb = "Odpadková bomba"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Nastražíte ji na jednu z jejich chodeb. Její rozbuška hoří 16 dní, pak rozhází 15 kusů odpadků. Pokud ji najdou dřív, mohou ji hodit dál na jiného soupeře, třeba i zpátky na vás."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Jako L1, ale rozhází 25 kusů odpadků, a dál."
@@ -4524,7 +4535,7 @@ tooltip.multiplayer_window.password = "Heslo místnosti, do které se připojuje
 tooltip.multiplayer_window.player_row = "Klik: ukázat nemocnici tohoto hráče (N: další nemocnice)"
 tooltip.multiplayer_window.chat_target = "Komu zpráva půjde: všem, vašemu týmu (v závodě týmů) nebo jednomu hráči. Klikněte nebo stiskněte Tab pro dalšího"
 tooltip.multiplayer_window.players = "Pro kolik hráčů je místnost určena"
-tooltip.multiplayer_window.rats = "Rozhoduje hostitel: v závodě se špinavými triky mohou hráči pustit krysy do nemocnice soupeře (stojí ho to reputaci), nebo ne"
+tooltip.multiplayer_window.rats = "Rozhoduje hostitel: v závodě se špinavými triky mohou hráči pustit krysy do nemocnice soupeře (stojí ho to reputaci), nebo ne; totéž platí pro hejna krys v úrovni 6"
 tooltip.multiplayer_window.ready = "Dejte hostiteli vědět, že jste připraveni začít"
 tooltip.multiplayer_window.refer_button = "Nabídnout tohoto pacienta nemocnici jiného hráče. Musí ho přijmout."
 tooltip.multiplayer_window.room_chat = "Napište sem zprávu a stiskem Enteru ji pošlete všem v místnosti"
@@ -4558,6 +4569,10 @@ bot_chat = {
           "Rozbitý bojler, {name}? Máme deky.",
           "Studená nemocnice? Zato vřelá srdce, {name}. Bojler se už opravuje.",
           "Ha, {name}, pořádná zima. Moji údržbáři milují výzvy."},
+      boiler_hot = {"Někdo mi zasekl bojler na plný výkon. Moc vtipné, {name}. Moji údržbáři už na tom makají.",
+          "Sauna v mé nemocnici, {name}? Údržbáři se u toho už potí.",
+          "Je tu horko, {name}. Ale ne dlouho: moji údržbáři bojler opravují.",
+          "Pěkný pokus, {name}. Moji pacienti vedro přežijí."},
       smear = {"Špatný tisk, {name}? Moji pacienti se vrátí.", "Pěkná pomlouvačná kampaň, {name}. Ta moje bude lepší.",
           "Bulvár, {name}? Laciné. Moji pacienti vědí svoje.",
           "Drby nikoho nevyléčí, {name}. Moji doktoři ano."},
@@ -4579,6 +4594,9 @@ bot_chat = {
       boiler = {"Někdo mi rozbil bojler. Ať to byl kdokoli: máme deky.",
           "Bojler je rozbitý. Kdo to udělal: moc vtipné.",
           "Den dva studená nemocnice. Ať to byl kdokoli, moji údržbáři už na tom makají."},
+      boiler_hot = {"Někdo mi zasekl bojler na plný výkon. Ať to byl kdokoli: moji údržbáři už na tom makají.",
+          "Moje nemocnice je dnes sauna. Kdo to udělal: moc vtipné.",
+          "Den dva horká nemocnice. Ať to byl kdokoli, moji údržbáři už na tom makají."},
       smear = {"Někdo o mé nemocnici šíří lži. Pacienti poznají pravdu.",
           "Špatný tisk z ničeho nic. Moji pacienti se vrátí.",
           "Kdo pomlouvá mou nemocnici: odpovědí mu moji doktoři."},
@@ -5039,6 +5057,129 @@ bot_chat = {
         "Není třeba, {name}: vedeme stejnou nemocnici i její pozemky."},
     busy = {"Promiň, {name}, po pozemku {plot} pořád někdo chodí. Zeptej se později.",
         "{name}, pozemek {plot} není nikdy dlouho bez lidí. Zkus se zeptat později."},
+  },
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Ahoj všichni, tady Agnes. Stavím pomalu, ale s láskou.",
+          "Zdravím všechny! Nespěchejte, pacientů je dost pro každého.",
+          "Dobrý den všem! Řekněte, kdybych mohla pomoct. Jsem trochu pomalá, ale myslím to dobře."},
+      remark = {"Pomalu, ale jistě. Moji pacienti dostanou při čekání šálek čaje.",
+          "Tady se nespěchá. Spokojený pacient za to čekání stojí.",
+          "Doufám, že se všem daří. Moje sestřičky vás pozdravují."},
+      replies = {
+        greet = {"Ahoj, {name}, zlatíčko! Ráda tě vidím.", "Ahoj {name}! Posaď se, čaj je ještě teplý."},
+        how = {"Pomalu, ale jistě, {name}, nakonec to zvládneme. A ty?", "Všechno v pořádku, {name}. Moji pacienti jsou se mnou trpěliví."},
+        thanks = {"Ale to nic nebylo, {name}.", "Kdykoli, {name}. Od toho jsou přátelé."},
+        insult = {"Ach jo, {name}. Doufám, že se ti den ještě zlepší.", "To nebylo moc hezké, {name}, ale odpouštím ti."},
+        other = {"To je milé, {name}.", "Promyslím si to, {name}. Pomalu."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie je tady, zlatíčka. Zkuste stačit.",
+          "Ale, soutěž nemocnic. Roztomilé. Vyhraju ji.",
+          "Haló, haló! Pěkné nemocnice, všichni. Ta moje bude hezčí."},
+      remark = {"Zrovna jsem se díval na žebříček. Vypadám v něm skvěle.",
+          "Moje recepční říká, že o mé nemocnici mluví celé město. Samozřejmě.",
+          "Je to jen můj dojem, nebo se všem ostatním prodlužují fronty?"},
+      replies = {
+        greet = {"No ahoj, {name}. Jdeš obdivovat mou nemocnici?", "{name}, zlato! Pořád tady?"},
+        how = {"Báječně, {name}. Jako vždy.", "Líp než tvoje čekárna, {name}."},
+        thanks = {"Já vím, {name}. Jsem úžasný.", "Nemáš zač, {name}. Fakt, nemáš."},
+        insult = {"Roztomilé, {name}. To máš nacvičené?", "Au, {name}. Skoro."},
+        other = {"Fascinující, {name}. Opravdu. Každopádně...", "Hm, {name}. Řekni to mé recepční."},
+      },
+    },
+    clive = {
+      greet = {"Zdravím! Tady Clive. Moje výzkumné oddělení se už zahřívá.",
+          "Ahoj všichni! Nejdřív věda, pak kafe. No, možná nejdřív kafe.",
+          "Dobrý den! Kdo potřebuje objevit lék, ví, kde je moje laboratoř."},
+      remark = {"Moji vědci mají dojem, že jsou něčemu na stopě. Fascinující!",
+          "Další den v laboratoři. Mikroskopy pěkně předou.",
+          "Rada pro výzkum: čtyři stoly porazí dva. Spočítal jsem to."},
+      replies = {
+        greet = {"Á, {name}! Už znáš moji laboratoř?", "Ahoj {name}! Zrovna čtu fascinující článek."},
+        how = {"Mám plno práce v laboratoři, {name}. Jsme něčemu na stopě!", "Výborně, {name}. Nový objev je skoro hotový."},
+        thanks = {"Rádo se stalo, {name}. Věda je od toho, aby se sdílela.", "Nemáš zač, {name}. Vědění roste, když se sdílí."},
+        insult = {"Zajímavá hypotéza, {name}. Jen bez důkazů.", "Zaznamenáno, {name}. Pod 'neprokázáno'."},
+        other = {"Fascinující, {name}. Máš k tomu data?", "Hmm, {name}, to chce experiment."},
+      },
+    },
+    dora = {
+      greet = {"Zdravím všechny, tady Dora. Pamatujte: kdo šetří, má za tři.",
+          "Dobrý den! Nejlevnější lavičky ve městě už jsem našla.",
+          "Ahoj všichni. Utrácejte s rozmyslem. Já rozhodně budu."},
+      remark = {"Znovu jsem prošla účetnictví. Každý halíř je tam, kde má být.",
+          "Proč kupovat parádní květinu, když se automat na pití zaplatí sám?",
+          "Můj bankéř se na mě poslední dobou usmívá. To se mi líbí."},
+      replies = {
+        greet = {"Ahoj {name}. Víš, že lavičky jsou ve slevě?", "Ahoj {name}. Kontrola účtu dnes proběhla?"},
+        how = {"Šetrně a úspěšně, {name}.", "Dobře, {name}. V rámci rozpočtu, jako vždy."},
+        thanks = {"Nemáš zač, {name}. Nestálo to ani korunu.", "To nic, {name}. Pomoc zdarma je ta nejlepší."},
+        insult = {"Slova jsou zadarmo, {name}. Beru je.", "Pozor, {name}. Hrubost se nevyplácí."},
+        other = {"Je to drahé, {name}?", "Hmm, {name}. A kolik by to stálo?"},
+      },
+    },
+    edna = {
+      greet = {"Ahoj, zlatíčka! Postavila jsem na čaj a přitopila.",
+          "Zdravím všechny! Teplá chodba a pohodlná lavička, to je moje tajemství.",
+          "Dobré ráno, drahoušci. Nezapomeňte dopřát svým zaměstnancům přestávku."},
+      remark = {"Moje odpočívárna má nejpohodlnější křesla ve městě. Odpočinek potřebuje každý.",
+          "Další květina na chodbu. Pacientům hned zpříjemní den.",
+          "V mé nemocnici nikdo nečeká vestoje. Vždycky je tu lavička."},
+      replies = {
+        greet = {"Ahoj, {name}, drahoušku! Dej si sušenku.", "Tady jsi, {name}! Pojď dál z té zimy."},
+        how = {"Teplo a útulno, {name}. Moji zaměstnanci si zrovna hezky odpočinuli.", "Krásně, {name}. Každý pacient má lavičku."},
+        thanks = {"Nemáš zač, {name}, drahoušku.", "Ale to nebyla žádná práce, {name}."},
+        insult = {"No tak, no tak, {name}. Dej si čaj a uklidni se.", "Propána, {name}. Někdo potřebuje odpočinek."},
+        other = {"To je hezké, {name}, drahoušku.", "Teple se obleč, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Tady Fergus! Největší nemocnice ve městě už se blíží.",
+          "Ahoj všichni! Doufám, že se vám líbí výhled na můj nový pozemek.",
+          "Hodně štěstí všem. Tentokrát myslím ve velkém. Hodně velkém."},
+      remark = {"Víc pozemků, víc místností, víc pacientů. Takový je plán.",
+          "Půjčka? Investice do velikosti.",
+          "Moje nemocnice roste rychleji než můj pořadník."},
+      replies = {
+        greet = {"{name}! Koukej, jak je moje nemocnice velká!", "Ahoj {name}. Dnes mám ještě větší plány než včera."},
+        how = {"Rostu, {name}. Pořád rostu.", "Skvěle, {name}. Zrovna jsem koupil další pozemek."},
+        thanks = {"Není zač, {name}. Myslím ve velkém, dávám ve velkém.", "Kdykoli, {name}. Je toho ještě spousta."},
+        insult = {"Velká slova, {name}. Moje nemocnice je větší.", "Ha! Stavěl jsem už na horším terénu, {name}."},
+        other = {"Mysleme ve větším, {name}.", "Dobře, {name}. A teď si to představ dvakrát větší."},
+      },
+    },
+    gwen = {
+      greet = {"Ahoj všichni, tady Gwen! Křikněte, kdybyste cokoli potřebovali, ráda pomůžu.",
+          "Zdravím všechny! Kdyby někomu chyběli zaměstnanci nebo výzkum, stačí říct.",
+          "Ahoj! Ať je to hra, na kterou se nezapomíná."},
+      remark = {"Jak se všem daří? Řekněte, kdybyste potřebovali pomoct.",
+          "Pamatujte, nikdo tu na to nemusí být sám.",
+          "Dobrá týmová práce vždycky porazí velký rozpočet."},
+      replies = {
+        greet = {"Ahoj {name}! Potřebuješ něco?", "Ahoj {name}! Jsem ráda, že jsi tu."},
+        how = {"Dobře, {name}! Připravená pomoct, komu je třeba.", "Fajn, díky, {name}. Jak ti můžu pomoct?"},
+        thanks = {"Ráda pomůžu, {name}! Klidně se zeptej znovu.", "Kdykoli, {name}. Jsme v tom spolu."},
+        insult = {"Těžký den, {name}? Řekni, jestli můžu pomoct.", "Nic ve zlém, {name}. Takové dny má každý."},
+        other = {"Dobrá připomínka, {name}!", "Zní to dobře, {name}. Jsem pro."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Třicet let v nemocnicích. Jdeme na to.",
+          "Hmm. Další hra. Dobře. Nejdřív praktici, hlouposti potom.",
+          "Dobrý den. Na řečičky nečekejte."},
+      remark = {"Květiny. Automaty na pití. Za mých časů stačil doktor a židle.",
+          "Moc žvanění, málo léčení.",
+          "Moji praktici pracují. Víc nemocnice nepotřebuje."},
+      replies = {
+        greet = {"{name}.", "Hm. Dobrý den, {name}."},
+        how = {"Mám práci. Další otázka, {name}.", "Ujde to, {name}. Mohlo by to být horší. Většinou je."},
+        thanks = {"Hm. Dobře, {name}.", "Ať se z toho nestane zvyk, {name}."},
+        insult = {"Slyšel jsem horší, {name}. Od lepších.", "Za mých časů, {name}, měli lidi vychování."},
+        other = {"Když myslíš, {name}.", "Hm. Zpátky do práce, {name}."},
+      },
+    },
   },
   words = {
     list_and = "%s a %s",

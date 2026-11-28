@@ -1,6 +1,10 @@
 -- A computer player (bot) for one multiplayer room. The server (mp_server)
 -- starts it when the room's owner clicks an empty place in the lobby:
 --   corsix-th --interpreter=<this file> --config-file=<generated>
+-- or, for the bots of a room that has not started yet, bot_host.lua runs one
+-- game for all of them and loads this file once per bot with that bot's
+-- settings ({env = {MP_BOT_NAME = ..., MP_BOT_TOKEN = ..., ...}}): it then
+-- returns the bot (see the end of this file) instead of running a game.
 -- It joins the room like a player (ready at once), and once the game starts
 -- it plays its own hospital through the same game windows and commands as a
 -- person: it builds the rooms the level has one after the other, hires the
@@ -70,14 +74,22 @@
 --                        or per room
 local args = {...}
 local unpack_args = table.unpack or unpack
+-- Run by bot_host.lua (one game for all the bots of a room): this bot's own
+-- settings come with the call, the others from the environment.
+local hosted = type(args[1]) == "table" and args[1] or nil
+local function bot_env(name)
+  local own = hosted and hosted.env and hosted.env[name]
+  if own ~= nil then return own end
+  return os.getenv(name)
+end
 local source_dir = assert(os.getenv("CORSIXTH_SOURCE"), "Missing CORSIXTH_SOURCE")
 local server = assert(os.getenv("MP_SERVER"), "Missing MP_SERVER")
 local room = assert(os.getenv("MP_BOT_ROOM"), "Missing MP_BOT_ROOM")
-local token = assert(os.getenv("MP_BOT_TOKEN"), "Missing MP_BOT_TOKEN")
-local my_name = os.getenv("MP_BOT_NAME") or "Bot"
+local token = assert(bot_env("MP_BOT_TOKEN"), "Missing MP_BOT_TOKEN")
+local my_name = bot_env("MP_BOT_NAME") or "Bot"
 local pace = math.max(1, tonumber(os.getenv("MP_BOT_PACE") or "1") or 1)
 local fast = os.getenv("MP_BOT_FAST") == "1"
-local standin = os.getenv("MP_BOT_STANDIN") == "1"
+local standin = bot_env("MP_BOT_STANDIN") == "1"
 
 if os.getenv("MP_LUA_CPATH") then package.cpath = os.getenv("MP_LUA_CPATH") .. ";" .. package.cpath end
 if os.getenv("MP_LUA_PATH") then package.path = os.getenv("MP_LUA_PATH") .. ";" .. package.path end
@@ -108,8 +120,24 @@ local function pick(list) return list[rand(1, #list)] end
 --------------------------------------------------------------------------------
 
 local BotChat = dofile(source_dir .. "/scripts/multiplayer/bot_chat.lua")
-local CHAT = assert(BotChat.load(source_dir .. "/CorsixTH/Lua/languages/english.lua"), "no bot_chat in english.lua")
+-- (A server whose bot scripts are newer than its game, setup-referee-host.sh
+-- --code, puts that code's english.lua beside them: the bots say the newest
+-- lines, such as their characters' own. A game without a line shows the
+-- English text that comes with it.)
+local chat_file = source_dir .. "/scripts/multiplayer/bot_chat_english.lua"
+do
+  local f = io.open(chat_file)
+  if f then f:close() else chat_file = source_dir .. "/CorsixTH/Lua/languages/english.lua" end
+end
+local CHAT = assert(BotChat.load(chat_file), "no bot_chat in " .. chat_file)
 local LINES, REPLIES = CHAT.lines, CHAT.replies
+
+-- Its character (bot_personality.lua): by its name, none for a stand-in.
+local Persona = dofile(source_dir .. "/scripts/multiplayer/bot_personality.lua")
+local persona = Persona.of(my_name, standin, os.getenv("MP_BOT_PERSONA"))
+-- (Its own lines, bot_chat.persona.<key>: greet, remark, and replies by kind.)
+local OWN_LINES = persona and CHAT.persona and CHAT.persona[persona.key] or nil
+local TYPING = persona and persona.typing or 1
 
 -- Each line's place in bot_chat ("lines.tricked.rats.2").
 local LINE_PATH = {}
@@ -423,6 +451,8 @@ local DRINKS_APART = 5
 -- extinguisher: they go into the rooms with costly machines, where they
 -- stop explosions; Jan, 2026-11-13. M:projects.)
 local EXTRAS = {{"bench", 3}, {"plant", 2}, {"drinks_machine", 1}, {"bench", 5}, {"plant", 4}}
+-- Game days between a character's remarks (small talk, bot_personality.lua).
+local REMARK_DAYS = {150, 300}
 
 function Bot.new(lobby)
   local self = setmetatable({}, Bot)
@@ -442,12 +472,15 @@ function Bot.new(lobby)
   self.brain = brain_of(my_name)
   -- (Tests: MP_BOT_RESEARCH names a bot that researches hard: a bigger
   -- research room with four desks and a researcher at each.)
-  self.research_heavy = (os.getenv("MP_BOT_RESEARCH") or "") == my_name
+  self.research_heavy = (os.getenv("MP_BOT_RESEARCH") or "") == my_name or (persona and persona.research) or false
   if self.research_heavy then log("researches hard (four desks)") end
+  -- Its character (bot_personality.lua; Manager reads it too).
+  self.persona = persona
+  if persona then log("character: " .. persona.key .. " (" .. persona.voice .. ")") end
   -- (In a person's place while they are away: it plays, and says nothing.)
   self.standin = standin
   if standin then log("plays for " .. my_name .. " while they are away (quiet)") end
-  self.level = os.getenv("MP_BOT_LEVEL") or "normal"
+  self.level = bot_env("MP_BOT_LEVEL") or "normal"
   -- What it learnt from expert players' hospitals (Jan, 2026-11-12: bots
   -- should build like Argus): room recipes, and plans for the places experts
   -- played (bot_learned.lua). Only a normal or hard bot (Jan, 2026-11-12:
@@ -474,7 +507,7 @@ function Bot.new(lobby)
     self.manager = Manager.new(self, {log = log, rand = rand, pick = pick, sabotage = sabotage, lines = LINES, fill = fill_in,
         chat = CHAT, ref = ref, names_ref = names_ref,
         line_ref = function(text) return ref("line", LINE_PATH[text] or "", text) end,
-        typing = function(text) return 1.5 + #text * 0.06 + rand() * 2 end, learned_module = Learned})
+        typing = function(text) return (1.5 + #text * 0.06 + rand() * 2) * TYPING end, learned_module = Learned})
   end
   -- "manager": the same brain, without the language model's advice; an easy
   -- bot never asks it either (Bot:applyLevel).
@@ -527,7 +560,7 @@ end
 
 --! A person's typing time for a line: a pause to read, then some per letter.
 local function typing(text)
-  return 1.5 + #text * 0.06 + rand() * 2
+  return (1.5 + #text * 0.06 + rand() * 2) * TYPING
 end
 
 function Bot:flushOutbox()
@@ -606,6 +639,13 @@ end
 function Bot:tellRival(kind, from)
   local world = self.world
   local mine = world.ui.hospital
+  -- (A boiler broken in summer runs hot: lines about the heat, not the cold.
+  -- Jan, 2026-11-28.)
+  local heat = mine.heating
+  if kind == "boiler" and heat and heat.heating_broke and (heat.radiator_heat or 0) >= 1 and
+      LINES.tricked.boiler_hot then
+    kind = "boiler_hot"
+  end
   local hospitals = {}
   if from then
     hospitals[1] = from
@@ -958,7 +998,14 @@ function Bot:onChat(f)
   end
   self.last_reply = self:now()
   local kind = reply_kind(text)
-  local line = fill_in(pick(REPLIES[kind][rival and "fiery" or "friendly"]), {name = name})
+  -- (A kind character, bot_personality.lua, answers rivals kindly too; not
+  -- about the race or money, where the friendly lines are a team mate's.)
+  local tone = rival and not (persona and persona.kind and kind ~= "race" and kind ~= "money") and "fiery" or
+      "friendly"
+  -- (Its character's own answer where it has one: hello, how are you,
+  -- thanks, an insult, anything else. Without the language model too.)
+  local own = OWN_LINES and OWN_LINES.replies and OWN_LINES.replies[kind]
+  local line = fill_in(pick(own or REPLIES[kind][tone]), {name = name})
   -- Spoken to: the model answers if the server has one (the stock line if
   -- it does not answer within a few seconds). The answer goes where the line
   -- came from: the team, that person, or everybody.
@@ -966,7 +1013,7 @@ function Bot:onChat(f)
   -- Somebody who is not an ally gets no orders done (and no money): at most
   -- a short refusal, without asking the model.
   if (private or named) and not ally and is_request(text) then
-    local refusal = rival and kind == "money" and REPLIES.money.fiery or REPLIES.no_orders[rival and "fiery" or "friendly"]
+    local refusal = tone == "fiery" and kind == "money" and REPLIES.money.fiery or REPLIES.no_orders[tone]
     local reply = fill_in(pick(refusal), {name = name})
     log(string.format("refused a request from %s (not an ally)", name))
     self:say(reply, typing(reply), to)
@@ -1131,9 +1178,40 @@ function Bot:canTreat(patient)
   return mine:countRoomOfType("gp", 1) > 0
 end
 
+--! Can it build these rooms now, for an emergency it would accept: each one
+--! discovered, all of them paid for (a loan too), and floor for them, or a
+--! plot it can buy as well? (Its staff: Bot:answerEmergencies.)
+--!param missing (table) the room types it has none of
+--!return (boolean) yes, (string) why not
+function Bot:canBuildForEmergency(missing)
+  local mine = self.world.ui.hospital
+  if not self.manager or self:leavesBuilding() then return false, "does not build" end
+  local cost, floor = 0, 0
+  for _, rt in ipairs(missing) do
+    local found = mine.room_discoveries and mine.room_discoveries[rt.id]
+    if not (found and found.is_discovered) then return false, rt.id .. " not discovered" end
+    cost = cost + self:roomCost(rt)
+    -- (A room of its smallest size, with a tile around it to walk.)
+    local size = (rt.minimum_size or 4) + 1
+    floor = floor + size * size
+  end
+  local max_loan = math.floor((mine.value or 0) * 0.33 / 5000) * 5000 + 10000
+  local money = mine.balance + math.max(0, max_loan - (mine.loan or 0)) - RESERVE
+  if self:freeFloor() < floor then
+    local plot, price = self:cheapestPlot()
+    if not plot then return false, "no floor or land" end
+    cost = cost + price
+  end
+  if money < cost then return false, string.format("$%d needed", math.floor(cost)) end
+  return true
+end
+
 --! Answer this hospital's emergency faxes: accept if it has the treatment
---! room and somebody to work in it, else refuse (a fax left alone refuses
---! itself after 16 days, which some levels punish).
+--! rooms and somebody to work in them, or can build the rooms it lacks now
+--! (Bot:canBuildForEmergency; the manager builds an accepted emergency's
+--! rooms first), else refuse (a fax left alone refuses itself after 16
+--! days, which some levels punish). Jan, 2026-11-28: a bot refused twice
+--! for a room it then built at once.
 function Bot:answerEmergencies()
   local panel = self.world.ui and self.world.ui.bottom_panel
   if not panel then return end
@@ -1146,7 +1224,8 @@ function Bot:answerEmergencies()
       -- hiring list (two surgeons for an operating theatre: the second is
       -- hired at once, see BotManager:projects).
       local rooms = mine.emergency.disease.treatment_rooms or {}
-      local can = #rooms > 0
+      local can, why = #rooms > 0, nil
+      local missing = {}
       for _, id in ipairs(rooms) do
         local rt
         for _, r in ipairs(TheApp.rooms) do if r.id == id then rt = r end end
@@ -1156,15 +1235,21 @@ function Bot:answerEmergencies()
           self.manager.research_need[id] = self:gameDay()
           self.manager.demand[id] = (self.manager.demand[id] or 0) + 2
         end
-        if not rt or mine:countRoomOfType(id, 1) == 0 then can = false break end
+        if not rt then can, why = false, "no room " .. id break end
+        if mine:countRoomOfType(id, 1) == 0 then missing[#missing + 1] = rt end
         for cat, k in pairs(rt.required_staff or {}) do
-          if mine:countStaffOfCategory(cat, k) < k and not self:canHire(cat) then can = false end
+          if mine:countStaffOfCategory(cat, k) < k and not self:canHire(cat) then can, why = false, "no " .. cat end
         end
       end
+      if can and #missing > 0 then can, why = self:canBuildForEmergency(missing) end
       local msg = icon.mp_id
       local delay = 2 + rand() * 4
-      log(string.format("emergency fax #%s (%s): %s in %.1f s", tostring(msg), tostring(mine.emergency.disease.id),
-          can and "accept" or "refuse", delay))
+      local builds = {}
+      for _, rt in ipairs(missing) do builds[#builds + 1] = rt.id end
+      log(string.format("emergency fax #%s (%s): %s in %.1f s%s", tostring(msg), tostring(mine.emergency.disease.id),
+          can and "accept" or "refuse", delay,
+          can and #builds > 0 and (", builds " .. table.concat(builds, ", ") .. " first") or
+          not can and why and (" (" .. why .. ")") or ""))
       self:say(nil, delay, nil, function()
         local session = TheApp.mp_session
         if session and not session.held then
@@ -1182,9 +1267,11 @@ end
 -- refused a small sum back.) Tests: the limits "keep:max" in
 -- MP_BOT_GIVE_LIMITS.
 local GIVE_KEEP, GIVE_MAX = 15000, 20000
+-- (Its character's own limits, bot_personality.lua; the tests' win.)
+local GIFT = persona and persona.gift or {}
 do
   local keep, most = (os.getenv("MP_BOT_GIVE_LIMITS") or ""):match("^(%d+):(%d+)$")
-  if keep then GIVE_KEEP, GIVE_MAX = tonumber(keep), tonumber(most) end
+  if keep then GIVE_KEEP, GIVE_MAX, GIFT = tonumber(keep), tonumber(most), {} end
 end
 
 --! Dollars with thousands separators: 20,000.
@@ -1199,12 +1286,13 @@ end
 --! nothing once the bank holds GIVE_KEEP or less. No sum named: half of what
 --! is above GIVE_KEEP, in whole thousands, $1,000 to $10,000 (and at most
 --! GIVE_MAX): enough to help, and the bank stays well above its floor.
-function Bot.giftFor(balance, amount)
+function Bot.giftFor(balance, amount, keep, max)
+  keep, max = keep or GIVE_KEEP, max or GIVE_MAX
   balance = math.floor(balance)
-  local most = math.max(0, math.min(GIVE_MAX, balance - GIVE_KEEP))
+  local most = math.max(0, math.min(max, balance - keep))
   if most == 0 then return 0, 0 end
   if amount then return math.min(amount, most), most end
-  local spare = math.floor((balance - GIVE_KEEP) / 1000) * 1000
+  local spare = math.floor((balance - keep) / 1000) * 1000
   local give = math.min(10000, most, math.max(1000, math.floor(spare / 2000) * 1000))
   if give > spare then return 0, most end
   return give, most
@@ -1252,7 +1340,9 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
   local mine = world.ui.hospital
   local index = self.lobby.peer_hospital and self.lobby.peer_hospital[peer]
   local line
-  local vars = {name = name, keep = thousands(GIVE_KEEP), max = thousands(GIVE_MAX)}
+  -- (Its character may keep more, or send more at once: bot_personality.lua.)
+  local keep, max = GIFT.keep or GIVE_KEEP, GIFT.max or GIVE_MAX
+  local vars = {name = name, keep = thousands(keep), max = thousands(max)}
   -- (Where the money went, after a line that gives less than asked.)
   local function spent(text)
     local words = self.manager and self.manager:spentRef(self:gameDay())
@@ -1262,7 +1352,7 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
   if not index or world.hospitals[index] == mine then
     line = fill_in(pick(LINES.gift_same_bank), vars)
   else
-    local give, most = Bot.giftFor(mine.balance, amount)
+    local give, most = Bot.giftFor(mine.balance, amount, keep, max)
     vars.amount, vars.asked = thousands(give), amount and thousands(amount)
     if give > 0 and (not session or session.held) then
       line = fill_in(pick(LINES.gift_later), vars)
@@ -1271,7 +1361,7 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
       if self.manager then self.manager:noteSpent("gift:" .. name, give) end
       if amount and give < amount then
         -- (The most it sends at once, or all it can spare above its floor.)
-        local capped = give >= GIVE_MAX
+        local capped = give >= max
         log(string.format("money for %s: sent $%d, less than the $%d asked (%s; bank $%d)", name, give, amount,
             capped and "the most at once" or "all it can spare", math.floor(mine.balance)))
         line = fill_in(pick(capped and LINES.gift_cap or LINES.gift_part), vars)
@@ -3838,12 +3928,21 @@ end
 
 --! Open the hospital (the button of the opening countdown).
 function Bot:openHospital()
+  local mine = self.world.ui.hospital
   for _, win in ipairs(self.world.ui.windows) do
-    if class.is(win, UIWatch) and win.count_type == "initial_opening" and win.hospital == self.world.ui.hospital then
+    if class.is(win, UIWatch) and win.count_type == "initial_opening" and win.hospital == mine then
       log("opening the hospital")
       win:buttonEndCountdown()
       return true
     end
+  end
+  -- (In a shared game, bot_host.lua, the countdown on the screen is the
+  -- leader's: the others send what its button sends, UIWatch:buttonEndCountdown.)
+  local session = TheApp.mp_session
+  if self.closes_windows == false and session and not mine.opened then
+    log("opening the hospital")
+    session:issue({kind = "open_hospital", hospital = self:hospitalIndex()})
+    return true
   end
   return false
 end
@@ -3912,7 +4011,7 @@ end
 --! Game days to the next dirty trick, by the bot's level.
 function Bot:trickGap()
   local r = TRICK_EVERY_DAYS[self.skill] or TRICK_EVERY_DAYS.normal
-  return rand(r[1], r[2])
+  return math.floor(rand(r[1], r[2]) * (persona and persona.tricks and persona.tricks.every or 1))
 end
 
 function Bot:playTrick()
@@ -4052,10 +4151,15 @@ function Bot:attach(world)
       -- the one before it (Bot:botRank).
       greet = (month - 1) * 30 + 31 + (self:botRank() - 1) * 12 + rand(0, 6),
       -- The first dirty trick: in months 7 to 12 (easy 10 to 12, hard 4 to 6).
-      trick = (month - 1) * 30 + rand(unpack_args(TRICK_FIRST_DAYS[self.skill] or TRICK_FIRST_DAYS.normal)),
+      -- (Its character may start sooner or later: bot_personality.lua.)
+      trick = (month - 1) * 30 + math.floor(rand(unpack_args(TRICK_FIRST_DAYS[self.skill] or TRICK_FIRST_DAYS.normal)) *
+          (persona and persona.tricks and persona.tricks.first or 1)),
     }
+    -- Its character's remarks (small talk), now and then after the greeting.
+    if OWN_LINES and OWN_LINES.remark then self.plan.remark = self.plan.greet + rand(REMARK_DAYS[1], REMARK_DAYS[2]) end
     if pace > 1 then self.plan.greet = day + math.floor((self.plan.greet - day) / pace) end
     if pace > 1 then self.plan.trick = day + math.floor((self.plan.trick - day) / pace) end
+    if pace > 1 and self.plan.remark then self.plan.remark = day + math.floor((self.plan.remark - day) / pace) end
     self.room_tries = {}
     self.tricks_played = 0
     log(string.format("playing hospital %d (%s), %s; greeting on day %d%s", self:hospitalIndex(),
@@ -4197,9 +4301,27 @@ function Bot:think()
       if p.bot ~= "1" and peer ~= TheApp.mp_session.peer_id then others[#others + 1] = p.name end
     end
     table.sort(others)
-    local line = fill_in(self:ownLine(LINES.greet[self.fiery and "fiery" or "friendly"]),
+    -- (Its character's own greeting, bot_personality.lua; else one of the
+    -- common ones no other bot of the game says.)
+    local own = OWN_LINES and OWN_LINES.greet
+    local line = fill_in(own and pick(own) or self:ownLine(LINES.greet[self.fiery and "fiery" or "friendly"]),
         {name = others[1] and pick(others) or ref("everybody", "", "everybody")})
     self:say(line, typing(line), nil, nil, true)
+  end
+  -- A remark in character now and then, while people are in the game (each
+  -- of its lines in turn, from a place the dice choose).
+  if plan.remark and plan.greeted and day >= plan.remark then
+    plan.remark = self:later(rand(REMARK_DAYS[1], REMARK_DAYS[2]))
+    local people = false
+    for peer, p in pairs(self.lobby.players or {}) do
+      people = people or (p.bot ~= "1" and peer ~= TheApp.mp_session.peer_id)
+    end
+    local list = OWN_LINES.remark
+    self.remarks = (self.remarks or rand(0, #list - 1)) + 1
+    if people and not hospital.mp_place then
+      local line = fill_in(list[(self.remarks - 1) % #list + 1], {})
+      self:say(line, typing(line), nil, nil, true)
+    end
   end
 
   if self.manager then
@@ -4353,7 +4475,9 @@ function Bot:_update()
   self:expireAsks()
   if not session or not world or session.held then return end
   if world ~= self.world then self:attach(world) end
-  self:closeWindows()
+  -- (In a shared game, bot_host.lua, the windows are the leader's hospital's:
+  -- the others' messages are answered with commands.)
+  if self.closes_windows ~= false then self:closeWindows() end
   local now = self:now()
   if now < self.next_think then return end
   self.next_think = now + (fast and 0.05 or 0.5)
@@ -4365,68 +4489,75 @@ function Bot:_update()
 end
 
 --------------------------------------------------------------------------------
--- Main
+-- What the game does that a bot hears about (each of these runs where the
+-- game runs it, on every computer alike; the bot only takes note). In a game
+-- of several bots (bot_host.lua) each bot hears it as its own player would:
+-- the host makes it that bot's game for the call.
 --------------------------------------------------------------------------------
 
-local function run()
-  assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
-  assert(TheApp.good_install_folder, "Game data was not accepted")
-  socket = require("socket")
-  corsixth.require("mp_lobby")
-  corsixth.require("mp_session")
-  builder = assert(loadfile(source_dir .. "/scripts/multiplayer/probe_builder.lua"))()
-  if os.getenv("MP_BOT_TESTS") == "1" then builder.register_handlers() end
-  sabotage = MultiplayerSession.sabotage
-  Manager = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_manager.lua"))()
-  Learned = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_learned.lua"))()
+--! A dirty trick was played (anybody's): Bot:trickSeen.
+function Bot:onSabotage(cmd)
+  keepRandom("trick", self.trickSeen, self, tonumber(cmd.to), cmd.trick, tonumber(cmd.hospital))
+end
 
-  local bot
-  -- Money sent to it: seen when the command runs here (the game itself
-  -- does the same on every computer).
+--! Money was sent (give_money): to this bot's hospital by somebody else?
+function Bot:onMoney(cmd)
+  local session = TheApp.mp_session
+  if session and tonumber(cmd.to) == session.hospital_index and tonumber(cmd.peer) ~= session.peer_id then
+    keepRandom("money", self.moneyReceived, self, tonumber(cmd.hospital), tonumber(cmd.amount))
+  end
+end
+
+--! A patient leaves a hospital: why its own patients leave (cured, sent
+--! away, too dear, fed up), counted here only (the game's own counts stay as
+--! they are).
+function Bot:onPatientLeft(patient, reason)
+  local manager = self.manager
+  local world = TheApp.world
+  if manager and world and world.ui and patient.hospital == world.ui.hospital and not patient.going_home then
+    local key = tostring(reason)
+    if reason == "kicked" and patient.waiting then key = "fed_up" end
+    manager.left[key] = (manager.left[key] or 0) + 1
+    if reason ~= "cured" and patient.disease then
+      local d = patient.disease.id
+      manager.lost[d] = (manager.lost[d] or 0) + 1
+    end
+  end
+end
+
+--! What the game tells a player (the adviser): dirty tricks it noticed.
+function Bot:onNotice(world, hospital, text)
+  if self.manager and world.ui and hospital == world.ui.hospital then
+    keepRandom("notice", self.manager.notice, self.manager, text)
+  end
+end
+
+--! Put the bots' ears into the game: `each(method, ...)` calls that method
+--! of every bot (the one bot, or each bot of a shared game in its own game).
+--! Once per process.
+local function install_hooks(each)
   local handlers = MultiplayerSession.default_handlers
-  -- Dirty tricks played (anybody's): Bot:trickSeen.
   local sabotage_command = handlers.sabotage
   handlers.sabotage = function(world, cmd)
     local ok, why = sabotage_command(world, cmd)
-    if ok and bot then
-      keepRandom("trick", bot.trickSeen, bot, tonumber(cmd.to), cmd.trick, tonumber(cmd.hospital))
-    end
+    if ok then each("onSabotage", cmd) end
     return ok, why
   end
   local give_money = handlers.give_money
   handlers.give_money = function(world, cmd)
     local ok, why = give_money(world, cmd)
-    local session = TheApp.mp_session
-    if ok and bot and session and tonumber(cmd.to) == session.hospital_index and
-        tonumber(cmd.peer) ~= session.peer_id then
-      keepRandom("money", bot.moneyReceived, bot, tonumber(cmd.hospital), tonumber(cmd.amount))
-    end
+    if ok then each("onMoney", cmd) end
     return ok, why
   end
-  -- Why its patients leave (cured, sent away, too dear, fed up), counted
-  -- here only (the game's own counts stay as they are).
   local go_home = Patient.goHome
   Patient.goHome = function(patient, reason, ...)
-    local manager = bot and bot.manager
-    local world = TheApp.world
-    if manager and world and world.ui and patient.hospital == world.ui.hospital and not patient.going_home then
-      local key = tostring(reason)
-      if reason == "kicked" and patient.waiting then key = "fed_up" end
-      manager.left[key] = (manager.left[key] or 0) + 1
-      if reason ~= "cured" and patient.disease then
-        local d = patient.disease.id
-        manager.lost[d] = (manager.lost[d] or 0) + 1
-      end
-    end
+    each("onPatientLeft", patient, reason)
     return go_home(patient, reason, ...)
   end
   local counting = Patient.goHome
-  -- What the game tells its player (the adviser): dirty tricks it noticed.
   local tell = MultiplayerSession.tellPlayer
   MultiplayerSession.tellPlayer = function(world, hospital, text)
-    if bot and bot.manager and world.ui and hospital == world.ui.hospital then
-      keepRandom("notice", bot.manager.notice, bot.manager, text)
-    end
+    each("onNotice", world, hospital, text)
     return tell(world, hospital, text)
   end
   -- (A saved game must not hold this function: the class gets its own back
@@ -4442,6 +4573,44 @@ local function run()
   -- (No loading picture to show: no start pause. The people wait for each
   -- other anyway.)
   MultiplayerSession.START_PAUSE_MS = 0
+end
+
+--! The modules a bot uses, once the game is loaded (each bot its own: the
+--! builder and the manager keep the bot's hospital and what it learnt).
+local function load_modules()
+  socket = require("socket")
+  corsixth.require("mp_lobby")
+  corsixth.require("mp_session")
+  builder = assert(loadfile(source_dir .. "/scripts/multiplayer/probe_builder.lua"))()
+  sabotage = MultiplayerSession.sabotage
+  Manager = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_manager.lua"))()
+  Learned = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_learned.lua"))()
+end
+
+--! Its ears for the chat and for the server's answers to its questions
+--! (advice; not a game message).
+local function listen(bot, lobby)
+  lobby:addListener(function(_, event, f)
+    if event == "chat" then keepRandom("chat", bot.onChat, bot, f) end
+  end)
+  lobby._onANSWER = function(_, f) keepRandom("answer", bot.onAnswer, bot, f) end
+end
+
+--------------------------------------------------------------------------------
+-- Main
+--------------------------------------------------------------------------------
+
+--! A bot in a game of its own (the server started this file for it).
+local function run()
+  assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
+  assert(TheApp.good_install_folder, "Game data was not accepted")
+  load_modules()
+  if os.getenv("MP_BOT_TESTS") == "1" then builder.register_handlers() end
+
+  local bot
+  install_hooks(function(method, ...)
+    if bot then bot[method](bot, ...) end
+  end)
   -- The game ends for everybody (lost, or all back to the lobby): stop.
   local finished = false
   MultiplayerSession.finishGame = function(self)
@@ -4464,11 +4633,7 @@ local function run()
   end
   log("game started")
   bot = Bot.new(lobby)
-  lobby:addListener(function(_, event, f)
-    if event == "chat" then keepRandom("chat", bot.onChat, bot, f) end
-  end)
-  -- The server's answers to its questions (advice; not a game message).
-  lobby._onANSWER = function(_, f) keepRandom("answer", bot.onAnswer, bot, f) end
+  listen(bot, lobby)
   local session = TheApp.mp_session
   -- Speed votes are for the people (MultiplayerSession:voterCount).
   if session then session.abstains = true end
@@ -4493,6 +4658,28 @@ local function run()
     if fast and session.step == before then socket.sleep(0.002) end
   end
   log("game over (" .. tostring(lobby.state) .. ")")
+end
+
+-- One of the bots of a shared game (bot_host.lua): the host has loaded the
+-- game; it connects this bot (on a connection of its own: the server takes
+-- each player's moves only from that player's connection) and runs it in
+-- turn with the others, each in its own place of the game.
+if hosted then
+  load_modules()
+  return {
+    name = my_name,
+    token = token,
+    standin = standin,
+    log = log,
+    builder = builder,
+    install_hooks = install_hooks,
+    --! The bot itself, once its game has started (`lobby`: its connection).
+    new = function(lobby)
+      local bot = Bot.new(lobby)
+      listen(bot, lobby)
+      return bot
+    end,
+  }
 end
 
 local ok, err = xpcall(run, debug.traceback)

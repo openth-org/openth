@@ -1,4 +1,5 @@
 import asyncio
+import time
 import zlib
 
 import pytest
@@ -1191,7 +1192,8 @@ def test_other_theme_hospital_edition_gets_the_referees_game():
 def run_with_bots(body, with_referees=False):
     """A server that can run bots (and the referee); starting either only
     records what would have been started (with_referees: the body gets the
-    referees' tokens too)."""
+    referees' tokens too). Each bot a game of its own (the shared bot game:
+    run_with_shared_bots)."""
     bots, referees = [], []
 
     async def fake_bot(config, port, room, token, name, mode, stand_in=False, level="normal"):
@@ -1206,7 +1208,7 @@ def run_with_bots(body, with_referees=False):
     async def main():
         orig = srv.start_bot, srv.start_referee
         srv.start_bot, srv.start_referee = fake_bot, fake_referee
-        server = srv.Server(referee=srv.RefereeConfig(binary="x", source="", data=""))
+        server = srv.Server(referee=srv.RefereeConfig(binary="x", source="", data=""), shared_bots=False)
         port = await server.start("127.0.0.1", 0)
         try:
             await (body(server, port, bots, referees) if with_referees else body(server, port, bots))
@@ -1214,6 +1216,139 @@ def run_with_bots(body, with_referees=False):
             srv.start_bot, srv.start_referee = orig
             await server.close()
     asyncio.run(main())
+
+
+class FakeProc:
+    def __init__(self) -> None:
+        self.returncode = None
+        self.pid = 4242
+        self.terminated = 0
+
+    def terminate(self) -> None:
+        self.terminated += 1
+        self.returncode = -15
+
+
+def run_with_shared_bots(body, workdir):
+    """A server whose rooms' bots share one game (bot_host.lua): the body
+    gets the started games ({room, control, proc}) and the bots started alone."""
+    hosts, alone = [], []
+
+    async def fake_host(config, port, room, token, control, mode):
+        proc = FakeProc()
+        hosts.append({"room": room, "control": control, "mode": mode, "proc": proc})
+        return proc
+
+    async def fake_bot(config, port, room, token, name, mode, stand_in=False, level="normal"):
+        alone.append({"room": room, "token": token, "name": name, "stand_in": stand_in})
+        return None
+
+    async def fake_referee(config, port, room, token):
+        return None
+
+    async def main():
+        orig = srv.start_bot, srv.start_bot_host, srv.start_referee
+        srv.start_bot, srv.start_bot_host, srv.start_referee = fake_bot, fake_host, fake_referee
+        # (The referee's scripts must have the shared game.)
+        source = workdir / "source"
+        (source / "scripts" / "multiplayer").mkdir(parents=True)
+        (source / "scripts" / "multiplayer" / "bot_host.lua").write_text("-- test\n")
+        server = srv.Server(referee=srv.RefereeConfig(binary="x", source=str(source), data="",
+                                                      workdir=str(workdir / "work")))
+        assert server.shared_bots
+        port = await server.start("127.0.0.1", 0)
+        try:
+            await body(server, port, hosts, alone)
+        finally:
+            srv.start_bot, srv.start_bot_host, srv.start_referee = orig
+            await server.close()
+    asyncio.run(main())
+
+
+async def shared_bot_lines(control, n):
+    """The bots the server added to a shared game: {name, token, level}."""
+    for _ in range(100):
+        try:
+            with open(control, encoding="utf-8") as f:
+                lines = [decode(line.rstrip("\n")) for line in f if line.strip()]
+        except FileNotFoundError:
+            lines = []
+        if len(lines) >= n:
+            assert all(verb == "ADD" for verb, _ in lines)
+            return [fields for _, fields in lines]
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"{len(lines)} bots in {control}, expected {n}")
+
+
+def test_a_rooms_bots_share_one_game(tmp_path):
+    async def body(server, port, hosts, alone):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="solo", password="", max=4, mode="competitive", level=1))
+        await ann.expect("JOINED")
+        for _ in range(3):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=3)
+        # One game for the three, which gets every bot as a line.
+        assert len(hosts) == 1 and not alone
+        assert hosts[0]["room"] == "solo" and hosts[0]["mode"] == "competitive"
+        added = await shared_bot_lines(hosts[0]["control"], 3)
+        assert [a["name"] for a in added] == ["Bot Agnes", "Bot Bertie", "Bot Clive"]
+        assert {a["level"] for a in added} == {"normal"}
+        # Each bot joins on a connection of its own, with its token.
+        conns = []
+        for a in added:
+            c = await connect_bot(port, {"room": "solo", "token": a["token"]})
+            await c.expect("JOINED")
+            conns.append(c)
+        player = await ann.expect("PLAYER", name="Bot Bertie")
+        # Taking one away closes only its connection: the game goes on for
+        # the others.
+        ann.send(encode("BOT", remove=player["peer"]))
+        with pytest.raises(ConnectionError):
+            await conns[1].expect("NEVER")
+        assert hosts[0]["proc"].terminated == 0
+        # A bot added later goes into the same game.
+        ann.send(encode("BOT", add=1))
+        added = await shared_bot_lines(hosts[0]["control"], 4)
+        assert added[3]["name"] == "Bot Bertie" and len(hosts) == 1
+        # The room closes: the game ends with it.
+        await ann.close()
+        for _ in range(100):
+            if "solo" not in server.rooms:
+                break
+            await asyncio.sleep(0.01)
+        assert "solo" not in server.rooms
+        assert hosts[0]["proc"].terminated == 1
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_bots_run_alone_without_the_shared_game_script():
+    # (A referee set up from before bot_host.lua: one game per bot.)
+    server = srv.Server(referee=srv.RefereeConfig(binary="x", source="/nowhere", data=""))
+    assert not server.shared_bots
+
+
+def test_a_new_shared_game_once_the_last_one_ended(tmp_path):
+    async def body(server, port, hosts, alone):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="solo", password="", max=4, mode="coop", level=1))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", add=1))
+        await shared_bot_lines((await started_hosts(hosts, 1))[0]["control"], 1)
+        hosts[0]["proc"].returncode = 0  # (it ended: its bots had gone)
+        ann.send(encode("BOT", add=1))
+        await started_hosts(hosts, 2)
+        added = await shared_bot_lines(hosts[1]["control"], 1)
+        assert hosts[1]["control"] != hosts[0]["control"] and added[0]["name"] == "Bot Bertie"
+    run_with_shared_bots(body, tmp_path)
+
+
+async def started_hosts(hosts, n):
+    for _ in range(100):
+        if len(hosts) >= n:
+            return hosts
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"{len(hosts)} shared bot games started, expected {n}")
 
 
 async def started_bots(bots, n):
@@ -1719,8 +1854,8 @@ def test_bot_levels_easy_and_hard():
         await ann.expect("PLAYER", name="Bot Bertie", level="easy")
         # Nobody else changes a bot.
         ben = await Client.connect(port, "Ben")
-        ben.send(encode("JOIN", room="lv", password=""))
-        assert (await ben.expect("ERROR"))["code"] == "room_full"
+        ben.send(encode("BOT", peer=3, level="hard"))
+        assert (await ben.expect("ERROR"))["code"] == "not_owner"
         ann.send(encode("START"))
         st = await ann.expect("START")
         assert st["bots"] == "2,3" and st["hard"] == "2" and st["easy"] == "3"
@@ -1915,8 +2050,9 @@ def test_assistants_help_in_a_hospital_and_take_no_place(monkeypatch):
 
 
 def test_assistants_keep_to_the_games_players(monkeypatch):
-    """No more players than a game can have (MAX_PLACES), assistants too."""
+    """No more players than a game can have (MAX_PEERS), assistants too."""
     monkeypatch.setattr(srv, "MAX_PLACES", 3)
+    monkeypatch.setattr(srv, "MAX_PEERS", 3)
 
     async def body(server, port, bots):
         ann = await Client.connect(port, "Ann")
@@ -1965,3 +2101,124 @@ def test_no_stand_in_while_the_persons_assistant_plays_on(monkeypatch):
         await asyncio.sleep(0.3)
         assert len(bots) == 1 and 3 in server.rooms["duo"].players
     run_with_bots(body, with_referees=True)
+
+
+def test_bots_fit_the_machine_and_waiting_rooms_count(tmp_path):
+    async def body(server, port, hosts, alone):
+        # One core, a tenth of it busy: bots may take it to 85 %. A room with
+        # bots counts 0.15 core and each bot 0.06 more (Server._bots_fit).
+        server.capacity = lambda: {"cores": 1, "busy": 0.1, "free_mb": 8000}
+        people = []
+        for name, room in (("Ann", "a"), ("Bob", "b"), ("Cid", "c")):
+            person = await Client.connect(port, name)
+            person.send(encode("CREATE", room=room, password="", max=4, mode="coop", level=1))
+            await person.expect("JOINED")
+            people.append(person)
+        ann, bob, cid = people
+        # Rooms whose bots do not play yet count as they will: two rooms of
+        # three fit (0.1 + 2 x 0.33), the third room's first bot does not.
+        for person in (ann, bob):
+            for _ in range(3):
+                person.send(encode("BOT", add=1))
+            await person.expect("LOBBY", starting=3)
+        cid.send(encode("BOT", add=1))
+        error = await cid.expect("ERROR")
+        assert error["code"] == "too_many_bots" and "too busy" in error["text"]
+        # Once those games have played a while, the load shows them as they
+        # are (here lighter than at the highest speed): the third room's bot fits.
+        for name in ("a", "b"):
+            server.rooms[name].state, server.rooms[name].started_at = "running", time.time() - 120
+        server.capacity = lambda: {"cores": 1, "busy": 0.4, "free_mb": 8000}
+        cid.send(encode("BOT", add=1))
+        await cid.expect("LOBBY", starting=1)
+        # (A game started less than a minute ago still counts as to come.)
+        server.rooms["a"].started_at = time.time() - 10
+        cid.send(encode("BOT", add=1))
+        assert "too busy" in (await cid.expect("ERROR"))["text"]
+        for person in people:
+            await person.close()
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_bots_leave_memory_free(tmp_path):
+    async def body(server, port, hosts, alone):
+        # 800 MB free and 400 kept free: a room with bots counts 250 MB and
+        # each bot 15 MB more.
+        server.capacity = lambda: {"cores": 8, "busy": 0.0, "free_mb": 800}
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="a", password="", max=4, mode="coop", level=1))
+        await ann.expect("JOINED")
+        for _ in range(3):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=3)
+        bob = await Client.connect(port, "Bob")
+        bob.send(encode("CREATE", room="b", password="", max=4, mode="coop", level=1))
+        await bob.expect("JOINED")
+        bob.send(encode("BOT", add=1))
+        error = await bob.expect("ERROR")
+        assert error["code"] == "too_many_bots" and "memory" in error["text"]
+        # Bots on the server at most, before anything else.
+        server.capacity = lambda: {"cores": 8, "busy": 0.0, "free_mb": 64000}
+        server.max_bots = 3
+        bob.send(encode("BOT", add=1))
+        assert (await bob.expect("ERROR"))["text"] == "This server runs as many bots as it can"
+        await ann.close()
+        await bob.close()
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_a_bot_gives_its_place_to_a_person_who_joins():
+    async def body(server, port, bots):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="full", password="", max=3, mode="coop", level=1))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", add=1))
+        ann.send(encode("BOT", add=1))
+        await started_bots(bots, 2)
+        agnes, bertie = await connect_bot(port, bots[0]), await connect_bot(port, bots[1])
+        await agnes.expect("JOINED")
+        await bertie.expect("JOINED")
+        # The room is full: a person who joins takes the place of the bot
+        # that joined last, which leaves.
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="full", password=""))
+        assert (await ben.expect("JOINED"))["peer"] == "3"
+        await ann.expect("CHAT", text="Bot Bertie gives its place to Ben")
+        with pytest.raises(ConnectionError):
+            await bertie.expect("NEVER")
+        assert sorted(p.name for p in server.rooms["full"].players.values()) == ["Ann", "Ben", "Bot Agnes"]
+        # The next person gets Bot Agnes's place; then the room is full of people.
+        cid = await Client.connect(port, "Cid")
+        cid.send(encode("JOIN", room="full", password=""))
+        await cid.expect("JOINED")
+        await ann.expect("CHAT", text="Bot Agnes gives its place to Cid")
+        dan = await Client.connect(port, "Dan")
+        dan.send(encode("JOIN", room="full", password=""))
+        assert (await dan.expect("ERROR"))["code"] == "room_full"
+        for c in (ann, ben, cid, dan):
+            await c.close()
+    run_with_bots(body)
+
+
+def test_an_assistant_comes_on_top_of_eight_places(tmp_path):
+    async def body(server, port, hosts, alone):
+        # Alone against seven bots (Jan, 2026-11-28), with an assistant too:
+        # it plays her hospital and takes no place, so the room of eight
+        # still has room for it.
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="eight", password="", max=8, hospitals=8, mode="teams", level=8))
+        joined = await ann.expect("JOINED")
+        assert joined["max"] == "8"
+        for _ in range(7):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=7)
+        ann.send(encode("BOT", assist=joined["peer"]))
+        lobby = await ann.expect("LOBBY", assistants=1)
+        assert lobby["open"] == "0" and lobby["starting"] == "8"
+        added = await shared_bot_lines(hosts[0]["control"], 8)
+        assert added[7]["name"] == "Bot Hector"
+        # The places stay eight: no ninth bot of its own.
+        ann.send(encode("BOT", add=1))
+        assert (await ann.expect("ERROR"))["code"] == "room_full"
+        await ann.close()
+    run_with_shared_bots(body, tmp_path)

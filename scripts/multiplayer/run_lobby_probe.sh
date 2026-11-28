@@ -129,6 +129,9 @@
 #
 # Needs LuaSocket (LUASOCKET_TREE, a LuaRocks tree containing it) and python3.
 set -euo pipefail
+# (Many games at once on one test machine, on purpose: the server adds bots
+# whatever its load, Server._bots_fit.)
+export CORSIXTH_MP_BOT_CPU_MAX="${CORSIXTH_MP_BOT_CPU_MAX:-10000}" CORSIXTH_MP_BOT_MEM_SPARE_MB="${CORSIXTH_MP_BOT_MEM_SPARE_MB:--100000}"
 if [[ $# -ne 2 ]]; then
   echo "Usage: $0 BINARY GAME_DATA" >&2
   exit 2
@@ -431,6 +434,30 @@ import pathlib, re, sys
 out = pathlib.Path(sys.argv[1])
 with_referee = sys.argv[2] == '1' 
 def log(n): return (out / n / 'log.txt').read_text()
+def bot_logs(root):
+    """(room, name, text) of each bot. A bot alone writes <room>-bot-*/bot.log;
+    the bots of a shared game (bot_host.lua) write one <room>-bots-*/bots.log,
+    each line after the bot's name: a bot's text is its own lines and the
+    game's (the session's "multiplayer:" lines, which the leader writes)."""
+    for p in sorted(root.glob('*-bot-*/bot.log')):
+        text = p.read_text(errors='replace')
+        m = re.search(r'^\[([^\]]+)\]', text, re.M)
+        if m: yield p.parent.name.split('-bot-')[0], m.group(1), text
+    for p in sorted(root.glob('*-bots-*/bots.log')):
+        lines = p.read_text(errors='replace').splitlines()
+        names = []
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] ', line)
+            if m and m.group(1) != 'host' and m.group(1) not in names: names.append(m.group(1))
+        own = {n: [] for n in names}
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] (.*)', line)
+            if m and m.group(1) in own and not m.group(2).startswith('multiplayer: '):
+                own[m.group(1)].append(line)
+            elif not m or m.group(1) in own:
+                for n in names: own[n].append(line)
+        for n in names:
+            yield p.parent.name.split('-bots-')[0], n, '\n'.join(own[n]) + '\n'
 def result(n):
     m = re.search(r'RESULT: (.*)', log(n)); return m.group(1) if m else 'no result'
 def applied(n):
@@ -1171,14 +1198,16 @@ if with_referee:
     jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)\]', log(n)) for n in ('yuri', 'zoe')]
     switched37 = jobs37[0] == jobs37[1] and len(jobs37[0]) == 2 and 'build:0' in jobs37[0][0] and         'faxes:0' in jobs37[0][0] and 'build:1' in jobs37[0][1] and 'faxes:1' in jobs37[0][1]
     stopped37 = []
-    for bl in sorted((out / 'referee').glob('assist-bot*/bot.log')):
-        text = bl.read_text(errors='replace')
+    for room37, _, text in bot_logs(out / 'referee'):
+        if room37 != 'assist':
+            continue
         if 'building: off' in text:
             stopped37.append('drawing a' not in text.split('building: off', 1)[1])
     ok37 = (all(lines37) and lines37[1].group(1) == '4' and lines37[1].group(2) == '0'
             and zoe37.startswith('yuri (host)') and ' | zoe ' in zoe37 and 'Bot' not in zoe37
             and len(side37) >= 2 and side37[0].startswith('yes (Bot ') and side37[1].startswith('yes (Bot ')
-            and len(names37) == 2 and names37[0].startswith('YURI + BOT') and names37[1].startswith('ZOE + BOT')
+            # (A hospital is named after its people, not its assistant: Jan, 2026-11-28.)
+            and names37 == ['YURI', 'ZOE']
             and sorted((a, c) for a, _, c in added37) == [('yuri', 'yuri'), ('zoe', 'zoe')]
             and all(result(n).startswith('IN SYNC through step 600') for n in ('yuri', 'zoe'))
             and int(confirmed_after('assist')) >= 500

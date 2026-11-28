@@ -3094,8 +3094,8 @@ multiplayer_window.race_won_together = "I klarede det sammen! Godt gået!"
 multiplayer_window.race_won_together_first = "I klarede det sammen! Flot arbejde!"
 multiplayer_window.race_won_well_done = "Godt gået!"
 multiplayer_window.rat_attacks = "rotteangreb"
-multiplayer_window.rats_off = "Rotteangreb (löb): ikke tilladt"
-multiplayer_window.rats_on = "Rotteangreb (löb): tilladt"
+multiplayer_window.rats_off = "Rotteangreb: ikke tilladt"
+multiplayer_window.rats_on = "Rotteangreb: tilladt"
 multiplayer_window.ready = "Klar"
 multiplayer_window.rebuild_destroyed_room = "Dette rum blev ödelagt. Ryd det væk for $%d og byg det igen?"
 multiplayer_window.recommendation = "Op til %s; handlinger tager %s ms"
@@ -3157,7 +3157,7 @@ multiplayer_window.sabotage_boiler = "Defekt kedel"
 multiplayer_window.sabotage_boiler_notice = "Kedlen er gået i stykker, og det var ikke et uheld. Dine pedeller reparerer den: jo flere, jo hurtigere."
 multiplayer_window.sabotage_caption = "Beskidte tricks mod %s"
 multiplayer_window.sabotage_caught = "Du smed en pedel ud, som ikke var din: %s sendte ham. Han går tilbage til dem."
-multiplayer_window.sabotage_caught_owner = "%s fangede din onde pedel. Han kommer tilbage og arbejder for dig."
+multiplayer_window.sabotage_caught_owner = "Din onde pedel er tilbage fra %s: han lavede rod der, til de fangede ham. Han arbejder for dig igen."
 multiplayer_window.sabotage_close = "Luk"
 multiplayer_window.sabotage_done.boiler = "Kedlen hos %s er gået i stykker."
 multiplayer_window.sabotage_done.emergency = "En nödsituation er på vej til %s."
@@ -3222,11 +3222,22 @@ multiplayer_window.sabotage_sent = "Bestilt. Du betaler, når det er gjort."
 multiplayer_window.sabotage_smear = "Smædekampagne"
 multiplayer_window.sabotage_smear_notice = "Dårlig presse: en smædekampagne mod hospitalet holder nogle patienter væk i %d måned(er)."
 multiplayer_window.sabotage_smear_over = "Smædekampagnen er forbi: patienterne kommer til hospitalet som för."
+multiplayer_window.sabotage_smear_done = "Din smædekampagne mod %s er slut: %d patienter tog til andre hospitaler i stedet."
 multiplayer_window.sabotage_spy_caption = "Spionér på %s: vælg %d"
 multiplayer_window.sabotage_spy_pick = "Vælg, hvad din spion skal kopiere, og tryk så på Stjæl."
 multiplayer_window.sabotage_spy_steal = "Stjæl ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Headhunter hos %s: hvem?"
+multiplayer_window.sabotage_headhunt_pick = "Vælg, hvem der skal lokkes væk, og tryk på Send."
+multiplayer_window.sabotage_headhunt_send = "Send ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): dygtighed %d%%, $%d om måneden"
+multiplayer_window.sabotage_headhunter_left_to = "%s er gået over til %s, som bød mere."
+multiplayer_window.sabotage_headhunter_won_to = "Din headhunter lykkedes: %s er på vej til at arbejde for dig, for $%d om måneden."
+multiplayer_window.sabotage_headhunter_kept = "%s gav %s lönforhöjelsen: din headhunter kom tomhændet tilbage."
+multiplayer_window.sabotage_epidemic_declared = "%s erklærede den epidemi, du sendte, og betalte en böde på $%d."
+multiplayer_window.sabotage_epidemic_hidden = "%s dækkede over den epidemi, du sendte, og slap godt fra det."
+multiplayer_window.sabotage_epidemic_caught = "%s prövede at dække over den epidemi, du sendte: inspektören gav en böde på $%d."
 multiplayer_window.sabotage_transaction = "Beskidte tricks"
-multiplayer_window.sabotage_went_home = "Din onde pedels tid hos %s er gået. Han er taget hjem."
+multiplayer_window.sabotage_went_home = "Din onde pedels tid hos %s er gået, og ingen fangede ham: mission fuldført. Han er taget hjem."
 multiplayer_window.sabotage_litter_bomb = "Affaldsbombe"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Du lægger den på en af deres gange. Lunten brænder i 16 dage, så kaster den 15 stykker affald omkring sig. Finder de den först, kan de kaste den videre til en rival, endda tilbage til dig."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Som L1, men den kaster 25 stykker affald, længere ud."
@@ -3380,7 +3391,7 @@ tooltip.multiplayer_window.password = "Adgangskode til det rum, du deltager i el
 tooltip.multiplayer_window.player_row = "Klik: se denne spillers hospital (N: næste hospital)"
 tooltip.multiplayer_window.chat_target = "Hvem beskeden er til: alle, dit hold (i et kapløb mellem hold) eller én spiller. Klik eller tryk Tab for den næste"
 tooltip.multiplayer_window.players = "Hvor mange spillere rummet er til"
-tooltip.multiplayer_window.rats = "Værten bestemmer: i et löb med beskidte tricks må spillere slippe rotter lös i en rivals hospital (det koster omdömme), eller ej"
+tooltip.multiplayer_window.rats = "Værten bestemmer: i et löb med beskidte tricks må spillere slippe rotter lös i en rivals hospital (det koster omdömme), eller ej; det samme gælder rottesværmene på bane 6"
 tooltip.multiplayer_window.ready = "Fortæl værten, at du er klar til at starte"
 tooltip.multiplayer_window.refer_button = "Tilbyd denne patient til en anden spillers hospital. Vedkommende skal acceptere."
 tooltip.multiplayer_window.room_chat = "Skriv her, og tryk Enter for at tale med alle i rummet"
@@ -3414,6 +3425,10 @@ bot_chat = {
           "En ödelagt kedel, {name}? Vi har tæpper.",
           "Koldt hospital? Varme hjerter, {name}. Kedlen bliver repareret.",
           "Ha, {name}, en kuldebölge. Mine pedeller elsker en udfordring."},
+      boiler_hot = {"Nogen har låst mit fyr på fuld kraft. Meget morsomt, {name}. Mine pedeller er i gang.",
+          "En sauna på mit hospital, {name}? Pedellerne sveder allerede over det.",
+          "Varmt herinde, {name}. Ikke længe: mine pedeller reparerer fyret.",
+          "Godt forsøgt, {name}. Mine patienter overlever en hedebølge."},
       smear = {"Dårlig presse, {name}? Mine patienter kommer tilbage.", "Flot smædekampagne, {name}. Min bliver bedre.",
           "Sladderblade, {name}? Billigt. Mine patienter ved bedre.",
           "Sladder helbreder ingen, {name}. Det gör mine læger."},
@@ -3435,6 +3450,9 @@ bot_chat = {
       boiler = {"Nogen ödelagde min kedel. Hvem det end var: vi har tæpper.",
           "Min kedel er i stykker. Hvem der end gjorde det: meget morsomt.",
           "Et koldt hospital en dag eller to. Hvem det end var, mine pedeller er i gang."},
+      boiler_hot = {"Nogen har låst mit fyr på fuld kraft. Hvem det end var: mine pedeller er i gang.",
+          "Mit hospital er en sauna i dag. Hvem der end gjorde det: meget morsomt.",
+          "Et varmt hospital en dag eller to. Hvem det end var, mine pedeller er i gang."},
       smear = {"Nogen spreder lögne om mit hospital. Patienterne skal nok se sandheden.",
           "Dårlig presse ud af det blå. Mine patienter kommer tilbage.",
           "Til den, der sladrer om mit hospital: mine læger skal nok svare igen."},
@@ -3893,6 +3911,129 @@ bot_chat = {
   },
   -- Words the bot puts into its lines. {what} (wish_*) is a whole noun phrase
   -- with its article, since Danish puts "the" on the end of the noun.
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Hej allesammen, jeg er Agnes. Jeg bygger langsomt, men med masser af kærlighed.",
+          "Hej alle! Tag jer god tid, der er patienter nok til alle.",
+          "Goddag allesammen! Sig til, hvis jeg kan hjælpe. Jeg er lidt langsom, men jeg mener det godt."},
+      remark = {"Langsomt, men sikkert. Mine patienter får en kop te, mens de venter.",
+          "Her har ingen travlt. En glad patient er ventetiden værd.",
+          "Jeg håber, alle har det godt. Mine sygeplejersker hilser."},
+      replies = {
+        greet = {"Hej, {name}, min ven! Dejligt at se dig.", "Hej {name}! Sæt dig, teen er stadig varm."},
+        how = {"Langsomt, men sikkert, {name}, vi når det. Og du?", "Alt er godt, {name}. Mine patienter er tålmodige med mig."},
+        thanks = {"Åh, det var ingenting, {name}.", "Når som helst, {name}. Det er det, venner er til for."},
+        insult = {"Åh nej, {name}. Jeg håber, din dag bliver bedre.", "Det var ikke særlig pænt, {name}, men jeg tilgiver dig."},
+        other = {"Hvor dejligt, {name}.", "Det vil jeg tænke over, {name}. I ro og mag."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie er her, skatter. Prøv at følge med.",
+          "Nå, en hospitalskonkurrence. Hvor sødt. Den vinder jeg.",
+          "Hej, hej! Pæne hospitaler, allesammen. Mit bliver pænere."},
+      remark = {"Har lige kigget på stillingen. Jeg ser fabelagtig ud på den.",
+          "Min receptionist siger, at hele byen taler om mit hospital. Naturligvis.",
+          "Er det bare mig, eller bliver alle andres køer længere?"},
+      replies = {
+        greet = {"Nå, hej, {name}. Kommer du for at beundre mit hospital?", "{name}, skat! Stadig her?"},
+        how = {"Fabelagtigt, {name}. Som altid.", "Bedre end dit venteværelse, {name}."},
+        thanks = {"Jeg ved det, {name}. Jeg er vidunderlig.", "Ingen årsag, {name}. Virkelig ikke."},
+        insult = {"Sødt, {name}. Har du øvet dig?", "Av, {name}. Næsten."},
+        other = {"Fascinerende, {name}. Virkelig. Nå...", "Mm-hm, {name}. Sig det til min receptionist."},
+      },
+    },
+    clive = {
+      greet = {"Goddag! Clive her. Min forskningsafdeling er allerede ved at varme op.",
+          "Hej alle! Først videnskab, så kaffe. Nå, måske kaffe først.",
+          "Goddag! Hvis nogen har brug for at få opdaget en kur, ved I, hvor mit laboratorium er."},
+      remark = {"Mine forskere tror, de er på sporet af noget. Fascinerende!",
+          "Endnu en dag i laboratoriet. Mikroskoperne summer fornøjet.",
+          "Forskningstip: fire borde slår to. Jeg har talt efter."},
+      replies = {
+        greet = {"Åh, {name}! Har du set mit laboratorium?", "Hej {name}! Jeg læser lige en fascinerende artikel."},
+        how = {"Travlt i laboratoriet, {name}. Vi er tæt på noget!", "Rigtig godt, {name}. En ny opdagelse er næsten klar."},
+        thanks = {"Det var så lidt, {name}. Videnskab er til at dele.", "Velbekomme, {name}. Viden vokser, når den deles."},
+        insult = {"Interessant hypotese, {name}. Bare uden beviser.", "Noteret, {name}. Under 'ikke bevist'."},
+        other = {"Fascinerende, {name}. Har du data på det?", "Hmm, {name}, det kræver et eksperiment."},
+      },
+    },
+    dora = {
+      greet = {"Hej allesammen, Dora her. Husk: mange bække små gør en stor å.",
+          "Goddag! Jeg har allerede fundet byens billigste bænke.",
+          "Hej alle. Brug pengene med omtanke. Det gør jeg i hvert fald."},
+      remark = {"Har tjekket regnskabet igen. Hver en øre er, hvor den skal være.",
+          "Hvorfor købe en fin plante, når en drikkeautomat betaler sig selv?",
+          "Min bankrådgiver smiler til mig for tiden. Det kan jeg lide."},
+      replies = {
+        greet = {"Hej {name}. Vidste du, at bænke er på tilbud?", "Hej {name}. Har du tjekket din saldo i dag?"},
+        how = {"Sparsommelig og velstående, {name}.", "Fint, {name}. Inden for budgettet, som altid."},
+        thanks = {"Velbekomme, {name}. Det kostede ingenting.", "Intet problem, {name}. Gratis hjælp er den bedste."},
+        insult = {"Ord er gratis, {name}. Dem tager jeg.", "Pas på, {name}. Uhøflighed betaler sig ikke."},
+        other = {"Er det dyrt, {name}?", "Hmm, {name}. Og hvad ville det koste?"},
+      },
+    },
+    edna = {
+      greet = {"Hej, mine kære! Jeg har sat kedlen over og skruet op for radiatorerne.",
+          "Hej allesammen! En varm gang og en behagelig bænk, det er min hemmelighed.",
+          "Godmorgen, kære. Glem ikke at give personalet en pause."},
+      remark = {"Mit personalerum har byens mest behagelige stole. Alle har brug for hvile.",
+          "Endnu en plante til gangen. Den lyser patienternes dag op.",
+          "Ingen venter stående på mit hospital. Der er altid en bænk."},
+      replies = {
+        greet = {"Hej, {name}, min skat! Tag en småkage.", "Der er du, {name}! Kom ind fra kulden."},
+        how = {"Varmt og hyggeligt, {name}. Mit personale har lige haft en god pause.", "Dejligt, {name}. Hver patient har en bænk."},
+        thanks = {"Det var så lidt, {name}, min skat.", "Åh, det var ingen ulejlighed, {name}."},
+        insult = {"Så, så, {name}. Tag en kop te og fald ned.", "Du milde, {name}. Der er nogen, der trænger til en pause."},
+        other = {"Hvor sødt, {name}, min skat.", "Klæd dig varmt på, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Fergus her! Byens største hospital er på vej.",
+          "Hej alle! Jeg håber, I kan lide udsigten til min nye jord.",
+          "Held og lykke, allesammen. Denne gang tænker jeg stort. Meget stort."},
+      remark = {"Mere jord, flere rum, flere patienter. Det er planen.",
+          "Et lån? En investering i storhed.",
+          "Mit hospital vokser hurtigere end min venteliste."},
+      replies = {
+        greet = {"{name}! Har du set, hvor stort mit hospital er?", "Hej {name}. Mine planer er større i dag end i går."},
+        how = {"Voksende, {name}. Altid voksende.", "Fantastisk, {name}. Jeg har lige købt mere jord."},
+        thanks = {"Intet problem, {name}. Jeg tænker stort, jeg giver stort.", "Når som helst, {name}. Der er masser mere, hvor det kom fra."},
+        insult = {"Store ord, {name}. Mit hospital er større.", "Ha! Jeg har bygget på værre jord end det, {name}."},
+        other = {"Lad os tænke større, {name}.", "Godt, {name}. Forestil dig det nu dobbelt så stort."},
+      },
+    },
+    gwen = {
+      greet = {"Hej allesammen, Gwen her! Råb, hvis I mangler noget, jeg hjælper gerne.",
+          "Hej alle! Hvis nogen mangler personale eller forskning, så spørg bare.",
+          "Hej! Lad os gøre det til et spil, vi husker."},
+      remark = {"Hvordan går det med alle? Spørg, hvis I har brug for en hånd.",
+          "Husk, ingen behøver klare sig alene her.",
+          "Godt samarbejde slår et stort budget hver gang."},
+      replies = {
+        greet = {"Hej {name}! Mangler du noget?", "Hej {name}! Godt at have dig her."},
+        how = {"Godt, {name}! Klar til at hjælpe, hvem der end har brug for det.", "Fint, tak, {name}. Hvordan kan jeg hjælpe dig?"},
+        thanks = {"Glad for at hjælpe, {name}! Bare spørg igen.", "Når som helst, {name}. Vi står sammen."},
+        insult = {"Hård dag, {name}? Sig til, hvis jeg kan hjælpe.", "Ingen sure miner, {name}. Alle har sådan nogle dage."},
+        other = {"Godt set, {name}!", "Lyder godt, {name}. Jeg er med."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Tredive år på hospitaler. Lad os komme i gang.",
+          "Hmf. Endnu et spil. Fint. Lægekonsultationer først, pjat bagefter.",
+          "Goddag. Forvent ingen småsnak."},
+      remark = {"Planter. Drikkeautomater. I min tid havde vi en læge og en stol.",
+          "For meget snak, for lidt helbredelse.",
+          "Mine lægekonsultationer virker. Det er alt, et hospital behøver."},
+      replies = {
+        greet = {"{name}.", "Hmf. Hej, {name}."},
+        how = {"Travlt. Næste spørgsmål, {name}.", "Fint, {name}. Kunne være værre. Er det som regel."},
+        thanks = {"Hmf. Fint, {name}.", "Gør det ikke til en vane, {name}."},
+        insult = {"Har hørt værre, {name}. Fra bedre folk.", "I min tid, {name}, havde folk manerer."},
+        other = {"Hvis du siger det, {name}.", "Hmf. Tilbage til arbejdet, {name}."},
+      },
+    },
+  },
   words = {
     list_and = "%s og %s",
     list_comma = "%s, %s",

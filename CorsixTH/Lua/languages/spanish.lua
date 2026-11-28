@@ -2353,8 +2353,8 @@ multiplayer_window.race_won_together = "¡Lo habéis logrado juntos! ¡Bien hech
 multiplayer_window.race_won_together_first = "¡Lo habéis conseguido juntos! ¡Excelente trabajo!"
 multiplayer_window.race_won_well_done = "¡Bien hecho!"
 multiplayer_window.rat_attacks = "ataques de ratas"
-multiplayer_window.rats_off = "Ataque de ratas (carreras): no permitido"
-multiplayer_window.rats_on = "Ataque de ratas (carreras): permitido"
+multiplayer_window.rats_off = "Ataque de ratas: no permitido"
+multiplayer_window.rats_on = "Ataque de ratas: permitido"
 multiplayer_window.ready = "Listo"
 multiplayer_window.rebuild_destroyed_room = "Esta sala fue destruida. ¿Despejarla por $%d y construirla de nuevo?"
 multiplayer_window.recommendation = "Hasta %s; las acciones tardan %s ms"
@@ -2416,7 +2416,7 @@ multiplayer_window.sabotage_boiler = "Caldera averiada"
 multiplayer_window.sabotage_boiler_notice = "La caldera se ha averiado, y no fue un accidente. Tus bedeles la están reparando: cuantos más sean, antes acabarán."
 multiplayer_window.sabotage_caption = "Golpes bajos contra %s"
 multiplayer_window.sabotage_caught = "Has echado a un bedel que no era tuyo: lo envió %s. Vuelve con ellos."
-multiplayer_window.sabotage_caught_owner = "%s ha descubierto a tu bedel malvado. Vuelve a trabajar para ti."
+multiplayer_window.sabotage_caught_owner = "Tu bedel malvado ha vuelto de %s: hizo de las suyas allí hasta que lo descubrieron. Vuelve a trabajar para ti."
 multiplayer_window.sabotage_close = "Cerrar"
 multiplayer_window.sabotage_done.boiler = "La caldera de %s se ha averiado."
 multiplayer_window.sabotage_done.emergency = "Una emergencia va de camino a %s."
@@ -2481,11 +2481,22 @@ multiplayer_window.sabotage_sent = "Pedido. Pagas cuando se haga."
 multiplayer_window.sabotage_smear = "Campaña de desprestigio"
 multiplayer_window.sabotage_smear_notice = "Mala prensa: una campaña de desprestigio contra el hospital aleja a algunos pacientes durante %d mes(es)."
 multiplayer_window.sabotage_smear_over = "La campaña de desprestigio ha terminado: los pacientes vienen al hospital como antes."
+multiplayer_window.sabotage_smear_done = "Tu campaña de difamación contra %s ha terminado: %d pacientes fueron a otros hospitales."
 multiplayer_window.sabotage_spy_caption = "Espiar a %s: elige %d"
 multiplayer_window.sabotage_spy_pick = "Elige qué debe copiar tu espía y pulsa Robar."
 multiplayer_window.sabotage_spy_steal = "Robar ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Cazatalentos en %s: ¿a quién?"
+multiplayer_window.sabotage_headhunt_pick = "Elige a quién tentar y pulsa Enviar."
+multiplayer_window.sabotage_headhunt_send = "Enviar ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): habilidad %d%%, $%d al mes"
+multiplayer_window.sabotage_headhunter_left_to = "%s se ha ido a trabajar para %s, que ofrecía más."
+multiplayer_window.sabotage_headhunter_won_to = "Tu cazatalentos lo ha logrado: %s viene a trabajar para ti, por $%d al mes."
+multiplayer_window.sabotage_headhunter_kept = "%s concedió el aumento (%s): tu cazatalentos volvió con las manos vacías."
+multiplayer_window.sabotage_epidemic_declared = "%s declaró la epidemia que le enviaste y pagó una multa de $%d."
+multiplayer_window.sabotage_epidemic_hidden = "%s ocultó la epidemia que le enviaste y se salió con la suya."
+multiplayer_window.sabotage_epidemic_caught = "%s intentó ocultar la epidemia que le enviaste: el inspector le multó con $%d."
 multiplayer_window.sabotage_transaction = "Golpes bajos"
-multiplayer_window.sabotage_went_home = "El tiempo de tu bedel malvado en %s ha terminado. Se ha ido a casa."
+multiplayer_window.sabotage_went_home = "El tiempo de tu bedel malvado en %s ha terminado y nadie lo descubrió: misión cumplida. Se ha ido a casa."
 multiplayer_window.sabotage_litter_bomb = "Bomba de basura"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "La colocas en uno de sus pasillos. Su mecha arde 16 días y luego esparce 15 trozos de basura a su alrededor. Si la encuentran antes, pueden lanzarla a otro rival, incluso devolvértela."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Como L1, pero esparce 25 trozos de basura, más lejos."
@@ -2639,7 +2650,7 @@ tooltip.multiplayer_window.password = "Contraseña de la sala a la que unirse o 
 tooltip.multiplayer_window.player_row = "Clic: ver el hospital de este jugador (N: el siguiente hospital)"
 tooltip.multiplayer_window.chat_target = "Para quién es el mensaje: todos, tu equipo (en una carrera de equipos) o un jugador. Haz clic o pulsa Tab para el siguiente"
 tooltip.multiplayer_window.players = "Para cuántos jugadores es la sala"
-tooltip.multiplayer_window.rats = "Lo decide el anfitrión: en una carrera con golpes bajos los jugadores pueden soltar ratas en el hospital de un rival (le cuestan reputación), o no"
+tooltip.multiplayer_window.rats = "Lo decide el anfitrión: en una carrera con golpes bajos los jugadores pueden soltar ratas en el hospital de un rival (le cuestan reputación), o no; lo mismo vale para las plagas de ratas del nivel 6"
 tooltip.multiplayer_window.ready = "Avisa al anfitrión de que estás listo para empezar"
 tooltip.multiplayer_window.refer_button = "Ofrece este paciente al hospital de otro jugador. Tiene que aceptar."
 tooltip.multiplayer_window.room_chat = "Escribe aquí y pulsa Enter para hablar con todos en la sala"
@@ -2673,6 +2684,10 @@ bot_chat = {
           "¿Una caldera averiada, {name}? Tenemos mantas.",
           "¿Hospital frío? Corazones calientes, {name}. Ya están reparando la caldera.",
           "Ja, {name}, una ola de frío. A mis bedeles les encantan los retos."},
+      boiler_hot = {"Alguien atascó mi caldera a toda potencia. Muy gracioso, {name}. Mis bedeles ya están en ello.",
+          "¿Una sauna en mi hospital, {name}? Los bedeles ya están sudando con ello.",
+          "Hace calor aquí, {name}. No por mucho tiempo: mis bedeles arreglan la caldera.",
+          "Buen intento, {name}. Mis pacientes sobrevivirán a una ola de calor."},
       smear = {"¿Mala prensa, {name}? Mis pacientes volverán.", "Bonita campaña de desprestigio, {name}. La mía será mejor.",
           "¿Prensa amarilla, {name}? Qué barato. Mis pacientes no se lo creen.",
           "Los chismes no curan a nadie, {name}. Mis médicos sí."},
@@ -2695,6 +2710,9 @@ bot_chat = {
       boiler = {"Alguien me ha averiado la caldera. Sea quien sea: tenemos mantas.",
           "Mi caldera está averiada. Quien haya sido: muy gracioso.",
           "Un hospital frío por un día o dos. Sea quien sea, mis bedeles ya están en ello."},
+      boiler_hot = {"Alguien atascó mi caldera a toda potencia. Quien fuera: mis bedeles ya están en ello.",
+          "Mi hospital es una sauna hoy. Quien lo hizo: muy gracioso.",
+          "Un hospital caluroso un día o dos. Quien fuera, mis bedeles ya están en ello."},
       smear = {"Alguien va contando mentiras sobre mi hospital. Los pacientes verán la verdad.",
           "Mala prensa salida de la nada. Mis pacientes volverán.",
           "A quien ande con chismes sobre mi hospital: mis médicos responderán."},
@@ -3150,6 +3168,129 @@ bot_chat = {
         "No hace falta, {name}: llevamos el mismo hospital y su terreno."},
     busy = {"Lo siento, {name}, la gente no para de pasar por la parcela {plot}. Pregúntame más tarde.",
         "{name}, la parcela {plot} nunca está vacía de gente mucho rato. Vuelve a pedírmela más tarde."},
+  },
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Hola a todos, soy Agnes. Construyo despacio, pero con mucho cariño.",
+          "¡Hola a todos! Tomaos vuestro tiempo, hay pacientes para todos.",
+          "¡Buenos días a todos! Decidme si puedo ayudar. Soy un poco lenta, pero con buena intención."},
+      remark = {"Despacio pero seguro. Mis pacientes toman una taza de té mientras esperan.",
+          "Aquí no hay prisa. Un paciente contento merece la espera.",
+          "Espero que a todos os vaya bien. Mis enfermeras os mandan saludos."},
+      replies = {
+        greet = {"¡Hola, {name}, cielo! Qué alegría verte.", "¡Hola, {name}! Siéntate, el té aún está caliente."},
+        how = {"Despacio pero seguro, {name}, ya llegaremos. ¿Y tú?", "Todo bien, {name}. Mis pacientes tienen paciencia conmigo."},
+        thanks = {"Oh, no fue nada, {name}.", "Cuando quieras, {name}. Para eso están los amigos."},
+        insult = {"Ay, {name}. Espero que tu día mejore.", "Eso no ha sido muy amable, {name}, pero te perdono."},
+        other = {"Qué bonito, {name}.", "Lo pensaré, {name}. Con calma."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie ha llegado, cariños. Intentad seguirme el ritmo.",
+          "Vaya, un concurso de hospitales. Qué mono. Lo voy a ganar.",
+          "¡Hola, hola! Bonitos hospitales, todos. El mío será más bonito."},
+      remark = {"Acabo de mirar la clasificación. Salgo fabuloso.",
+          "Mi recepcionista dice que toda la ciudad habla de mi hospital. Naturalmente.",
+          "¿Soy yo, o las colas de todos los demás son cada vez más largas?"},
+      replies = {
+        greet = {"Vaya, hola, {name}. ¿Vienes a admirar mi hospital?", "¡{name}, cariño! ¿Sigues aquí?"},
+        how = {"Fabuloso, {name}. Como siempre.", "Mejor que tu sala de espera, {name}."},
+        thanks = {"Lo sé, {name}. Soy maravilloso.", "No hay de qué, {name}. De verdad, no lo hay."},
+        insult = {"Qué mono, {name}. ¿Lo has ensayado?", "Ay, {name}. Casi."},
+        other = {"Fascinante, {name}. De verdad. En fin...", "Ajá, {name}. Cuéntaselo a mi recepcionista."},
+      },
+    },
+    clive = {
+      greet = {"¡Saludos! Aquí Clive. Mi departamento de investigación ya está calentando motores.",
+          "¡Hola a todos! Primero la ciencia, luego el café. Bueno, quizá primero el café.",
+          "¡Buenos días! Si alguien necesita descubrir una cura, ya sabéis dónde está mi laboratorio."},
+      remark = {"Mis investigadores creen que van tras algo. ¡Fascinante!",
+          "Otro día en el laboratorio. Los microscopios zumban a gusto.",
+          "Consejo de investigación: cuatro mesas ganan a dos. Lo he contado."},
+      replies = {
+        greet = {"¡Ah, {name}! ¿Ya has visto mi laboratorio?", "¡Hola, {name}! Estaba leyendo un artículo fascinante."},
+        how = {"Muy ocupado en el laboratorio, {name}. ¡Estamos cerca de algo!", "Muy bien, {name}. Un nuevo descubrimiento está casi listo."},
+        thanks = {"Un placer, {name}. La ciencia es para compartirla.", "De nada, {name}. El saber crece cuando se comparte."},
+        insult = {"Hipótesis interesante, {name}. Pero sin pruebas.", "Anotado, {name}. En la sección «sin demostrar»."},
+        other = {"Fascinante, {name}. ¿Tienes datos sobre eso?", "Mmm, {name}, eso pide un experimento."},
+      },
+    },
+    dora = {
+      greet = {"Hola a todos, aquí Dora. Recordad: quien guarda, halla.",
+          "¡Buenos días! Ya he encontrado los bancos más baratos de la ciudad.",
+          "Hola a todos. Gastad con cabeza. Yo, desde luego, lo haré."},
+      remark = {"He vuelto a revisar las cuentas. Cada céntimo está donde debe.",
+          "¿Para qué comprar una planta elegante si una máquina de bebidas se paga sola?",
+          "Mi director del banco me sonríe últimamente. Me gusta."},
+      replies = {
+        greet = {"Hola, {name}. ¿Sabías que los bancos están de oferta?", "Hola, {name}. ¿Has mirado hoy tu saldo?"},
+        how = {"Ahorradora y próspera, {name}.", "Bien, {name}. Dentro del presupuesto, como siempre."},
+        thanks = {"De nada, {name}. No ha costado nada.", "No es molestia, {name}. La ayuda gratis es la mejor."},
+        insult = {"Las palabras son gratis, {name}. Me las quedo.", "Cuidado, {name}. La grosería no sale rentable."},
+        other = {"¿Eso es caro, {name}?", "Mmm, {name}. ¿Y cuánto costaría?"},
+      },
+    },
+    edna = {
+      greet = {"¡Hola, queridos! He puesto agua a hervir y he subido la calefacción.",
+          "¡Hola a todos! Un pasillo calentito y un banco cómodo, ese es mi secreto.",
+          "Buenos días, queridos. No olvidéis dar un descanso a vuestro personal."},
+      remark = {"Mi sala de personal tiene los sillones más cómodos de la ciudad. Todo el mundo necesita descansar.",
+          "Otra planta para el pasillo. Alegra el día a los pacientes.",
+          "En mi hospital nadie espera de pie. Siempre hay un banco."},
+      replies = {
+        greet = {"¡Hola, {name}, tesoro! Toma una galleta.", "¡Ahí estás, {name}! Entra, que hace frío."},
+        how = {"Calentito y acogedor, {name}. Mi personal acaba de tomarse un buen descanso.", "De maravilla, {name}. Cada paciente tiene su banco."},
+        thanks = {"De nada, {name}, tesoro.", "Oh, no ha sido ninguna molestia, {name}."},
+        insult = {"Vamos, vamos, {name}. Tómate un té y cálmate.", "Madre mía, {name}. Alguien necesita un descanso."},
+        other = {"Qué bien, {name}, tesoro.", "Abrígate bien, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"¡Aquí Fergus! El hospital más grande de la ciudad, marchando.",
+          "¡Hola a todos! Espero que os guste la vista de mis nuevos terrenos.",
+          "Suerte a todos. Esta vez pienso a lo grande. Muy a lo grande."},
+      remark = {"Más terreno, más salas, más pacientes. Ese es el plan.",
+          "¿Un préstamo? Una inversión en grandeza.",
+          "Mi hospital crece más rápido que mi lista de espera."},
+      replies = {
+        greet = {"¡{name}! ¿Has visto el tamaño de mi hospital?", "Hola, {name}. Hoy mis planes son aún más grandes que ayer."},
+        how = {"Creciendo, {name}. Siempre creciendo.", "Genial, {name}. Acabo de comprar más terreno."},
+        thanks = {"No hay problema, {name}. Pienso a lo grande, doy a lo grande.", "Cuando quieras, {name}. Hay mucho más de donde salió eso."},
+        insult = {"Palabras grandes, {name}. Mi hospital es más grande.", "¡Ja! He construido en terrenos peores, {name}."},
+        other = {"Pensemos en grande, {name}.", "Bien, {name}. Ahora imagínalo el doble de grande."},
+      },
+    },
+    gwen = {
+      greet = {"¡Hola a todos, aquí Gwen! Avisad si necesitáis algo, estaré encantada de ayudar.",
+          "¡Hola a todos! Si a alguien le falta personal o investigación, solo tiene que pedirlo.",
+          "¡Hola! Hagamos de esta una partida para recordar."},
+      remark = {"¿Qué tal os va a todos? Pedid ayuda si la necesitáis.",
+          "Recordad, aquí nadie tiene que arreglárselas solo.",
+          "Un buen trabajo en equipo siempre gana a un gran presupuesto."},
+      replies = {
+        greet = {"¡Hola, {name}! ¿Necesitas algo?", "¡Hola, {name}! Me alegra que estés aquí."},
+        how = {"¡Bien, {name}! Lista para ayudar a quien lo necesite.", "Bien, gracias, {name}. ¿En qué te ayudo?"},
+        thanks = {"¡Encantada de ayudar, {name}! Pide cuando quieras.", "Cuando quieras, {name}. Nos apoyamos."},
+        insult = {"¿Día duro, {name}? Dime si puedo ayudar.", "Sin rencores, {name}. Todos tenemos días así."},
+        other = {"¡Buena observación, {name}!", "Suena bien, {name}. Cuenta conmigo."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Treinta años en hospitales. Manos a la obra.",
+          "Bah. Otra partida. Bien. Primero las consultas, las tonterías después.",
+          "Buenos días. No esperéis charla."},
+      remark = {"Plantas. Máquinas de bebidas. En mis tiempos bastaba un médico y una silla.",
+          "Demasiada charla, poca curación.",
+          "Mis consultas funcionan. Es todo lo que necesita un hospital."},
+      replies = {
+        greet = {"{name}.", "Bah. Hola, {name}."},
+        how = {"Ocupado. Siguiente pregunta, {name}.", "Bien, {name}. Podría ser peor. Suele serlo."},
+        thanks = {"Bah. Vale, {name}.", "No te acostumbres, {name}."},
+        insult = {"He oído cosas peores, {name}. De gente mejor.", "En mis tiempos, {name}, había modales."},
+        other = {"Si tú lo dices, {name}.", "Bah. A trabajar, {name}."},
+      },
+    },
   },
   words = {
     list_and = "%s y %s",

@@ -17,11 +17,109 @@ person (it reuses the scripted player's helpers in `probe_builder.lua`), so the
 other games need nothing new apart from the lobby button. A server without a
 referee build cannot run bots (the button is not shown there).
 
+**One game for a room's bots (since 2026-11-28).** Seven bots used to be
+seven whole games on the server besides the referee (eu1, two cores, ran at
+twice what it could at the highest speed). Now the bots added to a room
+before its game starts play in one shared game,
+`scripts/multiplayer/bot_host.lua` (`OPENTH_SHARED_BOTS`, default 1; 0: one
+game each as before). The server starts it with the room's first bot and
+adds each further bot as a line `ADD token= name= level=` of its control file
+(`Server._spawn_shared_bot`, `BotHost`); taking a bot away closes only its
+connection, and the shared game ends when its last bot has gone or the room
+closes.
+
+- Each bot keeps its own connection (the server takes a player's moves and
+  step reports only from that player's connection) and its own mind:
+  `bot.lua` is loaded once per bot as a library (`{env = {...}}`: its name,
+  token and level), with its own random numbers, plans, manager and builder.
+  So bots in one game play and talk as differently as before.
+- There is one game: the bot with the lowest place (the leader) starts it
+  from its START; the session reads every bot's connection, drops the bots'
+  own moves and step reports (this game made them) and takes everything else
+  once, from the leader's connection. After each step the game sends its step
+  report for every bot on that bot's connection.
+- Each bot's turn runs in its own place of the game: its hospital is the
+  game's own (`world.ui.hospital`), its place the session's, its moves go out
+  on its connection, and the room it furnishes by hand has the room editor.
+  Only the leader closes the game's pop-up windows (they are its hospital's);
+  the others open their hospital with the `open_hospital` command (the
+  opening countdown on the screen is the leader's).
+- A repair: every connection answers HOLD with HELD; only the leader's
+  connection loads the save, and the moves the server sends again after it
+  go in whole (these bots' own too).
+- A person takes the leader's place: every connection gets the same game
+  lines in the same order (bar each bot's own), so the bot with the next
+  lowest place carries on from the last line the game had, and the session
+  speaks through its connection from then on.
+- Bots added to a running game (a bot for a place somebody left, a stand-in)
+  still run alone (`bot.lua`).
+- Limits: if the shared game itself crashes, all its bots stop at once (an
+  error in one bot's thinking is caught and logged); the shared game's bots
+  agree in every desync vote, so the referee decides.
+- Several rooms: each room has its own shared game (its own map and
+  hospitals), so the server runs one game per room with bots, plus that
+  room's referee. Names are given per room, so two rooms may each have a Bot
+  Agnes: the same character, each with its own hospital and memory.
+
+**How many bots a server runs (since 2026-11-28).** Jan wanted the limit to
+follow the server's actual CPU and memory, for several rooms with bots at once
+(4 rooms of 5 or 6 bots, say). A new bot is added only if
+`Server._bots_fit` says it fits; otherwise the player gets `ERROR
+code=too_many_bots` with the reason as its text (the game shows the text):
+
+- The cores busy now (the one-minute load average, `machine.capacity`) plus
+  what is still to come must stay under `OPENTH_BOT_CPU_MAX` percent of the
+  cores (default 85). Still to come: every room whose bots do not play yet
+  (in the lobby, or started less than a minute ago, which the load does not
+  show yet) at what it takes at the highest speed, and the new bot.
+- The free memory (MemAvailable) less what the rooms in the lobby and the
+  new bot will take must stay above `OPENTH_BOT_MEM_SPARE_MB` (default 400).
+- What a room takes, measured on the dev VM with six bots in one shared game
+  at the highest speed: the shared game about 0.35 core and 160 MB, the
+  room's referee 0.12 core and 140 MB. The server counts a room as 0.15 core
+  and 250 MB and each bot as 0.06 core and 15 MB more; the room's first bot,
+  and a bot for a running game's place (a game of its own), bring the room's
+  part.
+- `OPENTH_MAX_BOTS` (default 24) stays a ceiling for all rooms together.
+
+So a two-core server (eu1) takes about three rooms of six bots at once, a
+one-core one (us1) one room, a four-core one about six; fewer while games
+already run at the highest speed, more while they run slower. A game that
+speeds up after its bots were added is not checked again.
+
+**Characters (since 2026-11-28).** Each bot name plays and talks in a way of
+its own (`scripts/multiplayer/bot_personality.lua`; Jan wanted the bots to
+keep their personalities in a shared game). A character changes how a bot
+plays, not how strong it is: the level stays the room's choice. A stand-in
+(a person's name) and a bot under a saved hospital's name have none.
+
+| Bot | Character | How it plays |
+|---|---|---|
+| Agnes | kind, a bit slow | builds about a third slower, types slowly, gives allies more money (keeps $10,000, up to $25,000 at once), lends specialists sooner, her first dirty trick comes much later and the next ones half as often, sells to rivals cheaply, answers rivals kindly |
+| Bertie | sassy | dirty tricks sooner and more often, pays rivals a quarter less and asks half as much again, keeps more of his money |
+| Clive | loves research | a big research room early (8 x 8, also where the experts' recipes would make it 6 x 6) with four desks, hires researchers sooner, shares research with allies twice as often |
+| Dora | thrifty | keeps $9,000 when she builds, borrows only for the most urgent projects, gives little money, fewer plants and benches, buys land later, likes drinks machines (they pay for themselves), haggles |
+| Edna | homely | benches, plants, radiators, drinks machines, a staff room and toilets sooner, fewer dirty tricks |
+| Fergus | bold | borrows readily, buys land early, an operating theatre and a scanner sooner, pays rivals well |
+| Gwen | team player | lends specialists every week, shares research often, generous with money, answers quickly, fewer dirty tricks |
+| Hector | grumpy old hand | builds a little faster, more GP's offices, fewer plants, benches and drinks machines |
+
+Each says its own greeting (instead of the common ones), now and then a
+remark in character (small talk the players can hide; every 150 to 300 game
+days, only while people play), and its own stock answers to hello, how are
+you, thanks, an insult and anything else (`bot_chat.persona.<name>` in the
+language files). So a character needs no language model; with one, the model
+answers in the same character (`PERSONAS` in `advisor.py`). Tests: `MP_BOT_PERSONA=off` gives no bot a
+character, `"Bot 9=clive"` gives a bot another one.
+
 - Assistants (Argus, 2026-11-15): `BOT assist=<peer>` adds a bot to that
   person's hospital (a person for their own, the host for anybody's, one
   each, new games only). It takes none of the room's places (`Room.is_full`
-  counts `assistant_of == 0` players; the game's 8 players still cap
-  everybody), always has its person's colour and team (`_on_seat` refuses
+  counts `assistant_of == 0` players). Assistants come on top of the 8
+  places (Jan, 2026-11-28: alone against 7 bots, with an assistant): a game
+  has up to `MAX_PEERS` = 16 players (`MultiplayerLobby.PEERS` in the game;
+  until then 8, assistants included), so a room of 8 still offers one, and
+  the in-game Players window has a row for each, up to 16. It always has its person's colour and team (`_on_seat` refuses
   its own changes and moves it with its person), goes when its person leaves
   the lobby, and in a game plays on when they leave (`_stand_in_due` starts
   no stand-in for that place). LOBBY says `assistants=` and `open=` (places a
@@ -58,8 +156,12 @@ referee build cannot run bots (the button is not shown there).
   process (`referee.start_bot`) with a token, and keeps the place until the bot
   connects (`HELLO role=bot room token`) or `BOT_START_TIMEOUT` passes. The bot
   joins ready; `PLAYER` lines say `bot=1`, `LOBBY` says how many are still
-  `starting`. When the last person leaves a room, its bots are stopped. At most
-  `OPENTH_MAX_BOTS` (default 7: a room of 8 with one person) run on a server at once.
+  `starting`. A person who joins a full room in the lobby takes the place of
+  the bot that joined last, which leaves ("Bot X gives its place to Y"; not
+  an assistant, nor in a continued game, whose bots play the saved hospitals;
+  Jan, 2026-11-28). When the last person leaves a room, its bots are stopped. A new
+  bot needs room on the machine (`Server._bots_fit`, below), and there are
+  never more than `OPENTH_MAX_BOTS` (default 24) on a server at once.
 - Lobby window (`dialogs/resizables/multiplayer.lua`): the player places are
   buttons; `UIMultiplayer:clickPlace` adds or removes a bot
   (`MultiplayerLobby:addBot`, `removeBot`, `canAddBots`).
@@ -79,7 +181,9 @@ the level's goals. Every possible project gets a score from those needs
 (`Manager:projects`): the opening basics first (receptionist, GP's office,
 doctor), then rooms the patients need, a pharmacy and general diagnosis, a
 staff room when staff tire, toilets, a research room for diseases waiting
-for undiscovered rooms, a second room of a busy type, staff for rooms short of
+for undiscovered rooms (a normal or hard bot right after its first three
+rooms, as experts do; Jan, 2026-11-28: his assistant had none by April; a
+bot whose research room found no floor twice buys land for it), a second room of a busy type, staff for rooms short of
 them or with long queues (capped by the patients), handymen for litter and
 machines, a second desk for a long reception queue, benches for people
 standing, drinks machines, radiators for cold patients, bins, plants. The
@@ -362,6 +466,31 @@ environment):
   rest of the day (UTC). Without a key, or over the budget, the bots play on
   the manager's own rules. Haiku 5.5 costs about $0.001 a plan.
 
+**Without the language model.** Jan (2026-11-28) wants the bots not to depend
+on it: with many players it costs too much. What works without it:
+
+- Play: the manager decides everything itself (an easy bot never asks, and
+  `MP_BOT_BRAIN=manager` is the same brain without advice). The weekly plan
+  only adds weights to projects the manager already scores.
+- Characters: their play, greetings, remarks and stock answers
+  (`bot_chat.persona.<name>.replies`: hello, how are you, thanks, an insult,
+  anything else) come from the bot itself; the model, when there is one,
+  answers in the same character.
+- An ally asking for money or a plot: the bot reads the request itself
+  (`is_money_request`, `parse_amount`, `is_plot_request`, `parse_plot`) and
+  its bank or land decides.
+
+What needs the model today:
+
+- A team mate asking for a room, staff or an object ("build a toilet next to
+  the GP"): only the model turns the words into a project from the menu
+  (`wish`, `leave`). Without it the bot answers with a stock line and does
+  nothing.
+- What team mates said lately goes into the weekly plan through the model.
+- The team note now and then (the plan's `note`).
+- Answers that fit what was said: without the model the bot picks a stock
+  line by keywords (`reply_kind`).
+
 ## The fixed plan (`MP_BOT_BRAIN=script`)
 
 - **Builds** (game days): a reception desk after 2 to 5 days, a receptionist,
@@ -378,8 +507,19 @@ environment):
   list has one), a handyman from 3 rooms and another from 8. A room that
   cannot work at all for want of staff (an operating theatre with one
   surgeon) gets its missing specialist before any new room.
+- **Patients it cannot treat** (a fax: the room is missing): an ally whose
+  hospital has the rooms gets the patient first (`M:referTarget`: one
+  referral in 14 game days, the allies in turn, none to an ally who said
+  no; `M:checkReferrals` sees the answer: the offer closed and the patient
+  still here). Else the patient waits while the room is built (with more
+  than $15,000), or goes home. (Jan, 2026-11-28: referring is what
+  multiplayer adds; before, only half went to an ally, the rest waited or
+  went home.)
 - **Emergencies**: it accepts one when every room that cures the disease
-  stands and its staff is complete or on the hiring list. While one is on
+  stands, or it can build the missing ones now (discovered, the money for
+  them with a loan, floor or a plot it can buy: `Bot:canBuildForEmergency`;
+  Jan, 2026-11-28: a bot refused twice and built the room right after), and
+  their staff is complete or on the hiring list. While one is on
   (accepted, or sent by a rival), the missing staff of those rooms comes
   before all but the basics, and a missing room is built at once. The model's
   report starts with the emergency (patients, cured, days left, the rooms)
