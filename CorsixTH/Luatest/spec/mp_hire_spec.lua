@@ -41,8 +41,8 @@ describe("Multiplayer hire window", function()
   local old_app, old_s
   before_each(function()
     old_app, old_s = _G.TheApp, _G._S
-    _G.TheApp = {mp_session = {peer_name = function(p) return ({[4] = "Bot Dora"})[p] end}}
-    _G._S = {multiplayer_window = {hire_taken = "A team mate hired them.", hire_taken_by = "%s hired them."}}
+    _G.TheApp = {mp_session = {peer_id = 1, peer_name = function(p) return ({[4] = "Bot Dora"})[p] end}}
+    _G._S = {multiplayer_window = {hire_gone = "They left the list.", hire_taken_by = "%s hired them."}}
   end)
   after_each(function() _G.TheApp, _G._S = old_app, old_s end)
 
@@ -66,7 +66,7 @@ describe("Multiplayer hire window", function()
     table.remove(pool, 3) -- c, the last one, is hired by a team mate
     w:_mpFollow()
     assert.equal(2, w.current_index)
-    assert.same({"A team mate hired them."}, said)
+    assert.same({"They left the list."}, said) -- (no hire known: a new month's list)
     -- Then it follows b.
     table.remove(pool, 1)
     w:_mpFollow()
@@ -99,6 +99,19 @@ describe("Multiplayer hire window", function()
     MultiplayerSession.hired_by[MultiplayerSession.staffProfileKey(a)] = nil
     assert.equal(b, pool[w.current_index])
     assert.same({"Bot Dora hired them."}, said)
+  end)
+
+  it("says nothing when the game knows this player hired them, in another window", function()
+    local a, b = doctor(50, 0.5), doctor(60, 0.6)
+    local pool = {a, b}
+    local w = window(pool, 1)
+    w:_mpFollow()
+    MultiplayerSession.hired_by[MultiplayerSession.staffProfileKey(a)] = 1
+    table.remove(pool, 1)
+    w:_mpFollow()
+    MultiplayerSession.hired_by[MultiplayerSession.staffProfileKey(a)] = nil
+    assert.equal(b, pool[w.current_index])
+    assert.same({}, said)
   end)
 
   it("says nothing when this player hired the one shown", function()

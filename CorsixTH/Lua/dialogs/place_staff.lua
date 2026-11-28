@@ -162,10 +162,16 @@ function UIPlaceStaff:onMouseUp(button, x, y)
     elseif button == "left" then
       self:onMouseMove(x, y)
       if self:_isValidStaffPlacement() then
+        -- Multiplayer: no command goes out while the games are being put
+        -- back in sync (MultiplayerSession:issue only says to wait), so the
+        -- person stays in hand. (Jan, 2026-11-28: a consultant he put down
+        -- during a repair of his game was never shown again on his screen.)
+        local held = TheApp.mp_session and TheApp.mp_session.held
         if self.mp_moving then
           -- Multiplayer: every peer moves them when the command runs.
           TheApp.mp_session:issue({kind = "move_staff", staff = self.mp_moving.mp_id,
               x = self.tile_x, y = self.tile_y})
+          if held then return true end
           self.mp_sent = true
           self.ui:playSound("plac_st2.wav")
         elseif self.staff then
@@ -177,6 +183,7 @@ function UIPlaceStaff:onMouseUp(button, x, y)
               index = self.mp_pool_index or 0,
               key = MultiplayerSession.staffProfileKey(self.profile),
               x = self.tile_x, y = self.tile_y})
+          if held then return true end
           self.profile = nil
         else
           local entity = self.world:newEntity(self.profile.humanoid_class, 2, 2)

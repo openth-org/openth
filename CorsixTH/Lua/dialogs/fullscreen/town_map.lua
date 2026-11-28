@@ -407,6 +407,10 @@ function UITownMap:askToBuy(plot)
   local buy = --[[persistable:town_map_buy_plot]] function()
     TheApp.mp_session:issue({kind = "buy_plot", plot = plot})
   end
+  -- (A click on one of this hospital's own plots buys nothing: Jan,
+  -- 2026-11-28, selling plots 12 and 14 on the map, read "That land cannot
+  -- be bought now" without trying to buy anything.)
+  if th:getPlotOwner(plot) == ui.hospital:getPlayerIndex() then return end
   if world.free_build_mode or world.mp_auction or
       not th:isParcelPurchasable(plot, ui.hospital:getPlayerIndex()) then
     buy()
