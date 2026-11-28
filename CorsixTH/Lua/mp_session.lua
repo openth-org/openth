@@ -258,10 +258,15 @@ end
 --! counting for the team's goals until they rejoin (World:checkIfGameWon),
 --! else the others could never win. The remaining player with the lowest
 --! number sends it as a command, so every peer marks it at the same step.
+-- A hospital whose people all left while its assistant bots stay (bots = 1)
+-- is not away: the bots play it on as their own, its goals count and it bids
+-- at auctions; only no hold waits for it any more (MultiplayerSession.startHold;
+-- Jan, 2026-11-28: everybody waited for Matroftt, who had left, to close his
+-- annual report). That also in a race, where a person who left without an
+-- assistant gets a stand-in instead.
 function MultiplayerSession:_markPlayerAway(peer, name)
   local world = self.world
   if self.observer or not (world and world.mp_coop) then return end
-  if world.mp_coop.competitive and not world.mp_coop.teams then return end
   local lowest
   for _, p in ipairs(self.peers) do
     if p ~= 0 and (not lowest or p < lowest) then lowest = p end
@@ -271,15 +276,20 @@ function MultiplayerSession:_markPlayerAway(peer, name)
   local index = seats and seats[peer]
   if not index then return end
   -- A hospital run by a team (mode teamshared) is away only once all its
-  -- players are.
+  -- players are; its bots play on.
+  local bots = false
   for _, p in ipairs(self.peers) do
-    if p ~= peer and p ~= 0 and seats[p] == index then return end
+    if p ~= peer and p ~= 0 and seats[p] == index then
+      if not self:_peerIsBot(p) then return end
+      bots = true
+    end
   end
+  if world.mp_coop.competitive and not world.mp_coop.teams and not bots then return end
   -- (The player's name for the notice: the hospital keeps the name it
   -- started with, "BOT CLIVE" after Claude took Bot Clive's place and left.
   -- Jan, 2026-11-13.)
   name = name or (self.peer_name and self.peer_name(peer))
-  self:issue({kind = "player_away", seat = index, away = 1, name = name})
+  self:issue({kind = "player_away", seat = index, away = 1, name = name, bots = bots and 1 or nil})
 end
 
 --! The relay server found differing fingerprints at `step`.
@@ -354,21 +364,21 @@ end
 --! with a bot one player could outvote another). Alone with bots, a player
 --! sets the speed at once.
 function MultiplayerSession:voterCount()
-  local players = self.lobby and self.lobby.players or {}
-  -- (Who is a bot now: the server's list of the running game, PLAYERS; a
-  -- place may have changed hands since the room's list.)
-  local bot_now = {}
-  for _, p in ipairs(self.lobby and self.lobby.game_players or {}) do
-    bot_now[p.peer] = p.bot
-  end
   local n = 0
   for _, p in ipairs(self.peers or {}) do
-    local player = players[p]
-    local bot = bot_now[p]
-    if bot == nil then bot = player ~= nil and player.bot == "1" end
-    if p ~= 0 and not bot then n = n + 1 end
+    if p ~= 0 and not self:_peerIsBot(p) then n = n + 1 end
   end
   return n
+end
+
+--! Is `peer` a bot? Who is a bot now: the server's list of the running game
+--! (PLAYERS), as a place may have changed hands since the room's list.
+function MultiplayerSession:_peerIsBot(peer)
+  for _, p in ipairs(self.lobby and self.lobby.game_players or {}) do
+    if p.peer == peer then return p.bot == true end
+  end
+  local player = self.lobby and self.lobby.players and self.lobby.players[peer]
+  return player ~= nil and player.bot == "1"
 end
 
 -- The game's start: its first step waits until the loading picture has been
@@ -3710,19 +3720,25 @@ function MultiplayerSession.plotSide(world, plot, peek)
   return side[plot]
 end
 
---! A player is away (left) or back (rejoined): {seat (hospital index), away (1/0)}.
+--! A player is away (left) or back (rejoined): {seat (hospital index), away (1/0),
+--! bots (1: its assistant bots play on, MultiplayerSession:_markPlayerAway)}.
 function handlers.player_away(world, cmd)
   local hospital = world.hospitals[tonumber(cmd.seat) or 0]
   if not hospital or not world.mp_coop then return false, "no such hospital" end
   local away = tonumber(cmd.away) == 1
-  if (hospital.mp_player_away or false) == away then return false, "no change" end
-  hospital.mp_player_away = away or nil
+  local bots = away and tonumber(cmd.bots) == 1
+  local was = hospital.mp_player_away and "away" or hospital.mp_people_left and "bots" or "here"
+  local now = not away and "here" or bots and "bots" or "away"
+  if was == now then return false, "no change" end
+  hospital.mp_player_away = now == "away" or nil
+  hospital.mp_people_left = now == "bots" or nil
   local S = _S.multiplayer_window
   if world.mp_coop.players > 1 and (not world.mp_coop.competitive or world.mp_coop.teams) then
     -- {name}: the player who left or came back (older games: the hospital).
     local who = cmd.name ~= nil and tostring(cmd.name) ~= "" and tostring(cmd.name) or hospital.name
-    MultiplayerSession.tellOthers(world, hospital,
-        (away and S.player_away_note or S.player_back_note):format(who))
+    local note = now == "away" and S.player_away_note or now == "bots" and S.player_away_bots_note or
+        was == "bots" and S.player_back_bots_note or S.player_back_note
+    MultiplayerSession.tellOthers(world, hospital, note:format(who))
   end
   return true
 end
@@ -4830,8 +4846,9 @@ end
 -- auction) while the people read the annual report, or until a win fax is
 -- answered. Every peer keeps stepping (World:_mpHoursForStep gives 0 hours),
 -- so nobody falls behind. A hold waits for every hospital a person plays
--- (one of its players is enough), not for bots or players who left, and
--- ends after HOLD_SECONDS at the latest.
+-- (one of its players is enough), not for bots or players who left (also
+-- where their assistant bots play on), and ends after HOLD_SECONDS at the
+-- latest.
 --------------------------------------------------------------------------------
 
 MultiplayerSession.HOLD_SECONDS = {year = 180, win = 300}
@@ -4855,7 +4872,8 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
   end
   for i = 1, count do
     local h = world.hospitals[i]
-    if h and not h.mp_player_away and not bots[i] and not standins[i] and (not only or only == i) then
+    if h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i] and
+        (not only or only == i) then
       hold.waiting[i] = true
     end
   end
@@ -4893,7 +4911,7 @@ function MultiplayerSession:tickHold()
     local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
     for i in pairs(hold.waiting) do
       local h = world.hospitals[i]
-      if not h or h.mp_player_away or bots[i] or standins[i] then hold.waiting[i] = nil end
+      if not h or h.mp_player_away or h.mp_people_left or bots[i] or standins[i] then hold.waiting[i] = nil end
     end
     -- (A win fax: over once it is answered, handlers.fax_choice; not from
     -- the message bar, which is each player's own screen.)
@@ -5417,6 +5435,10 @@ function handlers.mark_vaccinate(world, cmd)
   return true
 end
 
+-- Who hired a profile of the hiring pool (staffProfileKey -> peer), on this
+-- computer only (handlers.hire).
+MultiplayerSession.hired_by = {}
+
 --! Language-independent identity of a staff profile in the hiring pool.
 --! (Names are translated strings and may differ between peers.)
 function MultiplayerSession.staffProfileKey(profile)
@@ -5446,6 +5468,9 @@ function handlers.hire(world, cmd)
     return false, "invalid position"
   end
   local profile = table.remove(pool, index)
+  -- (Who hired them, for a hiring window still showing them on a team
+  -- mate's screen, UIHireStaff:_mpFollow: not game state.)
+  MultiplayerSession.hired_by[cmd.key] = cmd.peer
   local entity = world:newEntity(profile.humanoid_class, 2, 2)
   entity:setProfile(profile)
   entity:setTile(cmd.x, cmd.y)

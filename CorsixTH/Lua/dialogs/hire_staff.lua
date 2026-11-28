@@ -185,8 +185,13 @@ function UIHireStaff:_mpFollow()
       self.current_index = math.max(1, math.min(self.current_index, #pool))
       local was_ours = self.mp_hiring and self.mp_hiring[self.mp_shown]
       if not was_ours and pool[self.current_index] and self.ui.adviser then
-        self.ui.adviser:say({text = "Your team mate just hired that candidate. Here is the next one.",
-            priority = 5})
+        -- Who hired them (a person or a bot of this hospital, maybe its
+        -- assistant: Jan, 2026-11-28, wondered who it was).
+        local S = _S.multiplayer_window
+        local session = TheApp.mp_session
+        local by = MultiplayerSession.hired_by and MultiplayerSession.hired_by[self.mp_shown]
+        local name = by and session.peer_name and session.peer_name(by)
+        self.ui.adviser:say({text = name and S.hire_taken_by:format(name) or S.hire_taken, priority = 5})
       end
     end
     self:updateTooltips()

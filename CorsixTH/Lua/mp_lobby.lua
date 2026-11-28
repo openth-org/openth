@@ -1475,7 +1475,9 @@ function MultiplayerLobby:_onRESUME(f)
     session.rejoining = nil
     local world = session.world
     local hospital = world and world.hospitals[session.hospital_index or 0]
-    if hospital and hospital.mp_player_away then
+    -- (Also where its assistant bots played on: the hold waits for them
+    -- again, the bots go back to helping.)
+    if hospital and (hospital.mp_player_away or hospital.mp_people_left) then
       session:issue({kind = "player_away", seat = session.hospital_index, away = 0, name = self.name})
     end
   end
