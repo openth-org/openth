@@ -4947,6 +4947,14 @@ function MultiplayerSession:syncHold(world)
         others = true
       elseif hold.kind == "win" then
         own_fax = true
+      elseif self.hold_done_sent ~= hold.id and not reading() and not self.held then
+        -- This player's annual report is gone unread: a repair's reload
+        -- closes it (World:_annualReports opens it in the step the hold
+        -- starts). Nobody can close it any more, so done, as closing it
+        -- would say; else everybody waited out the countdown for "Waiting
+        -- on  to close the annual report" (tested 2026-11-29).
+        self:issue({kind = "hold_done", hold = hold.id})
+        self.hold_done_sent = hold.id
       elseif self.hold_done_sent ~= hold.id then
         others = true
       end

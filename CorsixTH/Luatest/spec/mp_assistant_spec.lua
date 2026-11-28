@@ -156,3 +156,48 @@ describe("A person leaving their assistant", function()
     assert.same({[2] = true}, world.mp_hold.waiting)
   end)
 end)
+
+-- A repair during the year's end reloads the game and closes this player's
+-- annual report unread: nobody could close it any more, and everybody
+-- waited out the countdown for "Waiting on  to close the annual report".
+describe("The year-end hold after a repair", function()
+  local old_wait, old_report
+  before_each(function()
+    old_wait, old_report = rawget(_G, "UIMultiplayerHoldWait"), rawget(_G, "UIAnnualReport")
+    _G.UIMultiplayerHoldWait = setmetatable({}, {__call = function() return {close = function() end} end})
+    _G.UIAnnualReport = {}
+  end)
+  after_each(function() _G.UIMultiplayerHoldWait, _G.UIAnnualReport = old_wait, old_report end)
+
+  local function setup(report_open)
+    local mine, other = {name = "A"}, {name = "B"}
+    local windows = {}
+    if report_open then windows[_G.UIAnnualReport] = {} end
+    local ui = {hospital = mine,
+        getWindow = function(_, class_) return windows[class_] end,
+        addWindow = function(_, w) windows[_G.UIMultiplayerHoldWait] = w end}
+    local world = {hospitals = {mine, other}, ui = ui,
+        mp_hold = {id = 3, kind = "year", waiting = {[1] = true, [2] = true}, msgs = {}}}
+    local issued = {}
+    local s = setmetatable({world = world, issue = function(_, cmd) issued[#issued + 1] = cmd end},
+        {__index = MultiplayerSession})
+    return s, world, issued, windows
+  end
+
+  it("says this player is done when their report is gone", function()
+    local s, world, issued, windows = setup(false)
+    s:syncHold(world)
+    assert.equal(1, #issued)
+    assert.equal("hold_done", issued[1].kind)
+    assert.equal(3, issued[1].hold)
+    assert.equal(3, s.hold_done_sent)
+    -- (Waiting for the others is still shown.)
+    assert.is_not_nil(windows[_G.UIMultiplayerHoldWait])
+  end)
+
+  it("leaves it to the player while the report is open", function()
+    local s, world, issued = setup(true)
+    s:syncHold(world)
+    assert.same({}, issued)
+  end)
+end)
