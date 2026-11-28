@@ -434,11 +434,15 @@ end
 local function avg(sum, n) return n > 0 and sum / n or 0 end
 
 -- A staff room this near a research department (tiles between the doors,
--- along x and y) counts as beside it (Argus, 2026-11-22).
-M.STAFF_NEAR_RESEARCH = 14
+-- along x and y) counts as beside it (Argus, 2026-11-22). (24, not 14:
+-- Jan, 2026-11-28, his assistant built a second staff room by research
+-- 17 tiles from an empty one; the rule is for walks like Mount Everest's.)
+M.STAFF_NEAR_RESEARCH = 24
 
 --! Has the hospital a research department but no staff room near it?
 function M.staffFarFromResearch(world, hosp)
+  -- (Nobody to rest there without a researcher at work.)
+  if hosp.countStaffOfCategory and hosp:countStaffOfCategory("Researcher") == 0 then return false end
   local research, staff = {}, {}
   for _, r in pairs(world.rooms) do
     if r.hospital == hosp and r.is_active and r.door and r.door.tile_x and r.getEntranceXY and not r.crashed then
@@ -1024,8 +1028,22 @@ function M:projects(s)
   -- Bertie's corridors were full of idle doctors.)
   local cap = {Doctor = want.Doctor + M.doctorSlack(want.Doctor),
       Nurse = want.Nurse + math.max(M.nurseSlack(want.Nurse), 1 + math.floor(s.patients / 20))}
+  -- (A plain doctor only for the places a plain doctor can work in: a room
+  -- that needs a specialist gets one (that kind's line here, s.short), not a
+  -- doctor who cannot work there. The specialists at work in their rooms
+  -- are not free for the others. Jan, 2026-11-28: his assistant hired four
+  -- consultants in a month for a theatre, a psychiatry and a research room
+  -- while no specialist was for hire, then the specialists too.)
+  local plain, busy_specialists = 0, 0
+  for id, n in pairs(s.rooms) do
+    plain = plain + ((rooms_by_id[id] and rooms_by_id[id].required_staff or {}).Doctor or 0) * n
+  end
+  for cat, k in pairs(want) do
+    if SPECIALISTS[cat] then busy_specialists = busy_specialists + math.min(staff(cat), k) end
+  end
   for cat, k in pairs(want) do
     local have = staff(cat)
+    if cat == "Doctor" then k, have = plain, have - busy_specialists end
     if have < k then hire(cat, 8 + (k - have) * 2) end
   end
   -- A spare nurse once two rooms need one (M.nurseSlack): a ward whose only
