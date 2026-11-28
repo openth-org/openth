@@ -315,6 +315,21 @@ do
   tworld.mp_auction = {}
   keeps(ask(5), "auction", "during an auction")
   tworld.mp_auction = nil
+  -- The other way round: an ally offers it a plot (M:plotAnswer). Taken even
+  -- with most of its land free (Agnes and Fergus said no to free plots as
+  -- "roomy" while no room fitted, 2026-11-28); refused only when it cannot
+  -- pay, a loan included.
+  MultiplayerSession.landFill = function() return 0.29 end
+  MultiplayerSession.maxLoan = function() return 20000 end
+  MultiplayerSession.BOT_AUCTION_RESERVE = 5000
+  mine.balance, mine.loan = 2000, 0
+  local ok, line = m:plotAnswer({plot = 13, price = 0})
+  eq(ok, true, "a free plot, most of its land free: taken")
+  eq(line, EN_CHAT.plot.take[1], "the thanks")
+  eq((m:plotAnswer({plot = 13, price = 15000})), true, "a price it pays with a loan")
+  ok, line = m:plotAnswer({plot = 13, price = 30000})
+  eq(ok, false, "a price it cannot pay")
+  eq(line, EN_CHAT.plot.broke[1], "cannot pay")
   MultiplayerSession = nil
 end
 print("plot requests ok")

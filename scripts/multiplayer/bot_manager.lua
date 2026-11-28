@@ -1140,10 +1140,19 @@ function M:projects(s)
   -- (Only with money to spare and no loan: Jan, 2026-11-12, Bertie bought
   -- two plots with $14,000 in the bank and $20,000 owed, its land a quarter
   -- full.)
-  if not wanted and value_left and value_left < 1 and (value_left >= 0.8 or s.goals_left == 1) and
-      s.balance > 3 * RESERVE and (hosp.loan or 0) == 0 then
+  -- (Or at any point of the way when the money in the bank, past a balance
+  -- goal, would make up all the value still missing: Jan, 2026-11-28, Agnes
+  -- sat on $968,903 with her value at 262,430 of 355,000, three goals left,
+  -- and bought no land while her floor had no room for another room.)
+  if not wanted and value_left and value_left < 1 and (hosp.loan or 0) == 0 then
     local _, price = bot:cheapestPlot()
-    if price and price < s.balance - VALUE_LAND_SPARE then
+    local value, cash = s.goals.value, s.goals.balance
+    local spare = s.balance - math.max(VALUE_LAND_SPARE, cash and cash.want or 0)
+    local rich = price and value and spare - price >= 0 and spare >= value.want - value.now
+    if rich then
+      add("buy:land", 10, function() return bot:buyPlot() end, price)
+    elseif price and (value_left >= 0.8 or s.goals_left == 1) and s.balance > 3 * RESERVE and
+        price < s.balance - VALUE_LAND_SPARE then
       add("buy:land", 6, function() return bot:buyPlot() end, price)
     end
   end
@@ -1963,16 +1972,20 @@ function M:landWanted(s, free_floor, fill)
   return wanted
 end
 
--- A plot an ally offers is taken when less than this much of its own land is
--- free (its rooms take more than 65% of the indoor floor).
+-- An ally asking for one of its plots does not get it while less than this
+-- much of its own land would be free (its rooms take more than 65% of the
+-- indoor floor): M:plotRequest.
 local PLOT_TAKE_FREE = 0.35
 -- (What it says about plots: bot_chat.plot and bot_chat.plot_ask in english.lua.)
 
---! An ally offers a plot (offer.plot, offer.price): take it when little of
---! its own land is free (under PLOT_TAKE_FREE, by MultiplayerSession.landFill)
---! and it can pay, with a loan if need be (the loan is taken when the plot
---! changes hands: MultiplayerSession.botBorrow). (An ally asking for one of
---! its plots: M:plotRequest.)
+--! An ally offers a plot (offer.plot, offer.price): it takes it whenever it
+--! can pay, with a loan if need be (the loan is taken when the plot changes
+--! hands: MultiplayerSession.botBorrow). A plot adds to the hospital's value
+--! and floor, and the ally knows why it gives it. (Jan, 2026-11-28: Agnes
+--! and Fergus said no to free plots again and again, "still plenty of room"
+--! by the share of their land in use, while their floor was in bits, no
+--! room fitted and the team missed the value goal. An ally asking for one
+--! of its plots: M:plotRequest.)
 --!return (bool, string) accept, and the line to say (%s: the other player's name)
 function M:plotAnswer(offer)
   local world = self.bot.world
@@ -1981,9 +1994,7 @@ function M:plotAnswer(offer)
   local price = offer.price or 0
   local borrow = math.max(0, MultiplayerSession.maxLoan(world, hosp) - (hosp.loan or 0))
   local verdict, why = true, "take"
-  if free >= PLOT_TAKE_FREE then
-    verdict, why = false, "roomy"
-  elseif price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
+  if price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
     verdict, why = false, "broke"
   end
   self.log(string.format("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",
