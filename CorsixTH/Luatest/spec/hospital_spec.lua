@@ -318,4 +318,17 @@ describe("hospital.lua: ", function()
     assert.are.equal(525, hospital.reputation)
     assert.are.equal(525, hospital:getDiseaseReputation("vaccination"))
   end)
+
+  it("counts 0% with nobody cured, dead or sent home yet", function()
+    -- (Multiplayer: a patient referred to another hospital leaves without a
+    -- count, and updatePercentages used to give 0 / 0 then.)
+    local hospital = setmetatable({num_cured = 0, num_deaths = 0, not_cured = 0}, {__index = Hospital})
+    hospital:updatePercentages()
+    assert.are.equal(0, hospital.percentage_cured)
+    assert.are.equal(0, hospital.percentage_killed)
+    hospital.num_cured, hospital.num_deaths, hospital.not_cured = 3, 1, 0
+    hospital:updatePercentages()
+    assert.are.equal(75, hospital.percentage_cured)
+    assert.are.equal(25, hospital.percentage_killed)
+  end)
 end)

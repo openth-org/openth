@@ -554,6 +554,11 @@ function Hospital:afterLoad(old, new)
     future_epidemic:afterLoad(old, new)
   end
   self.research:afterLoad(old, new)
+  -- Multiplayer: a cure rate of 0 / 0 saved after a referral (see
+  -- updatePercentages).
+  if self.percentage_cured ~= self.percentage_cured or self.percentage_killed ~= self.percentage_killed then
+    self:updatePercentages()
+  end
 end
 
 --! Count the number of patients in the hospital.
@@ -2036,9 +2041,14 @@ function Hospital:updateNotCuredCounts(patient, reason)
 end
 
 function Hospital:updatePercentages()
-  local killed = self.num_deaths / (self.num_cured + self.num_deaths) * 100
+  -- (0 with nobody counted yet: a patient referred to another hospital in
+  -- multiplayer leaves without a count, and 0 / 0 is not a number, which
+  -- %d in the goal tooltips refuses on Lua 5.3 and later.)
+  local seen = self.num_cured + self.num_deaths
+  local killed = seen > 0 and self.num_deaths / seen * 100 or 0
   self.percentage_killed = math.round(killed)
-  local cured = self.num_cured / (self.num_cured + self.not_cured + self.num_deaths) * 100
+  local all = seen + self.not_cured
+  local cured = all > 0 and self.num_cured / all * 100 or 0
   self.percentage_cured = math.round(cured)
 end
 
