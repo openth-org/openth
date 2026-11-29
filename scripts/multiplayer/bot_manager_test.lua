@@ -1013,6 +1013,11 @@ do
   eq(M.moreStaffRooms(state({staff_room = 4}, 200)), nil, "at most four")
   eq(M.moreStaffRooms(state({staff_room = 2}, 56)) < clive, true, "worth less with two there")
 end
+-- A reception in each bought plot (Jan, 2026-11-29): worth more with more
+-- rooms there, never more than a busy room.
+eq(M.plotDeskScore(2), 13, "a plot with two rooms")
+eq(M.plotDeskScore(8) > 15, true, "eight rooms: above a bench")
+eq(M.plotDeskScore(30), M.plotDeskScore(8), "no more than for eight rooms")
 print("more staff rooms ok")
 
 -- Heating (Argus, 2026-11-28): the level back to medium a step a day; with

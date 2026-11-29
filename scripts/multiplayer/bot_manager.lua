@@ -865,6 +865,12 @@ function M.comfortRooms(s, opening)
   return staff_room, toilets
 end
 
+--! How much a reception for a bought plot with `rooms` rooms is worth:
+--! above a bench (about 15) once it has a few rooms.
+function M.plotDeskScore(rooms)
+  return 9 + 2 * math.min(rooms, 8)
+end
+
 --! Another staff room for the staff there are (STAFF_PER_STAFF_ROOM each,
 --! at most COPIES.staff_room): its score, or nil. Bot:drawRoom puts it
 --! beside the rooms farthest on foot from the staff rooms there are.
@@ -1301,6 +1307,18 @@ function M:projects(s)
   end
   if s.desks > 0 and s.desks < desks_wanted then
     buy("reception_desk", 8 + (desks_wanted - s.desks) * 4 + s.reception_queue * 0.5)
+  end
+  -- A reception in each building it bought (Jan, 2026-11-29: each plot its
+  -- own, to spread the flow of patients): a desk by the entrance of a plot
+  -- with rooms and no desk (Bot:plotsWithoutDesk); a receptionist for it
+  -- comes with the rule below.
+  if s.desks > 0 and bot.plotsWithoutDesk then
+    local ok, cost = pcall(hosp.getObjectBuildCost, hosp, "reception_desk")
+    for _, pl in ipairs(bot:plotsWithoutDesk()) do
+      add("buy:reception_desk@plot" .. pl.plot, M.plotDeskScore(pl.rooms), function()
+        return bot:buyCorridor("reception_desk", pl.x, pl.y)
+      end, ok and cost or 0)
+    end
   end
   if (s.staff.Receptionist or 0) < s.desks then hire("Receptionist", 12) end
   -- Handymen: litter, machines, plants.
