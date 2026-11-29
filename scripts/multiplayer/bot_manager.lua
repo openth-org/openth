@@ -1344,7 +1344,8 @@ function M:projects(s)
   end
   -- A reception in each building it bought (Jan, 2026-11-29: each plot its
   -- own, to spread the flow of patients): a desk by the entrance of a plot
-  -- with rooms and no desk (Bot:plotsWithoutDesk); a receptionist for it
+  -- with a GP's office and no desk (Bot:plotsWithoutDesk; Argus: only where
+  -- there is a GP's office); a receptionist for it
   -- comes with the rule below. Once there is a flow to spread and money for
   -- it (PLOT_DESK_PATIENTS, PLOT_DESK_BANK: in a bot test a bot bought one in
   -- its first month with 7 patients and $6,000, and was left with $2,000).

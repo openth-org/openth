@@ -2467,7 +2467,7 @@ local RECEPTION_WALK, RECEPTION_DETOUR = 150, 12
 function Bot:keepsReceptionWalks(x, y, w, h)
   local world, hosp = self.world, self.world.ui.hospital
   local th = world.map.th
-  local ax, ay = self:anchor()
+  local ax, ay = self:mainReception()
   if not ax then return true end
   -- (From the nearest corridor tile one can walk on: the anchor may be the
   -- reception desk's own tile.)
@@ -3578,7 +3578,7 @@ function Bot:plotWalk(plot)
     for info, pid in pairs(world.delayed_map_objects or {}) do
       if info[1] == "entrance_left_door" or info[1] == "entrance_right_door" then door(pid, info[2], info[3]) end
     end
-    local ax, ay = self:anchor()
+    local ax, ay = self:mainReception()
     c = {world = world, day = today, walks = {}, doors = doors,
       dist = ax and map_walks(world, ax, ay, PLOT_WALK_MAX) or {}}
     self.plot_walks = c
@@ -3651,21 +3651,19 @@ function Bot:cheapestPlot()
   return best, best_price
 end
 
--- Rooms a bought plot needs before it gets a reception of its own.
-local PLOT_DESK_ROOMS = 2
-
---! The plots this hospital owns that have their own entrance and at least
---! PLOT_DESK_ROOMS rooms but no reception desk (Jan, 2026-11-29: each plot
---! should have its own reception, to spread the flow of patients; patients
---! go to the desk nearest them, humanoid_actions/seek_reception.lua): {plot,
---! x, y (an entrance door), rooms}, by plot number.
+--! The plots this hospital owns that have their own entrance and a GP's
+--! office but no reception desk (Jan, 2026-11-29: each plot should have its
+--! own reception, to spread the flow of patients; patients go to the desk
+--! nearest them, humanoid_actions/seek_reception.lua. Argus, the same day:
+--! only where there is a GP's office, else a desk there is pointless):
+--! {plot, x, y (an entrance door), rooms}, by plot number.
 function Bot:plotsWithoutDesk()
   local world = self.world
   local th, hosp = world.map.th, world.ui.hospital
   local me = hosp:getPlayerIndex()
   local flags = {}
   local function plot_of(x, y) return th:getCellFlags(x, y, flags).parcelId or 0 end
-  local desks, rooms, doors = {}, {}, {}
+  local desks, rooms, doors, gps = {}, {}, {}, {}
   for _, desk in ipairs(hosp:getReceptionDesks()) do
     if desk.tile_x then desks[plot_of(desk.tile_x, desk.tile_y)] = true end
   end
@@ -3673,6 +3671,7 @@ function Bot:plotsWithoutDesk()
     if rm.hospital == hosp and rm.x and not rm.crashed then
       local p = plot_of(rm.x, rm.y)
       rooms[p] = (rooms[p] or 0) + 1
+      if rm.room_info.id == "gp" then gps[p] = true end
     end
   end
   for _, e in ipairs(world.entities) do
@@ -3686,7 +3685,7 @@ function Bot:plotsWithoutDesk()
   end
   local out = {}
   for p = 1, th:getPlotCount() do
-    if th:getPlotOwner(p) == me and not desks[p] and doors[p] and (rooms[p] or 0) >= PLOT_DESK_ROOMS then
+    if th:getPlotOwner(p) == me and not desks[p] and doors[p] and gps[p] then
       out[#out + 1] = {plot = p, x = doors[p][1], y = doors[p][2], rooms = rooms[p]}
     end
   end
@@ -3772,6 +3771,24 @@ function Bot:buyPlot()
   -- (Bought for rooms to come: kept if an ally asks for it soon, Manager:plotRequest.)
   if self.manager then self.manager:notePlotBought(best) end
   return true
+end
+
+--! The main reception: a reception desk on the plot the hospital started
+--! with (its own number), else Bot:anchor. Walks to land and the walk check
+--! for new rooms are measured from it, never from the desk of a plot bought
+--! later (Argus, 2026-11-29: else each plot further out would count as near
+--! the last one).
+function Bot:mainReception()
+  local world, hosp = self.world, self.world.ui.hospital
+  local th = world.map.th
+  local home = hosp:getPlayerIndex()
+  local flags = {}
+  for _, desk in ipairs(hosp:getReceptionDesks()) do
+    if desk.tile_x and th:getCellFlags(desk.tile_x, desk.tile_y, flags).parcelId == home then
+      return desk.tile_x, desk.tile_y
+    end
+  end
+  return self:anchor()
 end
 
 --! Where to build from: the reception desk, or the middle of the hospital.
