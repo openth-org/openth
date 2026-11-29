@@ -2052,6 +2052,8 @@ def test_an_assistant_in_a_saved_game():
         await tom.expect("JOINED")
         tom.send(encode("BOT", assist=1))
         await started_bots(bots, 1)
+        # (Not named after a saved player: Sara is still to come.)
+        assert bots[0]["name"] not in ("SARA", "TOM")
         helper = await connect_bot(port, bots[0])
         assert (await helper.expect("JOINED"))["peer"] == "2"
         sara = await Client.connect(port, "Sara")

@@ -1618,14 +1618,17 @@ class Server:
             return "This server has no memory to spare for more bots right now"
         return None
 
-    def _bot_name(self, room: Room) -> str:
+    def _bot_name(self, room: Room, assistant: bool = False) -> str:
         """A name for a new bot: in a continued game the first saved
         hospital nobody has taken (the bot plays it), else the next free one
-        of BOT_NAMES."""
+        of BOT_NAMES. An assistant never takes a saved player's name: it
+        plays its person's hospital, and the player of that name may still
+        come (a saved game continued, 2026-11-29)."""
         taken = {p.name.lower() for p in room.players.values()}
         taken |= {entry[0].lower() for entry in room.bots_pending.values()}
         saved = _team_players(room.seat_names)
-        for name in list(saved) + list(BOT_NAMES):
+        taken |= {name.lower() for name in saved} if assistant else set()
+        for name in ([] if assistant else list(saved)) + list(BOT_NAMES):
             if name.lower() not in taken:
                 return name
         n = 1
@@ -1724,7 +1727,7 @@ class Server:
         if why:
             self._error(player, "too_many_bots", why)
             return True
-        name = self._bot_name(room)
+        name = self._bot_name(room, assistant=True)
         token = secrets.token_hex(16)
         room.bots_pending[token] = [name, None, None, False, BOT_DEFAULT_LEVEL, target.peer]
         log.info("room %r: %r adds %r to help %r", room.name, player.name, name, target.name)

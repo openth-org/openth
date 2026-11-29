@@ -89,10 +89,12 @@ end
 local ASSIST_W = 82
 local SIDE_W = ASSIST_W + 5
 
---! Whether the room view has the assistants' column: a new game on a server
---! that runs bots.
+--! Whether the room view has the assistants' column: a new game, or a saved
+--! one being continued, on a server that runs bots.
 local function sideColumn(lobby)
-  return lobby ~= nil and lobby.room ~= nil and lobby.room.bots == "1" and lobby.room.free == "1"
+  -- (A saved game being continued too: Argus, 2026-11-28.)
+  return lobby ~= nil and lobby.room ~= nil and lobby.room.bots == "1" and
+      (lobby.room.free == "1" or lobby.room["continue"] == "1")
 end
 
 --! How many places a new room on this level may have: as many as the level
