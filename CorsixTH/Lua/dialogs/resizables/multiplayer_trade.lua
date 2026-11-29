@@ -60,13 +60,9 @@ local REQUEST_HEIGHT = 36
 local FIXED_HEIGHT = 85 + 36 + 34 + 30 + 10 + 30 + 10
 
 --! Label `panel` with `long` (the player named), or with `short` where the
---! long one is too wide for it (a long name, a long language).
+--! long one is too wide for it (MultiplayerSession.fitLabel).
 local function fit_label(panel, long, short)
-  panel:setLabel(long)
-  local s = panel.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-  local font = panel.label_font
-  if font and font.sizeOf and font:sizeOf(long) > (panel.w - 10) * s then panel:setLabel(short) end
-  return panel
+  return MultiplayerSession.fitLabel(panel, long, short)
 end
 
 --! How many staff rows fit on the screen, with the ally's rows or not.
@@ -108,22 +104,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   else
     -- Who you deal with, and the buttons to change it, in one row at the
     -- top: the name on the player's colour, ally or rival.
-    local c = world.mp_coop and MultiplayerSession.markerColour(world, self.target)
-    local band = c and {red = c[1], green = c[2], blue = c[3]} or col.title
-    -- (A dark colour lightened: the name is black.)
-    if c and c[1] * 0.3 + c[2] * 0.59 + c[3] * 0.11 < 110 then
-      band = {red = math.floor((c[1] + 255) / 2), green = math.floor((c[2] + 255) / 2),
-          blue = math.floor((c[3] + 255) / 2)}
-    end
-    local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
-    local relation = world:mpRivals(self.hospital, self.target) and S.trade_rival or S.trade_ally
-    if bots[world:getHospitalIndex(self.target)] then relation = relation .. ", " .. S.trade_is_bot end
-    self:addBevelPanel(20, 8, 76, 26, col.button):setLabel(S.trade_previous_player)
-        :makeButton(0, 0, 76, 26, nil, self.previousPlayer)
-    self.who_panel = self:addBevelPanel(102, 8, WIDTH - 204, 26, band)
-    fit_label(self.who_panel, S.trade_who:format(self.target.name, relation), self.target.name)
-    self:addBevelPanel(WIDTH - 96, 8, 76, 26, col.button):setLabel(S.trade_next_player_short)
-        :makeButton(0, 0, 76, 26, nil, self.nextPlayer)
+    self.who_panel = MultiplayerSession.addTargetHeader(self, self.target, self.previousPlayer, self.nextPlayer)
   end
   if not self.target then
     self:addBevelPanel(WIDTH - 140, height - 45, 120, 30, col.button):setLabel(S.trade_close)
@@ -260,19 +241,7 @@ end
 function UIMultiplayerTrade:draw(canvas, x_, y_)
   UIResizable.draw(self, canvas, x_, y_)
   MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
-  -- A dark frame round the player's name (a lavender player stood out
-  -- little from the window's own purple).
-  local who = self.who_panel
-  if who then
-    local s = TheApp.gfx:getUIScale()
-    local fx, fy = self.x * s + x_ + (who.x - 2) * s, self.y * s + y_ + (who.y - 2) * s
-    local fw, fh = (who.w + 4) * s, (who.h + 4) * s
-    local dark = canvas:mapRGB(48, 32, 64)
-    canvas:drawRect(dark, fx, fy, fw, 2 * s)
-    canvas:drawRect(dark, fx, fy + fh - 2 * s, fw, 2 * s)
-    canvas:drawRect(dark, fx, fy, 2 * s, fh)
-    canvas:drawRect(dark, fx + fw - 2 * s, fy, 2 * s, fh)
-  end
+  MultiplayerSession.drawTargetFrame(canvas, self, self.who_panel, x_, y_)
 end
 
 function UIMultiplayerTrade:_nextTarget(current)
@@ -420,15 +389,9 @@ end
 
 --! The player before this one (wrapping), as nextPlayer goes the other way.
 function UIMultiplayerTrade:previousPlayer()
-  local hospitals = self.world.hospitals
-  local n = self.world.mp_coop and self.world.mp_coop.players or 1
-  local start = self.world:getHospitalIndex(self.target) or 1
-  for step = 1, n do
-    local h = hospitals[(start - step - 1) % n + 1]
-    if h and h ~= self.target and self.world:mpMayTrade(self.hospital, h) then
-      return self:nextPlayer(h)
-    end
-  end
+  local h = MultiplayerSession.stepTarget(self.world, self.target, -1,
+      function(other) return self.world:mpMayTrade(self.hospital, other) end)
+  if h then return self:nextPlayer(h) end
 end
 
 --!param target (Hospital) optional: this player instead of the next one

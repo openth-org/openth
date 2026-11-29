@@ -1389,6 +1389,75 @@ function MultiplayerSession.drawTitleTabs(canvas, window, x_, y_, hospital)
   MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, window.width - 16, 10, 10, 20)
 end
 
+--! Label `panel` with `long` (the player named), or with `short` where the
+--! long one is too wide for it (a long name, a long language).
+function MultiplayerSession.fitLabel(panel, long, short)
+  panel:setLabel(long)
+  local s = panel.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  local font = panel.label_font
+  if font and font.sizeOf and font:sizeOf(long) > (panel.w - 10) * s then panel:setLabel(short) end
+  return panel
+end
+
+--! The header of a window that deals with one other player: Previous, the
+--! player's name on their colour with "your ally" or "your rival" (and "a
+--! bot"), Next; at (20, 8) across the window, 26 high. The trade window's
+--! (Argus, 2026-11-13: who you deal with was shown in one place, the button
+--! to change it in another), and the research and dirty tricks windows'
+--! (Argus, 2026-11-28: one header for all three).
+--!param window (Window) its `world`, `hospital` and `width` set
+--!param target (Hospital) the other player
+--!param previous (function) the window's method for the player before
+--!param forward (function) the window's method for the player after
+--!return the name panel (MultiplayerSession.drawTargetFrame frames it)
+function MultiplayerSession.addTargetHeader(window, target, previous, forward)
+  local world, width = window.world, window.width
+  local S = _S.multiplayer_window
+  local c = world.mp_coop and MultiplayerSession.markerColour(world, target)
+  local band = c and {red = c[1], green = c[2], blue = c[3]} or Colours.Title
+  -- (A dark colour lightened: the name is black.)
+  if c and c[1] * 0.3 + c[2] * 0.59 + c[3] * 0.11 < 110 then
+    band = {red = math.floor((c[1] + 255) / 2), green = math.floor((c[2] + 255) / 2),
+        blue = math.floor((c[3] + 255) / 2)}
+  end
+  local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
+  local relation = world:mpRivals(window.hospital, target) and S.trade_rival or S.trade_ally
+  if bots[world:getHospitalIndex(target)] then relation = relation .. ", " .. S.trade_is_bot end
+  window:addBevelPanel(20, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_previous_player)
+      :makeButton(0, 0, 76, 26, nil, previous)
+  local who = window:addBevelPanel(102, 8, width - 204, 26, band)
+  MultiplayerSession.fitLabel(who, S.trade_who:format(target.name, relation), target.name)
+  window:addBevelPanel(width - 96, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_next_player_short)
+      :makeButton(0, 0, 76, 26, nil, forward)
+  return who
+end
+
+--! A dark frame round the header's name panel (a lavender player stood out
+--! little from the window's own purple).
+function MultiplayerSession.drawTargetFrame(canvas, window, who, x_, y_)
+  if not who then return end
+  local s = TheApp.gfx:getUIScale()
+  local fx, fy = window.x * s + x_ + (who.x - 2) * s, window.y * s + y_ + (who.y - 2) * s
+  local fw, fh = (who.w + 4) * s, (who.h + 4) * s
+  local dark = canvas:mapRGB(48, 32, 64)
+  canvas:drawRect(dark, fx, fy, fw, 2 * s)
+  canvas:drawRect(dark, fx, fy + fh - 2 * s, fw, 2 * s)
+  canvas:drawRect(dark, fx, fy, 2 * s, fh)
+  canvas:drawRect(dark, fx + fw - 2 * s, fy, 2 * s, fh)
+end
+
+--! The hospital `step` places from `current` (1 the next, -1 the one
+--! before; wrapping), other than `current`, that `accept(h)` takes, or nil.
+function MultiplayerSession.stepTarget(world, current, step, accept)
+  local hospitals = world.hospitals
+  local n = world.mp_coop and world.mp_coop.players or 1
+  local start = current and world:getHospitalIndex(current) or 0
+  for k = 1, n do
+    local h = hospitals[(start - 1 + step * k) % n + 1]
+    if h and h ~= current and accept(h) then return h end
+  end
+end
+
 local icons -- (mp_icons.lua, loaded when first drawn)
 local icon_colours = setmetatable({}, {__mode = "k"}) -- canvas -> name -> mapped colours
 

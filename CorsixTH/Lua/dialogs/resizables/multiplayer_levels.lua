@@ -146,10 +146,12 @@ function UIMultiplayerLevels:UIMultiplayerLevels(ui, level, players, room)
   bar_base.lowered = true
   self.scrollbar = bar_base:makeScrollbar(col.row, function() self.skip = self.scrollbar.value - 1 end,
       1, 1, TEXT_ROWS, 1)
-  self:addBevelPanel(20, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
-      :makeButton(0, 0, 150, 30, nil, self.close)
-  self.choose_button = self:addBevelPanel(WIDTH - 220, HEIGHT - 40, 200, 30, col.button):setLabel("")
+  -- (Choose on the left, Back on the right, as in the room's other windows:
+  -- Argus, 2026-11-28.)
+  self.choose_button = self:addBevelPanel(20, HEIGHT - 40, 200, 30, col.button):setLabel("")
       :makeButton(0, 0, 200, 30, nil, self.buttonChoose)
+  self:addBevelPanel(WIDTH - 170, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
+      :makeButton(0, 0, 150, 30, nil, self.close)
   self:setShared(self.shared)
 end
 
@@ -169,7 +171,7 @@ function UIMultiplayerLevels:_roomView(ui, lobby)
   self.skip = 0
   local S = _S.multiplayer_window
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(S.room_map_caption).lowered = true
-  self:addBevelPanel(20, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
+  self:addBevelPanel(WIDTH - 170, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
       :makeButton(0, 0, 150, 30, nil, self.close)
   self:_updateRoomMap()
 end

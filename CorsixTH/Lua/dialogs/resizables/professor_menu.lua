@@ -1746,6 +1746,28 @@ local function fit(font, text, f, max_h, biggest)
   end
 end
 
+--! Draw `text` wrapped at `w` and centred, a line at a time. (The engine
+--! put a first line at the left when the text's last letter was the one
+--! that did not fit: "Map" of "Map Editor" at 1920 x 1080, Argus,
+--! 2026-11-28. Fixed in th_gfx_font.cpp; drawn this way for older ones.)
+local function draw_centred(font, canvas, text, x, y, w)
+  if text:find("//", 1, true) then
+    font:drawWrapped(canvas, text, x, y, w, "center")
+    return
+  end
+  local line
+  for word in text:gmatch("%S+") do
+    local longer = line and (line .. " " .. word) or word
+    if line and font:sizeOf(longer) > w then
+      y = font:drawWrapped(canvas, line, x, y, w, "center")
+      line = word
+    else
+      line = longer
+    end
+  end
+  if line then font:drawWrapped(canvas, line, x, y, w, "center") end
+end
+
 --! What he writes for a spot at a picture scale: its name at the biggest
 --! scale that fits (up to half the picture's: the font is drawn for screens
 --! twice the picture's size), and under it what it does, smaller; the two
@@ -1785,8 +1807,8 @@ function UIProfessorMenu:draw(canvas, x, y)
     for _, part in ipairs(self:_saying(spot, l.scale)) do
       local k = part.k
       canvas:scale(k)
-      self.ink_font:drawWrapped(canvas, part.text, math.floor((l.x + part.x * l.scale) / k),
-          math.floor((l.y + part.y) / k), part.w, "center")
+      draw_centred(self.ink_font, canvas, part.text, math.floor((l.x + part.x * l.scale) / k),
+          math.floor((l.y + part.y) / k), part.w)
       canvas:scale(1)
     end
   end

@@ -1708,9 +1708,8 @@ class Server:
         if target is not player and room.owner is not player:
             self._error(player, "not_owner", "Only the room owner adds assistants for others")
             return True
-        if room.mode != "free":
-            self._error(player, "locked", "A saved game keeps its players")
-            return True
+        # (A saved game too: an assistant takes no place, it plays its
+        # person's saved hospital. Argus, 2026-11-28.)
         if self.referee_config is None:
             self._error(player, "no_bots", "This server cannot run bots")
             return True
@@ -2057,10 +2056,14 @@ class Server:
     def _seats(room: Room) -> dict[int, int]:
         """A saved game with several hospitals: peer -> hospital (1-based). A
         player sits in the hospital whose name lists theirs ("ANN + BEN");
-        anybody else gets the hospital with the fewest players."""
+        anybody else gets the hospital with the fewest players; an assistant
+        its person's."""
         teams = [[n.strip().upper() for n in seat.split(TEAM_NAME_JOIN)] for seat in room.seat_names]
         seats: dict[int, int] = {}
+        helpers = {peer for peer, p in room.players.items() if getattr(p, "assistant_of", 0)}
         for peer in sorted(room.players):
+            if peer in helpers:
+                continue
             name = room.players[peer].name.upper()
             for i, members in enumerate(teams, 1):
                 if name in members:
@@ -2068,9 +2071,12 @@ class Server:
                     break
         count = max(len(teams), 2)
         for peer in sorted(room.players):
-            if peer not in seats:
+            if peer not in seats and peer not in helpers:
                 sizes = {i: sum(1 for s in seats.values() if s == i) for i in range(1, count + 1)}
                 seats[peer] = min(sizes, key=lambda i: (sizes[i], i))
+        for peer in sorted(helpers):
+            person = room.players[peer].assistant_of
+            seats[peer] = seats.get(person) or min(seats.values(), default=1)
         return seats
 
     async def _spawn_referee(self, room: Room) -> None:

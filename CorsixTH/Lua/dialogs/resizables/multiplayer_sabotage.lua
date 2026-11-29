@@ -43,7 +43,7 @@ local INFO_H = 56 -- the box saying what the chosen level does
 --!param target (Hospital) optional: the rival to play tricks on
 function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   local sabotage = MultiplayerSession.sabotage
-  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 92
+  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 52
   self:UIResizable(ui, WIDTH, height, col.bg)
   self.esc_closes = true
   self.resizable = false
@@ -57,15 +57,17 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self.white_font = ui.app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   self.info = S.sabotage_pick
 
-  self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
-  self.title_panel.lowered = true
   if not self.target then
+    self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
+    self.title_panel.lowered = true
     self.title_panel:setLabel(S.sabotage_alone)
     self:addBevelPanel(WIDTH - 130, height - 45, 110, 30, col.button):setLabel(S.sabotage_close)
         :makeButton(0, 0, 110, 30, nil, self.close)
     return
   end
-  self.title_panel:setLabel(S.sabotage_caption:format(self.target.name))
+  -- The rival and the buttons to change it, as in the trade window (Argus,
+  -- 2026-11-28: one header for all, no "Next rival" below).
+  self.who_panel = MultiplayerSession.addTargetHeader(self, self.target, self.previousRival, self.nextRival)
 
   local y = 40
   for _, kind in ipairs(sabotage.KINDS) do
@@ -86,13 +88,11 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self:addBevelPanel(20, self.info_y, WIDTH - 40, INFO_H, col.caption).lowered = true
   y = y + INFO_H + 10
 
-  self:addBevelPanel(20, y + 5, 180, 30, col.button):setLabel(S.sabotage_next)
-      :makeButton(0, 0, 180, 30, nil, self.nextRival)
-  self.status_panel = self:addBevelPanel(20, y + 45, WIDTH - 160, 25, col.bg)
+  self.status_panel = self:addBevelPanel(20, y + 5, WIDTH - 160, 25, col.bg)
   self.status_panel:setLabel("")
   self.status_panel.lowered = true
   self.status_panel:setVisible(false) -- (shown with a message)
-  self:addBevelPanel(WIDTH - 130, y + 42, 110, 30, col.button):setLabel(S.sabotage_close)
+  self:addBevelPanel(WIDTH - 130, y + 2, 110, 30, col.button):setLabel(S.sabotage_close)
       :makeButton(0, 0, 110, 30, nil, self.close)
 end
 
@@ -147,8 +147,9 @@ function UIMultiplayerSabotage:_nextTarget(current)
   end
 end
 
-function UIMultiplayerSabotage:nextRival()
-  local target = self:_nextTarget(self.target)
+--!param target (Hospital) optional: this rival instead of the next one
+function UIMultiplayerSabotage:nextRival(target)
+  target = target or self:_nextTarget(self.target)
   if target and target ~= self.target then
     local ui = self.ui
     self:close()
@@ -156,9 +157,17 @@ function UIMultiplayerSabotage:nextRival()
   end
 end
 
+--! The rival before this one (wrapping), as nextRival goes the other way.
+function UIMultiplayerSabotage:previousRival()
+  local h = MultiplayerSession.stepTarget(self.world, self.target, -1,
+      function(other) return self.world:mpRivals(self.hospital, other) and not other.mp_place end)
+  if h then return self:nextRival(h) end
+end
+
 function UIMultiplayerSabotage:draw(canvas, x_, y_)
   UIResizable.draw(self, canvas, x_, y_)
   MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
+  MultiplayerSession.drawTargetFrame(canvas, self, self.who_panel, x_, y_)
   if not self.info_y then return end
   local s = TheApp.gfx:getUIScale()
   local x, y = self.x * s + x_, self.y * s + y_

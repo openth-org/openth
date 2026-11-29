@@ -2035,17 +2035,34 @@ def test_assistants_help_in_a_hospital_and_take_no_place(monkeypatch):
         await ben.close()
         with pytest.raises(ConnectionError):
             await bertie.expect("NEVER")
-        # Not in a saved game.
+        # The game: Ann and her assistant in one hospital.
+        ann.send(encode("START"))
+        st = await ann.expect("START")
+        assert st["colours"] == "1:5,3:5" and st["bots"] == "3"
+    run_with_bots(body)
+
+
+def test_an_assistant_in_a_saved_game():
+    """Argus, 2026-11-28: a saved game, loaded, could not have an assistant.
+    It takes no place, and plays its person's saved hospital."""
+    async def body(server, port, bots):
         tom = await Client.connect(port, "Tom")
         tom.send(encode("CREATE", room="again", password="", max=2, mode="coop", level=3,
                         step=300, date="1-02-10T05", seats="SARA,TOM", **{"continue": 1}))
         await tom.expect("JOINED")
         tom.send(encode("BOT", assist=1))
-        assert (await tom.expect("ERROR"))["code"] == "locked"
-        # The game: Ann and her assistant in one hospital.
-        ann.send(encode("START"))
-        st = await ann.expect("START")
-        assert st["colours"] == "1:5,3:5" and st["bots"] == "3"
+        await started_bots(bots, 1)
+        helper = await connect_bot(port, bots[0])
+        assert (await helper.expect("JOINED"))["peer"] == "2"
+        sara = await Client.connect(port, "Sara")
+        sara.send(encode("JOIN", room="again", password=""))
+        await sara.expect("JOINED")
+        sara.send(encode("READY", ready=1))
+        await tom.expect("PLAYER", name="Sara", ready="1")
+        tom.send(encode("START"))
+        st = await tom.expect("START")
+        # (Tom's saved hospital is the second; Sara's the first.)
+        assert st["seats"] == "1:2,2:2,3:1" and st["bots"] == "2"
     run_with_bots(body)
 
 

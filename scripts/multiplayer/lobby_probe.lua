@@ -3248,6 +3248,16 @@ local function run()
           end
           log(string.format("UI: overlay at step %d: %d marks %s", session.step, #marks,
               table.concat(marks, " ", 1, math.min(#marks, 40))))
+        elseif a == "mpmenu" then
+          -- The MULTIPLAYER menu's items (Assistant only while a bot plays
+          -- this hospital too: MultiplayerLobby:_showAssistantMenu).
+          local titles = {}
+          for _, m in ipairs(world.ui.menu_bar and world.ui.menu_bar.menus or {}) do
+            if plain_text(m.title) == plain_text(_S.multiplayer_window.menu_caption) then
+              for _, item in ipairs(m.menu.items) do titles[#titles + 1] = plain_text(item.title) end
+            end
+          end
+          log(string.format("UI: multiplayer menu at step %d: %s", session.step, table.concat(titles, " | ")))
         elseif a == "uistate" then
           -- What decides whether clicks on the map reach people and objects.
           local ui = world.ui
