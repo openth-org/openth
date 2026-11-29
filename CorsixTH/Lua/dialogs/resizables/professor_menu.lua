@@ -1231,12 +1231,18 @@ local function side(app, loaded, kind, light, look, movie)
   return loaded.sides[key]
 end
 
+-- How much narrower the new stick is at its tip than at his hand, and the
+-- order its colours across it are drawn in.
+local TAPER = 0.7
+local ACROSS_ORDER = {-3, 3, -2, 2, -1, 1, 0}
+
 --! His arm pointing at `target` (x, y on the picture): his arm's picture
 --! `arm` (as UIProfessorMenu.art has it) at `at` on the picture without its
 --! stick, the pink and anything else above his fist (POSES: `pose`), and a
 --! straight stick from below his fist through its middle (or from its
 --! `pivot`) to the target, in the old stick's colours across it (not the
---! blackboard's black at its edges), behind his fingers.
+--! blackboard's black at its edges) and narrowing to its tip (TAPER),
+--! behind his fingers.
 --!param rgb (table) the palette's colours, by colour (skin: reddish)
 --!return (table) the arm's colours by position on the picture (from 1)
 function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
@@ -1260,7 +1266,7 @@ function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
     local x, y = round(tip[1] + dx / 2 - dy / len * o), round(tip[2] + dy / 2 + dx / len * o)
     local c = pix[y * PIC_W + x + 1]
     local p = c and rgb[c]
-    if p and p[1] + p[2] + p[3] >= 120 then across[o] = c end
+    if p and p[1] + p[2] + p[3] >= 240 then across[o] = c end
   end
   local kept = {}
   for i, c in pairs(pix) do
@@ -1292,10 +1298,14 @@ function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
   for k = 0, steps do
     local along = -back + (reach + back) * k / steps
     local cx, cy = fx + ux * along, fy + uy * along
-    for o = -3, 3 do
+    -- (A pointer, not a cane: as wide as the old stick at his hand, narrower
+    -- towards the tip, as the original's; Argus, 2026-11-29. The edges
+    -- first, the middle drawn last.)
+    local wide = 1 - TAPER * math.max(0, along / reach)
+    for _, o in ipairs(ACROSS_ORDER) do
       local c = across[o]
       if c then
-        local x, y = round(cx + uy * o), round(cy - ux * o)
+        local x, y = round(cx + uy * o * wide), round(cy - ux * o * wide)
         if x >= 0 and x < PIC_W and y >= 0 and y < PIC_H then
           local i = y * PIC_W + x + 1
           if not (kept[i] and skin(kept[i])) then out[i] = c end
