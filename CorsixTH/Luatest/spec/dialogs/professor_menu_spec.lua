@@ -587,6 +587,21 @@ describe("Professor menu", function()
       if c == 1 and y > 170 then below = below + 1 end
     end
     assert.is_true(below > 20)
+    -- His hand under the picture (a pivot, no stick behind it): the stick
+    -- starts there, and the blackboard's black at its edges is left out.
+    rgb[3] = {12, 12, 12}
+    for y = 59, 199 do
+      local x = 48 + (y - 59) * 84 / 140
+      pixels[y * W + math.floor(x + 0.5) + 2] = 3
+    end
+    pose = {tip = {48, 59}, butt = {132, 199}, fist_top = 200, keep_x = 160, pivot = {132, 199}, back = false}
+    out = UIProfessorMenu.pointingArm({pixels = pixels, w = W}, {0, 0}, pose, {20, 50}, rgb)
+    assert.equal(1, at(20, 50), "from below the picture to the item")
+    for i, c in pairs(out) do
+      assert.is_true(c ~= 3, "no black edge")
+      local x = (i - 1) % W
+      if c == 1 then assert.is_true(x <= 134, "nothing past his hand") end
+    end
   end)
 
   it("decodes his arm's pictures as the engine does", function()

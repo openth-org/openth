@@ -394,11 +394,17 @@ end
 -- matching each one's lines with the picture's).
 local ARMS_AT = {{18, 23}, {18, 23}, {18, 22}, {16, 23}, {18, 23}}
 -- His arm's pictures he points at the new items with (UIProfessorMenu.SPOTS
--- `point`), its stick turned about his fist: the old stick's ends (`tip`,
--- `butt`) on the picture, the top row of his fist, and the column left of
--- which everything above his fist is the stick or the pink it points at.
+-- `point` and `pose`), the stick turned in his hand: the middle of the old
+-- stick's ends (`tip`, `butt`) on the picture, the top row of his fist, and
+-- the column left of which everything above his fist is the stick or the
+-- pink it points at. The stick turns about the middle of his fist, or about
+-- `pivot` without `back` (the Exit picture: his hand is under the picture).
+-- Each item has the picture whose stick turns least (Argus, 2026-11-29:
+-- turned far, the stick lay across his hand instead of in it).
 local POSES = {
   [2] = {tip = {48, 59}, butt = {132, 199}, fist_top = 139, keep_x = 150},
+  [3] = {tip = {105, 58}, butt = {130, 199}, fist_top = 150, keep_x = 160},
+  [5] = {tip = {84, 135}, butt = {152, 199}, fist_top = PIC_H, keep_x = 160, pivot = {152, 199}, back = false},
 }
 -- The chart's own writing (x0, y0, x1, y1), rubbed out when he says what he
 -- points at: under the small skull, between the big skull and the paper's
@@ -432,9 +438,10 @@ local LABEL_TTF_COL = {red = 255, green = 255, blue = 255, alpha = 192}
 --! skull, the picture of his arm pointing at it; elsewhere, what turns pink
 --! if not the shape of the drawing in its outline (`pink`: outlines, all of
 --! whose paper turns pink with `fill`, each leg on its own), where he points
---! his stick (`point`: x, y; Jan, 2026-11-29: he pointed at the original
---! items only) and, if not where the chart's writing was, where he writes
---! (`text`: x and width, clear of his stick).
+--! his stick (`point`: x, y, with his arm's picture `pose`, POSES; Jan,
+--! 2026-11-29: he pointed at the original items only) and, if not where the
+--! chart's writing was, where he writes (`text`: x and width, clear of his
+--! stick).
 UIProfessorMenu.SPOTS = {
   {item = "continue", button = "buttonContinueGame", arm = 1,
     outline = {57, 31, 75, 26, 105, 31, 96, 47, 85, 56, 71, 50}},
@@ -448,17 +455,17 @@ UIProfessorMenu.SPOTS = {
     outline = {55, 85, 85, 60, 114, 85, 120, 98, 104, 115, 89, 118, 67, 116, 49, 97}},
   {item = "custom_campaign", button = "buttonCustomCampaign", point = {20, 50},
     outline = {4, 33, 26, 33, 28, 45, 24, 57, 20, 65, 9, 65, 5, 57, 2, 45}},
-  {item = "custom_level", button = "buttonCustomGame", point = {24, 80},
+  {item = "custom_level", button = "buttonCustomGame", point = {24, 80}, pose = 5,
     outline = {0, 66, 33, 66, 34, 96, 0, 96},
     pink = {{0, 68, 30, 68, 30, 96, 0, 96}}},
-  {item = "discord", button = "buttonDiscord", point = {37, 103},
+  {item = "discord", button = "buttonDiscord", point = {37, 103}, pose = 5,
     outline = {30, 96, 42, 96, 43, 111, 30, 111},
     pink = {{fill = true, 31, 96, 39, 96, 41, 100, 42, 108, 38, 111, 29, 111, 28, 104, 31, 100}}},
-  {item = "map_edit", button = "buttonMapEdit", point = {23, 120},
+  {item = "map_edit", button = "buttonMapEdit", point = {26, 104}, pose = 5,
     outline = {2, 97, 30, 97, 30, 112, 33, 148, 1, 148, 1, 112},
     pink = {{fill = true, 2, 96, 13, 96, 13, 112, 14, 128, 14, 140, 16, 147, 0, 147, 1, 140, 4, 128, 3, 112},
       {fill = true, 20, 96, 29, 96, 29, 112, 31, 122, 31, 138, 34, 142, 34, 147, 19, 147, 20, 140, 20, 112}}},
-  {item = "options", button = "buttonOptions", point = {134, 60}, text = {134, 33},
+  {item = "options", button = "buttonOptions", point = {134, 40}, pose = 3, text = {137, 31},
     outline = {133, 26, 160, 24, 168, 35, 168, 50, 158, 58, 147, 66, 136, 62, 132, 45}},
 }
 
@@ -1227,8 +1234,9 @@ end
 --! His arm pointing at `target` (x, y on the picture): his arm's picture
 --! `arm` (as UIProfessorMenu.art has it) at `at` on the picture without its
 --! stick, the pink and anything else above his fist (POSES: `pose`), and a
---! straight stick from below his fist through its middle to the target, in
---! the old stick's colours across it, behind his fingers.
+--! straight stick from below his fist through its middle (or from its
+--! `pivot`) to the target, in the old stick's colours across it (not the
+--! blackboard's black at its edges), behind his fingers.
 --!param rgb (table) the palette's colours, by colour (skin: reddish)
 --!return (table) the arm's colours by position on the picture (from 1)
 function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
@@ -1250,7 +1258,9 @@ function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
   local across = {}
   for o = -3, 3 do
     local x, y = round(tip[1] + dx / 2 - dy / len * o), round(tip[2] + dy / 2 + dx / len * o)
-    across[o] = pix[y * PIC_W + x + 1]
+    local c = pix[y * PIC_W + x + 1]
+    local p = c and rgb[c]
+    if p and p[1] + p[2] + p[3] >= 120 then across[o] = c end
   end
   local kept = {}
   for i, c in pairs(pix) do
@@ -1267,12 +1277,17 @@ function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
   for i, c in pairs(kept) do out[i] = c end
   -- The new stick: through where the old one crossed the middle of his fist,
   -- from as far below it as the old one reached.
-  local fy = pose.fist_top + 14
-  local fx = tip[1] + dx * (fy - tip[2]) / dy
+  local fx, fy
+  if pose.pivot then
+    fx, fy = pose.pivot[1], pose.pivot[2]
+  else
+    fy = pose.fist_top + 14
+    fx = tip[1] + dx * (fy - tip[2]) / dy
+  end
   local tx, ty = target[1] - fx, target[2] - fy
   local reach = math.sqrt(tx * tx + ty * ty)
   local ux, uy = tx / reach, ty / reach
-  local back = math.sqrt((butt[1] - fx) ^ 2 + (butt[2] - fy) ^ 2)
+  local back = pose.back == false and 0 or math.sqrt((butt[1] - fx) ^ 2 + (butt[2] - fy) ^ 2)
   local steps = math.floor((reach + back) * 3)
   for k = 0, steps do
     local along = -back + (reach + back) * k / steps
