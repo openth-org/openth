@@ -1231,10 +1231,8 @@ local function side(app, loaded, kind, light, look, movie)
   return loaded.sides[key]
 end
 
--- How much narrower the new stick is at its tip than at his hand, and the
--- order its colours across it are drawn in.
+-- How much narrower the new stick is at its tip than at his hand.
 local TAPER = 0.7
-local ACROSS_ORDER = {-3, 3, -2, 2, -1, 1, 0}
 
 --! His arm pointing at `target` (x, y on the picture): his arm's picture
 --! `arm` (as UIProfessorMenu.art has it) at `at` on the picture without its
@@ -1242,10 +1240,16 @@ local ACROSS_ORDER = {-3, 3, -2, 2, -1, 1, 0}
 --! straight stick from below his fist through its middle (or from its
 --! `pivot`) to the target, in the old stick's colours across it (not the
 --! blackboard's black at its edges) and narrowing to its tip (TAPER),
---! behind his fingers.
+--! behind his fingers. Its edges are smooth: a pixel the stick covers in
+--! part is the stick's colour mixed with what is under it, as the nearest
+--! of the palette's colours (Argus, 2026-11-29: drawn pixel by pixel it
+--! looked made of steps).
 --!param rgb (table) the palette's colours, by colour (skin: reddish)
+--!param under (table or nil) the picture's colours by position (from 1),
+--! to mix the edges with (without it, a pixel at least half covered is the
+--! stick's)
 --!return (table) the arm's colours by position on the picture (from 1)
-function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
+function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb, under)
   local function round(v) return math.floor(v + 0.5) end
   local function skin(c)
     local p = rgb[c]
@@ -1294,21 +1298,65 @@ function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb)
   local reach = math.sqrt(tx * tx + ty * ty)
   local ux, uy = tx / reach, ty / reach
   local back = pose.back == false and 0 or math.sqrt((butt[1] - fx) ^ 2 + (butt[2] - fy) ^ 2)
-  local steps = math.floor((reach + back) * 3)
-  for k = 0, steps do
-    local along = -back + (reach + back) * k / steps
-    local cx, cy = fx + ux * along, fy + uy * along
-    -- (A pointer, not a cane: as wide as the old stick at his hand, narrower
-    -- towards the tip, as the original's; Argus, 2026-11-29. The edges
-    -- first, the middle drawn last.)
-    local wide = 1 - TAPER * math.max(0, along / reach)
-    for _, o in ipairs(ACROSS_ORDER) do
-      local c = across[o]
-      if c then
-        local x, y = round(cx + uy * o * wide), round(cy - ux * o * wide)
-        if x >= 0 and x < PIC_W and y >= 0 and y < PIC_H then
-          local i = y * PIC_W + x + 1
-          if not (kept[i] and skin(kept[i])) then out[i] = c end
+  -- (Across it: the old stick's colours from `lo` to `hi`.)
+  local lo, hi
+  for o = -3, 3 do
+    if across[o] then
+      lo = lo or o
+      hi = o
+    end
+  end
+  if not lo then return out end
+  local nearest = {}
+  local function paletteColour(r, g, b)
+    local key = math.floor(r + 0.5) * 65536 + math.floor(g + 0.5) * 256 + math.floor(b + 0.5)
+    local found = nearest[key]
+    if found then return found end
+    local best = math.huge
+    for c = 0, 254 do
+      local q = rgb[c]
+      local d = (q[1] - r) ^ 2 + (q[2] - g) ^ 2 + (q[3] - b) ^ 2
+      if d < best then found, best = c, d end
+    end
+    nearest[key] = found
+    return found
+  end
+  -- Across the new stick the old one's way round, and the pixels it may
+  -- touch.
+  local nx, ny = uy, -ux
+  local from_x, from_y = fx - ux * back, fy - uy * back
+  local x0 = math.max(0, math.floor(math.min(from_x, target[1])) - 5)
+  local x1 = math.min(PIC_W - 1, math.ceil(math.max(from_x, target[1])) + 5)
+  local y0 = math.max(0, math.floor(math.min(from_y, target[2])) - 5)
+  local y1 = math.min(PIC_H - 1, math.ceil(math.max(from_y, target[2])) + 5)
+  for y = y0, y1 do
+    for x = x0, x1 do
+      local i = y * PIC_W + x + 1
+      local along = (x - fx) * ux + (y - fy) * uy
+      local off = (x - fx) * nx + (y - fy) * ny
+      -- (A pointer, not a cane: as wide as the old stick at his hand,
+      -- narrower towards the tip, as the original's; Argus, 2026-11-29.)
+      local wide = 1 - TAPER * math.min(1, math.max(0, along / reach))
+      local cover = math.min(off - (lo - 0.5) * wide, (hi + 0.5) * wide - off, reach - along) + 0.5
+      if pose.back ~= false then cover = math.min(cover, along + back + 0.5) end
+      if cover > 0 and not (kept[i] and skin(kept[i])) then
+        cover = math.min(1, cover)
+        -- The old stick's colour at that place across it.
+        local o = math.max(lo, math.min(hi, off / wide))
+        local o0 = math.floor(o)
+        local c0, c1 = across[o0] or across[o0 + 1], across[o0 + 1] or across[o0]
+        local p0, p1 = rgb[c0 or across[lo]], rgb[c1 or c0 or across[lo]]
+        local f = o - o0
+        local r = p0[1] + (p1[1] - p0[1]) * f
+        local g = p0[2] + (p1[2] - p0[2]) * f
+        local b = p0[3] + (p1[3] - p0[3]) * f
+        local below = out[i] or (under and under[i])
+        if below and cover < 1 then
+          local q = rgb[below]
+          r, g, b = r * cover + q[1] * (1 - cover), g * cover + q[2] * (1 - cover), b * cover + q[3] * (1 - cover)
+          out[i] = paletteColour(r, g, b)
+        elseif cover >= 0.5 then
+          out[i] = paletteColour(r, g, b)
         end
       end
     end
@@ -1343,7 +1391,7 @@ local function view(app, loaded, spot)
     if spot.point then
       local n = spot.pose or 2
       for i, c in pairs(UIProfessorMenu.pointingArm(loaded.arms[n], ARMS_AT[n], POSES[n], spot.point,
-          loaded.rgb)) do
+          loaded.rgb, px)) do
         px[i] = c
       end
     end
