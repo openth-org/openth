@@ -72,6 +72,25 @@
 --                        advice) or "script" (the fixed plan below);
 --                        "Name=script;Other=smart" per bot
 --                        or per room
+
+-- string.format that rounds a fraction given for %d instead of failing:
+-- Lua 5.3 and later refuse it ("number has no integer representation"), and
+-- one such line used to end the whole day's routine (Lua 5.5 on the servers,
+-- 2026-11-29: a level goal that was not a whole number stopped an assistant
+-- hiring a doctor).
+local function fmt(pattern, ...)
+  local ok, text = pcall(string.format, pattern, ...)
+  if ok then return text end
+  local n, values = select("#", ...), {...}
+  for i = 1, n do
+    local v = values[i]
+    if type(v) == "number" then
+      values[i] = (v ~= v or v == math.huge or v == -math.huge) and 0 or math.floor(v + 0.5)
+    end
+  end
+  return string.format(pattern, (table.unpack or unpack)(values, 1, n))
+end
+
 local args = {...}
 local unpack_args = table.unpack or unpack
 -- Run by bot_host.lua (one game for all the bots of a room): this bot's own
@@ -502,7 +521,7 @@ function Bot.new(lobby)
       local recipes, plans = 0, 0
       for _ in pairs(data.recipes) do recipes = recipes + 1 end
       for _ in pairs(data.plans) do plans = plans + 1 end
-      log(string.format("learnt from %s: %d room recipes, %d plans (a hard bot builds by them)",
+      log(fmt("learnt from %s: %d room recipes, %d plans (a hard bot builds by them)",
           table.concat(data.experts or {}, ", "), recipes, plans))
     else
       log("nothing learnt from " .. learned_path .. ": " .. tostring(why))
@@ -773,7 +792,7 @@ function Bot:noteMateRemoval(cmd)
       if kind then
         self.mate_removed = self.mate_removed or {}
         self.mate_removed[kind] = self:gameDay()
-        log(string.format("%s took a %s away: the bot leaves that kind of room to them",
+        log(fmt("%s took a %s away: the bot leaves that kind of room to them",
             tostring(self:playerName(peer)), kind))
       end
     end
@@ -921,7 +940,7 @@ function Bot:askPlan()
   if self.last_plan and self:now() - self.last_plan < 25 then return false end
   local said = {}
   for _, l in ipairs(self.mate_lines or {}) do
-    if self:gameDay() - l.day <= 30 then said[#said + 1] = string.format("day %d, %s", l.day, l.text) end
+    if self:gameDay() - l.day <= 30 then said[#said + 1] = fmt("day %d, %s", l.day, l.text) end
   end
   if #said > 0 then
     report = report .. "\nTeam mates said lately (today is day " .. self:gameDay() .. "):\n" .. table.concat(said, "\n")
@@ -1020,7 +1039,7 @@ function Bot:onChat(f)
   if (private or named) and not ally and is_request(text) then
     local refusal = tone == "fiery" and kind == "money" and REPLIES.money.fiery or REPLIES.no_orders[tone]
     local reply = fill_in(pick(refusal), {name = name})
-    log(string.format("refused a request from %s (not an ally)", name))
+    log(fmt("refused a request from %s (not an ally)", name))
     self:say(reply, typing(reply), to)
     return
   end
@@ -1142,7 +1161,7 @@ function Bot:answerOffers()
       if not filled then line = fill_in(line, {name = name}) end
       local msg = icon.mp_id
       local delay = 3 + rand() * 5
-      log(string.format("offer #%s (%s) from %s: %s in %.1f s", tostring(msg), tostring(offer.kind), name,
+      log(fmt("offer #%s (%s) from %s: %s in %.1f s", tostring(msg), tostring(offer.kind), name,
           accept and "accept" or "decline", delay))
       self:say(nil, delay, nil, function()
         local session = TheApp.mp_session
@@ -1207,7 +1226,7 @@ function Bot:canBuildForEmergency(missing)
     if not plot then return false, "no floor or land" end
     cost = cost + price
   end
-  if money < cost then return false, string.format("$%d needed", math.floor(cost)) end
+  if money < cost then return false, fmt("$%d needed", math.floor(cost)) end
   return true
 end
 
@@ -1251,7 +1270,7 @@ function Bot:answerEmergencies()
       local delay = 2 + rand() * 4
       local builds = {}
       for _, rt in ipairs(missing) do builds[#builds + 1] = rt.id end
-      log(string.format("emergency fax #%s (%s): %s in %.1f s%s", tostring(msg), tostring(mine.emergency.disease.id),
+      log(fmt("emergency fax #%s (%s): %s in %.1f s%s", tostring(msg), tostring(mine.emergency.disease.id),
           can and "accept" or "refuse", delay,
           can and #builds > 0 and (", builds " .. table.concat(builds, ", ") .. " first") or
           not can and why and (" (" .. why .. ")") or ""))
@@ -1281,7 +1300,7 @@ end
 
 --! Dollars with thousands separators: 20,000.
 local function thousands(n)
-  local text = string.format("%d", math.max(0, math.floor(n + 0.5)))
+  local text = fmt("%d", math.max(0, math.floor(n + 0.5)))
   return (text:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 end
 
@@ -1367,17 +1386,17 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
       if amount and give < amount then
         -- (The most it sends at once, or all it can spare above its floor.)
         local capped = give >= max
-        log(string.format("money for %s: sent $%d, less than the $%d asked (%s; bank $%d)", name, give, amount,
+        log(fmt("money for %s: sent $%d, less than the $%d asked (%s; bank $%d)", name, give, amount,
             capped and "the most at once" or "all it can spare", math.floor(mine.balance)))
         line = fill_in(pick(capped and LINES.gift_cap or LINES.gift_part), vars)
         if not capped then line = spent(line) end
       else
-        log(string.format("money for %s: sent $%d (asked %s, bank $%d)", name, give, tostring(amount),
+        log(fmt("money for %s: sent $%d (asked %s, bank $%d)", name, give, tostring(amount),
             math.floor(mine.balance)))
         line = fill_in(pick(amount and LINES.gift_sent or LINES.gift_sent_auto), vars)
       end
     else
-      log(string.format("money for %s: declined (asked %s, bank $%d, most it could send $%d)", name,
+      log(fmt("money for %s: declined (asked %s, bank $%d, most it could send $%d)", name,
           tostring(amount), math.floor(mine.balance), most))
       line = spent(fill_in(pick(LINES.gift_none), vars))
     end
@@ -1472,11 +1491,11 @@ function Bot:plotWaitTick()
   if why == "people on the plot" and self:gameDay() <= w.until_day then return end
   self.plot_wait = nil
   if not why then
-    log(string.format("plot %d for %s: nobody on it now, offered for $%d", w.plot, w.name, w.price))
+    log(fmt("plot %d for %s: nobody on it now, offered for $%d", w.plot, w.name, w.price))
     self:offerPlot(w.plot, w.to, w.price)
     return
   end
-  log(string.format("plot %d for %s: not offered after all (%s)", w.plot, w.name, why))
+  log(fmt("plot %d for %s: not offered after all (%s)", w.plot, w.name, why))
   local key = why == "people on the plot" and "busy" or Manager.PLOT_REFUSED[why] or "none"
   local line = fill_in(pick(CHAT.plot_ask[key]), {name = w.name, plot = w.plot})
   self:say(line, typing(line), w.reply_to)
@@ -1703,7 +1722,7 @@ function Bot:plannedPlaces()
           for ty = y - 1, y + h do
             for tx = x - 1, x + w do self.reserved[ty * 1000 + tx] = true end
           end
-          parts[#parts + 1] = string.format("%s %dx%d at %d,%d", id, w, h, x, y)
+          parts[#parts + 1] = fmt("%s %dx%d at %d,%d", id, w, h, x, y)
         end
       end
     end
@@ -1752,7 +1771,7 @@ function Bot:clearSpot(min, size, id)
   if #sold == 0 then return false end
   self.cleared_day[id] = today
   self.clearing = {x = x, y = y, w = w, h = h, day = today, id = id}
-  log(string.format("%s: the best spot, %dx%d at %d,%d, had corridor objects in the way: sold %s", id, w, h, x, y,
+  log(fmt("%s: the best spot, %dx%d at %d,%d, had corridor objects in the way: sold %s", id, w, h, x, y,
       table.concat(sold, ", ")))
   return true
 end
@@ -1770,7 +1789,7 @@ function Bot:learnedPlan()
         world:getHospitalIndex(world.ui.hospital))
     self.expert_plan = Learned.plan(self.expert_data, key)
     if self.expert_plan then
-      log(string.format("plays %s like %s did (%d rooms in their plan)", key, tostring(self.expert_plan.player),
+      log(fmt("plays %s like %s did (%d rooms in their plan)", key, tostring(self.expert_plan.player),
           #self.expert_plan.rooms))
     end
   end
@@ -1812,7 +1831,7 @@ function Bot:planSlot(id, refused)
       -- (The expert's other rooms may stand elsewhere in this game.)
       local short, why = self:keepsWalksShort(slot.x, slot.y, slot.w, slot.h, slot.wall)
       if short then return slot end
-      log(string.format("not the expert's spot for the %s at %d,%d: %s", id, slot.x, slot.y, why))
+      log(fmt("not the expert's spot for the %s at %d,%d: %s", id, slot.x, slot.y, why))
     end
   end
 end
@@ -1958,7 +1977,7 @@ function Bot:layoutSpot(min, size, near, shapes)
     local top = {}
     for i = 1, math.min(5, #spots) do
       local sp = spots[i]
-      top[#top + 1] = string.format("%.1f@%d,%d %dx%d%s", sp[1], sp[2], sp[3], sp[4], sp[5],
+      top[#top + 1] = fmt("%.1f@%d,%d %dx%d%s", sp[1], sp[2], sp[3], sp[4], sp[5],
           self:keepsCorridor(sp[2], sp[3], sp[4], sp[5]) and "" or " cuts")
     end
     local n_in, n_free, n_res, n_room, n_obj, n_flag = 0, 0, 0, 0, 0, 0
@@ -1975,7 +1994,7 @@ function Bot:layoutSpot(min, size, near, shapes)
         end
       end
     end
-    log(string.format("layout diag %d-%d: area %d,%d-%d,%d, %d spots; best %s; tiles in %d free %d reserved %d room %d object %d not buildable %d",
+    log(fmt("layout diag %d-%d: area %d,%d-%d,%d, %d spots; best %s; tiles in %d free %d reserved %d room %d object %d not buildable %d",
         min, size, x0, y0, x1, y1, #spots, table.concat(top, ", "), n_in, n_free, n_res, n_room, n_obj, n_flag))
   end
   -- (And its own floor stays one piece with every door on it, Bot:roomKeepsFloor:
@@ -1985,7 +2004,7 @@ function Bot:layoutSpot(min, size, near, shapes)
     if self:keepsCorridor(spot[2], spot[3], spot[4], spot[5]) then
       floor_tries = floor_tries + 1
       if floor_tries > FLOOR_TRIES then
-        log(string.format("layout: %d spots would cut its floor in two or make long walks (%d: %s); no more tried",
+        log(fmt("layout: %d spots would cut its floor in two or make long walks (%d: %s); no more tried",
             FLOOR_TRIES, detours, tostring(detour_why)))
         return nil
       end
@@ -1995,7 +2014,7 @@ function Bot:layoutSpot(min, size, near, shapes)
         detours, detour_why = detours + 1, detour_why or why
       elseif self:roomKeepsFloor(spot[2], spot[3], spot[4], spot[5]) then
         if i > 1 then
-          log(string.format("layout: %d better spots would cut the corridor or the floor in two, %d make long walks%s",
+          log(fmt("layout: %d better spots would cut the corridor or the floor in two, %d make long walks%s",
               i - 1, detours, detours > 0 and (" (" .. tostring(detour_why) .. ")") or ""))
         end
         return spot[2], spot[3], spot[4], spot[5], spot[6]
@@ -2210,7 +2229,7 @@ function Bot:keepsDoorsNear(x0, y0, x1, y1, blocked, extra)
               end
             end
             if touched and not self:guardWalks(p[1], p[2], most - 1, blocked, qk)[qk] then
-              return false, string.format("%s to %s, %d tiles apart: %d tiles on foot now, %d or more then",
+              return false, fmt("%s to %s, %d tiles apart: %d tiles on foot now, %d or more then",
                   p[3], q[3], apart, d0, most)
             end
           end
@@ -2306,7 +2325,7 @@ function Bot:objectKeepsCorridor(object_type, x, y, facing)
         local qk = q[2] * 1000 + q[1]
         local d0, d1 = before[qk], after[qk]
         if d0 and (not d1 or d1 > d0 + LOCAL_DETOUR) then
-          return false, string.format("%d,%d to %d,%d: %d steps now, %s then", p[1], p[2], q[1], q[2], d0,
+          return false, fmt("%d,%d to %d,%d: %d steps now, %s then", p[1], p[2], q[1], q[2], d0,
               d1 and tostring(d1) or "more than " .. (LOCAL_WALK + LOCAL_DETOUR))
         end
       end
@@ -2349,7 +2368,7 @@ function Bot:repairCorridor()
           if q ~= p and (not d or d > apart + LOCAL_DETOUR + 2) then
             local gone = self:guardWalks(p[1], p[2], apart + 2, nil, qk, solid)[qk]
             if gone then
-              local line = string.format("sold the %s at %d,%d: it split the corridor (%d,%d to %d,%d: %s on foot, %d without it)",
+              local line = fmt("sold the %s at %d,%d: it split the corridor (%d,%d to %d,%d: %s on foot, %d without it)",
                   e.object_type.id, e.tile_x, e.tile_y, p[1], p[2], q[1], q[2],
                   d and (d .. " tiles") or "more than " .. (LOCAL_WALK + LOCAL_DETOUR) .. " tiles", gone)
               session:issue({kind = "sell_object", object = e.mp_id})
@@ -2365,7 +2384,7 @@ function Bot:repairCorridor()
   for _, e in ipairs(drinks) do
     for _, o in ipairs(drinks) do
       if o ~= e and math.max(math.abs(o.tile_x - e.tile_x), math.abs(o.tile_y - e.tile_y)) <= DRINKS_SIDE_BY_SIDE then
-        local line = string.format("sold the drinks machine at %d,%d: another stands at %d,%d", e.tile_x, e.tile_y,
+        local line = fmt("sold the drinks machine at %d,%d: another stands at %d,%d", e.tile_x, e.tile_y,
             o.tile_x, o.tile_y)
         session:issue({kind = "sell_object", object = e.mp_id})
         return line
@@ -2425,7 +2444,7 @@ function Bot:repairWalks()
             if e.tile_x >= bx0 and e.tile_x <= bx1 and e.tile_y >= by0 and e.tile_y <= by1 and
                 self:guardWalks(p[1], p[2], most - 1, nil, qk, ob.keys)[qk] then
               session:issue({kind = "sell_object", object = e.mp_id})
-              return string.format("sold the %s at %d,%d: the %s and the %s, %d tiles apart, were %s on foot",
+              return fmt("sold the %s at %d,%d: the %s and the %s, %d tiles apart, were %s on foot",
                   e.object_type.id, e.tile_x, e.tile_y, p[3], q[3], apart,
                   d and (d .. " tiles") or "more than " .. limit .. " tiles")
             end
@@ -2488,7 +2507,7 @@ function Bot:keepsReceptionWalks(x, y, w, h)
           after = after or self:guardWalks(sx, sy, RECEPTION_WALK * 2, inside)
           local d1 = after[ty * 1000 + tx]
           if d1 and d1 - d0 > RECEPTION_DETOUR and d1 > d0 * 1.5 then
-            return false, string.format("the reception to %d,%d: %d tiles instead of %d", tx, ty, d1, d0)
+            return false, fmt("the reception to %d,%d: %d tiles instead of %d", tx, ty, d1, d0)
           end
         end
       end
@@ -2546,10 +2565,10 @@ function Bot:keepsWalksShort(x, y, w, h, side)
       local d0, d1 = before[qk], after[qk]
       if d0 then
         if not d1 then
-          return false, string.format("cuts the %s from the %s", p[3], q[3])
+          return false, fmt("cuts the %s from the %s", p[3], q[3])
         end
         if d1 - d0 > DETOUR_TILES and d1 > d0 * (1 + DETOUR_SHARE) then
-          return false, string.format("%s to %s: %d tiles instead of %d", p[3], q[3], d1, d0)
+          return false, fmt("%s to %s: %d tiles instead of %d", p[3], q[3], d1, d0)
         end
       end
     end
@@ -2732,7 +2751,7 @@ end
 function Bot:floorReport()
   local floor = self:floorMap()
   local c = floor.counts
-  return string.format("%d part(s) (%d without its corridor objects), to reach %d entrance tile(s), %d desk side(s),"
+  return fmt("%d part(s) (%d without its corridor objects), to reach %d entrance tile(s), %d desk side(s),"
       .. " %d door(s)", floor.parts, Manager.floorParts(floor, (self:floorObjects())), c.entrances, c.desks, c.doors)
 end
 
@@ -2753,7 +2772,7 @@ function Bot:repairFloor()
   local e = kind == "tile" and by_tile[key] or kind == "side" and by_side[key] or nil
   if not e then return nil end
   session:issue({kind = "sell_object", object = e.mp_id})
-  return string.format("its floor is in %d parts: sold the %s at %d,%d, which was in the way",
+  return fmt("its floor is in %d parts: sold the %s at %d,%d, which was in the way",
       floor.parts, e.object_type.id, e.tile_x, e.tile_y)
 end
 
@@ -2874,7 +2893,7 @@ function Bot:drawRoom(room_type, size, extras, near)
   -- drew a hair restoration room there six times in 60 days (eu2).
   local today = self:gameDay()
   local function refused(fx, fy, fw, fh)
-    local day = self.refused_spots and self.refused_spots[string.format("%d,%d,%d,%d", fx, fy, fw, fh)]
+    local day = self.refused_spots and self.refused_spots[fmt("%d,%d,%d,%d", fx, fy, fw, fh)]
     return day and today - day < REFUSED_SPOT_DAYS
   end
   local x, y, w, h
@@ -2886,7 +2905,7 @@ function Bot:drawRoom(room_type, size, extras, near)
       local ok_f, fx, fy, fw, fh = pcall(self.layoutSpot, self, min, size, rects)
       if ok_f and fx and not refused(fx, fy, fw, fh or fw) then
         x, y, w, h = fx, fy, fw, fh
-        log(string.format("staff_room near the rooms farthest from a staff room (the first #%d): %dx%d at %d,%d",
+        log(fmt("staff_room near the rooms farthest from a staff room (the first #%d): %dx%d at %d,%d",
             rects[1][5], fw, fh or fw, fx, fy))
       elseif not ok_f then
         log("layout: " .. tostring(fx))
@@ -2905,7 +2924,7 @@ function Bot:drawRoom(room_type, size, extras, near)
       layout = {w = slot.fw, d = slot.fd, layouts = {{w = slot.fw, d = slot.fd, wall = slot.wall,
           col = slot.door, objects = slot.objects}}}
       door_pref = {wall = slot.wall, col = slot.door}
-      log(string.format("%s where the expert had it: %dx%d at %d,%d (door in the %s wall)", room_type.id,
+      log(fmt("%s where the expert had it: %dx%d at %d,%d (door in the %s wall)", room_type.id,
           w, h, x, y, slot.wall))
     else
       local recipe = Learned.recipe(self.expert_data, room_type.id, size, 0)
@@ -2927,7 +2946,7 @@ function Bot:drawRoom(room_type, size, extras, near)
           layout = {w = recipe.w, d = recipe.d, layouts = Learned.layouts(recipe)}
           local v = by_side[side]
           door_pref = v and {wall = v.wall, col = v.col} or {width = recipe.w, cols = {recipe.door, recipe.w - 1 - recipe.door}}
-          log(string.format("%s as the expert builds it: %dx%d at %d,%d, door in the %s wall", room_type.id,
+          log(fmt("%s as the expert builds it: %dx%d at %d,%d, door in the %s wall", room_type.id,
               w, h, x, y, tostring(side)))
         elseif not ok_l then
           log("layout: " .. tostring(lx))
@@ -2949,10 +2968,10 @@ function Bot:drawRoom(room_type, size, extras, near)
         self:keepsWalksShort(planned.x, planned.y, planned.w, planned.h) and
         self:roomKeepsFloor(planned.x, planned.y, planned.w, planned.h) then
       x, y, w, h = planned.x, planned.y, planned.w, planned.h
-      log(string.format("%s in the place planned for it: %dx%d at %d,%d", room_type.id, w, h, x, y))
+      log(fmt("%s in the place planned for it: %dx%d at %d,%d", room_type.id, w, h, x, y))
     else
       self.zones.places[room_type.id] = nil
-      log(string.format("the place planned for the %s is gone: the plan is made again", room_type.id))
+      log(fmt("the place planned for the %s is gone: the plan is made again", room_type.id))
       self.zones.day = -PLAN_DAYS
     end
   end
@@ -2965,7 +2984,7 @@ function Bot:drawRoom(room_type, size, extras, near)
       local ok_r, rx, ry, rw, rh = pcall(self.layoutSpot, self, min, size, rects)
       if ok_r and rx and not refused(rx, ry, rw, rh or rw) then
         x, y, w, h = rx, ry, rw, rh
-        log(string.format("staff_room beside the research department: %dx%d at %d,%d", rw, rh or rw, rx, ry))
+        log(fmt("staff_room beside the research department: %dx%d at %d,%d", rw, rh or rw, rx, ry))
       elseif not ok_r then
         log("layout: " .. tostring(rx))
       end
@@ -2979,12 +2998,12 @@ function Bot:drawRoom(room_type, size, extras, near)
     if #rects > 0 then ok_near, nx, ny, nw, nh = pcall(self.layoutSpot, self, min, size, rects) end
     if ok_near and nx and not refused(nx, ny, nw, nh or nw) then
       x, y, w, h = nx, ny, nw, nh
-      log(string.format("%s next to the %s (%d anchors, the first at %d,%d-%d,%d): %dx%d at %d,%d", room_type.id, near,
+      log(fmt("%s next to the %s (%d anchors, the first at %d,%d-%d,%d): %dx%d at %d,%d", room_type.id, near,
           #rects, rects[1][1], rects[1][2], rects[1][3], rects[1][4], nw, nh or nw, nx, ny))
     else
       if not ok_near then log("layout: " .. tostring(nx)) end
       self.near_missed = near
-      log(string.format("no place for a %s next to the %s: the normal place", room_type.id, near))
+      log(fmt("no place for a %s next to the %s: the normal place", room_type.id, near))
     end
   end
   -- Where a player would put it (against walls and rooms, in rows).
@@ -3027,7 +3046,7 @@ function Bot:drawRoom(room_type, size, extras, near)
     local ok_p, px, py, pw, ph = pcall(self.layoutSpot, self, min, size)
     if ok_p and px and not refused(px, py, pw, ph or pw) then
       x, y, w, h = px, py, pw, ph
-      log(string.format("%s: no spot but the places planned for the big rooms: %dx%d at %d,%d; the plan is made again",
+      log(fmt("%s: no spot but the places planned for the big rooms: %dx%d at %d,%d; the plan is made again",
           room_type.id, pw, ph or pw, px, py))
       self.zones.day = -PLAN_DAYS
     end
@@ -3043,7 +3062,7 @@ function Bot:drawRoom(room_type, size, extras, near)
   -- (Its planned place is used now, or it stood elsewhere.)
   if x and self.zones and self.zones.places then self.zones.places[room_type.id] = nil end
   if not x then
-    log(string.format("no space for a %s (%dx%d)", room_type.id, min, min))
+    log(fmt("no space for a %s (%dx%d)", room_type.id, min, min))
     self.no_space_day = self:gameDay() -- (then it looks for land anywhere, cheapestPlot)
     return nil, "space"
   end
@@ -3060,7 +3079,7 @@ function Bot:drawRoom(room_type, size, extras, near)
     return true
   end
   self.refused_spots = self.refused_spots or {}
-  self.refused_spots[string.format("%d,%d,%d,%d", x, y, w, h or w)] = today
+  self.refused_spots[fmt("%d,%d,%d,%d", x, y, w, h or w)] = today
   return nil, "refused"
 end
 
@@ -3096,7 +3115,7 @@ local AGAINST_WALL = {plant = true, bin = true, radiator = true, bookcase = true
 function Bot:editRoom(rm, steps)
   if self.editing or self.furnishing then return false, "busy" end
   self.editing = {room_type = rm.room_info.id, room_id = rm.id, steps = steps}
-  log(string.format("editing %s #%d: %s", rm.room_info.id, rm.id, table.concat(steps, ", ")))
+  log(fmt("editing %s #%d: %s", rm.room_info.id, rm.id, table.concat(steps, ", ")))
   return true
 end
 
@@ -3274,7 +3293,7 @@ function Bot:furnishTick()
     table.sort(parts)
     if #parts > 0 then
       session:issue({kind = "room_buy", room = dlg.mp_room_id, buy = table.concat(parts, ","), sell = ""})
-      log(string.format("furnishing %s #%d: buying %s", job.room_id, dlg.mp_room_id, table.concat(parts, ",")))
+      log(fmt("furnishing %s #%d: buying %s", job.room_id, dlg.mp_room_id, table.concat(parts, ",")))
     end
     job.wait = step + session.delay + 3
     return true
@@ -3291,8 +3310,8 @@ function Bot:furnishTick()
   local o = dlg.objects[1]
   if not o then
     if dlg.confirm_button.enabled then
-      log(string.format("furnished %s #%d%s", job.room_id, dlg.mp_room_id,
-          job.spots and string.format(" (%d of its %d objects at the expert's places)", job.learned_placed or 0,
+      log(fmt("furnished %s #%d%s", job.room_id, dlg.mp_room_id,
+          job.spots and fmt(" (%d of its %d objects at the expert's places)", job.learned_placed or 0,
               job.total or 0) or ""))
       dlg:confirm()
     else
@@ -3315,10 +3334,10 @@ function Bot:furnishTick()
       local placed, n = Learned.best(job.layout.layouts, f, TheApp.objects)
       if placed then
         job.spots = placed
-        log(string.format("furnishing %s #%d as the expert does (door in the %s wall at column %d; %d of the %d " ..
+        log(fmt("furnishing %s #%d as the expert does (door in the %s wall at column %d; %d of the %d " ..
             "objects fit their tiles)", job.room_id, dlg.mp_room_id, f.wall, f.col, n, #placed))
       else
-        log(string.format("furnishing %s #%d: its door (column %d of %d, %d deep) suits none of the expert's " ..
+        log(fmt("furnishing %s #%d: its door (column %d of %d, %d deep) suits none of the expert's " ..
             "layouts (%d wide, %d deep)", job.room_id, dlg.mp_room_id, f.col, f.W, f.D, job.layout.w, job.layout.d))
       end
     end
@@ -3373,7 +3392,7 @@ function Bot:furnishTick()
   for _, t in ipairs(tiles) do
     local tx, ty = t[1], t[2]
     for _, dir in ipairs({"north", "east", "south", "west"}) do
-      local key = string.format("%s:%d,%d:%s", o.object.id, tx, ty, dir)
+      local key = fmt("%s:%d,%d:%s", o.object.id, tx, ty, dir)
       if o.object.orientations[dir] and not job.tried[key] then
         dlg:setActiveIndex(1)
         dlg:setOrientation(dir)
@@ -3395,7 +3414,7 @@ function Bot:furnishTick()
   -- is down, so those go back.)
   local extra = job.extras[o.object.id]
   if dlg.confirm_button.enabled or (extra and (not needed or o.qty <= extra)) then
-    log(string.format("furnishing: no place for %d more %s; selling", o.qty, o.object.id))
+    log(fmt("furnishing: no place for %d more %s; selling", o.qty, o.object.id))
     session:issue({kind = "room_buy", room = dlg.mp_room_id, buy = "", sell = o.object.id .. ":" .. o.qty})
     job.extras[o.object.id] = nil
     job.wait = step + session.delay + 3
@@ -3636,47 +3655,6 @@ function Bot:cheapestPlot()
   return best, best_price
 end
 
---! The plots this hospital owns that have their own entrance and a GP's
---! office but no reception desk (Jan, 2026-11-29: each plot should have its
---! own reception, to spread the flow of patients; patients go to the desk
---! nearest them, humanoid_actions/seek_reception.lua. Argus, the same day:
---! only where there is a GP's office, else a desk there is pointless):
---! {plot, x, y (an entrance door), rooms}, by plot number.
-function Bot:plotsWithoutDesk()
-  local world = self.world
-  local th, hosp = world.map.th, world.ui.hospital
-  local me = hosp:getPlayerIndex()
-  local flags = {}
-  local function plot_of(x, y) return th:getCellFlags(x, y, flags).parcelId or 0 end
-  local desks, rooms, doors, gps = {}, {}, {}, {}
-  for _, desk in ipairs(hosp:getReceptionDesks()) do
-    if desk.tile_x then desks[plot_of(desk.tile_x, desk.tile_y)] = true end
-  end
-  for _, rm in pairs(world.rooms) do
-    if rm.hospital == hosp and rm.x and not rm.crashed then
-      local p = plot_of(rm.x, rm.y)
-      rooms[p] = (rooms[p] or 0) + 1
-      if rm.room_info.id == "gp" then gps[p] = true end
-    end
-  end
-  for _, e in ipairs(world.entities) do
-    local id = e.object_type and e.object_type.id
-    if (id == "entrance_left_door" or id == "entrance_right_door") and e.tile_x then
-      local p = plot_of(e.tile_x, e.tile_y)
-      local d = doors[p]
-      -- (The first door in a fixed order: the lowest tile.)
-      if not d or e.tile_y < d[2] or (e.tile_y == d[2] and e.tile_x < d[1]) then doors[p] = {e.tile_x, e.tile_y} end
-    end
-  end
-  local out = {}
-  for p = 1, th:getPlotCount() do
-    if th:getPlotOwner(p) == me and not desks[p] and doors[p] and gps[p] then
-      out[#out + 1] = {plot = p, x = doors[p][1], y = doors[p][2], rooms = rooms[p]}
-    end
-  end
-  return out
-end
-
 --! An auction this hospital bids in, when the person sharing it lets the
 --! bot bid (Bot:mayDo "auctions"; a hospital nobody shares: the game bids,
 --! MultiplayerSession's bots_bid): bid once a step up to what the plot is
@@ -3699,7 +3677,7 @@ function Bot:bidAtAuction()
   if not (self.auction_worth and self.auction_worth.id == auction.id) then
     local worth, need, fill = MultiplayerSession.botPlotWorth(world, me, auction)
     self.auction_worth = {id = auction.id, worth = worth, fill = fill}
-    log(string.format("auction %d for plot %d: worth $%d to us (land %d%% full, need %d%%), bidding for the person",
+    log(fmt("auction %d for plot %d: worth $%d to us (land %d%% full, need %d%%), bidding for the person",
         auction.id, auction.plot, worth, math.floor(fill * 100 + 0.5), math.floor(need * 100 + 0.5)))
   end
   local amount = auction.bid + auction.step
@@ -3715,19 +3693,19 @@ function Bot:bidAtAuction()
       self.auction_borrowed = key
       local loan = math.min(math.ceil((amount + reserve - hospital.balance) / 5000) * 5000,
           math.floor(borrow / 5000) * 5000)
-      log(string.format("auction %d: borrowing $%d to bid $%d", auction.id, loan, amount))
+      log(fmt("auction %d: borrowing $%d to bid $%d", auction.id, loan, amount))
       session:issue({kind = "loan", amount = loan})
     end
     if hospital.balance < amount then return true end
   end
   self.auction_tried = key
   if bids then
-    log(string.format("auction %d: bidding $%d", auction.id, amount))
+    log(fmt("auction %d: bidding $%d", auction.id, amount))
     session:issue({kind = "auction_bid", auction = auction.id, amount = amount})
   elseif self:sharesWithPerson() then
-    log(string.format("auction %d: no more bids from us at $%d; the person may go on", auction.id, auction.bid))
+    log(fmt("auction %d: no more bids from us at $%d; the person may go on", auction.id, auction.bid))
   else
-    log(string.format("auction %d: dropping out at $%d", auction.id, auction.bid))
+    log(fmt("auction %d: dropping out at $%d", auction.id, auction.bid))
     session:issue({kind = "auction_pass", auction = auction.id})
   end
   return true
@@ -3742,11 +3720,11 @@ function Bot:buyPlot()
   end
   -- (Land is worth more than money in the bank: only the reserve kept.)
   if hospital.balance - best_price < RESERVE then
-    log(string.format("plot %d costs $%d: not enough money yet", best, best_price))
+    log(fmt("plot %d costs $%d: not enough money yet", best, best_price))
     return false
   end
   local walk = self:plotWalk(best)
-  log(string.format("buying plot %d for $%d (%d tiles from our land, a walk of %s from the reception)", best,
+  log(fmt("buying plot %d for $%d (%d tiles from our land, a walk of %s from the reception)", best,
       best_price, self:plotDistance(best), walk and tostring(walk) or "no way"))
   TheApp.mp_session:issue({kind = "buy_plot", plot = best})
   -- (Bought for rooms to come: kept if an ally asks for it soon, Manager:plotRequest.)
@@ -3818,7 +3796,7 @@ function Bot:anchor()
       end
     end
     if self.entrance then
-      log(string.format("the patients' entrance: %d,%d (%d tiles from where they come)", self.entrance.tile_x,
+      log(fmt("the patients' entrance: %d,%d (%d tiles from where they come)", self.entrance.tile_x,
           self.entrance.tile_y, best))
     end
   end
@@ -4057,7 +4035,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
         place:setBlueprintCell(ox, oy)
         if place.object_blueprint_good and keeps_floor(ox, oy, spot.dir) then
           x, y = ox, oy
-          log(string.format("a %s where the expert had one: %d,%d facing %s", object_id, ox, oy, spot.dir))
+          log(fmt("a %s where the expert had one: %d,%d facing %s", object_id, ox, oy, spot.dir))
         end
       end
     end
@@ -4091,7 +4069,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
         place:setBlueprintCell(sp.x, sp.y)
         if place.object_blueprint_good and keeps_floor(sp.x, sp.y, sp.dir) then
           x, y = sp.x, sp.y
-          log(string.format("a %s where the experts have one by a door: %d,%d facing %s (seen %d times)",
+          log(fmt("a %s where the experts have one by a door: %d,%d facing %s (seen %d times)",
               object_id, sp.x, sp.y, sp.dir, sp.seen or 0))
         end
       end
@@ -4149,7 +4127,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
         end
       end
       if x then
-        log(string.format("a bench along the wall with the %s's door: %d,%d", room_of.room_info.id, x, y))
+        log(fmt("a bench along the wall with the %s's door: %d,%d", room_of.room_info.id, x, y))
       else
         -- Across the corridor, its back to the far wall, then free standing,
         -- facing the door either way (the tile at the door kept clear).
@@ -4162,7 +4140,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
           end
         end
         loose = false
-        if x then log(string.format("a bench facing the %s's door across the corridor: %d,%d", room_of.room_info.id, x, y)) end
+        if x then log(fmt("a bench facing the %s's door across the corridor: %d,%d", room_of.room_info.id, x, y)) end
       end
     end
   end
@@ -4187,16 +4165,15 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     max_r = 8
     nearest()
     if not x then loose_bench() end
-    if x then log(string.format("a bench %d,%d tiles from the door", x - ax, y - ay)) end
+    if x then log(fmt("a bench %d,%d tiles from the door", x - ax, y - ay)) end
   end
-  if not x and (not near_x or object_id == "reception_desk") then
-    -- Tiles with free floor all around (so nothing blocks a corridor). (A
-    -- desk for a plot's own reception: near its entrance, Manager:projects.)
-    x, y = builder.find_free_rect(world, ax, ay, 1, 1, near_x and 10 or 40, fits)
+  if not x and not near_x then
+    -- Tiles with free floor all around (so nothing blocks a corridor).
+    x, y = builder.find_free_rect(world, ax, ay, 1, 1, 40, fits)
   end
-  local refused = cuts > 0 and string.format(" (%d spot(s) refused: they would cut its floor in two%s%s)", cuts,
-      long_walks > 0 and string.format(" or make %d long walks between doors", long_walks) or "",
-      split > 0 and string.format(" or split the corridor around them (%d)", split) or "") or ""
+  local refused = cuts > 0 and fmt(" (%d spot(s) refused: they would cut its floor in two%s%s)", cuts,
+      long_walks > 0 and fmt(" or make %d long walks between doors", long_walks) or "",
+      split > 0 and fmt(" or split the corridor around them (%d)", split) or "") or ""
   if x then
     place.object_cell_x, place.object_cell_y = x, y
     if world:anyHumanoidObscuringArea(x, y) then
@@ -4207,7 +4184,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
       place:onMouseUp("left", 100000, 100000) -- a click outside the window
     end
     placed = true
-    log(string.format("bought a %s at %d,%d%s", object_id, x, y, refused))
+    log(fmt("bought a %s at %d,%d%s", object_id, x, y, refused))
   else
     log("no place for a " .. object_id .. refused)
   end
@@ -4361,7 +4338,7 @@ function Bot:moveStaffInto(staff, target)
     end
   end
   if not best then return false end
-  log(string.format("sending %s into the %s at %d,%d", tostring(staff.profile and staff.profile:getFullName()),
+  log(fmt("sending %s into the %s at %d,%d", tostring(staff.profile and staff.profile:getFullName()),
       target.room_info.id, best[1], best[2]))
   return session:issue({kind = "move_staff", staff = staff.mp_id, x = best[1], y = best[2]}) ~= false
 end
@@ -4481,7 +4458,7 @@ function Bot:playTrick()
   local mine = world.ui.hospital
   -- (Not while it owes the bank: Jan, 2026-11-14.)
   if (mine.loan or 0) > 0 then
-    log(string.format("no trick: it owes the bank $%d", math.floor(mine.loan)))
+    log(fmt("no trick: it owes the bank $%d", math.floor(mine.loan)))
     return false
   end
   local target, choice
@@ -4494,7 +4471,7 @@ function Bot:playTrick()
     -- handyman while one is there (TRICK_GAP_DAYS).
     local seen = self.tricks_seen and self.tricks_seen[world:getHospitalIndex(hosp)]
     if seen and seen.by ~= world:getHospitalIndex(mine) and self:gameDay() - seen.day < TRICK_GAP_DAYS then
-      log(string.format("no trick on %s: %s got a %s trick %d days ago", tostring(name), tostring(name),
+      log(fmt("no trick on %s: %s got a %s trick %d days ago", tostring(name), tostring(name),
           tostring(seen.kind), self:gameDay() - seen.day))
       return false
     end
@@ -4543,18 +4520,18 @@ function Bot:playTrick()
   local function cost(l) return sabotage.price(world, mine, kind, l) end
   while level > 1 and mine.balance - cost(level) < 2 * RESERVE do level = level - 1 end
   if mine.balance - cost(level) < 2 * RESERVE then
-    log(string.format("no %s trick: not enough money ($%d)", kind, math.floor(mine.balance)))
+    log(fmt("no %s trick: not enough money ($%d)", kind, math.floor(mine.balance)))
     return false
   end
   -- (Nor when what it needs most would then be short of money.)
   local short = self.manager and self.manager:trickMoney(cost(level))
   if short then
-    log(string.format("no %s trick: %s", kind, short))
+    log(fmt("no %s trick: %s", kind, short))
     return false
   end
   local why = sabotage.refusal(world, mine, target[1], kind, level)
   if why then
-    log(string.format("no %s trick (level %d) on %s: %s", kind, level, target[2], why))
+    log(fmt("no %s trick (level %d) on %s: %s", kind, level, target[2], why))
     return false
   end
   local cmd = {kind = "sabotage", trick = kind, level = level, to = world:getHospitalIndex(target[1])}
@@ -4562,11 +4539,11 @@ function Bot:playTrick()
     -- (Put down by its reception desk, where the most people pass.)
     cmd.x, cmd.y = self:bombSpot(target[1])
     if not cmd.x then
-      log(string.format("no litter bomb on %s: no free corridor tile", target[2]))
+      log(fmt("no litter bomb on %s: no free corridor tile", target[2]))
       return false
     end
   end
-  log(string.format("dirty trick: %s level %d on %s", kind, level, target[2]))
+  log(fmt("dirty trick: %s level %d on %s", kind, level, target[2]))
   TheApp.mp_session:issue(cmd)
   if self.manager then self.manager:noteSpent("trick", cost(level)) end
   if rand() < 0.5 then
@@ -4588,7 +4565,7 @@ function Bot:attach(world)
   -- after this bot was started).
   local level = MultiplayerSession.botLevel and MultiplayerSession.botLevel(world, self:hospitalIndex())
   if level and level ~= self.level and not self.standin then
-    log(string.format("level %s (started as %s)", level, self.level))
+    log(fmt("level %s (started as %s)", level, self.level))
     self:applyLevel(level)
   end
   if not self.plan then
@@ -4617,7 +4594,7 @@ function Bot:attach(world)
     if pace > 1 and self.plan.remark then self.plan.remark = day + math.floor((self.plan.remark - day) / pace) end
     self.room_tries = {}
     self.tricks_played = 0
-    log(string.format("playing hospital %d (%s), %s; greeting on day %d%s", self:hospitalIndex(),
+    log(fmt("playing hospital %d (%s), %s; greeting on day %d%s", self:hospitalIndex(),
         tostring(world.ui.hospital.name), self.mode, self.plan.greet,
         self.fiery and (", first trick on day " .. self.plan.trick) or ""))
   end
@@ -4652,7 +4629,7 @@ function Bot:answerPayRise(win)
   local max_loan = math.floor((hospital.value or 0) * 0.33 / 5000) * 5000 + 10000
   local can_spend = hospital.balance + math.max(0, max_loan - (hospital.loan or 0))
   local accept = can_spend > (win.rise_amount or 0) * 12
-  log(string.format("pay rise of $%d for %s: %s", win.rise_amount or 0,
+  log(fmt("pay rise of $%d for %s: %s", win.rise_amount or 0,
       tostring(win.staff.profile and win.staff.profile:getFullName()), accept and "paid" or "let go"))
   -- (A headhunter's offer: a word to the rivals; the game does not say whose.)
   if win.staff.mp_headhunted and self.fiery then
@@ -4688,7 +4665,7 @@ function Bot:careForStaff(day)
       local max_loan = math.floor((hospital.value or 0) * 0.33 / 5000) * 5000 + 10000
       local can_spend = hospital.balance + math.max(0, max_loan - (hospital.loan or 0))
       local accept = can_spend > amount * 12
-      log(string.format("pay rise of $%d for %s: %s", amount,
+      log(fmt("pay rise of $%d for %s: %s", amount,
           tostring(staff.profile and staff.profile:getFullName()), accept and "paid" or "let go"))
       if staff.mp_headhunted and self.fiery then
         self:tellRival(accept and "headhunter_kept" or "headhunter_lost")
@@ -4708,7 +4685,7 @@ function Bot:careForStaff(day)
     end
   end
   if given > 0 then
-    log(string.format("day %d: double bonus for %d unhappy staff ($%d)", day, given, spent))
+    log(fmt("day %d: double bonus for %d unhappy staff ($%d)", day, given, spent))
     if person then
       for _, peer in ipairs(self:hospitalMates()) do
         local line = fill_in(pick(LINES.bonuses), {n = given, spent = spent, name = self:playerName(peer)})
@@ -4734,7 +4711,7 @@ function Bot:think()
     for wday, key in os.getenv("MP_BOT_WISHES"):gmatch("(%d+):([^;]+)") do
       if day >= tonumber(wday) and not self.test_wishes[key] then
         self.test_wishes[key] = true
-        log(string.format("test wish on day %d: %s (%s)", day, key,
+        log(fmt("test wish on day %d: %s (%s)", day, key,
             tostring(self.manager:wish(key))))
       end
     end
@@ -4743,7 +4720,7 @@ function Bot:think()
   local learn = tonumber(os.getenv("MP_BOT_LEARN") or "")
   if learn and day >= learn and not self.learned then
     self.learned = TheApp.mp_session:issue({kind = "probe_learn"}) ~= false
-    log(string.format("test: learning something on day %d", day))
+    log(fmt("test: learning something on day %d", day))
   end
   -- (A person sharing the hospital answers its emergencies, unless they let
   -- the bot answer faxes: Bot:mayDo.)
@@ -4841,7 +4818,7 @@ function Bot:think()
   if day >= plan.room and not plan.pending then
     local built, why = self:buildNextRoom()
     if built then
-      log(string.format("drawing a %s on day %d (balance $%d)", built.id, day, math.floor(hospital.balance)))
+      log(fmt("drawing a %s on day %d (balance $%d)", built.id, day, math.floor(hospital.balance)))
       plan.pending = {id = built.id, until_day = day + 5}
       plan.room = self:later(rand(10, 20))
     elseif why == "money" then
