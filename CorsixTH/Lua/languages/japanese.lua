@@ -2814,6 +2814,7 @@ multiplayer_window.rebuild_destroyed_room = "この部屋は壊れました。$%
 multiplayer_window.recommendation = "最大%s、操作に%s ms"
 multiplayer_window.refer_button = "患者を紹介"
 multiplayer_window.refer_choose = "どの病院に紹介しますか？"
+multiplayer_window.refer_confirm = "この患者を%sに紹介しますか？"
 multiplayer_window.refer_fax_choice = "他の病院に紹介"
 multiplayer_window.referral_cured_here_note = "%sが紹介した患者を治しました: 評判 +%d (ボーナス)。"
 multiplayer_window.referral_cured_note = "%sがあなたの紹介した患者を治しました: 評判 +%d。"

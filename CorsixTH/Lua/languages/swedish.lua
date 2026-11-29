@@ -1143,6 +1143,7 @@ multiplayer_window.rebuild_destroyed_room = "Det här rummet förstördes. Röja
 multiplayer_window.recommendation = "Upp till %s; handlingar tar %s ms"
 multiplayer_window.refer_button = "Skicka patient"
 multiplayer_window.refer_choose = "Skicka till vilket sjukhus?"
+multiplayer_window.refer_confirm = "Skicka den här patienten till %s?"
 multiplayer_window.refer_fax_choice = "Skicka till ett annat sjukhus"
 multiplayer_window.referral_cured_here_note = "Du botade en patient som %s skickat: +%d extra anseende."
 multiplayer_window.referral_cured_note = "%s botade patienten du skickade: +%d anseende."

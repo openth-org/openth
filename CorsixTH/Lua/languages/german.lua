@@ -1474,6 +1474,7 @@ multiplayer_window.rebuild_destroyed_room = "Dieser Raum wurde zerstört. Für $
 multiplayer_window.recommendation = "Bis zu %s; Aktionen dauern %s ms"
 multiplayer_window.refer_button = "Patient überweisen"
 multiplayer_window.refer_choose = "An welches Krankenhaus überweisen?"
+multiplayer_window.refer_confirm = "Diesen Patienten an %s überweisen?"
 multiplayer_window.refer_fax_choice = "An ein anderes Krankenhaus überweisen"
 multiplayer_window.referral_cured_here_note = "Sie haben einen von %s überwiesenen Patienten geheilt: +%d Ruf extra."
 multiplayer_window.referral_cured_note = "%s hat den von Ihnen überwiesenen Patienten geheilt: +%d Ruf."

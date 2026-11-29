@@ -1288,6 +1288,13 @@ local function run()
             log(string.format("UI: referred %spatient #%d at step %d", patient.is_emergency and "emergency " or "",
                 patient.mp_id, session.step))
             w:referPatient()
+            -- (One other player: "Refer this patient to NAME?" first; yes.)
+            local box = world.ui:getWindow(UIConfirmDialog)
+            if box then
+              shot("patient-refer-confirm", true)
+              log("UI: refer question: " .. plain_text(box.text or ""))
+              box:ok()
+            end
             w:close()
           else
             log("UI: no patient to refer")

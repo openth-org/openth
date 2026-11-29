@@ -3932,6 +3932,7 @@ multiplayer_window.rebuild_destroyed_room = "Deze ruimte is verwoest. Opruimen v
 multiplayer_window.recommendation = "Tot %s; acties duren %s ms"
 multiplayer_window.refer_button = "Patiënt doorverwijzen"
 multiplayer_window.refer_choose = "Naar welk ziekenhuis doorverwijzen?"
+multiplayer_window.refer_confirm = "Deze patiënt doorverwijzen naar %s?"
 multiplayer_window.refer_fax_choice = "Naar een ander ziekenhuis doorverwijzen"
 multiplayer_window.referral_cured_here_note = "Je hebt een door %s doorverwezen patiënt genezen: +%d extra reputatie."
 multiplayer_window.referral_cured_note = "%s heeft de patiënt die je doorverwees genezen: +%d reputatie."

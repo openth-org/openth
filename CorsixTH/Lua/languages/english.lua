@@ -634,6 +634,7 @@ multiplayer_window = {
   referral_cured_here_note = "You cured a patient %s referred: +%d extra reputation.",
   refer_button = "Refer patient",
   refer_choose = "Refer to which hospital?",
+  refer_confirm = "Refer this patient to %s?",
   refer_fax_choice = "Refer to another hospital",
   -- In-game chat (Enter, Tab chooses who it is for)
   chat_to_all = "To all:",

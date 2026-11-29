@@ -3322,6 +3322,7 @@ multiplayer_window.rebuild_destroyed_room = "Esta sala foi destruída. Remover p
 multiplayer_window.recommendation = "Até %s; açöes levam %s ms"
 multiplayer_window.refer_button = "Encaminhar paciente"
 multiplayer_window.refer_choose = "Encaminhar a qual hospital?"
+multiplayer_window.refer_confirm = "Encaminhar este paciente para %s?"
 multiplayer_window.refer_fax_choice = "Encaminhar a outro hospital"
 multiplayer_window.referral_cured_here_note = "Você curou um paciente encaminhado por %s: +%d de reputaçäo extra."
 multiplayer_window.referral_cured_note = "%s curou o paciente que você encaminhou: +%d de reputaçäo."

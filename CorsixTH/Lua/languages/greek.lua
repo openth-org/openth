@@ -3720,6 +3720,7 @@ multiplayer_window.rebuild_destroyed_room = "Αυτό το δωμάτιο κατ
 multiplayer_window.recommendation = "Έως %s· οι ενέργειες παίρνουν %s ms"
 multiplayer_window.refer_button = "Παραπομπή ασθενή"
 multiplayer_window.refer_choose = "Παραπομπή σε ποιο νοσοκομείο;"
+multiplayer_window.refer_confirm = "Παραπομπή αυτού του ασθενή στο %s;"
 multiplayer_window.refer_fax_choice = "Παραπομπή σε άλλο νοσοκομείο"
 multiplayer_window.referral_cured_here_note = "Θεραπεύσατε έναν ασθενή που παρέπεμψε ο/η %s: +%d επιπλέον φήμη."
 multiplayer_window.referral_cured_note = "Ο/Η %s θεράπευσε τον ασθενή που παραπέμψατε: +%d φήμη."

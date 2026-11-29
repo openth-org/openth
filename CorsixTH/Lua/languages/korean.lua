@@ -2919,6 +2919,7 @@ multiplayer_window.rebuild_destroyed_room = "이 방은 파괴되었습니다. $
 multiplayer_window.recommendation = "최대 %s, 동작 지연 %s ms"
 multiplayer_window.refer_button = "환자 보내기"
 multiplayer_window.refer_choose = "어느 병원으로 보낼까요?"
+multiplayer_window.refer_confirm = "이 환자를 %s(으)로 보낼까요?"
 multiplayer_window.refer_fax_choice = "다른 병원으로 보내기"
 multiplayer_window.referral_cured_here_note = "%s 님이 보낸 환자를 치료했습니다: 추가 평판 +%d."
 multiplayer_window.referral_cured_note = "%s 님이 당신이 보낸 환자를 치료했습니다: 평판 +%d."

@@ -2302,6 +2302,7 @@ multiplayer_window.rebuild_destroyed_room = "Ez a szoba megsemmisült. Elbontod 
 multiplayer_window.recommendation = "Legfeljebb %s; a műveletek ideje: %s ms"
 multiplayer_window.refer_button = "Beteg átküldése"
 multiplayer_window.refer_choose = "Melyik kórházba küldöd?"
+multiplayer_window.refer_confirm = "Elküldöd ezt a beteget ide: %s?"
 multiplayer_window.refer_fax_choice = "Átküldés másik kórházba"
 multiplayer_window.referral_cured_here_note = "Meggyógyítottál egy beteget, akit a(z) %s küldött: +%d extra hírnév."
 multiplayer_window.referral_cured_note = "A(z) %s meggyógyította az általad küldött beteget: +%d hírnév."

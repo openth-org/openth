@@ -4249,6 +4249,7 @@ multiplayer_window.rebuild_destroyed_room = "Tato místnost byla zničena. Odkli
 multiplayer_window.recommendation = "Až %s; akce trvají %s ms"
 multiplayer_window.refer_button = "Poslat pacienta"
 multiplayer_window.refer_choose = "Do které nemocnice poslat?"
+multiplayer_window.refer_confirm = "Poslat tohoto pacienta do nemocnice %s?"
 multiplayer_window.refer_fax_choice = "Poslat do jiné nemocnice"
 multiplayer_window.referral_cured_here_note = "Vyléčili jste pacienta, kterého poslal hráč %s: reputace navíc +%d."
 multiplayer_window.referral_cured_note = "Hráč %s vyléčil pacienta, kterého jste poslali: reputace +%d."

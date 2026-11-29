@@ -4254,6 +4254,7 @@ multiplayer_window.rebuild_destroyed_room = "这个房间被毁了。花 $%d 清
 multiplayer_window.recommendation = "最多 %s；操作耗时 %s 毫秒"
 multiplayer_window.refer_button = "转诊病人"
 multiplayer_window.refer_choose = "转诊到哪家医院？"
+multiplayer_window.refer_confirm = "将这位病人转诊到 %s？"
 multiplayer_window.refer_fax_choice = "转诊到其他医院"
 multiplayer_window.referral_cured_here_note = "您治好了%s转诊来的病人：额外声望 +%d。"
 multiplayer_window.referral_cured_note = "%s治好了您转诊的病人：声望 +%d。"

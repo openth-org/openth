@@ -3559,6 +3559,7 @@ multiplayer_window.rebuild_destroyed_room = "Tämä huone tuhoutui. Raivataanko 
 multiplayer_window.recommendation = "Enintään %s; toiminnot kestävät %s ms"
 multiplayer_window.refer_button = "Lähetä potilas"
 multiplayer_window.refer_choose = "Mihin sairaalaan potilas lähetetään?"
+multiplayer_window.refer_confirm = "Lähetetäänkö tämä potilas sairaalaan %s?"
 multiplayer_window.refer_fax_choice = "Lähetä toiseen sairaalaan"
 multiplayer_window.referral_cured_here_note = "Paransit pelaajan %s lähettämän potilaan: maine +%d lisää."
 multiplayer_window.referral_cured_note = "Pelaaja %s paransi lähettämäsi potilaan: maine +%d."

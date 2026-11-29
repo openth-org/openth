@@ -3973,6 +3973,7 @@ multiplayer_window.rebuild_destroyed_room = "Ця кімната зруйнов�
 multiplayer_window.recommendation = "До %s; дії займають %s мс"
 multiplayer_window.refer_button = "Направити пацієнта"
 multiplayer_window.refer_choose = "До якої лікарні направити?"
+multiplayer_window.refer_confirm = "Направити цього пацієнта до %s?"
 multiplayer_window.refer_fax_choice = "Направити до іншої лікарні"
 multiplayer_window.referral_cured_here_note = "Ви вилікували пацієнта від гравця %s: додатково +%d до репутації."
 multiplayer_window.referral_cured_note = "Гравець %s вилікував направленого вами пацієнта: репутація +%d."

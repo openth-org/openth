@@ -223,7 +223,10 @@ local function refer(ui, patient, index, fax)
   end
 end
 
---! Refer a patient: straight away with one other player, else ask which.
+--! Refer a patient: with one other player, after a yes to "Refer this
+--! patient to NAME?", else ask which. (Jan, 2026-11-29: with one other
+--! player the click sent it at once and showed nothing until the adviser
+--! said it was offered; a second click then said it was done already.)
 --!param fax (table) optional {msg, wait}: the patient's fax to answer "wait"
 function UIMultiplayerChooseHospital.start(ui, patient, fax)
   local ok, why = MultiplayerSession.referable(patient)
@@ -236,7 +239,10 @@ function UIMultiplayerChooseHospital.start(ui, patient, fax)
   if #others == 0 then
     if ui.adviser then ui.adviser:say({text = _S.multiplayer_window.trade_alone, priority = 10}) end
   elseif #others == 1 then
-    refer(ui, patient, others[1], fax)
+    local index = others[1]
+    local name = ui.app.world.hospitals[index].name
+    ui:addWindow(UIConfirmDialog(ui, false, _S.multiplayer_window.refer_confirm:format(name),
+        --[[persistable:multiplayer_refer_confirm]] function() refer(ui, patient, index, fax) end))
   else
     ui:addWindow(UIMultiplayerChooseHospital(ui, patient, fax, others))
   end

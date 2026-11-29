@@ -3105,6 +3105,7 @@ multiplayer_window.rebuild_destroyed_room = "Dette rum blev ödelagt. Ryd det v�
 multiplayer_window.recommendation = "Op til %s; handlinger tager %s ms"
 multiplayer_window.refer_button = "Henvis patient"
 multiplayer_window.refer_choose = "Henvis til hvilket hospital?"
+multiplayer_window.refer_confirm = "Henvis denne patient til %s?"
 multiplayer_window.refer_fax_choice = "Henvis til et andet hospital"
 multiplayer_window.referral_cured_here_note = "Du helbredte en patient henvist af %s: +%d ekstra omdömme."
 multiplayer_window.referral_cured_note = "%s helbredte patienten, du henviste: +%d omdömme."
