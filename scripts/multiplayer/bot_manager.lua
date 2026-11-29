@@ -67,12 +67,24 @@ local STAFF_ROOMS = {staff_room = true, training = true, research = true}
 -- is too short to be seen at a daily look; M:noteRoomUse.)
 local KEEP_ROOMS = {gp = true, toilets = true}
 -- Rooms worth a second (third) copy when their queues grow.
-local COPIES = {gp = 6, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 2,
+-- (GP's offices: 10. Argus, 2026-11-28: Fergus, Clive and Agnes had their
+-- 6 with queues of 14 to 24 each and floor to spare; his own 8 had none.)
+local COPIES = {gp = 10, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 4,
     cardiogram = 2, scanner = 2, ultrascan = 2, blood_machine = 2, x_ray = 2, inflation = 2,
     fracture_clinic = 2, hair_restoration = 2, slack_tongue = 2, electrolysis = 2, dna_fixer = 1,
     jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1}
+-- Staff rooms: one for every this many staff, up to COPIES.staff_room
+-- (Argus, 2026-11-28: Clive had one with 4 sofas for 56 staff, six doctors
+-- in it at once; Argus has three with 6 sofas each for 53).
+local STAFF_PER_STAFF_ROOM = 18
+-- Sofas a new staff room gets besides the one it needs (more where they fit).
+local STAFF_ROOM_SOFAS = 3
+M.STAFF_PER_STAFF_ROOM = STAFF_PER_STAFF_ROOM
 -- Queue per room above which another room of the type helps.
 local BUSY_QUEUE = 5
+-- A GP's office: another one once more than this many wait per office
+-- (Argus, 2026-11-28: "build another when a queue exceeds 2-3").
+local GP_BUSY_QUEUE = 3
 -- What each patient waiting above that line is worth to another room (a
 -- queue of 10 for one room: 18, above a bench's 15).
 local BUSY_ROOM_SCORE = 3
@@ -156,6 +168,21 @@ local DRINKS_R = 8
 local WAITING_R = 4
 -- Thirsty patients this near a waiting place (a box) count for it.
 local DRY_R = 6
+-- Heating (Argus, 2026-11-28): the level stays at medium, HEAT_LEVEL of 10;
+-- radiators go where patients are cold and leave where they are hot. A
+-- patient is cold below COLD_WARMTH and hot above HOT_WARMTH (the game's
+-- comfort, Humanoid:tickDay: 11 to 18 degrees; the bots counted hot from
+-- 0.75, never reached, so they only ever turned the heating up: Fergus,
+-- Agnes and Clive had it at 8).
+local HEAT_LEVEL = 5
+local COLD_WARMTH, HOT_WARMTH = 0.22, 0.36
+-- A radiator warms its corner slowly: none more within RADIATOR_WAIT_R
+-- tiles for RADIATOR_WAIT_DAYS game days after one was put there.
+local RADIATOR_WAIT_R, RADIATOR_WAIT_DAYS = 8, 14
+-- Once a game week a corridor radiator with at least HOT_PATIENTS hot
+-- patients within HOT_R tiles, where the heat map is above HOT_HEAT, is sold.
+local HOT_R, HOT_PATIENTS, HOT_HEAT = 4, 3, 0.38
+M.HEAT_LEVEL, M.COLD_WARMTH, M.HOT_WARMTH = HEAT_LEVEL, COLD_WARMTH, HOT_WARMTH
 local MAX_HANDYMEN = 8
 -- Junior doctors (Argus, 2026-11-14): looked for every JUNIOR_DAYS; from
 -- JUNIORS_GONE_DAY on (the 4th month) none works anywhere but in training.
@@ -248,29 +275,56 @@ local function SIZES_OF(id)
   return SIZES[id] or smallest_size(id)
 end
 
--- A hard bot's research in its first two years (Jan, 2026-11-12): mostly
--- cures (the machines that earn), then diagnosis, a share each for the rest;
--- once every cure machine is found, or after two years, the game's even
--- split again. (Percent of the research; the areas are the game's.)
-local HARD_RESEARCH = {cure = 70, diagnosis = 27, drugs = 1, improvements = 1, specialisation = 1}
-local EVEN_RESEARCH = {cure = 20, diagnosis = 20, drugs = 20, improvements = 20, specialisation = 20}
+-- Research shares, every bot: all of the research (100%) over the areas with
+-- something left to research, none to specialisation (Argus, 2026-11-28:
+-- Fergus and Clive gave research 40% in all. The rule set each area to 20%,
+-- so the share of every area that was done was lost; and specialisation
+-- goes nowhere unless a disease is picked). A hard bot in its first two
+-- years, while cure machines are left: mostly cures (the machines that
+-- earn), then diagnosis (Jan, 2026-11-12). Weights; the areas are the game's.
+local HARD_RESEARCH = {cure = 70, diagnosis = 28, drugs = 1, improvements = 1}
+local EVEN_RESEARCH = {cure = 1, diagnosis = 1, drugs = 1, improvements = 1}
 local HARD_RESEARCH_DAYS = 720
+local RESEARCH_AREAS = {"cure", "diagnosis", "drugs", "improvements", "specialisation"}
 M.HARD_RESEARCH, M.EVEN_RESEARCH, M.HARD_RESEARCH_DAYS = HARD_RESEARCH, EVEN_RESEARCH, HARD_RESEARCH_DAYS
 
---! The research shares a bot wants now (area -> percent), or nil: leave them.
---!param policy the hospital's research_policy; day: game day; hard: a hard bot
-function M.researchWanted(policy, day, hard)
-  if not hard or not policy then return nil end
-  local cure_left = policy.cure and policy.cure.current
-  if day < HARD_RESEARCH_DAYS and cure_left then return HARD_RESEARCH end
-  return EVEN_RESEARCH
+--! The research shares a bot wants now (area -> percent, 100 in all), or
+--! nil: leave them (nothing left to research).
+--!param policy the hospital's research_policy; day: game day; hard: a hard
+--! bot; drain: the research department's drain (an area researching it has
+--! nothing to research yet: it gets no share)
+function M.researchWanted(policy, day, hard, drain)
+  if not policy then return nil end
+  local cure_left = policy.cure and policy.cure.current and policy.cure.current ~= drain
+  local weights = (hard and day < HARD_RESEARCH_DAYS and cure_left) and HARD_RESEARCH or EVEN_RESEARCH
+  local open, sum = {}, 0
+  for _, area in ipairs(RESEARCH_AREAS) do
+    local c = policy[area]
+    local w = weights[area] or 0
+    if c and c.current and c.current ~= drain and w > 0 then
+      open[#open + 1] = {area, w}
+      sum = sum + w
+    end
+  end
+  if sum == 0 then return nil end
+  local want, given, best = {}, 0, nil
+  for _, a in ipairs(open) do
+    want[a[1]] = math.floor(100 * a[2] / sum)
+    given = given + want[a[1]]
+    if not best or a[2] > best[2] then best = a end
+  end
+  -- (What rounding leaves goes to the first of the largest.)
+  want[best[1]] = want[best[1]] + 100 - given
+  for _, area in ipairs(RESEARCH_AREAS) do want[area] = want[area] or 0 end
+  return want
 end
 
 --! Set the research shares (lowered ones first, so the raised ones have
 --! room), a few days apart at most once.
 function M:researchPolicy(s)
-  local policy = s.hosp.research and s.hosp.research.research_policy
-  local want = M.researchWanted(policy, s.day, M.hard)
+  local research = s.hosp.research
+  local policy = research and research.research_policy
+  local want = M.researchWanted(policy, s.day, M.hard, research and research.drain)
   if not want or (self.research_set_day and s.day - self.research_set_day < 7) then return end
   local lower, raise = {}, {}
   for _, area in ipairs({"cure", "diagnosis", "drugs", "improvements", "specialisation"}) do
@@ -318,6 +372,7 @@ function M.roomPlan(id)
       size = math.max(size, SIZES_OF(id))
       extras.desk = 3
     end
+    if id == "staff_room" then extras.sofa = math.max(extras.sofa or 0, STAFF_ROOM_SOFAS) end
     return size, extras
   end
   local extras = EXTRAS[id] or DEFAULT_EXTRAS
@@ -326,6 +381,7 @@ function M.roomPlan(id)
   -- (No plant: the floor is for desks.)
   if id == "research" and M.research_heavy then copy.desk, copy.plant = 3, nil end
   if id == "research" and M.hard and not M.research_heavy then copy.desk, copy.plant = 2, nil end
+  if id == "staff_room" then copy.sofa = math.max(copy.sofa or 0, STAFF_ROOM_SOFAS) end
   return SIZES_OF(id), copy
 end
 
@@ -503,6 +559,8 @@ function M:assess()
   s.waiting_for = {}
   local thirst, warm, toilet, happy, n = 0, 0, 0, 0, 0
   s.patients, s.cold, s.hot = 0, 0, 0
+  -- (Where in the corridors patients are cold or hot: radiators.)
+  s.chilly, s.hot_spots = {}, {}
   -- Thirsty patients (over the game's own 0.7) with no drinks machine within
   -- the 8 tiles they walk to find one (Patient: findObjectNear): where one is
   -- missing. (Jan, 2026-11-13: Agnes had 3 machines for 44 patients, none
@@ -517,9 +575,16 @@ function M:assess()
           not world:findObjectNear(p, "drinks_machine", 8) then
         s.dry[#s.dry + 1] = {p.tile_x, p.tile_y}
       end
-      local w = a.warmth or 0.5
+      local w = a.warmth or 0.3
       warm = warm + w
-      if w < 0.25 then s.cold = s.cold + 1 elseif w > 0.75 then s.hot = s.hot + 1 end
+      local in_corridor = not world:getRoom(p.tile_x, p.tile_y)
+      if w < COLD_WARMTH then
+        s.cold = s.cold + 1
+        if in_corridor then s.chilly[#s.chilly + 1] = {p.tile_x, p.tile_y} end
+      elseif w > HOT_WARMTH then
+        s.hot = s.hot + 1
+        if in_corridor then s.hot_spots[#s.hot_spots + 1] = {p.tile_x, p.tile_y} end
+      end
       n = n + 1
       local d = p.disease
       if p.diagnosed then
@@ -551,12 +616,13 @@ function M:assess()
   s.staff_far_from_research = M.staffFarFromResearch(world, hosp)
 
   -- Staff.
-  s.staff, s.fatigue, s.staff_happy = {}, 0, 0
+  s.staff, s.fatigue, s.staff_happy, s.staff_total = {}, 0, 0, 0
   local sn = 0
   for _, st in ipairs(hosp.staff) do
     if not st.fired then
       local c = st.humanoid_class
       s.staff[c] = (s.staff[c] or 0) + 1
+      s.staff_total = s.staff_total + 1
       if c ~= "Receptionist" and c ~= "Handyman" then
         s.fatigue = s.fatigue + ((st.attributes and st.attributes.fatigue) or 0)
         s.staff_happy = s.staff_happy + ((st.attributes and st.attributes.happiness) or 0.5)
@@ -606,6 +672,7 @@ function M:assess()
   local comfort = {} -- corridor benches, plants, radiators, drinks machines
 
   s.objects, s.litter, s.worn, s.rats, s.saboteurs, s.machines = {}, 0, {}, {}, {}, {}
+  s.radiators = {} -- corridor radiators: {e, x, y}
   local me = world:getHospitalIndex(hosp)
   for _, e in ipairs(world.entities) do
     if e.tile_x and hosp:isInHospital(e.tile_x, e.tile_y) then
@@ -615,6 +682,7 @@ function M:assess()
       elseif t and not world:getRoom(e.tile_x, e.tile_y) then
         s.objects[t] = (s.objects[t] or 0) + 1
         if WAITING[t] then comfort[#comfort + 1] = {t, e.tile_x, e.tile_y} end
+        if t == "radiator" and e.mp_id then s.radiators[#s.radiators + 1] = {e = e, x = e.tile_x, y = e.tile_y} end
       end
       -- (A machine's second part, like the operating table's, has no strength.)
       if class.is(e, Machine) and e.hospital == hosp and e.strength and e.getRemainingUses then
@@ -797,6 +865,17 @@ function M.comfortRooms(s, opening)
   return staff_room, toilets
 end
 
+--! Another staff room for the staff there are (STAFF_PER_STAFF_ROOM each,
+--! at most COPIES.staff_room): its score, or nil. Bot:drawRoom puts it
+--! beside the rooms farthest on foot from the staff rooms there are.
+function M.moreStaffRooms(s)
+  local have = s.rooms.staff_room or 0
+  if have == 0 then return nil end
+  local wanted = math.min(COPIES.staff_room, math.ceil((s.staff_total or 0) / STAFF_PER_STAFF_ROOM))
+  if have >= wanted then return nil end
+  return 6 + 4 * (wanted - have) + (s.fatigue or 0) * 10
+end
+
 --! Every project worth doing now with its score (higher is more urgent).
 function M:projects(s)
   local bot, hosp = self.bot, s.hosp
@@ -815,7 +894,10 @@ function M:projects(s)
   local function add(key, score, run, cost)
     -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
     if key == "buy:land" and not bot:mayDo("plots") then return end
+    -- (Radiators are heating: put down when its people let it heat, Argus,
+    -- 2026-11-28.)
     if not builds and not self.wishes[key] and key ~= "buy:land" and
+        not (key:find("^buy:radiator") and bot:mayDo("heating")) and
         (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then
       return
     end
@@ -936,7 +1018,10 @@ function M:projects(s)
   local staff_room_score, toilets_score = M.comfortRooms(s, opening)
   if staff_room_score then room("staff_room", staff_room_score) end
   if toilets_score then room("toilets", toilets_score) end
-  if s.rooms.staff_room and s.fatigue > 0.6 and (s.rooms.staff_room or 0) < COPIES.staff_room then
+  local more_staff_rooms = M.moreStaffRooms(s)
+  if more_staff_rooms then
+    room("staff_room", more_staff_rooms)
+  elseif s.rooms.staff_room and s.fatigue > 0.6 and (s.rooms.staff_room or 0) < COPIES.staff_room then
     room("staff_room", (s.fatigue - 0.5) * 12)
   end
   -- A small second staff room beside the research department when the first
@@ -1023,9 +1108,11 @@ function M:projects(s)
   -- a dozen waited for its one cardiogram, which scored 7 at 1.2 a patient.)
   for id, n in pairs(s.rooms) do
     local per = s.queue[id] / n
-    -- (GP's offices: at most COPIES.gp (6), rich or not, and only for a queue.)
-    if per > busy_q and n < (COPIES[id] or 1) + (COPIES[id] and id ~= "gp" and more or 0) then
-      room(id, (per - busy_q + 1) * BUSY_ROOM_SCORE)
+    -- (GP's offices: at most COPIES.gp, rich or not, and only for a queue,
+    -- above GP_BUSY_QUEUE.)
+    local line = id == "gp" and GP_BUSY_QUEUE or busy_q
+    if per > line and n < (COPIES[id] or 1) + (COPIES[id] and id ~= "gp" and more or 0) then
+      room(id, (per - line + 1) * BUSY_ROOM_SCORE)
     end
   end
   -- A second operating theatre once the first works and somebody waits for
@@ -1248,7 +1335,11 @@ function M:projects(s)
     local function place(id, d, score)
       local ok, cost = pcall(hosp.getObjectBuildCost, hosp, id)
       if ok then
-        add("buy:" .. id .. "@" .. d.key, score, function() return bot:buyCorridor(id, d.x, d.y) end, cost or 0)
+        add("buy:" .. id .. "@" .. d.key, score, function()
+          local done = bot:buyCorridor(id, d.x, d.y)
+          if done and id == "radiator" then self:noteRadiator(d.x, d.y, s.day) end
+          return done
+        end, cost or 0)
       end
     end
     for i, d in ipairs(s.doors) do
@@ -1261,7 +1352,7 @@ function M:projects(s)
         place("bench", d, ((d.queue >= 2 or M.hard) and 8 or 3) + missing * 2 + d.queue * 0.5)
       end
       if not comfort_near(s, "plant", d.x, d.y, COMFORT_APART) then place("plant", d, 2 + (1 - s.happiness)) end
-      if not comfort_near(s, "radiator", d.x, d.y, COMFORT_APART) and
+      if not comfort_near(s, "radiator", d.x, d.y, COMFORT_APART) and not self:radiatorWaiting(d.x, d.y, s.day) and
           (not bot.coldAround or bot:coldAround(d.x, d.y, WAITING_R)) then
         place("radiator", d, 2 + s.cold * 0.5)
       end
@@ -1322,8 +1413,24 @@ function M:projects(s)
     end
     local benches = s.objects.bench or 0
     if benches < waiting * 0.6 and benches < 40 then buy("bench", 1 + (waiting * 0.6 - benches) * 0.5) end
+    -- Radiators: the first by the reception; then by the waiting place most
+    -- cold patients stand near (Argus, 2026-11-28: where it is coldest),
+    -- not again near one put down lately (M:radiatorWaiting).
     local radiators = s.objects.radiator or 0
-    if radiators < 2 + s.room_count / 3 and (s.cold > 2 or radiators == 0) then buy("radiator", 2 + s.cold * 0.5) end
+    if radiators == 0 then buy("radiator", 2 + s.cold * 0.5) end
+    local cold_door, cold_n = nil, 0
+    if #s.chilly >= 2 and radiators < 3 + s.room_count / 2 then
+      for _, d in ipairs(s.doors) do
+        if not self:radiatorWaiting(d.x, d.y, s.day) then
+          local count = 0
+          for _, t in ipairs(s.chilly) do
+            if math.abs(t[1] - d.x) <= DRY_R and math.abs(t[2] - d.y) <= DRY_R then count = count + 1 end
+          end
+          if count > cold_n then cold_door, cold_n = d, count end
+        end
+      end
+    end
+    if cold_door and cold_n >= 2 then place("radiator", cold_door, 3 + cold_n * 0.7) end
     if (s.objects.bin or 0) < 2 and s.litter > 8 then buy("bin", 1.5) end
     if (s.objects.plant or 0) < 2 + s.room_count / 4 then buy("plant", 0.8 + (1 - s.happiness)) end
   end
@@ -2172,6 +2279,9 @@ function M:daily(s)
     self:skilledStaff(s)
   end
   if mates and bot:mayDo("loan") then self:assistantLoan(s) end
+  -- Heating, as its people let it (also while they are here: Argus,
+  -- 2026-11-28, assistants keep to the same rules when heating is on).
+  if bot:mayDo("heating") then self:heating(s) end
   if helper then
     if bot:mayDo("faxes") then self:answerFaxes(s) end
     self:checkReferrals(s)
@@ -2188,18 +2298,11 @@ function M:daily(s)
   if s.day >= (self.floor_check or 0) and not bot:leavesBuilding() then
     local sold = bot:repairFloor()
     if not sold and bot.repairWalks then sold = bot:repairWalks() end
+    -- (Then an object that splits the corridor around it, or a drinks
+    -- machine beside another: Bot:repairCorridor.)
+    if not sold and bot.repairCorridor then sold = bot:repairCorridor() end
     self.floor_check = s.day + (sold and 2 or 7)
     if sold then self:note(string.format("day %d: %s", s.day, sold)) end
-  end
-  -- Heating: warmer when patients are cold, cooler when they are hot.
-  -- (Not while the boiler is broken: the heating cannot be set then.)
-  if hosp.opened and s.patients >= 4 and (s.objects.radiator or 0) > 0 and bot:mayDo("heating") and
-      not (hosp.heating and hosp.heating.heating_broke) then
-    if s.cold > s.patients / 4 and s.heat < 8 then
-      self:issue({kind = "set_heat", level = s.heat + 1})
-    elseif s.hot > s.patients / 4 and s.heat > 3 then
-      self:issue({kind = "set_heat", level = s.heat - 1})
-    end
   end
   -- Money: a loan before the bank account runs dry.
   if s.balance < 1500 and s.loan + 5000 <= s.max_loan and hosp.opened then
@@ -2207,6 +2310,59 @@ function M:daily(s)
   end
   if bot:mayDo("faxes") then self:answerFaxes(s) end
   self:checkReferrals(s)
+end
+
+--! Was a radiator put down within RADIATOR_WAIT_R tiles of x, y in the last
+--! RADIATOR_WAIT_DAYS days (its warmth still spreading)?
+function M:radiatorWaiting(x, y, day)
+  for _, r in ipairs(self.radiators_put or {}) do
+    if day - r[3] < RADIATOR_WAIT_DAYS and math.abs(r[1] - x) <= RADIATOR_WAIT_R and
+        math.abs(r[2] - y) <= RADIATOR_WAIT_R then
+      return true
+    end
+  end
+  return false
+end
+
+--! A radiator was put down by x, y today (M:radiatorWaiting).
+function M:noteRadiator(x, y, day)
+  local kept = {}
+  for _, r in ipairs(self.radiators_put or {}) do
+    if day - r[3] < RADIATOR_WAIT_DAYS then kept[#kept + 1] = r end
+  end
+  kept[#kept + 1] = {x, y, day}
+  self.radiators_put = kept
+end
+
+--! The heating (Argus, 2026-11-28): the level kept at medium (HEAT_LEVEL),
+--! one step a day; radiators added where patients are cold (M:projects);
+--! once a game week a corridor radiator sold where patients are hot
+--! (HOT_PATIENTS within HOT_R tiles, the heat map above HOT_HEAT there).
+--! (Not while the boiler is broken: the heating cannot be set then.)
+function M:heating(s)
+  local hosp, bot = s.hosp, self.bot
+  if not hosp.opened or (hosp.heating and hosp.heating.heating_broke) then return end
+  if s.heat ~= HEAT_LEVEL then
+    self:issue({kind = "set_heat", level = s.heat + (s.heat > HEAT_LEVEL and -1 or 1)})
+    return
+  end
+  if s.day < (self.cool_check or 0) or #s.hot_spots < HOT_PATIENTS then return end
+  self.cool_check = s.day + 7
+  local best, best_n
+  for _, r in ipairs(s.radiators or {}) do
+    local n = 0
+    for _, t in ipairs(s.hot_spots) do
+      if math.abs(t[1] - r.x) <= HOT_R and math.abs(t[2] - r.y) <= HOT_R then n = n + 1 end
+    end
+    if n >= HOT_PATIENTS and (not best or n > best_n) then
+      local heat = bot.temperatureAround and bot:temperatureAround(r.x, r.y, 2)
+      if heat and heat > HOT_HEAT then best, best_n = r, n end
+    end
+  end
+  if best and self:issue({kind = "sell_object", object = best.e.mp_id}) then
+    self:note(string.format("day %d: sold the radiator at %d,%d: %d patients hot near it", s.day, best.x, best.y,
+        best_n))
+  end
 end
 
 -- The loan in a hospital a person plays too (Argus and Jan, 2026-11-21): in
