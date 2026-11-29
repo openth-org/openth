@@ -3425,35 +3425,125 @@ end
 
 -- Walks to plots (Bot:plotWalk) are measured again after this many game
 -- days, from this many of each plot's tiles.
-local PLOT_WALK_DAYS, PLOT_WALK_SAMPLES = 60, 12
+local PLOT_WALK_DAYS, PLOT_WALK_MAX = 60, 600
 -- Walks this close count as the same (the cheaper plot then).
 local PLOT_WALK_STEP = 10
 
---! The walk from its reception (Bot:anchor) to a plot: to the nearest of a
---! few of its tiles one can walk on, or nil when none is reached. Kept for
---! PLOT_WALK_DAYS game days.
+--! Walking distances from x, y over the whole map, as the game's path
+--! finder walks (th_pathfind.cpp: a step the tile's travel flags allow, onto
+--! a tile one may walk on; walls, fences and objects in the way), up to
+--! `limit` steps: key y * 1000 + x -> steps.
+local function map_walks(world, x, y, limit)
+  local th = world.map.th
+  local mw, mh = th:size()
+  local flags = {}
+  local bits = {}
+  local function tile_bits(tx, ty)
+    local k = ty * 1000 + tx
+    local v = bits[k]
+    if v == nil then
+      v = 0
+      if tx >= 1 and ty >= 1 and tx <= mw and ty <= mh then
+        th:getCellFlags(tx, ty, flags)
+        if flags.passable then
+          v = 16 + (flags.travelNorth and 1 or 0) + (flags.travelEast and 2 or 0) +
+              (flags.travelSouth and 4 or 0) + (flags.travelWest and 8 or 0)
+        end
+      end
+      bits[k] = v
+    end
+    return v
+  end
+  -- (From the nearest tile one can walk on: the anchor may be the
+  -- reception desk's own.)
+  for r = 0, 3 do
+    if tile_bits(x, y) ~= 0 then break end
+    for dy = -r, r do
+      for dx = -r, r do
+        if tile_bits(x, y) == 0 and tile_bits(x + dx, y + dy) ~= 0 then x, y = x + dx, y + dy end
+      end
+    end
+  end
+  local dist = {[y * 1000 + x] = 0}
+  local steps = {{0, -1, 1, 4}, {1, 0, 2, 8}, {0, 1, 4, 1}, {-1, 0, 8, 2}}
+  local queue, head = {{x, y}}, 1
+  while head <= #queue do
+    local cx, cy = queue[head][1], queue[head][2]
+    head = head + 1
+    local d = dist[cy * 1000 + cx] + 1
+    if d > limit then break end
+    local here = tile_bits(cx, cy)
+    for _, st in ipairs(steps) do
+      local nx, ny = cx + st[1], cy + st[2]
+      local k = ny * 1000 + nx
+      if not dist[k] and here % (st[3] * 2) >= st[3] then
+        if tile_bits(nx, ny) ~= 0 then
+          dist[k] = d
+          queue[#queue + 1] = {nx, ny}
+        end
+      end
+    end
+  end
+  return dist
+end
+
+--! The walk from its reception (Bot:anchor) to a plot: to the tiles just
+--! outside its entrance doors (a plot nobody has bought has them only in the
+--! map: World.delayed_map_objects), or to its fence where it borders this
+--! hospital's own floor (bought, the fence goes); nil when neither is
+--! reached. (A plot nobody owns is fenced off: no walk reaches inside it.)
+--! The walks are measured once every PLOT_WALK_DAYS game days.
 function Bot:plotWalk(plot)
   local world = self.world
+  local th = world.map.th
   local today = self:gameDay()
   local c = self.plot_walks
   if not c or c.world ~= world or today - c.day > PLOT_WALK_DAYS then
-    c = {world = world, day = today, walks = {}}
+    -- (Every plot's entrance doors, found once: those standing, and those
+    -- of a plot nobody has bought yet, which the game puts down when it is
+    -- bought, World:setPlotOwner.)
+    local doors, flags = {}, {}
+    local function door(pid, x, y)
+      doors[pid] = doors[pid] or {}
+      table.insert(doors[pid], {x, y})
+    end
+    for _, e in ipairs(world.entities) do
+      local id = e.object_type and e.object_type.id
+      if (id == "entrance_left_door" or id == "entrance_right_door") and e.tile_x then
+        door(th:getCellFlags(e.tile_x, e.tile_y, flags).parcelId or 0, e.tile_x, e.tile_y)
+      end
+    end
+    for info, pid in pairs(world.delayed_map_objects or {}) do
+      if info[1] == "entrance_left_door" or info[1] == "entrance_right_door" then door(pid, info[2], info[3]) end
+    end
+    local ax, ay = self:anchor()
+    c = {world = world, day = today, walks = {}, doors = doors,
+      dist = ax and map_walks(world, ax, ay, PLOT_WALK_MAX) or {}}
     self.plot_walks = c
   end
   local v = c.walks[plot]
   if v == nil then
-    local th = world.map.th
-    local ax, ay = self:anchor()
-    local t = MultiplayerSession.plotTiles(th, plot)
-    local n = math.floor(#t / 2)
-    local step = math.max(1, math.floor(n / PLOT_WALK_SAMPLES))
+    local me = world.ui.hospital:getPlayerIndex()
     local flags = {}
     local best
-    for i = 1, n, step do
-      local x, y = t[2 * i - 1], t[2 * i]
-      if th:getCellFlags(x, y, flags).passable then
-        local d = world:getPathDistance(ax, ay, x, y)
-        if d and (not best or d < best) then best = d end
+    local function reach(tx, ty)
+      local d = c.dist[ty * 1000 + tx]
+      if d and (not best or d < best) then best = d end
+    end
+    for _, d in ipairs(c.doors[plot] or {}) do
+      for _, step in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) do
+        local tx, ty = d[1] + step[1], d[2] + step[2]
+        if world:isOnMap(tx, ty) and (th:getCellFlags(tx, ty, flags).parcelId or 0) ~= plot then reach(tx, ty) end
+      end
+    end
+    local t = MultiplayerSession.plotTiles(th, plot)
+    for i = 1, #t, 2 do
+      for _, step in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) do
+        local tx, ty = t[i] + step[1], t[i + 1] + step[2]
+        if world:isOnMap(tx, ty) then
+          th:getCellFlags(tx, ty, flags)
+          if (flags.parcelId or 0) ~= plot and flags.hospital and flags.owner == me then reach(tx, ty) end
+        end
       end
     end
     v = best or false
