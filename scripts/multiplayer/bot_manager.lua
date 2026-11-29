@@ -52,6 +52,15 @@ local function fmt(pattern, ...)
 end
 M.fmt = fmt -- (tests)
 
+--! A level goal's value as a number, 0 for none or not a number (a
+--! referral before any patient was cured or died made the cure rate 0 / 0
+--! in the game until the next one, Hospital:updatePercentages).
+local function goal_now(ok, now)
+  now = ok and tonumber(now) or 0
+  if now ~= now or now == math.huge or now == -math.huge then return 0 end
+  return now
+end
+
 -- Rooms it leaves alone (none: the training room is run by M:training).
 local SKIP_ROOMS = {}
 -- Doctors with a skill a room needs.
@@ -381,6 +390,9 @@ end
 -- experts' rooms the bots learn from have none). (Not a plant in the room of
 -- a bot that researches hard: its floor is for desks.)
 local COMFORT_IN_ROOMS = {"radiator", "plant"}
+-- Days before an extra that did not fit into a room is tried there again
+-- (the editor leaves it out, and the room is shut while it is open).
+local EXTRA_RETRY_DAYS = 60
 
 --! Add a radiator and a plant to a new room's extras if it has none.
 function M.comfortExtras(id, extras)
@@ -451,6 +463,7 @@ function M.new(bot, ctx)
   self.refer_refused = {}  -- ally index -> true: said no to a referral (not asked again)
   self.room_used = {}      -- room id -> last game day somebody used it (a patient; staff in staff-only rooms)
   self.removed_type = {}   -- room type id -> game day a room of it was removed for being empty
+  self.extra_tried = {}    -- "edit:<object>@room<id>" -> game day it was last put into the editor
   self.noticed = {}        -- saboteur entity id -> day it was noticed
   self.boost = {}          -- project key -> extra score from the model's plan
   self.wishes = {}         -- project key -> {until = last game day, had = how many then} (a team mate's wish)
@@ -760,7 +773,7 @@ function M:assess()
   for name, g in pairs(group or {}) do
     if g.win_value then
       local ok, now = pcall(ec.getAttribute, ec, hosp, name)
-      s.goals[name] = {now = ok and tonumber(now) or 0, want = g.win_value}
+      s.goals[name] = {now = goal_now(ok, now), want = g.win_value}
     end
   end
   -- How far each goal is (1 = met; a death rate is met below its value).
@@ -1514,9 +1527,11 @@ function M:projects(s)
       end
       local wanted_here = not costly and 0 or (M.hard and 1 + (rm.id * 7) % 3 or 1)
       local key = "edit:extinguisher@room" .. rm.id
-      if have < wanted_here and rm:getPatientCount() == 0 and bot:extraAllowed(rm, "extinguisher") then
+      if have < wanted_here and rm:getPatientCount() == 0 and bot:extraAllowed(rm, "extinguisher") and
+          s.day - (self.extra_tried[key .. ":" .. have] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
         local ok, cost = pcall(hosp.getObjectBuildCost, hosp, "extinguisher")
         add(key, 2.5 + (wanted_here - have), function()
+          self.extra_tried[key .. ":" .. have] = s.day
           local done, why = bot:editRoom(rm, {"buy:extinguisher", "place", "done"})
           if done then
             self:note(fmt("day %d: a fire extinguisher into %s #%d (%d of %d)", s.day,
@@ -1529,7 +1544,9 @@ function M:projects(s)
     end
   end
   -- A radiator and a plant in every room that has none (M.comfortExtras):
-  -- one at a time, into a room nobody is in.
+  -- one at a time, into a room nobody is in; where one did not fit, not
+  -- again for EXTRA_RETRY_DAYS (a bot test, 2026-11-29: a GP's office too
+  -- small for a plant was opened in the editor every day).
   if s.balance > RESERVE then
     local rooms = {}
     for _, rm in pairs(world.rooms) do
@@ -1545,10 +1562,13 @@ function M:projects(s)
       end
       local comfort = M.comfortExtras(rm.room_info.id, {})
       for _, obj in ipairs(COMFORT_IN_ROOMS) do
-        if not found and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and bot:extraAllowed(rm, obj) then
+        local key = "edit:" .. obj .. "@room" .. rm.id
+        if not found and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and bot:extraAllowed(rm, obj) and
+            s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
           found = true
           local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
-          add("edit:" .. obj .. "@room" .. rm.id, 3 + (obj == "radiator" and s.cold * 0.3 or 1 - s.happiness), function()
+          add(key, 3 + (obj == "radiator" and s.cold * 0.3 or 1 - s.happiness), function()
+            self.extra_tried[key] = s.day
             local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
             if done then self:note(fmt("day %d: a %s into %s #%d", s.day, obj, rm.room_info.id, rm.id)) end
             return done, why
@@ -3678,7 +3698,7 @@ function M.requirements(world, hosp)
       local crit = goals[name]
       if crit.win_value then
         local ok, now = pcall(ec.getAttribute, ec, hosp, name)
-        now = ok and tonumber(now) or 0
+        now = goal_now(ok, now)
         -- (max_min 1: at least this much; else at most.)
         local atleast = crit.max_min == 1
         local good = atleast and now >= crit.win_value or (not atleast and now <= crit.win_value)
