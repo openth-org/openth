@@ -577,14 +577,40 @@ eq(M.planRoomWanted("ward", 1, 0), false, "plan: no second ward without a queue"
 eq(M.planRoomWanted("ward", 1, 3), true, "plan: a second ward for a queue")
 eq(M.planRoomWanted("ward", 2, 9), false, "plan: no third ward (COPIES)")
 eq(M.planRoomWanted("dna_fixer", 1, 9), false, "plan: one DNA fixer")
--- A hard bot's research (Jan, 2026-11-12): 70% cures, 27% diagnosis for two
--- years while cure machines are left; then the even split. Others: as set.
-local policy = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"}}
-eq(M.researchWanted(policy, 100, false), nil, "research: a normal bot leaves it")
-eq(M.researchWanted(policy, 100, true).cure, 70, "research: a hard bot, cures first")
-eq(M.researchWanted(policy, 100, true).diagnosis, 27, "research: then diagnosis")
-eq(M.researchWanted(policy, 800, true).cure, 20, "research: even after two years")
-eq(M.researchWanted({cure = {frac = 70}}, 100, true).cure, 20, "research: even once every cure is found")
+-- Research (Argus, 2026-11-28): every bot gives research 100% over the areas
+-- left, none to specialisation; a hard bot 70% cures, 28% diagnosis for two
+-- years while cure machines are left (Jan, 2026-11-12).
+do
+  local drain = {dummy = true}
+  local function sum(w)
+    local n = 0
+    for _, v in pairs(w) do n = n + v end
+    return n
+  end
+  local policy = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"},
+    drugs = {frac = 20, current = drain}, improvements = {frac = 20, current = "z"},
+    specialisation = {frac = 20, current = drain}}
+  local w = M.researchWanted(policy, 100, false, drain)
+  eq(sum(w), 100, "research: a normal bot, 100% in all")
+  eq(w.specialisation, 0, "research: none to specialisation")
+  eq(w.drugs, 0, "research: none to an area with nothing to research yet")
+  eq(w.cure, 34, "research: the even split, the rest to the first")
+  eq(w.diagnosis, 33, "research: the even split")
+  w = M.researchWanted(policy, 100, true, drain)
+  eq(w.cure, 71, "research: a hard bot, cures first (with what drugs, nothing to research yet, would get)")
+  eq(w.diagnosis, 28, "research: then diagnosis")
+  eq(sum(w), 100, "research: a hard bot, 100% in all")
+  eq(M.researchWanted(policy, 800, true, drain).cure, 34, "research: even after two years")
+  -- Fergus's and Clive's (the save of 2026-11-28): cures, diagnosis, drugs
+  -- done; improvements 20, specialisation 20, 40% in all.
+  local done = {cure = {frac = 0}, diagnosis = {frac = 0}, drugs = {frac = 0},
+    improvements = {frac = 20, current = "z"}, specialisation = {frac = 20, current = drain}}
+  w = M.researchWanted(done, 1100, false, drain)
+  eq(w.improvements, 100, "research: all of it to the area left")
+  eq(w.specialisation, 0, "research: specialisation lowered to nothing")
+  eq(M.researchWanted({cure = {frac = 0}, specialisation = {frac = 20, current = drain}}, 1100, false, drain), nil,
+      "research: nothing left to research, left alone")
+end
 
 print("rivals ok")
 
@@ -949,3 +975,60 @@ do
   eq(opening_toilets < 10, true, "toilets wait for the opening rooms too")
 end
 print("staff room and toilets ok")
+
+-- More staff rooms for more staff (M.moreStaffRooms; Argus, 2026-11-28:
+-- Clive had one staff room for 56 staff, Argus three for 53).
+do
+  local function state(rooms, staff, fatigue)
+    return {rooms = rooms, staff_total = staff, fatigue = fatigue or 0.3}
+  end
+  eq(M.moreStaffRooms(state({gp = 1}, 56)), nil, "no staff room yet: the first one's rule (M.comfortRooms)")
+  eq(M.moreStaffRooms(state({staff_room = 1}, 18)), nil, "18 staff: one is enough")
+  local clive = M.moreStaffRooms(state({staff_room = 1}, 56))
+  eq(clive ~= nil and clive > 20, true, "56 staff, one staff room: another, soon")
+  eq(M.moreStaffRooms(state({staff_room = 3}, 53)), nil, "Argus's three for 53")
+  eq(M.moreStaffRooms(state({staff_room = 4}, 200)), nil, "at most four")
+  eq(M.moreStaffRooms(state({staff_room = 2}, 56)) < clive, true, "worth less with two there")
+end
+print("more staff rooms ok")
+
+-- Heating (Argus, 2026-11-28): the level back to medium a step a day; with
+-- it there, once a week the corridor radiator with hot patients around it
+-- (the heat map warm there) is sold; radiators put down lately keep others
+-- away from their corner for a while.
+do
+  local issued, notes = {}, {}
+  local warm = 0.45
+  local bot = {temperatureAround = function() return warm end}
+  local m = setmetatable({bot = bot, issue = function(_, cmd) issued[#issued + 1] = cmd return true end,
+      note = function(_, line) notes[#notes + 1] = line end}, M)
+  local st = {hosp = {opened = true, heating = {}}, heat = 8, day = 100, hot_spots = {}, radiators = {}}
+  m:heating(st)
+  eq(issued[1] and issued[1].kind, "set_heat", "too warm a level: set")
+  eq(issued[1] and issued[1].level, 7, "one step down a day")
+  st.heat = 3
+  m:heating(st)
+  eq(issued[2] and issued[2].level, 4, "too cold a level: one step up")
+  st.heat = M.HEAT_LEVEL
+  st.radiators = {{e = {mp_id = 41}, x = 50, y = 50}, {e = {mp_id = 42}, x = 80, y = 80}}
+  st.hot_spots = {{51, 50}, {52, 51}, {50, 53}, {81, 80}}
+  m:heating(st)
+  eq(issued[3] and issued[3].kind, "sell_object", "hot patients by a radiator: sold")
+  eq(issued[3] and issued[3].object, 41, "the one most of them stand by")
+  st.day = 103
+  m:heating(st)
+  eq(#issued, 3, "once a week")
+  st.day = 110
+  warm = 0.3
+  m:heating(st)
+  eq(#issued, 3, "the heat map not warm there: kept")
+  st.hosp.heating.heating_broke = true
+  st.heat = 8
+  m:heating(st)
+  eq(#issued, 3, "a broken boiler: nothing set")
+  m:noteRadiator(10, 10, 200)
+  eq(m:radiatorWaiting(15, 12, 205), true, "a radiator put down nearby lately: wait")
+  eq(m:radiatorWaiting(30, 30, 205), false, "far from it: no wait")
+  eq(m:radiatorWaiting(15, 12, 220), false, "two weeks later: no wait")
+end
+print("heating ok")

@@ -445,8 +445,13 @@ local BONUS_DAYS, BONUS_BELOW, BONUS_FLOOR = 7, 0.5, 2000
 -- A person sharing the hospital answers pay rises; the bot steps in when
 -- they have not and the member of staff would quit within this many hours.
 local RISE_LAST_HOURS = 5 * 24
--- No drinks machine closer than this many tiles to another (Bot:buyCorridor).
+-- No drinks machine this many tiles near another (Bot:buyCorridor; along x
+-- and along y: at least 6 apart. Argus, 2026-11-28: 6 to 7 apart, patients
+-- look 8 tiles for one). Two this near (side by side, or one tile between)
+-- were put down before that held everywhere: the newer is sold
+-- (Bot:repairCorridor).
 local DRINKS_APART = 5
+local DRINKS_SIDE_BY_SIDE = 2
 -- Corridor furniture once the hospital is open: id -> how many. (No fire
 -- extinguisher: they go into the rooms with costly machines, where they
 -- stop explosions; Jan, 2026-11-13. M:projects.)
@@ -2247,6 +2252,129 @@ function Bot:objectKeepsWalks(object_type, x, y, facing)
   return self:keepsDoorsNear(x0, y0, x1, y1, function(tx, ty) return solid[ty * 1000 + tx] end)
 end
 
+-- A corridor object may not split the corridor around it: from one free
+-- tile beside it to another may get at most LOCAL_DETOUR steps longer
+-- (walks measured up to LOCAL_WALK steps). Argus, 2026-11-28: Fergus's
+-- benches, a plant, radiators and a drinks machine stood in a line across
+-- a corridor (188-190,68): one step across it became a walk of 74 tiles.
+-- Each had kept the floor in one piece and no two doors a long walk apart,
+-- so each was let through.
+local LOCAL_WALK, LOCAL_DETOUR = 14, 6
+
+--! The tiles an object (`object_type` facing `facing` at x, y) stands on
+--! (keys y * 1000 + x) and the tiles around them, in a fixed order
+--! ({x, y}); nil when it stands on none.
+local function object_ring(object_type, x, y, facing)
+  local o = object_type.orientations and object_type.orientations[facing]
+  if not o then return nil end
+  local solid = {}
+  local x0, y0, x1, y1
+  for _, t in ipairs(o.footprint or {}) do
+    if not t.only_passable and not t.only_side then
+      local tx, ty = x + t[1], y + t[2]
+      solid[ty * 1000 + tx] = true
+      x0, y0 = math.min(x0 or tx, tx), math.min(y0 or ty, ty)
+      x1, y1 = math.max(x1 or tx, tx), math.max(y1 or ty, ty)
+    end
+  end
+  if not x0 then return nil end
+  local ring = {}
+  for ty = y0 - 1, y1 + 1 do
+    for tx = x0 - 1, x1 + 1 do
+      if not solid[ty * 1000 + tx] and (tx == x0 - 1 or tx == x1 + 1 or ty == y0 - 1 or ty == y1 + 1) then
+        ring[#ring + 1] = {tx, ty}
+      end
+    end
+  end
+  return solid, ring
+end
+
+--! Would a corridor object (`object_type` facing `facing` at x, y) keep the
+--! corridor around it whole (LOCAL_DETOUR)?
+--!return true, or false and why (for the log)
+function Bot:objectKeepsCorridor(object_type, x, y, facing)
+  local solid, ring = object_ring(object_type, x, y, facing)
+  if not solid then return true end
+  local function blocked(tx, ty) return solid[ty * 1000 + tx] end
+  -- (From the first free tile beside it: a line of objects splits off the
+  -- tiles on its other side.)
+  for _, p in ipairs(ring) do
+    local before = self:guardWalks(p[1], p[2], LOCAL_WALK)
+    if next(before) then
+      local after = self:guardWalks(p[1], p[2], LOCAL_WALK + LOCAL_DETOUR, blocked)
+      for _, q in ipairs(ring) do
+        local qk = q[2] * 1000 + q[1]
+        local d0, d1 = before[qk], after[qk]
+        if d0 and (not d1 or d1 > d0 + LOCAL_DETOUR) then
+          return false, string.format("%d,%d to %d,%d: %d steps now, %s then", p[1], p[2], q[1], q[2], d0,
+              d1 and tostring(d1) or "more than " .. (LOCAL_WALK + LOCAL_DETOUR))
+        end
+      end
+      return true
+    end
+  end
+  return true
+end
+
+--! A corridor object that splits the corridor around it (put down before
+--! the bot checked, Bot:objectKeepsCorridor): from a free tile beside it to
+--! another is a long walk, a short one with it gone. The first such object
+--! (in a fixed order) is sold; one a call (Manager:daily, once a game week).
+--! Else two of its drinks machines side by side (Argus, 2026-11-28: Clive's
+--! stood next to each other): the newer goes.
+--!return a line for the log when it sold something, else nil
+function Bot:repairCorridor()
+  local session = TheApp.mp_session
+  if not session or session.held or not MultiplayerSession.default_handlers.sell_object then return nil end
+  local world, hosp = self.world, self.world.ui.hospital
+  local objects, drinks = {}, {}
+  for _, e in ipairs(world.entities) do
+    local ot = e.object_type
+    if ot and Bot.SELLABLE[ot.id] and e.tile_x and e.mp_id and e.direction and ot.orientations and
+        hosp:isInHospital(e.tile_x, e.tile_y) and not world:getRoom(e.tile_x, e.tile_y) then
+      objects[#objects + 1] = e
+      if ot.id == "drinks_machine" then drinks[#drinks + 1] = e end
+    end
+  end
+  table.sort(objects, function(a, b) return a.mp_id < b.mp_id end)
+  for _, e in ipairs(objects) do
+    local solid, ring = object_ring(e.object_type, e.tile_x, e.tile_y, e.direction)
+    for _, p in ipairs(ring or {}) do
+      local now = self:guardWalks(p[1], p[2], LOCAL_WALK + LOCAL_DETOUR)
+      if next(now) then
+        for _, q in ipairs(ring) do
+          local qk = q[2] * 1000 + q[1]
+          local apart = math.abs(p[1] - q[1]) + math.abs(p[2] - q[2])
+          local d = now[qk]
+          if q ~= p and (not d or d > apart + LOCAL_DETOUR + 2) then
+            local gone = self:guardWalks(p[1], p[2], apart + 2, nil, qk, solid)[qk]
+            if gone then
+              local line = string.format("sold the %s at %d,%d: it split the corridor (%d,%d to %d,%d: %s on foot, %d without it)",
+                  e.object_type.id, e.tile_x, e.tile_y, p[1], p[2], q[1], q[2],
+                  d and (d .. " tiles") or "more than " .. (LOCAL_WALK + LOCAL_DETOUR) .. " tiles", gone)
+              session:issue({kind = "sell_object", object = e.mp_id})
+              return line
+            end
+          end
+        end
+        break
+      end
+    end
+  end
+  table.sort(drinks, function(a, b) return a.mp_id > b.mp_id end)
+  for _, e in ipairs(drinks) do
+    for _, o in ipairs(drinks) do
+      if o ~= e and math.max(math.abs(o.tile_x - e.tile_x), math.abs(o.tile_y - e.tile_y)) <= DRINKS_SIDE_BY_SIDE then
+        local line = string.format("sold the drinks machine at %d,%d: another stands at %d,%d", e.tile_x, e.tile_y,
+            o.tile_x, o.tile_y)
+        session:issue({kind = "sell_object", object = e.mp_id})
+        return line
+      end
+    end
+  end
+  return nil
+end
+
 --! Two doors near each other a long walk apart because of a corridor object
 --! (put down before the bot checked, Bot:objectKeepsWalks, or by an older
 --! bot): the first object in the box between them that, sold, makes the walk
@@ -2621,6 +2749,47 @@ function Bot:nearRects(place)
   return out
 end
 
+-- A room whose door is more than this many tiles on foot from every staff
+-- room's: its staff walk far for a rest (Bot:farFromStaffRooms).
+local STAFF_ROOM_FAR = 30
+
+--! Where a further staff room goes: beside the rooms whose doors are the
+--! longest walk from every staff room's (more than STAFF_ROOM_FAR tiles),
+--! the farthest first, as rectangles for Bot:layoutSpot (at most 3). Empty
+--! when it has no staff room yet or all are near one. (Argus, 2026-11-28:
+--! Clive's one staff room was a walk of 209 tiles from his slack tongue
+--! clinic, in the building on another plot.)
+function Bot:farFromStaffRooms()
+  local world, hosp = self.world, self.world.ui.hospital
+  local rest, others = {}, {}
+  for _, rm in pairs(world.rooms) do
+    if rm.hospital == hosp and rm.is_active and not rm.crashed and rm.door and rm.door.tile_x and rm.width then
+      local ok, ex, ey = pcall(rm.getEntranceXY, rm, false)
+      if ok and ex then
+        local list = rm.room_info.id == "staff_room" and rest or others
+        list[#list + 1] = {rm = rm, x = ex, y = ey}
+      end
+    end
+  end
+  if #rest == 0 then return {} end
+  local far = {}
+  for _, o in ipairs(others) do
+    local best
+    for _, r in ipairs(rest) do
+      local d = world:getPathDistance(o.x, o.y, r.x, r.y)
+      if d and (not best or d < best) then best = d end
+    end
+    if best and best > STAFF_ROOM_FAR then far[#far + 1] = {o.rm, best} end
+  end
+  table.sort(far, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1].id < b[1].id) end)
+  local out = {}
+  for i = 1, math.min(3, #far) do
+    local rm = far[i][1]
+    out[#out + 1] = {rm.x, rm.y, rm.x + rm.width - 1, rm.y + rm.height - 1, rm.id}
+  end
+  return out
+end
+
 --!param near (string) optional: "reception", "entrance" or a room id: build the
 --! room as close to that as it fits (within NEAR_MAX_GAP tiles). When nothing
 --! fits there, the normal place is used and `self.near_missed` is set.
@@ -2647,12 +2816,27 @@ function Bot:drawRoom(room_type, size, extras, near)
     return day and today - day < REFUSED_SPOT_DAYS
   end
   local x, y, w, h
+  -- A further staff room: beside the rooms its staff walk farthest from to
+  -- the staff rooms there are (Bot:farFromStaffRooms).
+  if not near and room_type.id == "staff_room" then
+    local rects = self:farFromStaffRooms()
+    if #rects > 0 then
+      local ok_f, fx, fy, fw, fh = pcall(self.layoutSpot, self, min, size, rects)
+      if ok_f and fx and not refused(fx, fy, fw, fh or fw) then
+        x, y, w, h = fx, fy, fw, fh
+        log(string.format("staff_room near the rooms farthest from a staff room (the first #%d): %dx%d at %d,%d",
+            rects[1][5], fw, fh or fw, fx, fy))
+      elseif not ok_f then
+        log("layout: " .. tostring(fx))
+      end
+    end
+  end
   -- An expert's room (bot_learned.lua): on the same map and place as an
   -- expert played, their spot for it; else their size and door, the layout
   -- put in afterwards (Bot:furnishTick).
   local layout, door_pref
   -- (The smart brain only: the fixed plan's rooms are furnished by the game.)
-  if self.expert_data and self.manager and not near then
+  if not x and self.expert_data and self.manager and not near then
     local slot = self:planSlot(room_type.id, refused)
     if slot then
       x, y, w, h = slot.x, slot.y, slot.w, slot.h
@@ -3224,26 +3408,69 @@ function Bot:plotDistance(plot)
   return best
 end
 
+-- Walks to plots (Bot:plotWalk) are measured again after this many game
+-- days, from this many of each plot's tiles.
+local PLOT_WALK_DAYS, PLOT_WALK_SAMPLES = 60, 12
+-- Walks this close count as the same (the cheaper plot then).
+local PLOT_WALK_STEP = 10
+
+--! The walk from its reception (Bot:anchor) to a plot: to the nearest of a
+--! few of its tiles one can walk on, or nil when none is reached. Kept for
+--! PLOT_WALK_DAYS game days.
+function Bot:plotWalk(plot)
+  local world = self.world
+  local today = self:gameDay()
+  local c = self.plot_walks
+  if not c or c.world ~= world or today - c.day > PLOT_WALK_DAYS then
+    c = {world = world, day = today, walks = {}}
+    self.plot_walks = c
+  end
+  local v = c.walks[plot]
+  if v == nil then
+    local th = world.map.th
+    local ax, ay = self:anchor()
+    local t = MultiplayerSession.plotTiles(th, plot)
+    local n = math.floor(#t / 2)
+    local step = math.max(1, math.floor(n / PLOT_WALK_SAMPLES))
+    local flags = {}
+    local best
+    for i = 1, n, step do
+      local x, y = t[2 * i - 1], t[2 * i]
+      if th:getCellFlags(x, y, flags).passable then
+        local d = world:getPathDistance(ax, ay, x, y)
+        if d and (not best or d < best) then best = d end
+      end
+    end
+    v = best or false
+    c.walks[plot] = v
+  end
+  return v or nil
+end
+
 --! The plot this hospital would buy next and its price, or nil: the
---! nearest to its land (so the hospital stays in one piece; Jan, 2026-11-13:
---! Clive bought the cheapest, far across the map), the cheaper of two as
---! near. On its own side of the map; with none left there and its land
---! filling up (or a room that did not fit in the last month), on another's
---! side too (that goes to auction). (The name is from when it was the
---! cheapest.)
+--! shortest walk from its reception (Bot:plotWalk; Argus, 2026-11-28: on
+--! MOUNT EVEREST every plot is a building of its own, and Fergus bought the
+--! plots beside his on the map, a walk of 141 to 186 tiles, while others
+--! were 24 to 62 tiles away), the cheaper of two about as near; plots no
+--! walk reaches last, the nearest on the map first (Jan, 2026-11-13: Clive
+--! bought the cheapest, far across the map). On its own side of the map;
+--! with none left there and its land filling up (or a room that did not fit
+--! in the last month), on another's side too (that goes to auction). (The
+--! name is from when it was the cheapest.)
 function Bot:cheapestPlot()
   local world = self.world
   local th, hospital = world.map.th, world.ui.hospital
   local me = world:getHospitalIndex(hospital)
   local function cheapest(anywhere)
-    local best, best_price, best_d
+    local best, best_price, best_key
     for plot = 1, th:getPlotCount() do
       local side = world.mp_coop and MultiplayerSession.plotSide(world, plot)
       if (anywhere or not side or side == me) and th:isParcelPurchasable(plot, hospital:getPlayerIndex()) then
         local price = world.map:getParcelPrice(plot)
-        local d = self:plotDistance(plot)
-        if not best or d < best_d or (d == best_d and price < best_price) then
-          best, best_price, best_d = plot, price, d
+        local walk = self:plotWalk(plot)
+        local key = walk and math.floor(walk / PLOT_WALK_STEP) or 100000 + self:plotDistance(plot)
+        if not best or key < best_key or (key == best_key and price < best_price) then
+          best, best_price, best_key = plot, price, key
         end
       end
     end
@@ -3325,7 +3552,9 @@ function Bot:buyPlot()
     log(string.format("plot %d costs $%d: not enough money yet", best, best_price))
     return false
   end
-  log(string.format("buying plot %d for $%d (%d tiles from our land)", best, best_price, self:plotDistance(best)))
+  local walk = self:plotWalk(best)
+  log(string.format("buying plot %d for $%d (%d tiles from our land, a walk of %s from the reception)", best,
+      best_price, self:plotDistance(best), walk and tostring(walk) or "no way"))
   TheApp.mp_session:issue({kind = "buy_plot", plot = best})
   -- (Bought for rooms to come: kept if an ally asks for it soon, Manager:plotRequest.)
   if self.manager then self.manager:notePlotBought(best) end
@@ -3487,7 +3716,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
   -- machines had cut a bot's hospital in two). A new desk's two sides
   -- (patients, receptionist) must be reached too.
   local object_type = place.objects[1].object
-  local floor, cuts, long_walks = nil, 0, 0
+  local floor, cuts, long_walks, split = nil, 0, 0, 0
   local function keeps_floor(tx, ty, facing)
     floor = floor or self:floorMap()
     local o = object_type.orientations[facing]
@@ -3499,10 +3728,15 @@ function Bot:buyCorridor(object_id, near_x, near_y)
       end
     end
     local ok = self:floorKept(floor, Manager.objectChange(object_type, tx, ty, facing), extra)
-    -- (And no two doors near each other a long walk apart because of it.)
+    -- (And no two doors near each other a long walk apart because of it,
+    -- and the corridor around it not split: Bot:objectKeepsCorridor.)
     if ok and not self:objectKeepsWalks(object_type, tx, ty, facing) then
       ok = false
       long_walks = long_walks + 1
+    end
+    if ok and object_id ~= "reception_desk" and not self:objectKeepsCorridor(object_type, tx, ty, facing) then
+      ok = false
+      split = split + 1
     end
     if not ok then cuts = cuts + 1 end
     return ok
@@ -3569,11 +3803,18 @@ function Bot:buyCorridor(object_id, near_x, near_y)
   -- Agnes's GP stood on every free spot, so no bench went there, ever.)
   -- A reception desk still waits for an empty spot.
   local people_ok = object_id ~= "reception_desk"
-  local function fits(tx, ty)
-    if next(given) and given[world.map.th:getCellFlags(tx, ty).parcelId] then return false end
+  -- (Asked by every way of finding a spot, the experts' spots too. Before,
+  -- only the nearest-tile search asked, and Clive's machines stood side by
+  -- side.)
+  local function far_apart(tx, ty)
     for _, e in ipairs(apart) do
       if math.abs(e.tile_x - tx) <= DRINKS_APART and math.abs(e.tile_y - ty) <= DRINKS_APART then return false end
     end
+    return true
+  end
+  local function fits(tx, ty)
+    if next(given) and given[world.map.th:getCellFlags(tx, ty).parcelId] then return false end
+    if not far_apart(tx, ty) then return false end
     if not people_ok and world:anyHumanoidObscuringArea(tx, ty) then return false end
     if not spaced(tx, ty) then return false end
     local list = facings
@@ -3594,7 +3835,8 @@ function Bot:buyCorridor(object_id, near_x, near_y)
   for _, spot in ipairs(plan and plan.objects or {}) do
     if not x and spot.id == object_id and object_type.orientations[spot.dir] then
       local ox, oy = Learned.origin(object_type, spot.dir, spot.tiles)
-      local free = ox ~= nil and (not near_x or (math.abs(ox - ax) <= max_r and math.abs(oy - ay) <= max_r))
+      local free = ox ~= nil and (not near_x or (math.abs(ox - ax) <= max_r and math.abs(oy - ay) <= max_r)) and
+          far_apart(ox, oy) and (not gap or spaced(ox, oy))
       for _, t in ipairs(free and spot.tiles or {}) do
         if not self:freeTile(t[1], t[2]) then free = false end
       end
@@ -3632,7 +3874,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     end
     for _, sp in ipairs(spots) do
       if not x and object_type.orientations[sp.dir] and world:isOnMap(sp.x, sp.y) and self:freeTile(sp.x, sp.y) and
-          spaced(sp.x, sp.y) and (people_ok or not world:anyHumanoidObscuringArea(sp.x, sp.y)) and
+          spaced(sp.x, sp.y) and far_apart(sp.x, sp.y) and (people_ok or not world:anyHumanoidObscuringArea(sp.x, sp.y)) and
           not (next(given) and given[world.map.th:getCellFlags(sp.x, sp.y).parcelId]) then
         place:setOrientation(sp.dir)
         place:setBlueprintCell(sp.x, sp.y)
@@ -3740,8 +3982,9 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     -- Tiles with free floor all around (so nothing blocks a corridor).
     x, y = builder.find_free_rect(world, ax, ay, 1, 1, 40, fits)
   end
-  local refused = cuts > 0 and string.format(" (%d spot(s) refused: they would cut its floor in two%s)", cuts,
-      long_walks > 0 and string.format(" or make %d long walks between doors", long_walks) or "") or ""
+  local refused = cuts > 0 and string.format(" (%d spot(s) refused: they would cut its floor in two%s%s)", cuts,
+      long_walks > 0 and string.format(" or make %d long walks between doors", long_walks) or "",
+      split > 0 and string.format(" or split the corridor around them (%d)", split) or "") or ""
   if x then
     place.object_cell_x, place.object_cell_y = x, y
     if world:anyHumanoidObscuringArea(x, y) then
