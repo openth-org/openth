@@ -560,6 +560,35 @@ describe("Professor menu", function()
     assert.is_true(UIProfessorMenu.CHALK[2] >= 160 and UIProfessorMenu.CHALK[2] + UIProfessorMenu.CHALK[4] <= 182)
   end)
 
+  it("turns his stick about his fist to point at a new item", function()
+    -- A stick (colour 1) from 48,59 to 132,199 held in a fist (2, skin).
+    local W = 320
+    local rgb = setmetatable({[1] = {150, 150, 150}, [2] = {200, 120, 80}},
+        {__index = function() return {0, 0, 0} end})
+    local pixels = {}
+    for y = 59, 199 do
+      local x = 48 + (y - 59) * 84 / 140
+      for dx = -1, 1 do pixels[y * W + math.floor(x + 0.5) + dx] = 1 end
+    end
+    for y = 145, 165 do
+      for x = 98, 112 do pixels[y * W + x] = 2 end
+    end
+    local pose = {tip = {48, 59}, butt = {132, 199}, fist_top = 139, keep_x = 150}
+    local out = UIProfessorMenu.pointingArm({pixels = pixels, w = W}, {0, 0}, pose, {20, 50}, rgb)
+    local function at(x, y) return out[y * W + x + 1] end
+    assert.is_nil(at(48, 59), "the old stick's tip is gone")
+    assert.is_nil(at(66, 89), "and the old stick above the fist")
+    assert.equal(1, at(20, 50), "the new stick reaches the item")
+    assert.equal(2, at(105, 155), "the fist in front of it")
+    -- (Under the fist the stick goes on, the other way.)
+    local below = 0
+    for i, c in pairs(out) do
+      local y = math.floor((i - 1) / W)
+      if c == 1 and y > 170 then below = below + 1 end
+    end
+    assert.is_true(below > 20)
+  end)
+
   it("decodes his arm's pictures as the engine does", function()
     local decode = UIProfessorMenu.decodeChunks
     local function bytes(...) return string.char(...) end
