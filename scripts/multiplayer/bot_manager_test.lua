@@ -995,6 +995,22 @@ end
 eq(M.plotDeskScore(2), 13, "a plot with two rooms")
 eq(M.plotDeskScore(8) > 15, true, "eight rooms: above a bench")
 eq(M.plotDeskScore(30), M.plotDeskScore(8), "no more than for eight rooms")
+-- A room for a specialist when patients wait for it (Jan, 2026-11-29: an
+-- operating theatre only in March, when a surgeon came on the list).
+eq(M.patientsWaitFor({waiting_for = {operating_theatre = 1}}, {}, "operating_theatre"), true,
+    "a patient diagnosed for it in the hospital")
+eq(M.patientsWaitFor({waiting_for = {}}, {operating_theatre = 2.4}, "operating_theatre"), true,
+    "patients asking for it lately")
+eq(M.patientsWaitFor({waiting_for = {}}, {operating_theatre = 0.8}, "operating_theatre"), false,
+    "one undiagnosed patient who may need it: not yet")
+-- A radiator and a plant in every room (Jan, 2026-11-29).
+do
+  local e = M.comfortExtras("gp", {})
+  eq(e.radiator, 1, "a GP's office: a radiator")
+  eq(e.plant, 1, "and a plant")
+  eq(M.comfortExtras("ward", {radiator = 2}).radiator, 2, "more than one kept")
+  eq(M.comfortExtras("staff_room", {sofa = 3}).radiator, 1, "a staff room: a radiator too")
+end
 print("more staff rooms ok")
 
 -- Heating (Argus, 2026-11-28): the level back to medium a step a day; with

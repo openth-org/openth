@@ -360,6 +360,22 @@ function M.planRoomWanted(id, n, q)
   return n < (COPIES[id] or 1) and q / n >= PLAN_COPY_QUEUE
 end
 
+-- Every room gets a radiator and a plant at least (Jan, 2026-11-29: in March
+-- no bot had a plant in its rooms, and the staff rooms no radiator: the
+-- experts' rooms the bots learn from have none). (Not a plant in the room of
+-- a bot that researches hard: its floor is for desks.)
+local COMFORT_IN_ROOMS = {"radiator", "plant"}
+
+--! Add a radiator and a plant to a new room's extras if it has none.
+function M.comfortExtras(id, extras)
+  for _, obj in ipairs(COMFORT_IN_ROOMS) do
+    if not (obj == "plant" and id == "research" and M.research_heavy) then
+      extras[obj] = math.max(extras[obj] or 0, 1)
+    end
+  end
+  return extras
+end
+
 function M.roomPlan(id)
   -- What an expert player builds (bot_learned.lua, learnt from their saved
   -- games): their size, and what they put in besides what the room needs
@@ -376,6 +392,7 @@ function M.roomPlan(id)
       extras.desk = 3
     end
     if id == "staff_room" then extras.sofa = math.max(extras.sofa or 0, STAFF_ROOM_SOFAS) end
+    M.comfortExtras(id, extras)
     return size, extras
   end
   local extras = EXTRAS[id] or DEFAULT_EXTRAS
@@ -385,6 +402,7 @@ function M.roomPlan(id)
   if id == "research" and M.research_heavy then copy.desk, copy.plant = 3, nil end
   if id == "research" and M.hard and not M.research_heavy then copy.desk, copy.plant = 2, nil end
   if id == "staff_room" then copy.sofa = math.max(copy.sofa or 0, STAFF_ROOM_SOFAS) end
+  M.comfortExtras(id, copy)
   return SIZES_OF(id), copy
 end
 
@@ -864,6 +882,12 @@ function M.comfortRooms(s, opening)
   return staff_room, toilets
 end
 
+--! Do patients wait for a room of type `id` (one diagnosed for it in the
+--! hospital now, or about two asking for it lately)?
+function M.patientsWaitFor(s, demand, id)
+  return (s.waiting_for and s.waiting_for[id] or 0) >= 1 or (demand[id] or 0) >= 2
+end
+
 --! How much a reception for a bought plot with `rooms` rooms is worth:
 --! above a bench (about 15) once it has a few rooms.
 function M.plotDeskScore(rooms)
@@ -934,17 +958,20 @@ function M:projects(s)
     -- person sharing the hospital took away, unless they ask for it.)
     if id == "research" and not M.researchLeft(hosp) then return end
     if self:mateRemoved(id, s.day) and not self.wishes["room:" .. id] then return end
-    -- A room for a specialist (a psychiatrist, surgeons, a researcher) waits
-    -- until one is on the staff or on the hiring list: an empty room helps
-    -- nobody. Unless a team mate asked for it: then it is built, and the
-    -- specialist hired once there is one (Jan, 2026-11-28: he asked his
+    -- A room for a specialist (a psychiatrist, surgeons, a researcher) with
+    -- none on the staff or the hiring list: built when patients wait for it
+    -- or a team mate asked for it, the specialist hired once there is one
+    -- and the allies asked meanwhile (M:askAllies); else it waits (an empty
+    -- room nobody needs helps nobody). (Jan, 2026-11-28: he asked his
     -- assistant for a research room three times; it said yes and built
-    -- nothing, as no researcher was for hire).
+    -- nothing, as no researcher was for hire. Jan, 2026-11-29: a patient
+    -- with unexpected swelling waited for an operating theatre that was
+    -- only built in March, when a surgeon came on the list.)
+    local wanted_now = self.wishes["room:" .. id] or M.patientsWaitFor(s, self.demand, id)
     for cat in pairs(rt.required_staff or {}) do
       if SPECIALISTS[cat] and hosp:countStaffOfCategory(cat, 1) == 0 and not bot:canHire(cat) then
-        -- (Patients ask for the room, or an ally wished for it: the allies are asked, M:askAllies.)
-        if (self.demand[id] or 0) >= 2 or self.wishes["room:" .. id] then self.blocked_spec[cat] = {day = s.day, room = id} end
-        if not self.wishes["room:" .. id] then return end
+        if wanted_now then self.blocked_spec[cat] = {day = s.day, room = id} end
+        if not wanted_now then return end
       end
     end
     local want, extras = M.roomPlan(id)
@@ -1076,11 +1103,15 @@ function M:projects(s)
         if where == lab then
           working = working + 1
         elseif not st.pickup and st.mp_id and s.day - (self.sent_to_lab[st.mp_id] or -99) > 10 then
-          -- (From the corridor first, then a staff room, then another room;
-          -- never the training room's teacher or students.)
-          local rank = not where and 1 or where.room_info.id == "staff_room" and 2 or
-              where.room_info.id == "training" and 9 or 3
-          if rank < spare_rank then spare, spare_rank = st, rank end
+          -- (From the corridor first, then a staff room; never one at work
+          -- in another room, nor the training room's teacher or students.
+          -- Jan, 2026-11-29: his assistant hired one researcher for two
+          -- desks, while five researchers were for hire: the doctors with
+          -- the research skill in his GP's office, psychiatry and diagnosis
+          -- rooms counted as spare, and taking one would have emptied that
+          -- room, so nobody was hired and nobody moved.)
+          local rank = not where and 1 or where.room_info.id == "staff_room" and 2 or nil
+          if rank and rank < spare_rank then spare, spare_rank = st, rank end
         end
       end
     end
@@ -1088,14 +1119,14 @@ function M:projects(s)
     local wanted = math.min(M.research_heavy and 4 or M.hard and 3 or 2, math.max(1, desks))
     if working < wanted then
       if spare then
-        add("staff:research", working == 0 and 14 or 6, function()
+        add("staff:research", working == 0 and 14 or 10, function()
           self.sent_to_lab[spare.mp_id] = s.day
           return bot:moveStaffInto(spare, lab)
         end, 0)
       else
         -- (The second and third soon too: Jan, 2026-11-12, a lab with fewer
         -- researchers than desks.)
-        hire("Researcher", working == 0 and 14 or 10)
+        hire("Researcher", working == 0 and 14 or 12)
       end
     end
   end
@@ -1468,6 +1499,35 @@ function M:projects(s)
           return done, why
         end, ok and cost or 0)
         break
+      end
+    end
+  end
+  -- A radiator and a plant in every room that has none (M.comfortExtras):
+  -- one at a time, into a room nobody is in.
+  if s.balance > RESERVE then
+    local rooms = {}
+    for _, rm in pairs(world.rooms) do
+      if rm.hospital == hosp and rm.built and rm.is_active and not rm.crashed then rooms[#rooms + 1] = rm end
+    end
+    table.sort(rooms, function(a, b) return a.id < b.id end)
+    local found = false
+    for _, rm in ipairs(rooms) do
+      local have = {}
+      for o in pairs(rm.objects or {}) do
+        local oid = o.object_type and o.object_type.id
+        if oid then have[oid] = true end
+      end
+      local comfort = M.comfortExtras(rm.room_info.id, {})
+      for _, obj in ipairs(COMFORT_IN_ROOMS) do
+        if not found and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and bot:extraAllowed(rm, obj) then
+          found = true
+          local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
+          add("edit:" .. obj .. "@room" .. rm.id, 3 + (obj == "radiator" and s.cold * 0.3 or 1 - s.happiness), function()
+            local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
+            if done then self:note(string.format("day %d: a %s into %s #%d", s.day, obj, rm.room_info.id, rm.id)) end
+            return done, why
+          end, ok and cost or 0)
+        end
       end
     end
   end

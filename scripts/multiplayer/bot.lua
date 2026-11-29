@@ -2437,6 +2437,66 @@ function Bot:repairWalks()
   return nil
 end
 
+-- A room may not make the walk from the reception to the floor around it
+-- much longer: by more than RECEPTION_DETOUR tiles and half again (walks
+-- measured up to RECEPTION_WALK tiles). Jan, 2026-11-29: Dora's ward closed
+-- the one way between his reception and the north of the building while no
+-- room stood there yet (no two doors near each other to guard), and every
+-- room built there later was a walk round the courtyard (the GP's office to
+-- the research room: 15 tiles apart, 45 on foot).
+local RECEPTION_WALK, RECEPTION_DETOUR = 150, 12
+
+--! Would a w x h room at x, y keep the walk from the reception (Bot:anchor)
+--! to every corridor tile around it short (RECEPTION_DETOUR)?
+--!return true, or false and why (for the log)
+function Bot:keepsReceptionWalks(x, y, w, h)
+  local world, hosp = self.world, self.world.ui.hospital
+  local th = world.map.th
+  local ax, ay = self:anchor()
+  if not ax then return true end
+  -- (From the nearest corridor tile one can walk on: the anchor may be the
+  -- reception desk's own tile.)
+  local flags = {}
+  local sx, sy
+  for r = 0, 3 do
+    for dy = -r, r do
+      for dx = -r, r do
+        local tx, ty = ax + dx, ay + dy
+        if not sx and math.max(math.abs(dx), math.abs(dy)) == r and world:isOnMap(tx, ty) and
+            hosp:isInHospital(tx, ty) and not world:getRoom(tx, ty) and th:getCellFlags(tx, ty, flags).passable then
+          sx, sy = tx, ty
+        end
+      end
+    end
+  end
+  if not sx then return true end
+  local function inside(tx, ty) return tx >= x and tx < x + w and ty >= y and ty < y + h end
+  if inside(sx, sy) then return false, "the reception's floor" end
+  local cache = self:guardCache()
+  local key = "reception:" .. sx .. "," .. sy
+  local before = cache.walks[key]
+  if not before then
+    before = self:guardWalks(sx, sy, RECEPTION_WALK)
+    cache.walks[key] = before
+  end
+  local after
+  for ty = y - 1, y + h do
+    for tx = x - 1, x + w do
+      if tx == x - 1 or tx == x + w or ty == y - 1 or ty == y + h then
+        local d0 = before[ty * 1000 + tx]
+        if d0 then
+          after = after or self:guardWalks(sx, sy, RECEPTION_WALK * 2, inside)
+          local d1 = after[ty * 1000 + tx]
+          if d1 and d1 - d0 > RECEPTION_DETOUR and d1 > d0 * 1.5 then
+            return false, string.format("the reception to %d,%d: %d tiles instead of %d", tx, ty, d1, d0)
+          end
+        end
+      end
+    end
+  end
+  return true
+end
+
 --! Would a w x h room at x, y keep the walks between the rooms near it
 --! short? No two doors near each other may become a long walk apart
 --! (Bot:keepsDoorsNear; with `side`, the wall its door goes in, its own door
@@ -2452,6 +2512,8 @@ function Bot:keepsWalksShort(x, y, w, h, side)
   local out = side and doorOut(x, y, w, h, side)
   local near, near_why = self:keepsDoorsNear(x, y, x + w - 1, y + h - 1, inside, out and {out} or nil)
   if not near then return false, near_why end
+  local reached, reach_why = self:keepsReceptionWalks(x, y, w, h)
+  if not reached then return false, reach_why end
   local points = {}
   for _, rm in pairs(world.rooms) do
     -- (A room still being built may have its door, not yet on the map.)
