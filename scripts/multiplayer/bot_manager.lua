@@ -774,6 +774,29 @@ function M:available(room_id)
   return d and d.is_discovered and not SKIP_ROOMS[room_id]
 end
 
+--! What a first staff room and first toilets are worth to the hospital of
+--! state `s` (M:projects), nil while it needs none yet (fewer than three
+--! rooms; fewer than six patients). `opening`: the GP's office, pharmacy
+--! and general diagnosis do not all stand yet; these come first (Jan,
+--! 2026-11-12). After them both come soon, and the longer the hospital goes
+--! without them, the more they are worth: the model's plans always had them
+--! early (days 26 to 84 in eight two-year races, 2026-11-29), but without
+--! the model they scored below every ward and extra GP's office, and two
+--! bots filled their floor without a staff room: their staff stayed tired
+--! and unhappy, and the hospitals collapsed (reputation 0 by year two).
+function M.comfortRooms(s, opening)
+  local staff_room, toilets
+  if not s.rooms.staff_room and s.room_count >= 3 then
+    staff_room = opening and 5 + s.fatigue * 12 or
+        math.min(75, 30 + s.fatigue * 20 + 5 * math.max(0, s.room_count - 4))
+  end
+  if not s.rooms.toilets and s.patients >= 6 then
+    toilets = opening and 2 + s.toilet * 8 or
+        math.min(60, 18 + s.toilet * 15 + math.min(s.patients, 40) * 0.4 + 3 * math.max(0, s.room_count - 5))
+  end
+  return staff_room, toilets
+end
+
 --! Every project worth doing now with its score (higher is more urgent).
 function M:projects(s)
   local bot, hosp = self.bot, s.hosp
@@ -909,9 +932,10 @@ function M:projects(s)
   end
   if not s.rooms.pharmacy then room("pharmacy", 6) end
   if not s.rooms.general_diag then room("general_diag", 5) end
-  -- Tired staff need a staff room; patients need toilets.
-  if not s.rooms.staff_room and s.room_count >= 3 then room("staff_room", 5 + s.fatigue * 12) end
-  if not s.rooms.toilets and s.patients >= 6 then room("toilets", 2 + s.toilet * 8) end
+  -- Tired staff need a staff room; patients need toilets (M.comfortRooms).
+  local staff_room_score, toilets_score = M.comfortRooms(s, opening)
+  if staff_room_score then room("staff_room", staff_room_score) end
+  if toilets_score then room("toilets", toilets_score) end
   if s.rooms.staff_room and s.fatigue > 0.6 and (s.rooms.staff_room or 0) < COPIES.staff_room then
     room("staff_room", (s.fatigue - 0.5) * 12)
   end

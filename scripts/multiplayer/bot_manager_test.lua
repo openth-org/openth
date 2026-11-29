@@ -944,3 +944,31 @@ do
   eq(M.staffFarFromResearch(w, hosp), false, "no researcher: no staff room for research")
 end
 print("staff room by research ok")
+
+-- A first staff room and toilets (M.comfortRooms): low while the opening
+-- rooms are not all there, then above a ward or an extra GP's office, and
+-- worth more the longer the hospital goes without them (2026-11-29: two bots
+-- without the model never built a staff room and their hospitals collapsed).
+do
+  local function state(rooms, n, fatigue, patients, toilet)
+    return {rooms = rooms, room_count = n, fatigue = fatigue or 0.2, patients = patients or 0, toilet = toilet or 0.3}
+  end
+  local basics = {gp = 1, pharmacy = 1, general_diag = 1}
+  eq(M.comfortRooms(state({gp = 1}, 2), true), nil, "two rooms: no staff room yet")
+  local early = M.comfortRooms(state({gp = 1, ward = 1, psych = 1}, 3), true)
+  eq(early < 10, true, "while opening: the pharmacy and diagnosis first")
+  local soon = M.comfortRooms(state(basics, 3), false)
+  eq(soon > 30, true, "after the basics: above a ward (about 20)")
+  local late = M.comfortRooms(state(basics, 8), false)
+  eq(late > 45, true, "eight rooms without one: above an extra GP's office (about 42)")
+  eq(late > soon, true, "worth more the longer it waits")
+  eq(M.comfortRooms(state({gp = 1, staff_room = 1}, 20, 1), false), nil, "one there: no first one")
+  eq(M.comfortRooms(state(basics, 40, 1), false), 75, "never above 75")
+  local _, toilets = M.comfortRooms(state(basics, 5, 0.2, 5), false)
+  eq(toilets, nil, "five patients: no toilets yet")
+  _, toilets = M.comfortRooms(state(basics, 5, 0.2, 20), false)
+  eq(toilets > 25, true, "twenty patients: toilets above a ward")
+  local _, opening_toilets = M.comfortRooms(state({gp = 1}, 3, 0.2, 20), true)
+  eq(opening_toilets < 10, true, "toilets wait for the opening rooms too")
+end
+print("staff room and toilets ok")
