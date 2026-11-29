@@ -3574,6 +3574,48 @@ function Bot:cheapestPlot()
   return best, best_price
 end
 
+-- Rooms a bought plot needs before it gets a reception of its own.
+local PLOT_DESK_ROOMS = 2
+
+--! The plots this hospital owns that have their own entrance and at least
+--! PLOT_DESK_ROOMS rooms but no reception desk (Jan, 2026-11-29: each plot
+--! should have its own reception, to spread the flow of patients; patients
+--! go to the desk nearest them, humanoid_actions/seek_reception.lua): {plot,
+--! x, y (an entrance door), rooms}, by plot number.
+function Bot:plotsWithoutDesk()
+  local world = self.world
+  local th, hosp = world.map.th, world.ui.hospital
+  local me = hosp:getPlayerIndex()
+  local flags = {}
+  local function plot_of(x, y) return th:getCellFlags(x, y, flags).parcelId or 0 end
+  local desks, rooms, doors = {}, {}, {}
+  for _, desk in ipairs(hosp:getReceptionDesks()) do
+    if desk.tile_x then desks[plot_of(desk.tile_x, desk.tile_y)] = true end
+  end
+  for _, rm in pairs(world.rooms) do
+    if rm.hospital == hosp and rm.x and not rm.crashed then
+      local p = plot_of(rm.x, rm.y)
+      rooms[p] = (rooms[p] or 0) + 1
+    end
+  end
+  for _, e in ipairs(world.entities) do
+    local id = e.object_type and e.object_type.id
+    if (id == "entrance_left_door" or id == "entrance_right_door") and e.tile_x then
+      local p = plot_of(e.tile_x, e.tile_y)
+      local d = doors[p]
+      -- (The first door in a fixed order: the lowest tile.)
+      if not d or e.tile_y < d[2] or (e.tile_y == d[2] and e.tile_x < d[1]) then doors[p] = {e.tile_x, e.tile_y} end
+    end
+  end
+  local out = {}
+  for p = 1, th:getPlotCount() do
+    if th:getPlotOwner(p) == me and not desks[p] and doors[p] and (rooms[p] or 0) >= PLOT_DESK_ROOMS then
+      out[#out + 1] = {plot = p, x = doors[p][1], y = doors[p][2], rooms = rooms[p]}
+    end
+  end
+  return out
+end
+
 --! An auction this hospital bids in, when the person sharing it lets the
 --! bot bid (Bot:mayDo "auctions"; a hospital nobody shares: the game bids,
 --! MultiplayerSession's bots_bid): bid once a step up to what the plot is
@@ -4068,9 +4110,10 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     if not x then loose_bench() end
     if x then log(string.format("a bench %d,%d tiles from the door", x - ax, y - ay)) end
   end
-  if not x and not near_x then
-    -- Tiles with free floor all around (so nothing blocks a corridor).
-    x, y = builder.find_free_rect(world, ax, ay, 1, 1, 40, fits)
+  if not x and (not near_x or object_id == "reception_desk") then
+    -- Tiles with free floor all around (so nothing blocks a corridor). (A
+    -- desk for a plot's own reception: near its entrance, Manager:projects.)
+    x, y = builder.find_free_rect(world, ax, ay, 1, 1, near_x and 10 or 40, fits)
   end
   local refused = cuts > 0 and string.format(" (%d spot(s) refused: they would cut its floor in two%s%s)", cuts,
       long_walks > 0 and string.format(" or make %d long walks between doors", long_walks) or "",
