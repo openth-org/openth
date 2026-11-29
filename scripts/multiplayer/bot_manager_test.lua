@@ -1013,11 +1013,6 @@ do
   eq(M.moreStaffRooms(state({staff_room = 4}, 200)), nil, "at most four")
   eq(M.moreStaffRooms(state({staff_room = 2}, 56)) < clive, true, "worth less with two there")
 end
--- A reception in each bought plot (Jan, 2026-11-29): worth more with more
--- rooms there, never more than a busy room.
-eq(M.plotDeskScore(2), 13, "a plot with two rooms")
-eq(M.plotDeskScore(8) > 15, true, "eight rooms: above a bench")
-eq(M.plotDeskScore(30), M.plotDeskScore(8), "no more than for eight rooms")
 -- A room for a specialist when patients wait for it (Jan, 2026-11-29: an
 -- operating theatre only in March, when a surgeon came on the list).
 eq(M.patientsWaitFor({waiting_for = {operating_theatre = 1}}, {}, "operating_theatre"), true,
@@ -1076,3 +1071,9 @@ do
   eq(m:radiatorWaiting(15, 12, 220), false, "two weeks later: no wait")
 end
 print("heating ok")
+
+-- A level goal that is not a whole number (Jan, 2026-11-29: on Lua 5.5 the
+-- day's routine stopped at "%d" for it, so his assistant hired nobody).
+eq(M.fmt("%s %d/%d", "value", 3, 87.2), "value 3/87", "a fraction for %d")
+eq(M.fmt("%d%%", 40), "40%", "whole numbers as before")
+print("format ok")

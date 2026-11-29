@@ -33,6 +33,25 @@
 local M = {}
 M.__index = M
 
+-- string.format that rounds a fraction given for %d instead of failing:
+-- Lua 5.3 and later refuse it ("number has no integer representation"), and
+-- one such line used to end the whole day's routine (Lua 5.5 on the servers,
+-- 2026-11-29: a level goal that was not a whole number stopped an assistant
+-- hiring a doctor).
+local function fmt(pattern, ...)
+  local ok, text = pcall(string.format, pattern, ...)
+  if ok then return text end
+  local n, values = select("#", ...), {...}
+  for i = 1, n do
+    local v = values[i]
+    if type(v) == "number" then
+      values[i] = (v ~= v or v == math.huge or v == -math.huge) and 0 or math.floor(v + 0.5)
+    end
+  end
+  return string.format(pattern, (table.unpack or unpack)(values, 1, n))
+end
+M.fmt = fmt -- (tests)
+
 -- Rooms it leaves alone (none: the training room is run by M:training).
 local SKIP_ROOMS = {}
 -- Doctors with a skill a room needs.
@@ -139,9 +158,6 @@ local COMFORT_APART = 5
 -- about two a day at average skill; while the only one is on a break,
 -- nobody is checked in.)
 local DESK_PATIENTS, MAX_DESKS, DESK_QUEUE = 40, 3, 8
--- A reception of its own for a bought plot only with this many patients in
--- the hospital and this much in the bank (M:projects).
-local PLOT_DESK_PATIENTS, PLOT_DESK_BANK = 15, 15000
 
 --! Is there a corridor object `id` within r tiles of x, y (s.comfort)?
 local function comfort_near(s, id, x, y, r)
@@ -347,7 +363,7 @@ function M:researchPolicy(s)
       parts[#parts + 1] = a[1] .. " " .. a[2] .. "%"
     end
   end
-  self:note(string.format("day %d: research %s", s.day, table.concat(parts, ", ")))
+  self:note(fmt("day %d: research %s", s.day, table.concat(parts, ", ")))
 end
 
 --! The size and extras for a new room of this type.
@@ -670,7 +686,7 @@ function M:assess()
         rooms = em_rooms, days = days}
     if self.noted_emergency ~= em then
       self.noted_emergency = em
-      self:note(string.format("day %d: emergency on: %d %s, cured in %s", s.day, s.emergency.victims,
+      self:note(fmt("day %d: emergency on: %d %s, cured in %s", s.day, s.emergency.victims,
           s.emergency.disease, table.concat(em.disease.treatment_rooms or {}, ", ")))
     end
   end
@@ -892,12 +908,6 @@ function M.patientsWaitFor(s, demand, id)
   return (s.waiting_for and s.waiting_for[id] or 0) >= 1 or (demand[id] or 0) >= 2
 end
 
---! How much a reception for a bought plot with `rooms` rooms is worth:
---! above a bench (about 15) once it has a few rooms.
-function M.plotDeskScore(rooms)
-  return 9 + 2 * math.min(rooms, 8)
-end
-
 --! Another staff room for the staff there are (STAFF_PER_STAFF_ROOM each,
 --! at most COPIES.staff_room): its score, or nil. Bot:drawRoom puts it
 --! beside the rooms farthest on foot from the staff rooms there are.
@@ -922,7 +932,7 @@ function M:projects(s)
   local builds = not bot:leavesBuilding()
   if not builds and not self.said_hands_off then
     self.said_hands_off = true
-    self:note(string.format("day %d: leaves the rooms and corridors to the person (game option)", s.day))
+    self:note(fmt("day %d: leaves the rooms and corridors to the person (game option)", s.day))
   end
   local function add(key, score, run, cost)
     -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
@@ -1002,7 +1012,7 @@ function M:projects(s)
     if not may_hire or not bot:canHire(cat, nil, bot:hireFloor(cat)) then return end
     add("hire:" .. cat, score, function()
       if cat == "Doctor" and trainee_chair and bot:hireStudent(true) then
-        self:note(string.format("day %d: a junior for a need, trained first", s.day))
+        self:note(fmt("day %d: a junior for a need, trained first", s.day))
         return true
       end
       return bot:hireCategory(cat)
@@ -1326,7 +1336,7 @@ function M:projects(s)
         if ok then
           self.removed_type[kind] = s.day
           self.room_used[rm.id] = nil
-          self:note(string.format("day %d: removing %s #%d: nobody used it for %d days%s", s.day, kind, rm.id, days,
+          self:note(fmt("day %d: removing %s #%d: nobody used it for %d days%s", s.day, kind, rm.id, days,
               value_goal and " and there is no space left (the value goal is not met)" or ""))
         end
         return ok, why
@@ -1334,29 +1344,17 @@ function M:projects(s)
     end
   end
 
-  -- Reception: more desks for more patients, or a long queue.
+  -- Reception: more desks for more patients, or a long queue. All of them at
+  -- the main reception, by the first one (Bot:anchor; buyCorridor puts a
+  -- desk near it): one entrance for the patients, and the hospital is built
+  -- out from there. (Argus, 2026-11-29, as he and Matrofft play; a desk in
+  -- each bought plot, tried the same day, spread the hospital's entrances.)
   local desks_wanted = math.min(MAX_DESKS, 1 + math.floor((s.patients or 0) / DESK_PATIENTS))
   if (s.reception_queue or 0) > DESK_QUEUE and (s.staffed_desks or 0) >= s.desks then
     desks_wanted = math.max(desks_wanted, math.min(MAX_DESKS, s.desks + 1))
   end
   if s.desks > 0 and s.desks < desks_wanted then
     buy("reception_desk", 8 + (desks_wanted - s.desks) * 4 + s.reception_queue * 0.5)
-  end
-  -- A reception in each building it bought (Jan, 2026-11-29: each plot its
-  -- own, to spread the flow of patients): a desk by the entrance of a plot
-  -- with a GP's office and no desk (Bot:plotsWithoutDesk; Argus: only where
-  -- there is a GP's office); a receptionist for it
-  -- comes with the rule below. Once there is a flow to spread and money for
-  -- it (PLOT_DESK_PATIENTS, PLOT_DESK_BANK: in a bot test a bot bought one in
-  -- its first month with 7 patients and $6,000, and was left with $2,000).
-  if s.desks > 0 and bot.plotsWithoutDesk and (s.patients or 0) >= PLOT_DESK_PATIENTS and
-      s.balance >= PLOT_DESK_BANK then
-    local ok, cost = pcall(hosp.getObjectBuildCost, hosp, "reception_desk")
-    for _, pl in ipairs(bot:plotsWithoutDesk()) do
-      add("buy:reception_desk@plot" .. pl.plot, M.plotDeskScore(pl.rooms), function()
-        return bot:buyCorridor("reception_desk", pl.x, pl.y)
-      end, ok and cost or 0)
-    end
   end
   if (s.staff.Receptionist or 0) < s.desks then hire("Receptionist", 12) end
   -- Handymen: litter, machines, plants.
@@ -1521,7 +1519,7 @@ function M:projects(s)
         add(key, 2.5 + (wanted_here - have), function()
           local done, why = bot:editRoom(rm, {"buy:extinguisher", "place", "done"})
           if done then
-            self:note(string.format("day %d: a fire extinguisher into %s #%d (%d of %d)", s.day,
+            self:note(fmt("day %d: a fire extinguisher into %s #%d (%d of %d)", s.day,
                 rm.room_info.id, rm.id, have + 1, wanted_here))
           end
           return done, why
@@ -1552,7 +1550,7 @@ function M:projects(s)
           local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
           add("edit:" .. obj .. "@room" .. rm.id, 3 + (obj == "radiator" and s.cold * 0.3 or 1 - s.happiness), function()
             local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
-            if done then self:note(string.format("day %d: a %s into %s #%d", s.day, obj, rm.room_info.id, rm.id)) end
+            if done then self:note(fmt("day %d: a %s into %s #%d", s.day, obj, rm.room_info.id, rm.id)) end
             return done, why
           end, ok and cost or 0)
         end
@@ -1795,11 +1793,11 @@ function M:juniors(s)
   if not bot:hireCategory(category) then return end
   local name = tostring(pick.profile:getFullName())
   if t and t.teacher and #t.students < t.chairs and bot:moveStaffInto(pick, t.room) then
-    self:note(string.format("day %d: hired a %s for junior %s%s, who goes to the training room", s.day,
+    self:note(fmt("day %d: hired a %s for junior %s%s, who goes to the training room", s.day,
         category:lower(), name, at_gp and " (in a GP's office)" or ""))
   else
     self:issue({kind = "fire_staff", staff = pick.mp_id})
-    self:note(string.format("day %d: hired a %s for junior %s%s, who is let go", s.day, category:lower(), name,
+    self:note(fmt("day %d: hired a %s for junior %s%s, who is let go", s.day, category:lower(), name,
         at_gp and " (in a GP's office)" or ""))
   end
 end
@@ -1940,7 +1938,7 @@ function M:surplusDoctors(s)
   if have - need <= M.doctorSlack(need) or #spare == 0 then return end
   local st = spare[1]
   if self:issue({kind = "fire_staff", staff = st.mp_id}) then
-    self:note(string.format("day %d: let go %s, a doctor no room needs (%d doctors for %d places)", s.day,
+    self:note(fmt("day %d: let go %s, a doctor no room needs (%d doctors for %d places)", s.day,
         tostring(st.profile:getFullName()), have, need))
   end
 end
@@ -1966,7 +1964,7 @@ function M:skilledStaff(s)
     if worst and s.balance >= RESERVE + 5000 and bot:canHireSkilled(category, STAFF_MIN_SKILL) and
         bot:hireCategory(category) then
       self:issue({kind = "fire_staff", staff = worst.mp_id})
-      self:note(string.format("day %d: hired a better %s for %s (skill %d%%), who is let go", s.day,
+      self:note(fmt("day %d: hired a better %s for %s (skill %d%%), who is let go", s.day,
           category:lower(), tostring(worst.profile:getFullName()), math.floor(worst.profile.skill * 100 + 0.5)))
     end
   end
@@ -2035,7 +2033,7 @@ function M:training(s)
     if hire_v and hire_v >= (best_v or -1) + 1 and s.balance > 20000 then
       if bot:hireTeacher() then
         self.teacher_sent = s.day
-        self:note(string.format("day %d: hired a teacher (%d special skills) for the training room",
+        self:note(fmt("day %d: hired a teacher (%d special skills) for the training room",
             s.day, math.floor(hire_v)))
         return
       end
@@ -2043,7 +2041,7 @@ function M:training(s)
     if best and best ~= teacher then
       if bot:moveStaffInto(best, room) then
         self.teacher_sent = s.day
-        self:note(string.format("day %d: %s teaches (%d special skills)", s.day,
+        self:note(fmt("day %d: %s teaches (%d special skills)", s.day,
             tostring(best.profile:getFullName()), bot.specialisms(best.profile)))
         return
       end
@@ -2081,7 +2079,7 @@ function M:training(s)
     if not target and (over or bot.flag(leaving.profile, "is_consultant")) then target = self:roomOf("staff_room") end
     if target and bot:moveStaffInto(leaving, target) then
       self.student_day = s.day
-      self:note(string.format("day %d: %s trained, back to the %s", s.day,
+      self:note(fmt("day %d: %s trained, back to the %s", s.day,
           tostring(leaving.profile:getFullName()), target.room_info.id))
       return
     end
@@ -2092,7 +2090,7 @@ function M:training(s)
       bot:extraAllowed(room, "lecture_chair") then
     self.chair_day = s.day
     if bot:editRoom(room, {"buy:lecture_chair", "place", "done"}) then
-      self:note(string.format("day %d: one more lecture chair (%d)", s.day, chairs))
+      self:note(fmt("day %d: one more lecture chair (%d)", s.day, chairs))
       return
     end
   end
@@ -2115,7 +2113,7 @@ function M:training(s)
     if pick and bot:moveStaffInto(pick, room) then
       filled = true
       self.student_day = s.day
-      self:note(string.format("day %d: %s to the training room%s", s.day, tostring(pick.profile:getFullName()),
+      self:note(fmt("day %d: %s to the training room%s", s.day, tostring(pick.profile:getFullName()),
           review and " (staff review)" or ""))
     end
   end
@@ -2124,7 +2122,7 @@ function M:training(s)
   if full and not filled and #students < chairs and teacher and s.balance > TRAIN_HIRE_FLOOR and
       bot:hireStudent() then
     self.student_day = s.day
-    self:note(string.format("day %d: hired a student for the training room (%d of %d chairs taken)", s.day,
+    self:note(fmt("day %d: hired a student for the training room (%d of %d chairs taken)", s.day,
         #students, chairs))
   end
   if review and #students >= chairs then self.staff_review = s.day end
@@ -2213,7 +2211,7 @@ function M:plotAnswer(offer)
   if price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
     verdict, why = false, "broke"
   end
-  self.log(string.format("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",
+  self.log(fmt("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",
       tostring(offer.plot), price, math.floor(free * 100 + 0.5), math.floor(hosp.balance), borrow,
       verdict and "accepts" or ("declines (" .. why .. ")")))
   return verdict, self.pick(self.chat.plot[why])
@@ -2243,7 +2241,7 @@ function M:doProject(s)
       local amount = math.ceil(short / 5000) * 5000
       if s.loan + amount <= s.max_loan and s.hosp.opened and self:issue({kind = "loan", amount = amount}) then
         self.loan_day = s.day
-        self:note(string.format("day %d: loan of $%d for %s", s.day, amount, p.key))
+        self:note(fmt("day %d: loan of $%d for %s", s.day, amount, p.key))
         self.next_project = later(1)
         return
       end
@@ -2251,7 +2249,7 @@ function M:doProject(s)
     if s.balance - p.cost >= reserve or p.basic then
       local ok, why = p.run()
       if ok then
-        self:note(string.format("day %d: %s (score %.1f, $%d)", s.day, p.key, p.score, math.floor(s.balance)))
+        self:note(fmt("day %d: %s (score %.1f, $%d)", s.day, p.key, p.score, math.floor(s.balance)))
         self:noteSpent(p.key, p.cost)
         if p.key == "buy:land" or p.key == "edit:shrink" then self.no_space, self.no_space_tries = {}, {} end
         self.no_space[p.key] = nil
@@ -2270,7 +2268,7 @@ function M:doProject(s)
       end
       if why == "space" then
         -- Out of floor: buy land, then try again.
-        self:note(string.format("day %d: no space for %s", s.day, p.key))
+        self:note(fmt("day %d: no space for %s", s.day, p.key))
         local w = self.wishes[p.key]
         if w and not w.told_space then
           w.told_space = true
@@ -2289,7 +2287,7 @@ function M:doProject(s)
         -- (A spot being cleared for it: corridor objects sold, Bot:clearSpot;
         -- the room goes there in two days.)
         self.failed[p.key] = s.day + (why == "money" and 3 or why == "clearing" and 2 or 10)
-        self:note(string.format("day %d: %s failed (%s)", s.day, p.key, tostring(why or "?")))
+        self:note(fmt("day %d: %s failed (%s)", s.day, p.key, tostring(why or "?")))
       end
     elseif self.wishes[p.key] and not self.wishes[p.key].told_money then
       self.wishes[p.key].told_money = true
@@ -2387,11 +2385,11 @@ function M:daily(s)
     -- machine beside another: Bot:repairCorridor.)
     if not sold and bot.repairCorridor then sold = bot:repairCorridor() end
     self.floor_check = s.day + (sold and 2 or 7)
-    if sold then self:note(string.format("day %d: %s", s.day, sold)) end
+    if sold then self:note(fmt("day %d: %s", s.day, sold)) end
   end
   -- Money: a loan before the bank account runs dry.
   if s.balance < 1500 and s.loan + 5000 <= s.max_loan and hosp.opened then
-    if self:issue({kind = "loan", amount = 5000}) then self:note(string.format("day %d: loan of $5,000", s.day)) end
+    if self:issue({kind = "loan", amount = 5000}) then self:note(fmt("day %d: loan of $5,000", s.day)) end
   end
   if bot:mayDo("faxes") then self:answerFaxes(s) end
   self:checkReferrals(s)
@@ -2445,7 +2443,7 @@ function M:heating(s)
     end
   end
   if best and self:issue({kind = "sell_object", object = best.e.mp_id}) then
-    self:note(string.format("day %d: sold the radiator at %d,%d: %d patients hot near it", s.day, best.x, best.y,
+    self:note(fmt("day %d: sold the radiator at %d,%d: %d patients hot near it", s.day, best.x, best.y,
         best_n))
   end
 end
@@ -2468,7 +2466,7 @@ function M:assistantLoan(s)
   if amount > 0 and self:issue({kind = "loan", amount = -amount}) then
     self.loan_repaid_month = month
     self:noteSpent("loan", amount)
-    self:note(string.format("day %d: repaid $%d of the loan ($%d left), the month's end", s.day, amount,
+    self:note(fmt("day %d: repaid $%d of the loan ($%d left), the month's end", s.day, amount,
         s.loan - amount))
   end
 end
@@ -2486,7 +2484,7 @@ function M:monthLine(s)
   for i = 1, math.min(5, #lost) do top[#top + 1] = lost[i][1] .. "=" .. lost[i][2] end
   local hosp = s.hosp
   local queues = {}
-  for id, n in pairs(s.rooms) do queues[#queues + 1] = string.format("%s:%d/%d", id, s.queue[id] or 0, n) end
+  for id, n in pairs(s.rooms) do queues[#queues + 1] = fmt("%s:%d/%d", id, s.queue[id] or 0, n) end
   table.sort(queues)
   local staff, n = {}, 0
   for c, k in pairs(s.staff) do staff[#staff + 1] = c .. "=" .. k; n = n + k end
@@ -2495,14 +2493,14 @@ function M:monthLine(s)
   local consultants = #self:doctorsWhere(function(p) return self.bot.flag(p, "is_consultant") end)
   local goals = {}
   for name, g in pairs(s.goals or {}) do
-    goals[#goals + 1] = string.format("%s %d/%d", name, math.floor(g.now), g.want)
+    goals[#goals + 1] = fmt("%s %d/%d", name, math.floor(g.now), g.want)
   end
   table.sort(goals)
   -- (Its floor, Bot:floorReport: in how many parts, with and without its
   -- corridor objects, and what must be reached.)
   local ok, floor_text = pcall(self.bot.floorReport, self.bot)
   if not ok then floor_text = "?" end
-  return string.format("month %d: left %s; lost most: %s; in hospital %d; queues %s, reception %d; psychiatrists %d,"
+  return fmt("month %d: left %s; lost most: %s; in hospital %d; queues %s, reception %d; psychiatrists %d,"
       .. " surgeons %d; prices %d%%; reputation %d, $%d; loan $%d; staff %d (%s), juniors %d, consultants %d;"
       .. " staff happy %d%%, tired %d%%; patients happy %d%%, thirsty %d%% (%d with no drinks machine near);"
       .. " land %d%% full; goals %s; floor %s", s.month,
@@ -2531,7 +2529,7 @@ function M:monthly(s)
         changed = self:issue({kind = "set_price", disease = id, percent = 100}) or changed
       end
     end
-    if changed then self:note(string.format("day %d: prices back to 100%%", s.day)) end
+    if changed then self:note(fmt("day %d: prices back to 100%%", s.day)) end
   end
   -- Loan: repay it once the money flows in again (the balance up since a
   -- month ago), keeping $12,000; or what it can spare above $25,000.
@@ -2543,7 +2541,7 @@ function M:monthly(s)
     local amount = math.min(s.loan, math.floor((s.balance - keep) / 5000) * 5000)
     if amount > 0 and self:issue({kind = "loan", amount = -amount}) then
       self:noteSpent("loan", amount)
-      self:note(string.format("day %d: repaid $%d of the loan ($%d left)", s.day, amount, s.loan - amount))
+      self:note(fmt("day %d: repaid $%d of the loan ($%d left)", s.day, amount, s.loan - amount))
     end
   end
   -- Research: aim it at the disease whose treatment room it lacks most
@@ -2561,7 +2559,7 @@ function M:monthly(s)
       if hosp.disease_casebook[diag] and hosp:canConcentrateResearch(diag) then
         if self:issue({kind = "concentrate_research", disease = diag}) then
           self.research_room = best
-          self:note(string.format("day %d: research on %s (for a %s)", s.day, diag, best))
+          self:note(fmt("day %d: research on %s (for a %s)", s.day, diag, best))
         end
       end
       for id, entry in pairs(best ~= self.research_room and hosp.disease_casebook or {}) do
@@ -2570,7 +2568,7 @@ function M:monthly(s)
         if rooms and rooms[#rooms] == best and hosp:canConcentrateResearch(id) then
           if self:issue({kind = "concentrate_research", disease = id}) then
             self.research_room = best
-            self:note(string.format("day %d: research on %s (for a %s)", s.day, id, best))
+            self:note(fmt("day %d: research on %s (for a %s)", s.day, id, best))
           end
           break
         end
@@ -2678,7 +2676,7 @@ function M:answerFaxes(s)
           if patient_id then self:issue({kind = "offer_patient", to = refer_to, patient = patient_id}) end
           self:issue({kind = "fax_choice", msg = id, choice = pick})
         end)
-        self:note(string.format("day %d: fax #%d (%s): %s, %s", s.day, id, tostring(icon.type), choice_name, why))
+        self:note(fmt("day %d: fax #%d (%s): %s, %s", s.day, id, tostring(icon.type), choice_name, why))
       end
     end
   end
@@ -2835,7 +2833,7 @@ function M:checkReferrals(s)
       if p.hospital == s.hosp and not p.going_home and p.tile_x then
         self.refer_refused[r.to] = true
         local h = self.bot.world.hospitals[r.to]
-        self:note(string.format("day %d: %s said no to a referred patient: no more referrals there", s.day,
+        self:note(fmt("day %d: %s said no to a referred patient: no more referrals there", s.day,
             tostring(h and h.name)))
       end
     end
@@ -2856,7 +2854,7 @@ function M:defend(s)
       if s.day >= self.noticed[id] and not self.noticed[-id] then
         self.noticed[-id] = true
         self:issue({kind = "fire_staff", staff = id})
-        self:note(string.format("day %d: threw out an evil handyman", s.day))
+        self:note(fmt("day %d: threw out an evil handyman", s.day))
         -- (Throwing him out tells who sent him, as it tells a person.)
         local owner = e.mp_saboteur and e.mp_saboteur.owner
         if self.bot.fiery then self.bot:tellRival("handyman", owner) end
@@ -2872,7 +2870,7 @@ function M:defend(s)
     if s.day >= self.rats_from then
       if not self.rats_shooting then
         self.rats_shooting = true
-        self:note(string.format("day %d: shooting %d rats", s.day, #s.rats))
+        self:note(fmt("day %d: shooting %d rats", s.day, #s.rats))
       end
       for i = 1, math.min(#s.rats, 4) do
         local rat = s.rats[i]
@@ -2913,7 +2911,7 @@ function M:defendBombs(s)
     local x, y
     if target then x, y = self.bot:bombSpot(target) end
     if x and self:issue({kind = "litter_bomb_throw", bomb = held.mp_id, x = x, y = y}) then
-      self:note(string.format("day %d: threw the litter bomb on at hospital %d", s.day, world:getHospitalIndex(target)))
+      self:note(fmt("day %d: threw the litter bomb on at hospital %d", s.day, world:getHospitalIndex(target)))
     end
     return
   end
@@ -2929,7 +2927,7 @@ function M:defendBombs(s)
       end
       if s.day >= self.bombs_seen[key] and (b.fuse or 0) >= BOMB_LEAVE_HOURS then
         if self:issue({kind = "litter_bomb_pick", bomb = e.mp_id}) then
-          self:note(string.format("day %d: picked up a litter bomb", s.day))
+          self:note(fmt("day %d: picked up a litter bomb", s.day))
         end
         return
       end
@@ -2968,7 +2966,7 @@ function M:notice(text)
   if not kind then return end
   local day = self.bot:gameDay()
   self.tricks[kind] = day
-  self:note(string.format("day %d: dirty trick noticed: %s", day, kind))
+  self:note(fmt("day %d: dirty trick noticed: %s", day, kind))
   if self.bot.fiery then self.bot:tellRival(kind) end
 end
 
@@ -3041,7 +3039,7 @@ function M:report()
   local s = self.state
   if not s then return nil end
   local lines = {}
-  local function add(fmt, ...) lines[#lines + 1] = string.format(fmt, ...) end
+  local function add(pattern, ...) lines[#lines + 1] = fmt(pattern, ...) end
   add("Month %d of the game, day %d. Mode: %s.", s.month, s.day, self.bot.mode)
   add("Money $%d, loan $%d (up to $%d), reputation %d, patients in the hospital %d, open: %s. Rooms take %d%% of its floor.",
       math.floor(s.balance), s.loan, s.max_loan, s.reputation, s.patients, tostring(s.hosp.opened or false),
@@ -3052,18 +3050,18 @@ function M:report()
     for _, p in ipairs(problems) do add("- %s", p) end
   end
   local goals = {}
-  for name, g in pairs(s.goals) do goals[#goals + 1] = string.format("%s %d of %d", name, math.floor(g.now), g.want) end
+  for name, g in pairs(s.goals) do goals[#goals + 1] = fmt("%s %d of %d", name, math.floor(g.now), g.want) end
   table.sort(goals)
   add("Goals to win the level: %s.", #goals > 0 and table.concat(goals, ", ") or "none")
   local rooms = {}
   for id, n in pairs(s.rooms) do
-    rooms[#rooms + 1] = string.format("%s x%d (queue %d%s)", id, n, s.queue[id] or 0, s.unstaffed[id] and ", unstaffed" or "")
+    rooms[#rooms + 1] = fmt("%s x%d (queue %d%s)", id, n, s.queue[id] or 0, s.unstaffed[id] and ", unstaffed" or "")
   end
   table.sort(rooms)
   add("Rooms: %s.", #rooms > 0 and table.concat(rooms, "; ") or "none")
   local needed = {}
   for id, v in pairs(self.demand) do
-    if v >= 0.5 then needed[#needed + 1] = string.format("%s (%.1f%s)", id, v, self:available(id) and "" or ", not researched") end
+    if v >= 0.5 then needed[#needed + 1] = fmt("%s (%.1f%s)", id, v, self:available(id) and "" or ", not researched") end
   end
   table.sort(needed)
   add("Rooms patients needed lately but it does not have: %s.", #needed > 0 and table.concat(needed, ", ") or "none")
@@ -3073,7 +3071,7 @@ function M:report()
   add("Staff: %s; tiredness %.0f%%, staff happiness %.0f%%.", table.concat(staff, ", "), s.fatigue * 100, s.staff_happy * 100)
   local machines = {}
   for _, m in ipairs(s.machines) do
-    machines[#machines + 1] = string.format("%s strength %d of %d, %d uses left", m.room, m.strength, m.new, m.left)
+    machines[#machines + 1] = fmt("%s strength %d of %d, %d uses left", m.room, m.strength, m.new, m.left)
   end
   table.sort(machines)
   add("Reception: %d desks (%d staffed), queue %d. Litter %d. Machines: %s.", s.desks, s.staffed_desks,
@@ -3086,7 +3084,7 @@ function M:report()
     for index, h in ipairs(world.hospitals) do
       local _, name = self.bot:playerOfHospital(index)
       if name and world:mpRivals(s.hosp, h) then
-        rivals[#rivals + 1] = string.format("%s: reputation %d, money $%d%s", name, h.reputation or 0,
+        rivals[#rivals + 1] = fmt("%s: reputation %d, money $%d%s", name, h.reputation or 0,
             math.floor(h.balance or 0), h.mp_place and (", placed " .. h.mp_place) or "")
       end
     end
@@ -3097,7 +3095,7 @@ function M:report()
   for k, v in pairs(self.left) do left[#left + 1] = k .. " " .. v end
   table.sort(left)
   local lost = {}
-  for d, n in pairs(self.lost) do lost[#lost + 1] = string.format("%s %d", d, n) end
+  for d, n in pairs(self.lost) do lost[#lost + 1] = fmt("%s %d", d, n) end
   table.sort(lost)
   add("Patients so far: %s. Left uncured, by disease: %s.", #left > 0 and table.concat(left, ", ") or "none",
       #lost > 0 and table.concat(lost, ", ") or "none")
@@ -3109,7 +3107,7 @@ end
 --! project that fixes it (for the top of the model's report).
 function M:problems(s)
   local out = {}
-  local function add(fmt, ...) out[#out + 1] = string.format(fmt, ...) end
+  local function add(pattern, ...) out[#out + 1] = fmt(pattern, ...) end
   local hosp = s.hosp
   local e = s.emergency
   if e then
@@ -3118,7 +3116,7 @@ function M:problems(s)
     table.sort(need)
     add("EMERGENCY: %d %s patients by helicopter, %d cured, %d dead so far%s. They need: %s."
         .. " Every one of those rooms must work, with all its staff, before anything else.",
-        e.victims, e.disease, e.cured, e.killed, e.days and string.format(", %d days left", e.days) or "",
+        e.victims, e.disease, e.cured, e.killed, e.days and fmt(", %d days left", e.days) or "",
         table.concat(need, ", "))
   end
   for _, sh in ipairs(s.short or {}) do
@@ -3427,7 +3425,7 @@ function M:shareResearch(s)
           self:issue({kind = "offer_research", to = index, items = table.concat(keys, ";"), price = 0}) then
         seen.offered = s.day
         for _, key in ipairs(keys) do seen[key] = s.day end
-        self:note(string.format("day %d: research for hospital %d: %s", s.day, index, table.concat(keys, ",")))
+        self:note(fmt("day %d: research for hospital %d: %s", s.day, index, table.concat(keys, ",")))
         -- (No chat line: the offer arrives as a fax in their messages.)
       end
     end
@@ -3500,7 +3498,7 @@ function M:helpAllies(s)
         if pick and self:issue({kind = "offer_staff", to = index, staff = pick.mp_id}) then
           self.gave[key] = s.day
           local who = plain(pick.profile:getFullName())
-          self:note(string.format("day %d: offered %s (%s) to hospital %d for its %s", s.day, who, sh.cat, index, sh.room))
+          self:note(fmt("day %d: offered %s (%s) to hospital %d for its %s", s.day, who, sh.cat, index, sh.room))
           local peers, people = bot:peopleOfHospital(index)
           if #peers > 0 then
             local line = self.fill_in(self.pick(self.lines.staff_sent), {names = self.names_ref(people),
@@ -3618,7 +3616,7 @@ function M:askAllies(s)
               needs = needs, have = sh.have, urgent = urgent})
           to = "team"
         end
-        self:note(string.format("day %d: asked the allies for a %s (%s), missing for %d days", s.day, sh.cat,
+        self:note(fmt("day %d: asked the allies for a %s (%s), missing for %d days", s.day, sh.cat,
             sh.room, days))
         bot:say(line, self.typing(line), to)
         return
@@ -3644,14 +3642,14 @@ end
 --! Dollars in the chat: $850, $20k.
 local function money(n)
   n = math.max(0, math.ceil(n))
-  if n >= 1000 then return string.format("$%dk", math.ceil(n / 1000)) end
-  return string.format("$%d", n)
+  if n >= 1000 then return fmt("$%dk", math.ceil(n / 1000)) end
+  return fmt("$%d", n)
 end
 
 --! A value of requirement `name` in the chat (money for the bank and the value).
 local function amount(name, v)
   if name == "balance" or name == "value" then return money(v) end
-  return string.format("%d", math.floor(v + 0.5))
+  return fmt("%d", math.floor(v + 0.5))
 end
 
 --! Game days from the first (tests, MP_BOT_TEST_WIN).
@@ -3838,7 +3836,7 @@ function M:winChat(s)
     local line = self:needLine(me)
     if line then
       self.need_next = s.day + 180
-      self:note(string.format("day %d: tells the team what it still needs for the win", s.day))
+      self:note(fmt("day %d: tells the team what it still needs for the win", s.day))
       say(line, first + 6)
     end
   end
@@ -3874,7 +3872,7 @@ function M:rivalWatch(s)
   if not self:isCaller() or self:sideReaders() == 0 then return end
   local line = self.fill_in(self.pick(#names > 1 and self.lines.win_rivals or self.lines.win_rival),
       {names = self.names_ref(names)})
-  self:note(string.format("day %d: warns the team: %s meet the winning conditions", s.day, join_names(names)))
+  self:note(fmt("day %d: warns the team: %s meet the winning conditions", s.day, join_names(names)))
   bot:say(line, self.typing(line), "team")
 end
 
@@ -3905,7 +3903,7 @@ local function round500(n) return math.floor((n + 250) / 500) * 500 end
 
 --! Dollars in a chat line: $4,000.
 local function price_text(n)
-  local text = string.format("%d", math.max(0, math.floor(n + 0.5)))
+  local text = fmt("%d", math.max(0, math.floor(n + 0.5)))
   local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
   return "$" .. (out:gsub("^,", ""))
 end
@@ -4030,7 +4028,7 @@ function M:rivalOffer(offer, name)
     if (s.queue[room] or 0) / math.max(1, s.rooms[room] or 1) > RIVAL_QUEUE then
       return false, say(L.rival_patient_busy)
     end
-    self:note(string.format("day %d: takes a patient from %s (rival)", s.day, name))
+    self:note(fmt("day %d: takes a patient from %s (rival)", s.day, name))
     return true, say(L.rival_patient_yes)
   elseif offer.kind == "research" then
     local value, any = self:offerValue(s, offer.items)
@@ -4038,21 +4036,21 @@ function M:rivalOffer(offer, name)
     if value > 0 then value = math.max(500, round500(value * self:knob("pays", 1))) end
     if price == 0 then
       if any then
-        self:note(string.format("day %d: takes free research from %s (rival)", s.day, name))
+        self:note(fmt("day %d: takes free research from %s (rival)", s.day, name))
         return true, say(L.rival_research_free)
       end
       return false, say(L.rival_research_useless)
     end
     if value <= 0 then return false, say(L.rival_research_useless) end
     if price > value then
-      self:note(string.format("day %d: research from %s for $%d: too dear (worth $%d)", s.day, name, price, value))
+      self:note(fmt("day %d: research from %s for $%d: too dear (worth $%d)", s.day, name, price, value))
       return false, say(L.rival_research_dear, {value = price_text(value)})
     end
     local last = self.rival_bought[offer.from]
     if last and s.day - last < RIVAL_BUY_DAYS then return false, say(L.rival_research_later) end
     if s.balance - price < RESERVE then return false, say(L.rival_broke) end
     self.rival_bought[offer.from] = s.day
-    self:note(string.format("day %d: buys research from %s for $%d (worth $%d)", s.day, name, price, value))
+    self:note(fmt("day %d: buys research from %s for $%d (worth $%d)", s.day, name, price, value))
     return true, say(L.rival_research_yes, {value = price_text(price)})
   elseif offer.kind == "staff" then
     local kind = self:lackedKind(s, world:getEntityById(offer.entity))
@@ -4062,7 +4060,7 @@ function M:rivalOffer(offer, name)
       return false, say(L.rival_staff_dear, {value = price_text(most), kind = self.ref("staff", kind, kind:lower())})
     end
     if s.balance - price < RESERVE then return false, say(L.rival_broke) end
-    self:note(string.format("day %d: buys a %s from %s for $%d", s.day, kind, name, price))
+    self:note(fmt("day %d: buys a %s from %s for $%d", s.day, kind, name, price))
     return true, say(L.rival_staff_yes, {kind = self.ref("staff", kind, kind:lower())})
   end
   return false
@@ -4117,7 +4115,7 @@ function M:askForNeeds(s)
     local line = self.fill_in(self.pick(set), vars)
     self.player_asked[target.index] = s.day
     self.asked_month = s.month
-    self:note(string.format("day %d: asks hospital %d (%s) for %s", s.day, target.index,
+    self:note(fmt("day %d: asks hospital %d (%s) for %s", s.day, target.index,
         target.who.bot and "a bot" or "a person", what))
     bot:say(line, self.typing(line), table.concat(target.who.peers, ","))
   end
@@ -4234,16 +4232,16 @@ function M:botRequest(peer, name, text)
     end
     local item_word = item and item.object and self.ref("obj", item.object.id, ask.item) or ask.item
     if not item or world.mp_coop.sharing_off then
-      self:note(string.format("day %d: %s asked for %s research: none to give", s.day, name, tostring(ask.item)))
+      self:note(fmt("day %d: %s asked for %s research: none to give", s.day, name, tostring(ask.item)))
       return reply(L.ask_research_none, {item = item_word})
     end
     local price = rival and math.max(MultiplayerSession.RIVAL_MIN_PRICE or 1000, ask.price or 0) or 0
     if rival and not self:helpsRival(s, h) then
-      self:note(string.format("day %d: %s (ahead) asked for %s research: refused", s.day, name, item.key))
+      self:note(fmt("day %d: %s (ahead) asked for %s research: refused", s.day, name, item.key))
       return reply(L.ask_rival_ahead)
     end
     if self:issue({kind = "offer_research", to = index, items = item.key, price = price}) then
-      self:note(string.format("day %d: offers %s research to %s for $%d (asked)", s.day, item.key, name, price))
+      self:note(fmt("day %d: offers %s research to %s for $%d (asked)", s.day, item.key, name, price))
       reply(rival and L.ask_research_sold or L.ask_research_shared, {item = item_word, price = price_text(price)})
     end
   elseif ask.set == "staff_ask_rival" then
@@ -4253,11 +4251,11 @@ function M:botRequest(peer, name, text)
     end
     if not cat then return end
     if rival and not self:helpsRival(s, h) then
-      self:note(string.format("day %d: %s (ahead) asked for a %s: refused", s.day, name, cat))
+      self:note(fmt("day %d: %s (ahead) asked for a %s: refused", s.day, name, cat))
       return reply(L.ask_rival_ahead)
     end
     if M.spareStaff(world, s.hosp, cat, s.emergency and s.emergency.rooms) < 1 then
-      self:note(string.format("day %d: %s asked for a %s: none to spare", s.day, name, cat))
+      self:note(fmt("day %d: %s asked for a %s: none to spare", s.day, name, cat))
       return reply(L.ask_staff_none, {kind = ask.kind})
     end
     local pick
@@ -4270,7 +4268,7 @@ function M:botRequest(peer, name, text)
     local price = rival and round500(RIVAL_STAFF_PRICE * self:knob("asks", 1)) or 0
     if pick and self:issue({kind = "offer_staff", to = index, staff = pick.mp_id, price = price > 0 and price or nil}) then
       local who = plain(pick.profile:getFullName())
-      self:note(string.format("day %d: offers %s (%s) to %s for $%d (asked)", s.day, who, cat, name, price))
+      self:note(fmt("day %d: offers %s (%s) to %s for $%d (asked)", s.day, who, cat, name, price))
       reply(L.ask_staff_sold, {who = who, kind = ask.kind, price = price_text(price)})
     end
   end
@@ -4282,7 +4280,7 @@ end
 
 --! Dollars with thousands separators: 20,000.
 local function dollars(n)
-  local text = string.format("%d", math.max(0, math.floor(n + 0.5)))
+  local text = fmt("%d", math.max(0, math.floor(n + 0.5)))
   local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
   return (out:gsub("^,", ""))
 end
@@ -4331,7 +4329,7 @@ function M:failing(s)
       if c.name ~= "months_played" then sum, n = sum + c.progress, n + 1 end
     end
     if n > 0 and sum / n < 0.3 then
-      reasons[#reasons + 1] = string.format("far behind on the goals after %d months (%d%% of the way)", s.month,
+      reasons[#reasons + 1] = fmt("far behind on the goals after %d months (%d%% of the way)", s.month,
           math.floor(100 * sum / n + 0.5))
     end
   end
@@ -4350,7 +4348,7 @@ function M:failing(s)
     if #self.rep_hist > 4 then table.remove(self.rep_hist, 1) end
   end
   if #self.rep_hist >= 4 and s.reputation < 250 and s.reputation <= self.rep_hist[1] - 50 then
-    reasons[#reasons + 1] = string.format("reputation %d and falling (it was %d three months ago)",
+    reasons[#reasons + 1] = fmt("reputation %d and falling (it was %d three months ago)",
         math.floor(s.reputation), math.floor(self.rep_hist[1]))
   end
   return reasons
@@ -4435,7 +4433,7 @@ function M:spentWords(day)
   else
     return nil
   end
-  return string.format("%s ($%s)", words, dollars(sp.cost))
+  return fmt("%s ($%s)", words, dollars(sp.cost))
 end
 
 --------------------------------------------------------------------------------
@@ -4581,8 +4579,8 @@ function M:plotRequest(asker, plot, keep, name)
         terms = self.ref("terms", price and ("price:$" .. price) or "free",
             price and ("for $" .. price .. ", what it cost me") or "for free"),
         want = want and money(want) or ""})
-    self.log(string.format("plot request from %s (plot %s): %s%s", tostring(name), tostring(plot or "any"),
-        v.give and string.format("offers plot %d for $%d", v.plot, v.price) or ("keeps it: " .. why),
+    self.log(fmt("plot request from %s (plot %s): %s%s", tostring(name), tostring(plot or "any"),
+        v.give and fmt("offers plot %d for $%d", v.plot, v.price) or ("keeps it: " .. why),
         detail and (" (" .. detail .. ")") or ""))
     return v
   end
@@ -4605,7 +4603,7 @@ function M:plotRequest(asker, plot, keep, name)
   end
   local land = indoor_floor(world, hosp)
   local function detail(info, p)
-    return string.format("land %d%% full without it, bank $%d, it cost $%d", math.floor(info.fill * 100 + 0.5),
+    return fmt("land %d%% full without it, bank $%d, it cost $%d", math.floor(info.fill * 100 + 0.5),
         math.floor(hosp.balance), math.floor(MultiplayerSession.plotPaid(world, p)))
   end
   local function offer(p, wait, info)
@@ -4691,7 +4689,7 @@ function M:askForHelp(s, reasons)
     vars.amount = dollars(math.min(30000, math.max(5000, math.ceil((2 * RESERVE - s.balance) / 1000) * 1000)))
     line = self.fill_in(self.pick(self.lines.rescue_ask_plain), vars)
   end
-  self:note(string.format("day %d: asked the team for $%s (%s)", s.day, vars.amount, pick and pick.key or "no project"))
+  self:note(fmt("day %d: asked the team for $%s (%s)", s.day, vars.amount, pick and pick.key or "no project"))
   self.bot:say(line, self.typing(line), "team")
 end
 
@@ -4722,7 +4720,7 @@ function M:rescue(s)
   if test_from then too_early = s.day < test_from else too_early = (s.month or 0) < RESCUE_FROM_MONTH end
   if #reasons == 0 or too_early or s.day < (self.rescue_next or 0) then return end
   self.rescue_next = s.day + RESCUE_DAYS
-  self:note(string.format("day %d: failing its objectives: %s", s.day, table.concat(reasons, "; ")))
+  self:note(fmt("day %d: failing its objectives: %s", s.day, table.concat(reasons, "; ")))
   wait = {at = bot:now(), reasons = reasons}
   self.rescue_wait = wait
   local text = (self:report() or "") .. "\nFAILING ITS OBJECTIVES: " .. table.concat(reasons, "; ") .. "."
@@ -4899,9 +4897,9 @@ function M:diagnose(s)
       local st = r.staff_member
       local inside = 0
       for _ in pairs(r.humanoids or {}) do inside = inside + 1 end
-      self.log(string.format("diag gp#%d door %s,%s active %s: doctor %s, inside %d, queue %d (size %d, expected %d,"
+      self.log(fmt("diag gp#%d door %s,%s active %s: doctor %s, inside %d, queue %d (size %d, expected %d,"
           .. " max %s)", r.id, tostring(r.door and r.door.tile_x), tostring(r.door and r.door.tile_y),
-          tostring(r.is_active), st and (act(st) .. " fatigue " .. string.format("%.2f", st.attributes.fatigue or 0)) or "none",
+          tostring(r.is_active), st and (act(st) .. " fatigue " .. fmt("%.2f", st.attributes.fatigue or 0)) or "none",
           inside, q and q:reportedSize() or -1, q and q:size() or -1, q and q:expectedSize() or -1,
           tostring(q and q.max_size)))
     end
@@ -4932,7 +4930,7 @@ function M:diagnose(s)
   local vl = {}
   for k, v in pairs(gpv) do vl[#vl + 1] = k .. ":" .. v end
   table.sort(vl)
-  self.log(string.format("diag patients %d, diagnosed %d, progress %.2f; gp visits %s; %s", n, diag,
+  self.log(fmt("diag patients %d, diagnosed %d, progress %.2f; gp visits %s; %s", n, diag,
       n > 0 and prog / n or 0, table.concat(vl, " "), table.concat(list, " ")))
   local docs = {}
   for _, st in ipairs(hosp.staff) do
