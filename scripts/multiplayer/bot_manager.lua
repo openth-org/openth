@@ -139,6 +139,9 @@ local COMFORT_APART = 5
 -- about two a day at average skill; while the only one is on a break,
 -- nobody is checked in.)
 local DESK_PATIENTS, MAX_DESKS, DESK_QUEUE = 40, 3, 8
+-- A reception of its own for a bought plot only with this many patients in
+-- the hospital and this much in the bank (M:projects).
+local PLOT_DESK_PATIENTS, PLOT_DESK_BANK = 15, 15000
 
 --! Is there a corridor object `id` within r tiles of x, y (s.comfort)?
 local function comfort_near(s, id, x, y, r)
@@ -1311,8 +1314,11 @@ function M:projects(s)
   -- A reception in each building it bought (Jan, 2026-11-29: each plot its
   -- own, to spread the flow of patients): a desk by the entrance of a plot
   -- with rooms and no desk (Bot:plotsWithoutDesk); a receptionist for it
-  -- comes with the rule below.
-  if s.desks > 0 and bot.plotsWithoutDesk then
+  -- comes with the rule below. Once there is a flow to spread and money for
+  -- it (PLOT_DESK_PATIENTS, PLOT_DESK_BANK: in a bot test a bot bought one in
+  -- its first month with 7 patients and $6,000, and was left with $2,000).
+  if s.desks > 0 and bot.plotsWithoutDesk and (s.patients or 0) >= PLOT_DESK_PATIENTS and
+      s.balance >= PLOT_DESK_BANK then
     local ok, cost = pcall(hosp.getObjectBuildCost, hosp, "reception_desk")
     for _, pl in ipairs(bot:plotsWithoutDesk()) do
       add("buy:reception_desk@plot" .. pl.plot, M.plotDeskScore(pl.rooms), function()
