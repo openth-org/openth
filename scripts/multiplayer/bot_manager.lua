@@ -83,6 +83,10 @@ local REFER_GAP_DAYS = 14
 -- year) and with no space left (M:projects, M:outOfSpace).
 local VACANT_DAYS, VACANT_DAYS_VALUE = 150, 360
 local REMOVED_REBUILD_DAYS = 180
+-- A corridor object bought again within a week, with no more of them than
+-- before the last purchase (the game refused it: never placed), is not
+-- bought again for this many days (M:projects, M:doProject).
+local REFUSED_BUY_WEEK, REFUSED_BUY_DAYS = 7, 20
 -- A kind of room a person sharing the hospital took away is not built again
 -- by the bot for a year, while they play, unless they ask for it (Jan,
 -- 2026-11-14: he sold the research room, everything researched, and the bot
@@ -470,6 +474,7 @@ function M.new(bot, ctx)
   self.sent_to_lab = {}    -- staff mp_id -> game day it was sent into the research room
   self.hands_off = {}      -- project key -> last game day a team mate keeps it for themselves
   self.failed = {}         -- project key -> day it failed (try again later)
+  self.bought_last = {}    -- "buy:..." project key -> {day, count}: its last purchase, how many there were
   self.history = {}        -- what it did lately (for the model's report and chat)
   self.left = {}           -- why patients left: cured, kicked, fed_up, over_priced
   self.lost = {}           -- disease id -> patients who left uncured
@@ -970,6 +975,18 @@ function M:projects(s)
     score = score + (self:knob("scores", {})[key:match("^[^@]+")] or 0)
     listed[key] = true
     if self.failed[key] and s.day < self.failed[key] then return end
+    -- (A purchase the game refused never shows up: Bot Dora "bought" a
+    -- bench at 40,31 eleven times in three weeks, each refused, and the
+    -- bench outscored hiring a researcher; Jan, 2026-11-29.)
+    local last = self.bought_last[key]
+    if last and s.day > last.day and s.day - last.day <= REFUSED_BUY_WEEK and
+        self:objectCount(key) <= last.count then
+      self.bought_last[key] = nil
+      self.failed[key] = s.day + REFUSED_BUY_DAYS
+      self:note(fmt("day %d: %s never showed up after the last purchase: not again before day %d", s.day, key,
+          self.failed[key]))
+      return
+    end
     if score > 0.5 then list[#list + 1] = {key = key, score = score, run = run, cost = cost or 0, basic = basic} end
   end
   local rooms_by_id = {}
@@ -1141,15 +1158,17 @@ function M:projects(s)
     -- (At least two researchers, a hard bot three: Jan, 2026-11-12.)
     local wanted = math.min(M.research_heavy and 4 or M.hard and 3 or 2, math.max(1, desks))
     if working < wanted then
+      -- (An empty lab first, above benches and radiators: Jan, 2026-11-29,
+      -- his assistant's lab stood empty while it bought corridor things.)
       if spare then
-        add("staff:research", working == 0 and 14 or 10, function()
+        add("staff:research", working == 0 and 30 or 10, function()
           self.sent_to_lab[spare.mp_id] = s.day
           return bot:moveStaffInto(spare, lab)
         end, 0)
       else
         -- (The second and third soon too: Jan, 2026-11-12, a lab with fewer
         -- researchers than desks.)
-        hire("Researcher", working == 0 and 14 or 12)
+        hire("Researcher", working == 0 and 30 or 14)
       end
     end
   end
@@ -2238,10 +2257,13 @@ function M:doProject(s)
       end
     end
     if s.balance - p.cost >= reserve or p.basic then
+      local buys = p.key:find("^buy:") and p.key ~= "buy:land"
+      local had = buys and self:objectCount(p.key)
       local ok, why = p.run()
       if ok then
         self:note(fmt("day %d: %s (score %.1f, $%d)", s.day, p.key, p.score, math.floor(s.balance)))
         self:noteSpent(p.key, p.cost)
+        if buys then self.bought_last[p.key] = {day = s.day, count = had} end
         if p.key == "buy:land" or p.key == "edit:shrink" then self.no_space, self.no_space_tries = {}, {} end
         self.no_space[p.key] = nil
         if self.no_space_tries then self.no_space_tries[p.key] = nil end
@@ -3240,6 +3262,19 @@ end
 
 --! How many of a project's thing this hospital has: rooms of the type (also
 --! ones still being built), staff of the kind, or corridor objects.
+--! How many objects of the type a "buy:<object>[@...]" project key buys the
+--! hospital has (anywhere on its land, in rooms too).
+function M:objectCount(key)
+  local id = key:match("^buy:([%w_]+)")
+  local world = self.bot.world
+  local hosp = world.ui.hospital
+  local n = 0
+  for _, e in ipairs(world.entities or {}) do
+    if e.object_type and e.object_type.id == id and e.tile_x and hosp:isInHospital(e.tile_x, e.tile_y) then n = n + 1 end
+  end
+  return n
+end
+
 function M:howMany(key)
   local world = self.bot.world
   local hosp = world.ui.hospital
