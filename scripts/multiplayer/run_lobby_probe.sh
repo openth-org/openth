@@ -1195,7 +1195,7 @@ if with_referee:
     added37 = re.findall(r"room 'assist': '(\w+)' adds '([\w ]+)' to help '(\w+)'", server)
     # The switches (Argus and Jan, 2026-11-21): the same in both games, and
     # yuri's assistant draws no room after building went off.
-    jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)\]', log(n)) for n in ('yuri', 'zoe')]
+    jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)[ \]]', log(n)) for n in ('yuri', 'zoe')]
     switched37 = jobs37[0] == jobs37[1] and len(jobs37[0]) == 2 and 'build:0' in jobs37[0][0] and         'faxes:0' in jobs37[0][0] and 'build:1' in jobs37[0][1] and 'faxes:1' in jobs37[0][1]
     stopped37 = []
     for room37, _, text in bot_logs(out / 'referee'):
