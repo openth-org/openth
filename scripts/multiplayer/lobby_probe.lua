@@ -2475,12 +2475,38 @@ local function run()
             for _, job in ipairs(MultiplayerSession.ASSISTANT_JOBS or {}) do
               jobs[#jobs + 1] = job.name .. ":" .. (MultiplayerSession.assistantMay(world, hosp, job.name) and 1 or 0)
             end
+            -- Patients queueing at its rooms' doors, patients in it, and its
+            -- progress on the level's goals (the best win group: each goal's
+            -- value/target, how many are met).
+            local queued, longest = 0, 0
+            for _, r in pairs(world.rooms) do
+              local q = r.hospital == hosp and r.is_active and r.door and r.door.queue
+              if q then
+                local n = q:reportedSize()
+                queued, longest = queued + n, math.max(longest, n)
+              end
+            end
+            local ec, progress = world.endconditions, {}
+            local met, total = 0, 0
+            local group = ec and ec.win_goals and ec.win_goals[ec:_findBestWinGroup(hosp)]
+            local criteria = {}
+            for crit in pairs(group or {}) do criteria[#criteria + 1] = crit end
+            table.sort(criteria)
+            for _, crit in ipairs(criteria) do
+              local goal = group[crit]
+              local now = ec:getAttribute(hosp, crit) or 0
+              local ok = (now - goal.win_value) * (goal.max_min == 1 and 1 or -1) >= 0
+              total, met = total + 1, met + (ok and 1 or 0)
+              progress[#progress + 1] = string.format("%s:%d/%d", crit, math.floor(now), goal.win_value)
+            end
             parts[#parts + 1] = string.format("[%d %s opened=%s balance=%d reputation=%d rooms=%s staff=%s corridor_objects=%d"
-                .. " value=%d cured=%d deaths=%d visitors=%d loan=%d goals=%s assistant=%s]", h,
+                .. " value=%d cured=%d deaths=%d visitors=%d loan=%d goals=%s assistant=%s"
+                .. " patients=%d queued=%d longest_queue=%d goals_met=%d/%d progress=%s]", h,
                 tostring(hosp.name), tostring(hosp.opened or false), math.floor(hosp.balance), math.floor(hosp.reputation),
                 table.concat(rooms, ","), table.concat(st, ","), objects, math.floor(hosp.value or 0),
                 hosp.num_cured or 0, hosp.num_deaths or 0, hosp.num_visitors or 0, hosp.loan or 0,
-                tostring(world.endconditions and world.endconditions:goalsMet(hosp) or false), table.concat(jobs, ","))
+                tostring(world.endconditions and world.endconditions:goalsMet(hosp) or false), table.concat(jobs, ","),
+                #(hosp.patients or {}), queued, longest, met, total, table.concat(progress, ","))
           end
           log(string.format("UI: hospitals at step %d (%s, month %d): %s", session.step, d:tostring(),
               d:monthOfGame(), table.concat(parts, " ")))
