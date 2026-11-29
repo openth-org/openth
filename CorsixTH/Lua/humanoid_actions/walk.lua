@@ -177,7 +177,9 @@ local function action_walk_raw(humanoid, x1, y1, x2, y2, map, timer_fn)
   -- Factor must also be able to multiply by 2 to become an integer
   -- Quantity must always be an integer
   local quantity = WalkAction.tileTime(humanoid)
-  local factor = 8 / quantity
+  -- (math.floor: 8 / quantity is a float on Lua 5.3 and later, which prints
+  -- as 2.0 there and as 2 on 5.1 and LuaJIT; multiplayer games compare.)
+  local factor = math.floor(8 / quantity)
 
   local anims = humanoid.walk_anims
   local world = humanoid.world

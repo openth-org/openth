@@ -37,6 +37,10 @@ describe("WalkAction.tileTime:", function()
     assert.equals(4, WalkAction.tileTime({speed = "fast"}))
   end)
 
+  it("is quicker still on a co-op walk to another hospital (OpenTH)", function()
+    assert.equals(2, WalkAction.tileTime({speed = "transit"}))
+  end)
+
   it("matches a patient for every other humanoid", function()
     assert.equals(8, WalkAction.tileTime({speed = "normal"}))
     assert.equals(8, WalkAction.tileTime({speed = "slow"}))

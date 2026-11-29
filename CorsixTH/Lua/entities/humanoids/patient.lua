@@ -1323,6 +1323,8 @@ function Patient:canBeTargetedForVaccination()
   if self.going_home or self.going_to_die or self.dead then
     return false
   end
+  -- OpenTH co-op: nor somebody walking over to another player's hospital.
+  if self.mp_in_transit then return false end
   local action = self:getCurrentAction()
   if action.name == "walk" then
     return true
@@ -1422,7 +1424,7 @@ function Patient:afterLoad(old, new)
     MultiplayerSession.dressPatient(self)
   end
 
-  if old < 270 then
+  if old < 272 then -- (OpenTH: 270 and 271 were taken; his branch said 270)
     -- A patient on their way out used to keep their vaccination mark, because
     -- goHome dropped the call without taking the mark off. The epidemic makes a
     -- call for every marked patient on each of its ticks, so nurses followed

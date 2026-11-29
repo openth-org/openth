@@ -243,6 +243,7 @@ describe("CallsDispatcher.verifyStaffForVaccination:", function()
   -- recognise it.
   local function makeNurse(x, y, overrides)
     local nurse = {
+      world = {}, -- (OpenTH: the co-op check reads it)
       tile_x = x,
       tile_y = y,
       isIdle = function()
@@ -268,6 +269,14 @@ describe("CallsDispatcher.verifyStaffForVaccination:", function()
       getRoom = function()
         return nil
       end,
+      -- (OpenTH: the nurse must reach the tile she vaccinates from, east of
+      -- the patient here, on an open floor.)
+      hospital = {epidemic = {getBestVaccinationTile = function(_, _, p)
+        return p.tile_x + 1, p.tile_y
+      end}},
+      world = {getPathDistance = function(_, x1, y1, x2, y2)
+        return math.abs(x1 - x2) + math.abs(y1 - y2)
+      end},
     }
     for key, value in pairs(overrides or {}) do
       patient[key] = value
@@ -337,6 +346,13 @@ describe("CallsDispatcher.verifyStaffForVaccination:", function()
   it("refuses a nurse whose position is not known yet", function()
     local patient = makePatient(10, 10)
     local nurse = makeNurse(nil, nil)
+
+    assert.is_false(CallsDispatcher.verifyStaffForVaccination(patient, nurse))
+  end)
+
+  it("refuses a nurse walking over to another player's hospital (OpenTH)", function()
+    local patient = makePatient(10, 10)
+    local nurse = makeNurse(12, 10, {mp_in_transit = {to = 2, x = 90, y = 40}})
 
     assert.is_false(CallsDispatcher.verifyStaffForVaccination(patient, nurse))
   end)
@@ -472,5 +488,65 @@ describe("CallsDispatcher vaccination call priority:", function()
     assert.is_true(
       CallsDispatcher.getPriorityForVaccination(reachable, nurse)
         < CallsDispatcher.getPriorityForVaccination(unreachable, nurse))
+  end)
+end)
+
+-- OpenTH, on top of Argus's branch: only a nurse who can get to the patient,
+-- and a new call goes to the nearest free nurse at once.
+describe("CallsDispatcher vaccination calls in OpenTH", function()
+  if not rawget(_G, "Handyman") then class "Handyman" (_G["Staff"]) end
+  -- Walks on an open floor, or none with `walled`; the nurse vaccinates from
+  -- the tile east of the patient, or there is none with `crowded`.
+  local function world(walled)
+    return {getPathDistance = function(_, x1, y1, x2, y2)
+      if walled then return nil end
+      return math.abs(x1 - x2) + math.abs(y1 - y2)
+    end}
+  end
+  local function patient(w, x, y, crowded)
+    local epidemic = {getBestVaccinationTile = function(_, _, p)
+      if crowded then return nil end
+      return p.tile_x + 1, p.tile_y
+    end}
+    return {world = w, tile_x = x, tile_y = y, hospital = {epidemic = epidemic},
+      marked_for_vaccination = true, vaccinated = false,
+      getRoom = function() return nil end}
+  end
+  local function nurse(w, x, y)
+    return setmetatable({world = w, tile_x = x, tile_y = y,
+      isIdle = function() return true end,
+      getRoom = function() return nil end}, {__index = Nurse})
+  end
+
+  it("sends a nurse from the other end of the hospital, by her walk", function()
+    local w = world()
+    local p, n = patient(w, 10, 10), nurse(w, 50, 40)
+    assert.is_true(CallsDispatcher.verifyStaffForVaccination(p, n))
+    -- (Argus's bias for vaccination, plus the walk to the tile east of them.)
+    assert.equal(-10000 + 69, CallsDispatcher.getPriorityForVaccination(p, n))
+  end)
+
+  it("not a nurse who cannot get to the patient", function()
+    local w = world(true)
+    assert.is_false(CallsDispatcher.verifyStaffForVaccination(patient(w, 10, 10), nurse(w, 12, 10)))
+  end)
+
+  it("nobody while no tile next to the patient is free", function()
+    local w = world()
+    assert.is_false(CallsDispatcher.verifyStaffForVaccination(patient(w, 10, 10, true), nurse(w, 12, 10)))
+  end)
+
+  it("gives a new call to the nearest free nurse at once, and keeps it", function()
+    local w = world()
+    local p = patient(w, 10, 10)
+    local far, near = nurse(w, 60, 10), nurse(w, 30, 12)
+    local dispatcher = setmetatable({call_queue = {}, tick = 0, world = {entities = {far, near}}},
+        {__index = CallsDispatcher})
+    local sent = {}
+    dispatcher.executeCall = function(_, _, staff) sent[#sent + 1] = staff end
+    local call = dispatcher:callNurseForVaccination(p)
+    assert.same({near}, sent)
+    assert.equal(call, dispatcher:callNurseForVaccination(p), "the call waiting is kept")
+    assert.equal(1, #sent, "and not handed out again")
   end)
 end)

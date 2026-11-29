@@ -211,7 +211,7 @@ end
 -- the next bump. Every other case here uses a save from 267, which a guard of
 -- `old < 268` also accepts, so without the boundary case the migration would
 -- silently skip every save in between.
-local CURRENT_VERSION = 270
+local CURRENT_VERSION = 272 -- (OpenTH: 270 and 271 were taken)
 
 describe("Epidemic:afterLoad, reservation migration:", function()
   -- The old vaccination paused the nurse and then ran the vaccine through a

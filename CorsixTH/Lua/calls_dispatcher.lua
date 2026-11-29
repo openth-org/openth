@@ -152,6 +152,10 @@ end
   @param patient (Patient) the patient who wishes to be vaccinated
   @return call (table) the call which was queued ]]
 function CallsDispatcher:callNurseForVaccination(patient)
+  -- OpenTH: a call still waiting is kept, not made again on every epidemic
+  -- tick (Epidemic:markedPatientsCallForVaccination).
+  local queued = self.call_queue[patient] and self.call_queue[patient]["vaccinate"]
+  if queued and not queued.dropped then return queued end
   local call = {
     object = patient,
     key = "vaccinate",
@@ -175,7 +179,11 @@ function CallsDispatcher:callNurseForVaccination(patient)
     self.call_queue[patient] = {}
   end
   self.call_queue[patient]["vaccinate"] = call
-
+  -- OpenTH: the nearest suitable nurse gets a new call at once. Otherwise the
+  -- first nurse to look for work took it (answerCall), and with no distance
+  -- limit that could be one from the far end of the hospital, who arrived
+  -- after the patient had moved on.
+  self:findSuitableStaff(call)
   return call
 end
 
@@ -209,6 +217,10 @@ function CallsDispatcher.verifyStaffForVaccination(patient, staff)
   -- If any of the nurse or the patient tiles are nil
   if not px or not py or not nx or not ny then return false end
 
+  -- OpenTH co-op: a nurse on her way to another player's hospital is still
+  -- her old hospital's until she arrives; she is not called back.
+  if staff.mp_in_transit then return false end
+
   -- Any nurse in the hospital may answer, however far away. The original game
   -- has nurses crossing the hospital for a marked patient, and a radius here
   -- stopped the call being answered at all whenever no nurse happened to be
@@ -216,7 +228,26 @@ function CallsDispatcher.verifyStaffForVaccination(patient, staff)
   -- nurse goes is decided by getPriorityForVaccination, which prefers the
   -- closest and penalises any that cannot reach the patient, so a distant nurse
   -- is only taken when there is no nearer one.
-  return true
+  --
+  -- OpenTH: but only a nurse who can walk to the tile she would vaccinate
+  -- from. One who cannot took the call, gave it up at once
+  -- (Epidemic:createVaccinationActions) and took it again from the next
+  -- epidemic tick on; with the bias for vaccination over rooms she did that
+  -- instead of working in the rooms.
+  return CallsDispatcher.vaccinationWalk(patient, staff) ~= nil
+end
+
+--! OpenTH: how far the nurse walks to the tile she would vaccinate the
+--! patient from (Epidemic:getBestVaccinationTile: in front of their bench, on
+--! their way when they walk, or the nearest free tile next to them), or nil
+--! when she cannot get there or there is no such tile.
+function CallsDispatcher.vaccinationWalk(patient, nurse)
+  local epidemic = patient.hospital and patient.hospital.epidemic
+  local nx, ny = nurse.tile_x, nurse.tile_y
+  if not epidemic or not nx or not ny or not patient.tile_x or not patient.tile_y then return nil end
+  local x, y = epidemic:getBestVaccinationTile(nurse, patient)
+  if not x then return nil end
+  return patient.world:getPathDistance(nx, ny, x, y)
 end
 
 --[[ Determine which nurse has the highest priority to vaccinate a patient
@@ -249,7 +280,9 @@ function CallsDispatcher.getPriorityForVaccination(patient, nurse)
   local x, y = patient.tile_x, patient.tile_y
 
   -- Nurses prefer to vaccinate the closest patient
-  local distance =
+  -- (OpenTH: the walk to the tile she would vaccinate from; a patient on a
+  -- bench is not on a tile she can walk to.)
+  local distance = CallsDispatcher.vaccinationWalk(patient, nurse) or
     patient.world:getPathDistance(nurse.tile_x, nurse.tile_y, x, y)
   if distance then
     score = score + distance

@@ -908,8 +908,9 @@ function Epidemic:interruptVaccinationActions(nurse)
     -- Dropping the call does not stop it being recreated: this clears
     -- reserved_for, and Epidemic:markedPatientsCallForVaccination runs every tick
     -- and creates a fresh call for any marked, unreserved, targetable patient. So
-    -- the nurse does eventually get another one, but only via a later
-    -- answerCall -- callNurseForVaccination parks the call rather than staffing it.
+    -- the nurse does eventually get another one. (OpenTH: callNurseForVaccination
+    -- offers a new call to the nearest free nurse at once, findSuitableStaff;
+    -- a later answerCall picks up one nobody could take then.)
     local dispatcher = self.world.dispatcher
     -- Only a pickup makes the re-answer harmful. unassignCall asks the nurse
     -- to answer a call, and Humanoid:setNextAction steps over a must_happen action
@@ -1005,7 +1006,7 @@ function Epidemic:afterLoad(old, new)
     self.coverup_selected = self.coverup_in_progress
     self.coverup_in_progress = nil
   end
-  if old < 270 then
+  if old < 272 then -- (OpenTH: 270 and 271 were taken; his branch said 270)
     --[[ The old vaccination stood the nurse still for a few ticks and then ran
       the vaccine through a callback hung off that pause. That callback is gone,
       so a game saved during the pause loads it as nil and the vaccination is

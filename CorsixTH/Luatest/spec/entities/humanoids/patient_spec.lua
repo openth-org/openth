@@ -123,6 +123,13 @@ describe("Patient:canBeTargetedForVaccination", function()
 
     assert.is_false(patient:canBeTargetedForVaccination())
   end)
+
+  it("refuses a patient walking over to another player's hospital (OpenTH)", function()
+    local patient = makePatient({name = "walk"})
+    patient.mp_in_transit = {to = 2, from = 1, x = 10, y = 10}
+
+    assert.is_false(patient:canBeTargetedForVaccination())
+  end)
 end)
 
 -- A patient is described to these decisions by a handful of fields, so a stub
@@ -160,6 +167,9 @@ describe("Patient:goHome clears the vaccination mark:", function()
       end,
       checkEmergencyOver = function()
       end,
+      -- (OpenTH's goHome registers the patient as they leave.)
+      registerPatient = function()
+      end,
     }
     patient.world = {
       spawn_points = {{x = 1, y = 1}, {x = 2, y = 2}},
@@ -181,6 +191,10 @@ describe("Patient:goHome clears the vaccination mark:", function()
     -- goHome ends by queueing a despawn, which needs a live action queue and a
     -- world to spawn into. Nothing here is about the vaccination mark.
     patient.setNextAction = function()
+    end
+    -- (OpenTH's despawn leaves by an edge near the patient's own hospital.)
+    patient.world.spawnPointFor = function(world)
+      return world.spawn_points[1]
     end
 
     patient:goHome("cured")
@@ -214,7 +228,7 @@ describe("Patient:afterLoad:", function()
   it("takes the mark off a patient leaving, from an older save", function()
     local patient = makeLoadingPatient()
 
-    patient:afterLoad(269, 270)
+    patient:afterLoad(271, 272)
 
     assert.is_false(patient.marked_for_vaccination)
     assert.is_false(patient.vaccination_candidate)
@@ -224,7 +238,7 @@ describe("Patient:afterLoad:", function()
     local patient = makeLoadingPatient()
     patient.going_home = false
 
-    patient:afterLoad(269, 270)
+    patient:afterLoad(271, 272)
 
     assert.is_true(patient.marked_for_vaccination)
   end)
@@ -232,7 +246,7 @@ describe("Patient:afterLoad:", function()
   it("leaves a patient alone when the save is already current", function()
     local patient = makeLoadingPatient()
 
-    patient:afterLoad(270, 270)
+    patient:afterLoad(272, 272)
 
     assert.is_true(patient.marked_for_vaccination)
   end)
