@@ -637,10 +637,21 @@ function Staff:isIdle()
     -- In the corridor and not on_call (e.g. watering or going to room).
     if class.is(self, Handyman) then return not self.on_call end
 
-    -- The staff is free, unless going back to the training/research.
+    -- The staff is free, unless going back to the training/research: on the
+    -- way into it. (Sent out of it while it was edited, or with no place left
+    -- in it, a doctor wandered with it as his last room for good: never free,
+    -- so no call took him, and the meander that sends him back only runs for
+    -- free staff. A multiplayer bot's training room, edited for a plant,
+    -- left 22 doctors wandering beside six GP's offices with nobody in them,
+    -- Argus 2026-11-30.)
     room = self.last_room
     if room and (room.room_info.id == "training" or room.room_info.id == "research") then
-      return false
+      local x, y = room:getEntranceXY(true)
+      for _, action in ipairs(self.action_queue or {}) do
+        if action.name == "walk" and action.is_entering and action.x == x and action.y == y then
+          return false
+        end
+      end
     end
 
     return true
