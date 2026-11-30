@@ -1448,6 +1448,24 @@ local function run()
             end
             log(string.format("UI: marked %d infected patients for vaccination at step %d", n, session.step))
           end
+        elseif a == "vacccount" then
+          -- How the vaccination goes: the infected, how many are marked,
+          -- vaccinated or have a nurse on the way, and the nurses free in the
+          -- corridors.
+          local hosp = world.ui.hospital
+          local epidemic = hosp.epidemic
+          local infected, marked, vaccinated, coming, free = 0, 0, 0, 0, 0
+          for _, pat in ipairs(epidemic and epidemic.infected_patients or {}) do
+            infected = infected + 1
+            if pat.marked_for_vaccination then marked = marked + 1 end
+            if pat.vaccinated then vaccinated = vaccinated + 1 end
+            if pat.reserved_for then coming = coming + 1 end
+          end
+          for _, st in ipairs(hosp.staff) do
+            if class.is(st, Nurse) and st:isIdle() and not st:getRoom() then free = free + 1 end
+          end
+          log(string.format("UI: vaccination at step %d: %d infected, %d marked, %d vaccinated, %d with a nurse coming, %d nurses free",
+              session.step, infected, marked, vaccinated, coming, free))
         elseif a == "vaccmode" then
           -- vaccmode[:right|esc|look]: click the epidemic watch's syringe
           -- button (or right-click the map, press Esc, or only look) with real

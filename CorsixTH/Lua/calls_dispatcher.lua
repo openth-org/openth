@@ -152,6 +152,10 @@ end
   @param patient (Patient) the patient who wishes to be vaccinated
   @return call (table) the call which was queued ]]
 function CallsDispatcher:callNurseForVaccination(patient)
+  -- OpenTH: a call still waiting is kept, not made again on every epidemic
+  -- tick (Epidemic:markedPatientsCallForVaccination).
+  local queued = self.call_queue[patient] and self.call_queue[patient]["vaccinate"]
+  if queued and not queued.dropped then return queued end
   local call = {
     object = patient,
     key = "vaccinate",
@@ -175,7 +179,11 @@ function CallsDispatcher:callNurseForVaccination(patient)
     self.call_queue[patient] = {}
   end
   self.call_queue[patient]["vaccinate"] = call
-
+  -- OpenTH: the nearest suitable nurse gets a new call at once. Otherwise the
+  -- first nurse to look for work took it (answerCall), and with no distance
+  -- limit that could be one from the far end of the hospital, who arrived
+  -- after the patient had moved on.
+  self:findSuitableStaff(call)
   return call
 end
 
@@ -193,6 +201,15 @@ function CallsDispatcher.verifyStaffForVaccination(patient, staff)
     return false
   end
 
+  -- The patient may no longer need vaccinating. A call is dropped once the
+  -- nurse reports it done, but a nurse interrupted before reaching that point,
+  -- such as by being picked up and put down again, leaves the call in the
+  -- queue. Without this check the call is answered by whichever nurse next
+  -- wanders past, and the patient is vaccinated a second time.
+  if not patient.marked_for_vaccination or patient.vaccinated then
+    return false
+  end
+
   -- Test proximity of staff and patient.
   local px,py = patient.tile_x, patient.tile_y
   local nx,ny = staff.tile_x, staff.tile_y
@@ -200,13 +217,37 @@ function CallsDispatcher.verifyStaffForVaccination(patient, staff)
   -- If any of the nurse or the patient tiles are nil
   if not px or not py or not nx or not ny then return false end
 
-  local x_diff = math.abs(px - nx)
-  local y_diff = math.abs(py - ny)
-  local test_radius = 5
+  -- OpenTH co-op: a nurse on her way to another player's hospital is still
+  -- her old hospital's until she arrives; she is not called back.
+  if staff.mp_in_transit then return false end
 
-  -- Test if the patient's room is still empty in case they are just entering
-  -- a room when they call for a staff to vaccinate them
-  return x_diff <= test_radius and y_diff <= test_radius
+  -- Any nurse in the hospital may answer, however far away. The original game
+  -- has nurses crossing the hospital for a marked patient, and a radius here
+  -- stopped the call being answered at all whenever no nurse happened to be
+  -- nearby, leaving the patient marked for the rest of the epidemic. Which
+  -- nurse goes is decided by getPriorityForVaccination, which prefers the
+  -- closest and penalises any that cannot reach the patient, so a distant nurse
+  -- is only taken when there is no nearer one.
+  --
+  -- OpenTH: but only a nurse who can walk to the tile she would vaccinate
+  -- from. One who cannot took the call, gave it up at once
+  -- (Epidemic:createVaccinationActions) and took it again from the next
+  -- epidemic tick on; with the bias for vaccination over rooms she did that
+  -- instead of working in the rooms.
+  return CallsDispatcher.vaccinationWalk(patient, staff) ~= nil
+end
+
+--! OpenTH: how far the nurse walks to the tile she would vaccinate the
+--! patient from (Epidemic:getBestVaccinationTile: in front of their bench, on
+--! their way when they walk, or the nearest free tile next to them), or nil
+--! when she cannot get there or there is no such tile.
+function CallsDispatcher.vaccinationWalk(patient, nurse)
+  local epidemic = patient.hospital and patient.hospital.epidemic
+  local nx, ny = nurse.tile_x, nurse.tile_y
+  if not epidemic or not nx or not ny or not patient.tile_x or not patient.tile_y then return nil end
+  local x, y = epidemic:getBestVaccinationTile(nurse, patient)
+  if not x then return nil end
+  return patient.world:getPathDistance(nx, ny, x, y)
 end
 
 --[[ Determine which nurse has the highest priority to vaccinate a patient
@@ -220,12 +261,28 @@ function CallsDispatcher.getPriorityForVaccination(patient, nurse)
   --Lower the priority "score" the more urgent it is
   --The closest nurse to the patient has the highest priority for vaccination
   --Any nurse who cannot reach the paitient suffers a priority penalty
-  local score = 0
+  --
+  --Both this and getPriorityForRoom are scored on path distance, so without a
+  --bias the nearest room always wins and a marked patient is only vaccinated
+  --when no room happens to be closer. In the original game a nurse with marked
+  --patients waiting goes to them first and leaves the rooms, so bias in favour
+  --of vaccination.
+  --
+  --The bias is 10000 because that sits above every ordinary room adjustment and
+  --below the ones meant to trump anything:
+  --  * an ordinary room scores at worst -(5 * queue length) - (40 * fatigue) - 50,
+  --    which is bounded by -40 as fatigue is a 0..1 fraction, so well under 10000;
+  --  * hasEmergencyPatient gives -200000, and a room needing a Researcher,
+  --    Psychiatrist or Surgeon gives -100000. Both still win, so a marked patient
+  --    does not make a nurse walk past an emergency or a specialist-only room.
+  local score = -10000
   local nil_penalty = 10000
   local x, y = patient.tile_x, patient.tile_y
 
   -- Nurses prefer to vaccinate the closest patient
-  local distance =
+  -- (OpenTH: the walk to the tile she would vaccinate from; a patient on a
+  -- bench is not on a tile she can walk to.)
+  local distance = CallsDispatcher.vaccinationWalk(patient, nurse) or
     patient.world:getPathDistance(nurse.tile_x, nurse.tile_y, x, y)
   if distance then
     score = score + distance
@@ -442,9 +499,16 @@ end
 --   the job is finished.
 -- A interrupt handler could be supplied if special handling is needed.
 -- If not, the default would be reinsert the call into the queue
-function CallsDispatcher.queueCallCheckpointAction(humanoid, interrupt_handler)
+--! Add a call checkpoint action to the front of a humanoid's action queue
+--!param humanoid (Humanoid) the staff member performing the call
+--!param interrupt_handler (function) handler for the action being removed
+--!param call (Call) the call to complete, or nil to read humanoid.on_call
+function CallsDispatcher.queueCallCheckpointAction(humanoid, interrupt_handler, call)
   interrupt_handler = interrupt_handler or CallsDispatcher.actionInterruptHandler
-  return humanoid:queueAction(CallCheckPointAction(humanoid.on_call, interrupt_handler))
+  if call == nil then
+    call = humanoid.on_call
+  end
+  return humanoid:queueAction(CallCheckPointAction(call, interrupt_handler))
 end
 
 -- Default checkpoint interrupt handler
@@ -580,8 +644,24 @@ function CallsDispatcher.sendStaffToRoom(room, staff)
     CallsDispatcher.queueCallCheckpointAction(staff, CallsDispatcher.staffActionInterruptHandler)
     room:onHumanoidEnter(staff)
   else
+    -- Read the call before replacing the current action. setNextAction runs the
+    -- on_remove handler of the actions it displaces, and if one of those is a
+    -- checkpoint using the default handler it clears staff.on_call. Capturing the
+    -- call here is what stops the checkpoint queued below carrying no call.
+    --
+    -- The checkpoint is still queued after setNextAction, as it always was. Queue
+    -- order matters: queueAction appends, setNextAction replaces the first slot
+    -- that is not must_happen and removes everything after it, and a checkpoint
+    -- only becomes must_happen once it starts. So a checkpoint queued before
+    -- setNextAction is removed by it, which runs staffActionInterruptHandler and
+    -- leaves the call in the queue unassigned. The call is not dropped, so it is
+    -- still there for the next idle doctor to find in answerCall, who then walks to
+    -- the same room, and every idle doctor after that does the same. That is the
+    -- crowd of free doctors converging on a room that needed one.
+    local call = staff.on_call
     staff:setNextAction(room:createEnterAction(staff))
-    CallsDispatcher.queueCallCheckpointAction(staff, CallsDispatcher.staffActionInterruptHandler)
+    CallsDispatcher.queueCallCheckpointAction(staff,
+        CallsDispatcher.staffActionInterruptHandler, call)
   end
   staff:setDynamicInfoText(_S.dynamic_info.staff.actions.heading_for:format(room.room_info.name))
 end
