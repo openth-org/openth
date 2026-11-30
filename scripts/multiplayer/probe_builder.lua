@@ -803,7 +803,15 @@ end
 --!   shrink:<side>     cancel (walls down), draw the room again one tile
 --!                     smaller on that side (left, right, top or bottom)
 --!   done              confirm (the room opens again)
---!   delete            cancel twice (walls down, then remove the room)
+--!   delete            cancel twice (walls down, then remove the room); once
+--!                     when its walls are down already
+--!   redraw            a room whose walls are down: drawn again where it was
+--! state.adopt: the room's editor is open already (its walls may be down),
+--! left over from an edit or furnishing that was given up or from before a
+--! load (Bot:takeUpLeftovers): no click on the room, the steps at once.
+--! A step that fails with the room's walls down never leaves it so (a room
+--! nobody sees, still counted as being built, Argus 2026-11-30): it is
+--! drawn again where it was, else removed.
 --! Returns true when finished. Logs "UI: edit <step> ok" or "... FAILED".
 function builder.edit_tick(world, state, log)
   local ui = world.ui
@@ -812,16 +820,47 @@ function builder.edit_tick(world, state, log)
   local entry = state.room and world.mp_furnishing and world.mp_furnishing[state.room.id]
   local dlg = entry and entry.dlg
   local shown = dlg and ui.edit_room == dlg
+  -- (A room taken up again: its editor shown, as a click on the room would;
+  -- not while its new outline is on its way, room_rebuild.)
+  if state.adopt and entry and not shown and not (entry.unbuilt and dlg.phase ~= "walls") then
+    local room_builder = corsixth.require("mp_room_builder")
+    for _, other in pairs(world.mp_furnishing) do
+      if other ~= entry and ui.edit_room == other.dlg then room_builder.hide(world, other) end
+    end
+    if entry.unbuilt then room_builder.startRedraw(world, entry) else room_builder.show(world, entry) end
+    shown = ui.edit_room == dlg
+  end
   local function count()
     local n = 0
     for _, o in ipairs(dlg.objects) do n = n + o.qty end
     return n
   end
+  -- A failed step with the walls down (or of a room taken up again): back
+  -- where it was (an edited room), else the room removed; then no more.
+  local function recover(what)
+    if not ((entry and entry.unbuilt) or state.adopt) or state.recovering == "delete" then return false end
+    local again = entry and entry.unbuilt and entry.edit and not state.recovering
+    state.recovering = again and "redraw" or "delete"
+    state.steps = again and {"redraw", "place", "done"} or {"delete"}
+    state.i, state.since, state.failed = 1, step, true
+    state.drawn, state.walls_since, state.deleting = nil, nil, nil
+    log(string.format("UI: edit: %s; the room is %s at step %d", what,
+        again and "drawn again where it was" or "removed", step))
+    return true
+  end
   local function finish_step(ok, what)
     log(string.format("UI: edit %s %s at step %d", state.current or "?", ok and "ok" or ("FAILED: " .. what), step))
     state.current, state.wait = nil, nil
     state.i = state.i + 1
-    if not ok then state.i = #state.steps + 1 end
+    if not ok and not recover(what) then state.i = #state.steps + 1 end
+  end
+  if not state.room and state.adopt then
+    state.room = world.rooms[state.room_id]
+    if not state.room then log("UI: edit: room #" .. tostring(state.room_id) .. " is gone") return true end
+    log(string.format("UI: edit: taking up %s #%d again (%s)", state.room_type, state.room.id,
+        table.concat(state.steps, ", ")))
+    state.i, state.since = 1, step
+    return false
   end
   if not state.room then
     for _, room in pairs(world.rooms) do
@@ -847,10 +886,13 @@ function builder.edit_tick(world, state, log)
     return false
   end
   if state.i > #state.steps then return true end
-  -- Wait for this player's editor (the room empties first).
+  -- Wait for this player's editor (the room empties first). A room whose
+  -- walls are down is drawn again or removed from the outline phase.
   if not state.current then
-    if not (shown and dlg.phase == "objects") then
-      if step - state.since > 300 and not state.giving_back then
+    local from_walls = entry and entry.unbuilt and
+        (state.steps[state.i] == "redraw" or state.steps[state.i] == "delete")
+    if not (shown and (dlg.phase == "objects" or (from_walls and dlg.phase == "walls"))) then
+      if step - state.since > 300 and not state.giving_back and not state.adopt then
         -- The room was asked for (everybody walks out) but its editor has
         -- not opened yet: the edit is given up, but the room is still
         -- waited for and given back as it was (confirmed) once it opens,
@@ -899,11 +941,14 @@ function builder.edit_tick(world, state, log)
     elseif name == "move" or name == "resize" or name == "shrink" then
       state.old = {x = dlg.room.x, y = dlg.room.y, w = dlg.room.width, h = dlg.room.height}
       dlg:cancel()
+    elseif name == "redraw" then
+      -- (Its walls are down already: the outline it had, from the entry.)
+      state.old = {x = entry.x, y = entry.y, w = entry.w, h = entry.h}
     elseif name == "done" then
       dlg:confirm()
     elseif name == "delete" then
       state.deleting = 1
-      dlg:cancel()
+      if not entry.unbuilt then dlg:cancel() end
     else
       finish_step(false, "unknown step")
     end
@@ -947,7 +992,7 @@ function builder.edit_tick(world, state, log)
         finish_step(#dlg.objects == 0, "objects left")
       end
     end
-  elseif name == "move" or name == "resize" or name == "shrink" then
+  elseif name == "move" or name == "resize" or name == "shrink" or name == "redraw" then
     if shown and entry.unbuilt and dlg.phase == "walls" and not state.drawn then
       -- Draw it again a little further (the first offset that works), or
       -- bigger ({dx, dy, extra w, extra h}); the old place last.
@@ -959,6 +1004,8 @@ function builder.edit_tick(world, state, log)
       elseif name == "shrink" then
         local by_side = {left = {1, 0, -1, 0}, right = {0, 0, -1, 0}, top = {0, 1, 0, -1}, bottom = {0, 0, 0, -1}}
         tries = {by_side[state.a1] or by_side.right, {0, 0, 0, 0}}
+      elseif name == "redraw" then
+        tries = {{0, 0, 0, 0}}
       end
       for _, d in ipairs(tries) do
         if not state.drawn then

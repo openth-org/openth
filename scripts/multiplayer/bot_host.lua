@@ -162,8 +162,15 @@ local function index_of(m)
   return places and places[m.peer] or m.index or 1
 end
 
---! A room this place is furnishing or editing by hand (its room editor).
-local function own_entry(world, peer)
+--! A room this place is furnishing or editing by hand (its room editor):
+--! the one its bot is working on (`working_on`, a room id), even with its
+--! walls down; else the first with its walls up. (The walls come down when a
+--! bot moves, resizes or shrinks a room: without its editor then, the bot
+--! waited, gave up and left the room without walls or furniture, out of
+--! sight but still counted as being built. Argus, 2026-11-30.)
+local function own_entry(world, peer, working_on)
+  local mine = working_on and world.mp_furnishing and world.mp_furnishing[working_on]
+  if mine and mine.peer == peer then return mine end
   local best, best_id
   for id, entry in pairs(world.mp_furnishing or {}) do
     if entry.peer == peer and not entry.unbuilt and (not best_id or id < best_id) then
@@ -171,6 +178,12 @@ local function own_entry(world, peer)
     end
   end
   return best
+end
+
+--! The room the bot of member `m` is editing (Bot:editRoom), or nil.
+local function editing_room(m)
+  local editing = m and m.bot and m.bot.editing
+  return editing and editing.room_id
 end
 
 --! Run fn() as member m's game: its hospital, its place, its connection
@@ -188,7 +201,7 @@ local function as_member(m, fn, full)
   local base_entry, own
   if full then
     -- The leader's room editor makes way for this bot's.
-    base_entry = own_entry(world, saved.peer)
+    base_entry = own_entry(world, saved.peer, editing_room(leader))
     if base_entry and ui.edit_room == base_entry.dlg then
       room_builder.hide(world, base_entry)
     else
@@ -200,8 +213,15 @@ local function as_member(m, fn, full)
   session.peer_id, session.hospital_index = m.peer, index
   actor = m.lobby.transport
   if full then
-    own = own_entry(world, m.peer)
-    if own then
+    own = own_entry(world, m.peer, editing_room(m))
+    if own and own.unbuilt and own.dlg.phase ~= "walls" then
+      -- (Its new outline is sent: the editor waits hidden until every
+      -- game builds it, room_rebuild.)
+      own = nil
+    elseif own and own.unbuilt then
+      -- (Walls down: its outline phase, as on a player's own machine.)
+      room_builder.startRedraw(world, own)
+    elseif own then
       room_builder.show(world, own)
     elseif m.edit_tool then
       ui.edit_room = true
