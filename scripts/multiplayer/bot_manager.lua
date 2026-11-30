@@ -100,8 +100,10 @@ local STAFF_ROOMS = {staff_room = true, training = true, research = true}
 local KEEP_ROOMS = {gp = true, toilets = true}
 -- Rooms worth a second (third) copy when their queues grow.
 -- (GP's offices: 10. Argus, 2026-11-28: Fergus, Clive and Agnes had their
--- 6 with queues of 14 to 24 each and floor to spare; his own 8 had none.)
-local COPIES = {gp = 10, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 4,
+-- 6 with queues of 14 to 24 each and floor to spare; his own 8 had none.
+-- 14, Argus 2026-11-30: Bertie's 10, each with its doctor, had 5 or 6
+-- waiting at each.)
+local COPIES = {gp = 14, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 4,
     cardiogram = 2, scanner = 2, ultrascan = 2, blood_machine = 2, x_ray = 2, inflation = 2,
     fracture_clinic = 2, hair_restoration = 2, slack_tongue = 2, electrolysis = 2, dna_fixer = 1,
     jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1}
@@ -117,6 +119,25 @@ local BUSY_QUEUE = 5
 -- A GP's office: another one once more than this many wait per office
 -- (Argus, 2026-11-28: "build another when a queue exceeds 2-3").
 local GP_BUSY_QUEUE = 3
+-- Spending for the hospital's value (Argus, 2026-11-30): once the bank has
+-- VALUE_PUSH_CASH of the money goal (a level with none: VALUE_PUSH_CURED of
+-- the cures it asks for) while the value goal is not met, the money goes to
+-- what adds value: every plot it can get, a decontamination room nobody is
+-- sent to (its queue set to 0), and an atom analyser and a computer in each
+-- research department, until the value is reached. Their score: above
+-- corridor things and most rooms.
+local VALUE_PUSH_CASH, VALUE_PUSH_CURED, VALUE_PUSH_SCORE = 0.5, 0.9, 40
+local VALUE_RESEARCH_OBJECTS = {"analyser", "computer"}
+
+--! Is it time to spend for the hospital's value (see VALUE_PUSH_CASH)?
+--!param s the state (M:assess): goals, goal_progress
+function M.valuePush(s)
+  local value = s.goal_progress and s.goal_progress.value
+  if not value or value >= 1 then return false end
+  if s.goals.balance then return (s.goal_progress.balance or 0) >= VALUE_PUSH_CASH end
+  local cured = s.goal_progress.num_cured
+  return cured ~= nil and cured >= VALUE_PUSH_CURED
+end
 -- What each patient waiting above that line is worth to another room (a
 -- queue of 10 for one room: 18, above a bench's 15).
 local BUSY_ROOM_SCORE = 3
@@ -307,46 +328,78 @@ local function SIZES_OF(id)
   return SIZES[id] or smallest_size(id)
 end
 
--- Research shares, every bot: all of the research (100%) over the areas with
--- something left to research, none to specialisation (Argus, 2026-11-28:
--- Fergus and Clive gave research 40% in all. The rule set each area to 20%,
--- so the share of every area that was done was lost; and specialisation
--- goes nowhere unless a disease is picked). A hard bot in its first two
--- years, while cure machines are left: mostly cures (the machines that
--- earn), then diagnosis (Jan, 2026-11-12). Weights; the areas are the game's.
-local HARD_RESEARCH = {cure = 70, diagnosis = 28, drugs = 1, improvements = 1}
-local EVEN_RESEARCH = {cure = 1, diagnosis = 1, drugs = 1, improvements = 1}
-local HARD_RESEARCH_DAYS = 720
+-- Research shares, every bot (its own hospital, or an assistant allowed to
+-- set them): all of the research (100%) over the areas with something left
+-- to research, none to specialisation (Argus, 2026-11-28: the share of an
+-- area that was done was lost, and specialisation goes nowhere unless a
+-- disease is picked). Argus, 2026-11-30: while diagnosis or cure equipment
+-- is left, 10% improvements, 50% drugs and 40% to one of the two, taking
+-- turns: diagnosis until it finds a new room, then cure until it finds one,
+-- and so on, so that rooms of both kinds come; improvements never above
+-- 20% then. Once both are done, 20% improvements and 80% drugs. An area
+-- with nothing left gives its share to the largest one still open.
+-- (It replaces the hard bots' 70% cure of their first two years, Jan
+-- 2026-11-12.)
+local RESEARCH_TURNS = {drugs = 50, improvements = 10, equipment = 40}
+local RESEARCH_DONE_EQUIPMENT = {drugs = 80, improvements = 20}
 local RESEARCH_AREAS = {"cure", "diagnosis", "drugs", "improvements", "specialisation"}
-M.HARD_RESEARCH, M.EVEN_RESEARCH, M.HARD_RESEARCH_DAYS = HARD_RESEARCH, EVEN_RESEARCH, HARD_RESEARCH_DAYS
+M.RESEARCH_TURNS, M.RESEARCH_DONE_EQUIPMENT = RESEARCH_TURNS, RESEARCH_DONE_EQUIPMENT
+
+--! How many machines (rooms) of each equipment area research has found in
+--! `hosp` so far: {cure = n, diagnosis = n} (those the level started with
+--! not counted).
+function M.equipmentFound(hosp)
+  local found = {cure = 0, diagnosis = 0}
+  local research = hosp and hosp.research
+  local cfg = hosp and hosp.world and hosp.world.map and hosp.world.map.level_config
+  if not (research and research.research_progress and cfg and cfg.objects) then return found end
+  for item, progress in pairs(research.research_progress) do
+    local area = type(item) == "table" and item.research_category
+    local c = area and item.thob and cfg.objects[item.thob]
+    if c and found[area] and progress.discovered and c.StartAvail ~= 1 then
+      found[area] = found[area] + 1
+    end
+  end
+  return found
+end
 
 --! The research shares a bot wants now (area -> percent, 100 in all), or
 --! nil: leave them (nothing left to research).
---!param policy the hospital's research_policy; day: game day; hard: a hard
---! bot; drain: the research department's drain (an area researching it has
---! nothing to research yet: it gets no share)
-function M.researchWanted(policy, day, hard, drain)
+--!param policy the hospital's research_policy; drain: the research
+--! department's drain (an area researching it has nothing to research yet:
+--! it gets no share); found: M.equipmentFound (whose turn it is)
+function M.researchWanted(policy, drain, found)
   if not policy then return nil end
-  local cure_left = policy.cure and policy.cure.current and policy.cure.current ~= drain
-  local weights = (hard and day < HARD_RESEARCH_DAYS and cure_left) and HARD_RESEARCH or EVEN_RESEARCH
-  local open, sum = {}, 0
-  for _, area in ipairs(RESEARCH_AREAS) do
+  local function open(area)
     local c = policy[area]
-    local w = weights[area] or 0
-    if c and c.current and c.current ~= drain and w > 0 then
-      open[#open + 1] = {area, w}
-      sum = sum + w
+    return c and c.current and c.current ~= drain and true or false
+  end
+  local shares
+  if open("diagnosis") or open("cure") then
+    local turn
+    if open("diagnosis") and open("cure") then
+      found = found or {}
+      turn = (found.diagnosis or 0) <= (found.cure or 0) and "diagnosis" or "cure"
+    else
+      turn = open("diagnosis") and "diagnosis" or "cure"
+    end
+    shares = {[turn] = RESEARCH_TURNS.equipment, drugs = RESEARCH_TURNS.drugs,
+        improvements = RESEARCH_TURNS.improvements}
+  else
+    shares = {drugs = RESEARCH_DONE_EQUIPMENT.drugs, improvements = RESEARCH_DONE_EQUIPMENT.improvements}
+  end
+  local want, left, best = {}, 0, nil
+  for _, area in ipairs(RESEARCH_AREAS) do
+    local n = shares[area]
+    if n and open(area) then
+      want[area] = n
+      if not best or n > want[best] then best = area end
+    elseif n then
+      left = left + n
     end
   end
-  if sum == 0 then return nil end
-  local want, given, best = {}, 0, nil
-  for _, a in ipairs(open) do
-    want[a[1]] = math.floor(100 * a[2] / sum)
-    given = given + want[a[1]]
-    if not best or a[2] > best[2] then best = a end
-  end
-  -- (What rounding leaves goes to the first of the largest.)
-  want[best[1]] = want[best[1]] + 100 - given
+  if not best then return nil end
+  want[best] = want[best] + left
   for _, area in ipairs(RESEARCH_AREAS) do want[area] = want[area] or 0 end
   return want
 end
@@ -356,7 +409,7 @@ end
 function M:researchPolicy(s)
   local research = s.hosp.research
   local policy = research and research.research_policy
-  local want = M.researchWanted(policy, s.day, M.hard, research and research.drain)
+  local want = M.researchWanted(policy, research and research.drain, M.equipmentFound(s.hosp))
   if not want or (self.research_set_day and s.day - self.research_set_day < 7) then return end
   local lower, raise = {}, {}
   for _, area in ipairs({"cure", "diagnosis", "drugs", "improvements", "specialisation"}) do
@@ -1349,6 +1402,46 @@ function M:projects(s)
       add("buy:land", 6, function() return bot:buyPlot() end, price)
     end
   end
+  -- Half the money goal in the bank (no money goal: 90% of the cures) and
+  -- the value goal still short: the money goes into value (M.valuePush).
+  if M.valuePush(s) and bot:mayDo("plots") then
+    if not self.value_push_day then
+      self.value_push_day = s.day
+      self:note(fmt("day %d: spending for the hospital's value (%d of %d)", s.day, s.goals.value.now,
+          s.goals.value.want))
+    end
+    local _, price = bot:cheapestPlot()
+    if price and (hosp.loan or 0) == 0 and s.balance - price >= RESERVE then
+      add("buy:land", VALUE_PUSH_SCORE, function() return bot:buyPlot() end, price)
+    end
+  end
+  if M.valuePush(s) then
+    if not (s.rooms.decontamination or s.building.decontamination) then
+      self.value_decon = true
+      room("decontamination", VALUE_PUSH_SCORE - 2)
+    end
+    for _, rm in pairs(world.rooms) do
+      if rm.hospital == hosp and rm.built and rm.is_active and not rm.crashed and rm.room_info.id == "research" then
+        local have = {}
+        for o in pairs(rm.objects or {}) do
+          if o.object_type then have[o.object_type.id] = true end
+        end
+        for _, obj in ipairs(VALUE_RESEARCH_OBJECTS) do
+          local key = "edit:" .. obj .. "@room" .. rm.id
+          if not have[obj] and bot:extraAllowed(rm, obj) and
+              s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
+            local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
+            add(key, VALUE_PUSH_SCORE - 4, function()
+              self.extra_tried[key] = s.day
+              local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
+              if done then self:note(fmt("day %d: a %s into research #%d, for the value", s.day, obj, rm.id)) end
+              return done, why
+            end, ok and cost or 0)
+          end
+        end
+      end
+    end
+  end
   -- A room nobody has used for about five months: taken down for its floor.
   -- While the level's hospital value is a goal not reached yet, a room is
   -- sold only as a last resort (it takes the room's whole price off the value,
@@ -1838,6 +1931,78 @@ function M:juniors(s)
     self:issue({kind = "fire_staff", staff = pick.mp_id})
     self:note(fmt("day %d: hired a %s for junior %s%s, who is let go", s.day, category:lower(), name,
         at_gp and " (in a GP's office)" or ""))
+  end
+end
+
+--! Every GP's office with patients waiting has its doctor (Argus,
+--! 2026-11-30: Clive had 10 offices, a doctor in 3, patients queuing at the
+--! others while doctors wandered the corridors). Once a game week each such
+--! office, the longest queue first, with no doctor in it or on the way, gets
+--! one: a consultant from the corridor, else a consultant from another room
+--! nobody waits for (never the research department, a staff room or the
+--! training room), then a doctor (not a junior) the same way.
+local GP_STAFF_DAYS = 7
+M.GP_STAFF_DAYS = GP_STAFF_DAYS
+
+--! The doctor to send to a GP's office (M:staffGPs), or nil: by rank, then
+--! from the corridor before another room. `taken`: doctors already sent.
+function M.gpDoctor(world, hosp, flag, taken)
+  local NOT_FROM = {research = true, staff_room = true, training = true, gp = true}
+  local best, best_key
+  for _, st in ipairs(hosp.staff or {}) do
+    local p = st.profile
+    if st.humanoid_class == "Doctor" and p and st.mp_id and st.tile_x and not st.fired and not st.pickup and
+        not taken[st] and not st.on_call and not st.going_to_staffroom and not st.staffroom_needed and
+        not flag(p, "is_junior") then
+      local rm = world:getRoom(st.tile_x, st.tile_y)
+      local from_room
+      if rm then
+        local q = rm.door and rm.door.queue and rm.door.queue:reportedSize() or 0
+        if not NOT_FROM[rm.room_info.id] and q == 0 and rm:getPatientCount() == 0 then from_room = 1 end
+      else
+        from_room = 0
+      end
+      if from_room then
+        local key = (flag(p, "is_consultant") and 0 or 2) + from_room
+        if not best_key or key < best_key or (key == best_key and st.mp_id < best.mp_id) then
+          best, best_key = st, key
+        end
+      end
+    end
+  end
+  return best
+end
+
+function M:staffGPs(s)
+  if s.day - (self.gp_staff_day or -99) < GP_STAFF_DAYS then return end
+  self.gp_staff_day = s.day
+  local bot = self.bot
+  local world, hosp = bot.world, s.hosp
+  local dispatcher = world.dispatcher
+  local offices = {}
+  for _, rm in pairs(world.rooms) do
+    if rm.hospital == hosp and rm.is_active and not rm.crashed and rm.room_info.id == "gp" and not rm.staff_member then
+      local q = rm.door and rm.door.queue and rm.door.queue:reportedSize() or 0
+      local coming = false
+      for _, call in pairs(dispatcher and dispatcher.call_queue[rm] or {}) do
+        if call.assigned then coming = true end
+      end
+      if q > 0 and not coming then offices[#offices + 1] = {room = rm, queue = q} end
+    end
+  end
+  table.sort(offices, function(a, b)
+    if a.queue ~= b.queue then return a.queue > b.queue end
+    return a.room.id < b.room.id
+  end)
+  local taken = {}
+  for _, o in ipairs(offices) do
+    local doc = M.gpDoctor(world, hosp, bot.flag, taken)
+    if not doc then break end
+    taken[doc] = true
+    if bot:moveStaffInto(doc, o.room) then
+      self:note(fmt("day %d: %s into GP's office #%d (%d waiting, no doctor)", s.day,
+          tostring(doc.profile:getFullName()), o.room.id, o.queue))
+    end
   end
 end
 
@@ -2413,6 +2578,19 @@ function M:daily(s)
     return
   end
   self:surplusDoctors(s)
+  self:staffGPs(s)
+  -- A decontamination room built for the value (M.valuePush): nobody
+  -- queues for it (Argus, 2026-11-30: its queue limit 0).
+  if self.value_decon then
+    for _, rm in pairs(bot.world.rooms) do
+      local door = rm.door
+      if rm.hospital == hosp and rm.is_active and rm.room_info.id == "decontamination" and door and door.queue and
+          door.mp_id and door.queue.max_size ~= 0 then
+        self:issue({kind = "queue_size", owner = door.mp_id, size = 0})
+        self:note(fmt("day %d: decontamination #%d is for the value: nobody queues for it", s.day, rm.id))
+      end
+    end
+  end
   -- (The training room's students are juniors: none for an assistant.)
   if not mates then self:training(s) end
   -- Its floor in pieces (Bot:repairFloor): looked at once a game week, every
@@ -5031,8 +5209,12 @@ function M:think()
   if s.hosp.mp_place then return end -- out of the race (or won): no more building
   -- (Sharing a person's hospital: once it may answer the faxes, it opens
   -- it too, from mid-January, if the person has not. Jan, 2026-11-28.)
-  local opens = not bot:sharesWithPerson() or (bot:mayDo("faxes") and s.day >= OPEN_BY_DAY)
-  if not s.hosp.opened and s.staffed_desks > 0 and s.rooms.gp and (s.staff.Doctor or 0) > 0 and opens then
+  local person = bot:sharesWithPerson()
+  local opens = not person or (bot:mayDo("faxes") and s.day >= OPEN_BY_DAY)
+  -- (Its own hospital opens once its desk has a receptionist, on the first
+  -- day; the GP's office and its doctor follow. Argus, 2026-11-30.)
+  local ready = s.staffed_desks > 0 and (not person or (s.rooms.gp and (s.staff.Doctor or 0) > 0))
+  if not s.hosp.opened and ready and opens then
     bot:openHospital()
   end
   if s.month ~= self.last_month then

@@ -592,9 +592,11 @@ eq(M.planRoomWanted("ward", 1, 0), false, "plan: no second ward without a queue"
 eq(M.planRoomWanted("ward", 1, 3), true, "plan: a second ward for a queue")
 eq(M.planRoomWanted("ward", 2, 9), false, "plan: no third ward (COPIES)")
 eq(M.planRoomWanted("dna_fixer", 1, 9), false, "plan: one DNA fixer")
--- Research (Argus, 2026-11-28): every bot gives research 100% over the areas
--- left, none to specialisation; a hard bot 70% cures, 28% diagnosis for two
--- years while cure machines are left (Jan, 2026-11-12).
+-- Research (Argus, 2026-11-28 and 2026-11-30): 100% over the areas left,
+-- none to specialisation. While diagnosis or cure equipment is left: 10%
+-- improvements, 50% drugs, 40% to diagnosis and cure in turns (diagnosis
+-- until it finds a room, then cure until it finds one); both done: 20%
+-- improvements, 80% drugs. A closed area's share goes to the largest open.
 do
   local drain = {dummy = true}
   local function sum(w)
@@ -603,27 +605,47 @@ do
     return n
   end
   local policy = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"},
+    drugs = {frac = 20, current = "d"}, improvements = {frac = 20, current = "z"},
+    specialisation = {frac = 20, current = drain}}
+  local w = M.researchWanted(policy, drain, {diagnosis = 0, cure = 0})
+  eq(sum(w), 100, "research: 100% in all")
+  eq(w.specialisation, 0, "research: none to specialisation")
+  eq(w.diagnosis, 40, "research: diagnosis's turn first")
+  eq(w.cure, 0, "research: cure waits for its turn")
+  eq(w.drugs, 50, "research: half to drugs")
+  eq(w.improvements, 10, "research: improvements 10%")
+  w = M.researchWanted(policy, drain, {diagnosis = 1, cure = 0})
+  eq(w.cure, 40, "research: a diagnosis room found, cure's turn")
+  eq(w.diagnosis, 0, "research: diagnosis waits")
+  w = M.researchWanted(policy, drain, {diagnosis = 1, cure = 1})
+  eq(w.diagnosis, 40, "research: a cure room found too, diagnosis again")
+  -- Nothing to research in drugs yet (the drain): its half to the turn's area.
+  local no_drug = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"},
     drugs = {frac = 20, current = drain}, improvements = {frac = 20, current = "z"},
     specialisation = {frac = 20, current = drain}}
-  local w = M.researchWanted(policy, 100, false, drain)
-  eq(sum(w), 100, "research: a normal bot, 100% in all")
-  eq(w.specialisation, 0, "research: none to specialisation")
+  w = M.researchWanted(no_drug, drain, {diagnosis = 0, cure = 0})
   eq(w.drugs, 0, "research: none to an area with nothing to research yet")
-  eq(w.cure, 34, "research: the even split, the rest to the first")
-  eq(w.diagnosis, 33, "research: the even split")
-  w = M.researchWanted(policy, 100, true, drain)
-  eq(w.cure, 71, "research: a hard bot, cures first (with what drugs, nothing to research yet, would get)")
-  eq(w.diagnosis, 28, "research: then diagnosis")
-  eq(sum(w), 100, "research: a hard bot, 100% in all")
-  eq(M.researchWanted(policy, 800, true, drain).cure, 34, "research: even after two years")
+  eq(w.diagnosis, 90, "research: its share to the largest open area")
+  eq(w.improvements, 10, "research: improvements still 10%")
+  -- Diagnosis done, cure left: cure has every turn.
+  local diag_done = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 0},
+    drugs = {frac = 20, current = "d"}, improvements = {frac = 20, current = "z"}}
+  w = M.researchWanted(diag_done, drain, {diagnosis = 5, cure = 0})
+  eq(w.cure, 40, "research: the equipment left gets the 40%")
+  -- Both equipment areas done: 80% drugs, 20% improvements.
+  local equip_done = {cure = {frac = 0}, diagnosis = {frac = 0}, drugs = {frac = 20, current = "d"},
+    improvements = {frac = 20, current = "z"}, specialisation = {frac = 20, current = drain}}
+  w = M.researchWanted(equip_done, drain, {diagnosis = 5, cure = 5})
+  eq(w.drugs, 80, "research: equipment done, drugs 80%")
+  eq(w.improvements, 20, "research: equipment done, improvements 20%")
   -- Fergus's and Clive's (the save of 2026-11-28): cures, diagnosis, drugs
   -- done; improvements 20, specialisation 20, 40% in all.
   local done = {cure = {frac = 0}, diagnosis = {frac = 0}, drugs = {frac = 0},
     improvements = {frac = 20, current = "z"}, specialisation = {frac = 20, current = drain}}
-  w = M.researchWanted(done, 1100, false, drain)
+  w = M.researchWanted(done, drain, {diagnosis = 5, cure = 5})
   eq(w.improvements, 100, "research: all of it to the area left")
   eq(w.specialisation, 0, "research: specialisation lowered to nothing")
-  eq(M.researchWanted({cure = {frac = 0}, specialisation = {frac = 20, current = drain}}, 1100, false, drain), nil,
+  eq(M.researchWanted({cure = {frac = 0}, specialisation = {frac = 20, current = drain}}, drain), nil,
       "research: nothing left to research, left alone")
 end
 

@@ -4642,7 +4642,10 @@ function Bot:attach(world)
     local month = world:date():monthOfGame()
     self.start_day = day
     self.plan = {
-      desk = self:later(rand(2, 5)),
+      -- (Its own hospital: the reception desk on the very first day, and
+      -- open as soon as it has its receptionist, M:think. Argus,
+      -- 2026-11-30. Sharing a person's hospital: a few days, theirs first.)
+      desk = self:sharesWithPerson() and self:later(rand(2, 5)) or day,
       room = self:later(rand(5, 9)),
       staff = day,
       extras = 1,
