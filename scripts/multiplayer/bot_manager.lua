@@ -545,11 +545,15 @@ end
 local function avg(sum, n) return n > 0 and sum / n or 0 end
 
 -- A staff room this near a research department (tiles between the doors,
--- along x and y) counts as beside it (Argus, 2026-11-22).
-M.STAFF_NEAR_RESEARCH = 14
+-- along x and y) counts as beside it (Argus, 2026-11-22). (24, not 14:
+-- Jan, 2026-11-28, his assistant built a second staff room by research
+-- 17 tiles from an empty one; the rule is for walks like Mount Everest's.)
+M.STAFF_NEAR_RESEARCH = 24
 
 --! Has the hospital a research department but no staff room near it?
 function M.staffFarFromResearch(world, hosp)
+  -- (Nobody to rest there without a researcher at work.)
+  if hosp.countStaffOfCategory and hosp:countStaffOfCategory("Researcher") == 0 then return false end
   local research, staff = {}, {}
   for _, r in pairs(world.rooms) do
     if r.hospital == hosp and r.is_active and r.door and r.door.tile_x and r.getEntranceXY and not r.crashed then
@@ -1217,8 +1221,22 @@ function M:projects(s)
   -- Bertie's corridors were full of idle doctors.)
   local cap = {Doctor = want.Doctor + M.doctorSlack(want.Doctor),
       Nurse = want.Nurse + math.max(M.nurseSlack(want.Nurse), 1 + math.floor(s.patients / 20))}
+  -- (A plain doctor only for the places a plain doctor can work in: a room
+  -- that needs a specialist gets one (that kind's line here, s.short), not a
+  -- doctor who cannot work there. The specialists at work in their rooms
+  -- are not free for the others. Jan, 2026-11-28: his assistant hired four
+  -- consultants in a month for a theatre, a psychiatry and a research room
+  -- while no specialist was for hire, then the specialists too.)
+  local plain, busy_specialists = 0, 0
+  for id, n in pairs(s.rooms) do
+    plain = plain + ((rooms_by_id[id] and rooms_by_id[id].required_staff or {}).Doctor or 0) * n
+  end
+  for cat, k in pairs(want) do
+    if SPECIALISTS[cat] then busy_specialists = busy_specialists + math.min(staff(cat), k) end
+  end
   for cat, k in pairs(want) do
     local have = staff(cat)
+    if cat == "Doctor" then k, have = plain, have - busy_specialists end
     if have < k then hire(cat, 8 + (k - have) * 2) end
   end
   -- A spare nurse once two rooms need one (M.nurseSlack): a ward whose only
@@ -1315,10 +1333,19 @@ function M:projects(s)
   -- (Only with money to spare and no loan: Jan, 2026-11-12, Bertie bought
   -- two plots with $14,000 in the bank and $20,000 owed, its land a quarter
   -- full.)
-  if not wanted and value_left and value_left < 1 and (value_left >= 0.8 or s.goals_left == 1) and
-      s.balance > 3 * RESERVE and (hosp.loan or 0) == 0 then
+  -- (Or at any point of the way when the money in the bank, past a balance
+  -- goal, would make up all the value still missing: Jan, 2026-11-28, Agnes
+  -- sat on $968,903 with her value at 262,430 of 355,000, three goals left,
+  -- and bought no land while her floor had no room for another room.)
+  if not wanted and value_left and value_left < 1 and (hosp.loan or 0) == 0 then
     local _, price = bot:cheapestPlot()
-    if price and price < s.balance - VALUE_LAND_SPARE then
+    local value, cash = s.goals.value, s.goals.balance
+    local spare = s.balance - math.max(VALUE_LAND_SPARE, cash and cash.want or 0)
+    local rich = price and value and spare - price >= 0 and spare >= value.want - value.now
+    if rich then
+      add("buy:land", 10, function() return bot:buyPlot() end, price)
+    elseif price and (value_left >= 0.8 or s.goals_left == 1) and s.balance > 3 * RESERVE and
+        price < s.balance - VALUE_LAND_SPARE then
       add("buy:land", 6, function() return bot:buyPlot() end, price)
     end
   end
@@ -2198,16 +2225,20 @@ function M:landWanted(s, free_floor, fill)
   return wanted
 end
 
--- A plot an ally offers is taken when less than this much of its own land is
--- free (its rooms take more than 65% of the indoor floor).
+-- An ally asking for one of its plots does not get it while less than this
+-- much of its own land would be free (its rooms take more than 65% of the
+-- indoor floor): M:plotRequest.
 local PLOT_TAKE_FREE = 0.35
 -- (What it says about plots: bot_chat.plot and bot_chat.plot_ask in english.lua.)
 
---! An ally offers a plot (offer.plot, offer.price): take it when little of
---! its own land is free (under PLOT_TAKE_FREE, by MultiplayerSession.landFill)
---! and it can pay, with a loan if need be (the loan is taken when the plot
---! changes hands: MultiplayerSession.botBorrow). (An ally asking for one of
---! its plots: M:plotRequest.)
+--! An ally offers a plot (offer.plot, offer.price): it takes it whenever it
+--! can pay, with a loan if need be (the loan is taken when the plot changes
+--! hands: MultiplayerSession.botBorrow). A plot adds to the hospital's value
+--! and floor, and the ally knows why it gives it. (Jan, 2026-11-28: Agnes
+--! and Fergus said no to free plots again and again, "still plenty of room"
+--! by the share of their land in use, while their floor was in bits, no
+--! room fitted and the team missed the value goal. An ally asking for one
+--! of its plots: M:plotRequest.)
 --!return (bool, string) accept, and the line to say (%s: the other player's name)
 function M:plotAnswer(offer)
   local world = self.bot.world
@@ -2216,9 +2247,7 @@ function M:plotAnswer(offer)
   local price = offer.price or 0
   local borrow = math.max(0, MultiplayerSession.maxLoan(world, hosp) - (hosp.loan or 0))
   local verdict, why = true, "take"
-  if free >= PLOT_TAKE_FREE then
-    verdict, why = false, "roomy"
-  elseif price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
+  if price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
     verdict, why = false, "broke"
   end
   self.log(fmt("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",

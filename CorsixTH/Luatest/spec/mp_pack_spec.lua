@@ -194,6 +194,36 @@ describe("Game packs", function()
     assert.is_nil(readFile(builds .. "current.txt"))
   end)
 
+  it("counts the restarts one Connect made, for the next start to see", function()
+    local builds = dir .. "builds" .. sep
+    MultiplayerPack.switchTo(app, "0123abcd", "eu2.openth.org:47800", "Jan", 2)
+    assert.same({"eu2.openth.org:47800", "Jan", 2}, {MultiplayerPack.rejoinPending(app)})
+    MultiplayerPack.switchTo(app, "0123abcd", "eu2.openth.org:47800", "")
+    assert.same({"eu2.openth.org:47800", "", 1}, {MultiplayerPack.rejoinPending(app)})
+    -- An older build wrote two lines: that was one restart.
+    writeFile(builds .. "rejoin.txt", "eu1.openth.org:47800\nJan\n")
+    assert.same({"eu1.openth.org:47800", "Jan", 1}, {MultiplayerPack.rejoinPending(app)})
+    os.remove(builds .. "rejoin.txt")
+    assert.is_nil(MultiplayerPack.rejoinPending(app))
+  end)
+
+  it("switches to a build it has by itself, at most twice for one Connect", function()
+    local have = {build = "0123abcd", how = "switch"}
+    local installed = {build = "89abcdef", how = "install"}
+    -- The player clicked Connect; then the restart that still was not the build.
+    assert.is_true(MultiplayerPack.switchesBySelf(have, 0))
+    assert.is_true(MultiplayerPack.switchesBySelf(installed, 0))
+    assert.is_true(MultiplayerPack.switchesBySelf(have, 1))
+    -- Then the button: a build that never starts must not restart the game for ever.
+    assert.is_false(MultiplayerPack.switchesBySelf(have, 2))
+    -- A download still waits for the player (its size is on the button).
+    assert.is_false(MultiplayerPack.switchesBySelf({build = "0123abcd", how = "download"}, 0))
+    assert.is_false(MultiplayerPack.switchesBySelf({build = "0123abcd", how = "newer_game"}, 0))
+    -- Not a Connect of this game (the window opened on an older answer).
+    assert.is_false(MultiplayerPack.switchesBySelf(have, nil))
+    assert.is_false(MultiplayerPack.switchesBySelf(nil, 0))
+  end)
+
   it("starts the chosen build, and the installed game after a failed start", function()
     local install = tempDir()
     local start = assert(loadfile("../Lua/mp_pack_start.lua"))

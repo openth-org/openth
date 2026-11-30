@@ -177,7 +177,13 @@ text_layout bitmap_font::draw_text_wrapped(render_target* pCanvas,
         if (iCharHeight > iTallest) iTallest = iCharHeight;
       }
 
-      if (s == sMessageEnd) iMsgBreakWidth = iMsgWidth;
+      // The whole rest fits on this line (or has no place to break): its
+      // width is the line's. Not when the last letter was the one that did
+      // not fit: the line then ends at the last space, and centring it with
+      // the whole text's width put it at the left ("Map" of "Map Editor").
+      if (s == sMessageEnd && sBreakPosition == sMessageEnd) {
+        iMsgBreakWidth = iMsgWidth;
+      }
       if (iMsgBreakWidth > oDrawArea.width) oDrawArea.width = iMsgBreakWidth;
 
       if (iSkippedRows >= iSkipRows) {

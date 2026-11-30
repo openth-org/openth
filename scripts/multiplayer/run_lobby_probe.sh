@@ -249,7 +249,7 @@ run_probe paul MP_ROLE=join MP_ROOM=events MP_STEPS=1600 MP_DRAW_EVERY=3   MP_UI
 # when the cover-up ends early: an infected patient left, or none are left).
 run_probe ella MP_ROLE=host MP_ROOM=epi MP_COOP=1 MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="20:openhospital" & pids+=($!)
 sleep 1
-run_probe finn MP_ROLE=join MP_ROOM=epi MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="30:openhospital;300:epidemic;320:answerfax:epidemy:2:wait;360:vaccmode;365:vaccmode;370:vaccmode;375:vaccmode:esc;380:vaccmode;385:vaccmode:right;400:vaccinate;600:answerfax:report:1:wait" & pids+=($!)
+run_probe finn MP_ROLE=join MP_ROOM=epi MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="30:openhospital;300:epidemic;320:answerfax:epidemy:2:wait;360:vaccmode;365:vaccmode;370:vaccmode;375:vaccmode:esc;380:vaccmode;385:vaccmode:right;400:vaccinate;550:vacccount;600:answerfax:report:1:wait" & pids+=($!)
 
 # Offers (co-op): patients referred from the patient window and from a
 # "no treatment" fax, a nurse offered for $3,000; offers accepted and declined in the
@@ -716,6 +716,8 @@ okv = modes == [('button', 'true', 'epidemic_hover'), ('button', 'false', 'defau
 oke = oke and okv
 print(f"18. Co-op epidemic:         {result('finn')}; cover up, vaccination, result fax: {oke}; commands {' '.join(kinds_e)}; "
       f"vaccination mode by button, Esc and right-click: {okv}")
+vacc = re.findall(r'UI: vaccination at step \d+: (.*)', fl)
+print(f"                            vaccination: {vacc[-1] if vacc else '-'}")
 fail |= not oke
 if not oke: bad.append("oke")
 
@@ -1195,7 +1197,7 @@ if with_referee:
     added37 = re.findall(r"room 'assist': '(\w+)' adds '([\w ]+)' to help '(\w+)'", server)
     # The switches (Argus and Jan, 2026-11-21): the same in both games, and
     # yuri's assistant draws no room after building went off.
-    jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)\]', log(n)) for n in ('yuri', 'zoe')]
+    jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)[ \]]', log(n)) for n in ('yuri', 'zoe')]
     switched37 = jobs37[0] == jobs37[1] and len(jobs37[0]) == 2 and 'build:0' in jobs37[0][0] and         'faxes:0' in jobs37[0][0] and 'build:1' in jobs37[0][1] and 'faxes:1' in jobs37[0][1]
     stopped37 = []
     for room37, _, text in bot_logs(out / 'referee'):

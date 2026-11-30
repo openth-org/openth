@@ -699,7 +699,22 @@ end
 -- until they give a command again.
 local AWAY_SECONDS, AWAY_DAYS = tonumber(os.getenv("MP_BOT_AWAY_SECONDS") or "") or 30, 7
 
---! The people (not bots) who share this bot's hospital: their peers.
+--! Is the player of `peer` in the game now (the server's list of the
+--! running game says connected)? Without that list: as if they were.
+function Bot:inGame(peer)
+  for _, gp in ipairs(self.lobby.game_players or {}) do
+    if gp.peer == peer then return gp.connected ~= false end
+  end
+  return true
+end
+
+--! The people (not bots) who share this bot's hospital and are in the game:
+--! their peers. Once they have all left, the hospital is the bot's own: it
+--! builds, hires, answers faxes, bids at auctions, deals with tricks and
+--! bombs, whatever its people had switched off; when one of them comes back,
+--! their switches count again (Jan, 2026-11-28: Matroftt left early and his
+--! assistant Bertie, told not to build, built nothing for the rest of the
+--! game).
 function Bot:hospitalMates()
   local session = TheApp.mp_session
   local mine = self:hospitalIndex()
@@ -707,7 +722,7 @@ function Bot:hospitalMates()
   for peer, h in pairs(self.lobby.peer_hospital or {}) do
     if h == mine and peer ~= (session and session.peer_id) then
       local name, is_bot = self:playerName(peer)
-      if name and not is_bot then mates[#mates + 1] = peer end
+      if name and not is_bot and self:inGame(peer) then mates[#mates + 1] = peer end
     end
   end
   return mates
@@ -3656,8 +3671,9 @@ function Bot:cheapestPlot()
 end
 
 --! An auction this hospital bids in, when the person sharing it lets the
---! bot bid (Bot:mayDo "auctions"; a hospital nobody shares: the game bids,
---! MultiplayerSession's bots_bid): bid once a step up to what the plot is
+--! bot bid (Bot:mayDo "auctions"), or its people have left (a hospital only
+--! bots play from the start: the game bids, MultiplayerSession's bots_bid):
+--! bid once a step up to what the plot is
 --! worth to it, then drop out; while the person is here it only stops
 --! bidding, so they may still go on. True while there is an auction (the
 --! bot does nothing else meanwhile).
@@ -3669,7 +3685,10 @@ function Bot:bidAtAuction()
   local bidder = false
   for _, i in ipairs(auction.bidders) do bidder = bidder or i == me end
   if not bidder or auction.out[me] or auction.leader == me then return true end
-  if (world.mp_coop.bot_hospitals or {})[me] or #self:hospitalMates() == 0 or not self:mayDo("auctions") then
+  -- (Only bots play it from the start: the game bids for it, bots_bid. A
+  -- hospital whose people left bids through its bot, which drops out when
+  -- it has bid enough.)
+  if (world.mp_coop.bot_hospitals or {})[me] or not self:mayDo("auctions") then
     return true
   end
   local key = auction.id .. ":" .. auction.bid

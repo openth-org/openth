@@ -833,13 +833,15 @@ end
 
 --! An assistant: a bot that helps the person of place `peer` in their own
 --! hospital and takes none of the room's places (Argus, 2026-11-15). Anybody
---! for themselves, the owner for anybody, one each, in a new game.
+--! for themselves, the owner for anybody, one each, in a new game or a saved
+--! one being continued (Argus, 2026-11-28).
 function MultiplayerLobby:addAssistant(peer) self.error = nil; self:send("BOT", {assist = peer}) end
 
 --! Whether this player may give the person of place `peer` an assistant now.
 function MultiplayerLobby:mayAddAssistant(peer)
   local p = self.players and self.players[tonumber(peer)]
-  if not (p and p.bot ~= "1" and self.room and self.room.bots == "1" and self:isFreeRoom()) then
+  if not (p and p.bot ~= "1" and self.room and self.room.bots == "1" and
+      (self:isFreeRoom() or self.room["continue"] == "1")) then
     return false
   end
   if tonumber(peer) ~= tonumber(self.room.peer) and not self:isOwner() then return false end
@@ -1475,7 +1477,9 @@ function MultiplayerLobby:_onRESUME(f)
     session.rejoining = nil
     local world = session.world
     local hospital = world and world.hospitals[session.hospital_index or 0]
-    if hospital and hospital.mp_player_away then
+    -- (Also where its assistant bots played on: the hold waits for them
+    -- again, the bots go back to helping.)
+    if hospital and (hospital.mp_player_away or hospital.mp_people_left) then
       session:issue({kind = "player_away", seat = session.hospital_index, away = 0, name = self.name})
     end
   end
@@ -1900,6 +1904,41 @@ function MultiplayerLobby:_assistantMenu()
   return jobs
 end
 
+--! Does a bot play this player's hospital with them (their assistant, a bot
+--! of their team's hospital, one standing in for a person who left), from
+--! the server's list of the game's players? In a game of one shared
+--! hospital any bot does.
+function MultiplayerLobby:hospitalHasBot()
+  local session = TheApp.mp_session
+  local me = session and session.peer_id
+  local seats = self.peer_hospital or {}
+  for _, p in ipairs(self.game_players or {}) do
+    if p.bot and p.peer ~= me and (not seats[me] or seats[p.peer] == seats[me]) then return true end
+  end
+  return false
+end
+
+--! The ASSISTANT menu in the MULTIPLAYER menu only while a bot plays this
+--! player's hospital with them (Argus, 2026-11-28: it was there for
+--! everybody). Put in or taken out when the players change (_onPLAYERS).
+function MultiplayerLobby:_showAssistantMenu()
+  local menu, item = self.mp_menu, self.mp_assistant_item
+  if not (menu and item) then return end
+  local want = self:hospitalHasBot()
+  local at
+  for i, it in ipairs(menu.items) do
+    if it == item then at = i end
+  end
+  if want and not at then
+    table.insert(menu.items, math.min(self.mp_assistant_at, #menu.items + 1), item)
+    menu.has_size = false
+  elseif at and not want then
+    table.remove(menu.items, at)
+    menu.has_size = false
+    menu.hover_index = 0
+  end
+end
+
 --! The MULTIPLAYER menu, once per menu bar: the player list; with a hospital
 --! each also trades and research, and in a competitive game dirty tricks.
 --!param mode (string) the room mode (MultiplayerLobby.MODES)
@@ -1949,7 +1988,11 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
     end
     menu:appendMenu(_S.multiplayer_window.menu_colours, colours)
   end
+  -- (Only while a bot plays this hospital too: _showAssistantMenu. Added
+  -- here, so that the menu bar knows its place and level, and taken out
+  -- again when no bot is there.)
   menu:appendMenu(_S.multiplayer_window.menu_assistant, self:_assistantMenu())
+  self.mp_menu, self.mp_assistant_at, self.mp_assistant_item = menu, #menu.items, menu.items[#menu.items]
   -- What the bots say, on this computer only (saved in the config).
   local bot_chat = UIMenu()
   local labels = {auto = "menu_bot_chat_auto", every = "menu_bot_chat_all", useful = "menu_bot_chat_useful",
@@ -1972,6 +2015,7 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
   -- Before Debug and Cheats (Argus, 2026-11-24).
   ui.menu_bar:addMenu(_S.multiplayer_window.menu_caption, menu,
       {_S.menu.debug, _S.menu.cheats_title})
+  self:_showAssistantMenu()
 end
 
 --! The server's list of the players in this game (every 2 seconds): name,
@@ -1990,6 +2034,7 @@ function MultiplayerLobby:_onPLAYERS(f)
     }
   end
   self.game_players = list
+  self:_showAssistantMenu()
 end
 
 --! Load the agreed level and attach a lockstep session to it. A player

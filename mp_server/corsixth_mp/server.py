@@ -1618,14 +1618,17 @@ class Server:
             return "This server has no memory to spare for more bots right now"
         return None
 
-    def _bot_name(self, room: Room) -> str:
+    def _bot_name(self, room: Room, assistant: bool = False) -> str:
         """A name for a new bot: in a continued game the first saved
         hospital nobody has taken (the bot plays it), else the next free one
-        of BOT_NAMES."""
+        of BOT_NAMES. An assistant never takes a saved player's name: it
+        plays its person's hospital, and the player of that name may still
+        come (a saved game continued, 2026-11-29)."""
         taken = {p.name.lower() for p in room.players.values()}
         taken |= {entry[0].lower() for entry in room.bots_pending.values()}
         saved = _team_players(room.seat_names)
-        for name in list(saved) + list(BOT_NAMES):
+        taken |= {name.lower() for name in saved} if assistant else set()
+        for name in ([] if assistant else list(saved)) + list(BOT_NAMES):
             if name.lower() not in taken:
                 return name
         n = 1
@@ -1708,9 +1711,8 @@ class Server:
         if target is not player and room.owner is not player:
             self._error(player, "not_owner", "Only the room owner adds assistants for others")
             return True
-        if room.mode != "free":
-            self._error(player, "locked", "A saved game keeps its players")
-            return True
+        # (A saved game too: an assistant takes no place, it plays its
+        # person's saved hospital. Argus, 2026-11-28.)
         if self.referee_config is None:
             self._error(player, "no_bots", "This server cannot run bots")
             return True
@@ -1725,7 +1727,7 @@ class Server:
         if why:
             self._error(player, "too_many_bots", why)
             return True
-        name = self._bot_name(room)
+        name = self._bot_name(room, assistant=True)
         token = secrets.token_hex(16)
         room.bots_pending[token] = [name, None, None, False, BOT_DEFAULT_LEVEL, target.peer]
         log.info("room %r: %r adds %r to help %r", room.name, player.name, name, target.name)
@@ -2057,10 +2059,14 @@ class Server:
     def _seats(room: Room) -> dict[int, int]:
         """A saved game with several hospitals: peer -> hospital (1-based). A
         player sits in the hospital whose name lists theirs ("ANN + BEN");
-        anybody else gets the hospital with the fewest players."""
+        anybody else gets the hospital with the fewest players; an assistant
+        its person's."""
         teams = [[n.strip().upper() for n in seat.split(TEAM_NAME_JOIN)] for seat in room.seat_names]
         seats: dict[int, int] = {}
+        helpers = {peer for peer, p in room.players.items() if getattr(p, "assistant_of", 0)}
         for peer in sorted(room.players):
+            if peer in helpers:
+                continue
             name = room.players[peer].name.upper()
             for i, members in enumerate(teams, 1):
                 if name in members:
@@ -2068,9 +2074,12 @@ class Server:
                     break
         count = max(len(teams), 2)
         for peer in sorted(room.players):
-            if peer not in seats:
+            if peer not in seats and peer not in helpers:
                 sizes = {i: sum(1 for s in seats.values() if s == i) for i in range(1, count + 1)}
                 seats[peer] = min(sizes, key=lambda i: (sizes[i], i))
+        for peer in sorted(helpers):
+            person = room.players[peer].assistant_of
+            seats[peer] = seats.get(person) or min(seats.values(), default=1)
         return seats
 
     async def _spawn_referee(self, room: Room) -> None:

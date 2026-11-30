@@ -45,6 +45,8 @@ MultiplayerPack.MAX_RAW_BYTES = 96 * 1024 * 1024
 MultiplayerPack.MAX_FILES = 5000
 --! How many downloaded builds are kept (the longest unused go first).
 MultiplayerPack.KEEP = 4
+--! How many restarts one Connect may make by itself (switchesBySelf).
+MultiplayerPack.AUTO_SWITCHES = 2
 --! What a pack may bring: these files and folders of the game's own.
 MultiplayerPack.TOP = {
   ["CorsixTH.lua"] = "file", Lua = "dir", Campaigns = "dir", Levels = "dir", Sounds = "dir", Bitmap = "dir",
@@ -323,9 +325,26 @@ end
 
 -- Switching builds ------------------------------------------------------------------
 
+--! Whether the game restarts as the server's build by itself, without a
+--! click on "Switch to the server's version of the game" (Jan, 2026-11-29:
+--! "The additional step of having to click on the button to switch it is
+--! unnecessary"): it has that build already (or it is the installed game),
+--! and the Connect has not restarted the game AUTO_SWITCHES times yet. The
+--! second time is for a restart that still came up as another build; after
+--! that the button is back, as a build that never starts would otherwise
+--! restart the game for ever.
+--!param offer (table) MultiplayerPack.offer's, or nil
+--!param switches (integer) restarts so far for this Connect (0: the player
+--! clicked Connect), or nil (not a Connect of this game: nothing by itself)
+function MultiplayerPack.switchesBySelf(offer, switches)
+  return offer ~= nil and (offer.how == "switch" or offer.how == "install") and
+      switches ~= nil and switches < MultiplayerPack.AUTO_SWITCHES
+end
+
 --! Restart the game as another build (nil: the installed game), and join the
 --! server at `address` as `name` once it has started.
-function MultiplayerPack.switchTo(app, build, address, name)
+--!param switches (integer) restarts for this Connect with this one (default 1)
+function MultiplayerPack.switchTo(app, build, address, name, switches)
   local builds = MultiplayerPack.buildsDir(app)
   if not isDir(builds) then lfs().mkdir(builds:sub(1, -2)) end
   if build then
@@ -345,7 +364,10 @@ function MultiplayerPack.switchTo(app, build, address, name)
     os.remove(builds .. "current.txt")
     os.remove(builds .. "installed.txt")
   end
-  if address then writeFile(builds .. "rejoin.txt", address .. "\n" .. (name or "") .. "\n") end
+  -- (The third line, the restarts so far, is new: older builds read two.)
+  if address then
+    writeFile(builds .. "rejoin.txt", address .. "\n" .. (name or "") .. "\n" .. (switches or 1) .. "\n")
+  end
   -- (This game runs, so it started: nothing of its start may send the next
   -- one to the installed game.)
   MultiplayerPack.started(app)
@@ -353,12 +375,14 @@ function MultiplayerPack.switchTo(app, build, address, name)
   app:reset()
 end
 
---! The server to join after a restart (address, name), or nil.
+--! The server to join after a restart (address, name, and the restarts so
+--! far for that Connect: 1 from an older build's file), or nil.
 function MultiplayerPack.rejoinPending(app)
   local text = readFile(MultiplayerPack.buildsDir(app) .. "rejoin.txt")
   if not text then return nil end
-  local address, name = text:match("^([^\n]+)\n([^\n]*)")
-  return address, name
+  local address, name, switches = text:match("^([^\n]+)\n([^\n]*)\n?(%d*)")
+  if not address then return nil end
+  return address, name, tonumber(switches) or 1
 end
 
 --! This build has started: it loaded, so it starts again next time
@@ -376,7 +400,7 @@ end
 function MultiplayerPack.afterStart(app)
   local builds = MultiplayerPack.buildsDir(app)
   MultiplayerPack.started(app)
-  local address, name = MultiplayerPack.rejoinPending(app)
+  local address, name, switches = MultiplayerPack.rejoinPending(app)
   if not address then return end
   os.remove(builds .. "rejoin.txt")
   local UIMultiplayer = rawget(_G, "UIMultiplayer")
@@ -385,7 +409,12 @@ function MultiplayerPack.afterStart(app)
   app.config.multiplayer_server = address
   local window = UIMultiplayer(app.ui)
   app.ui:addWindow(window)
-  if window.buttonConnect then window:buttonConnect() end
+  if window.buttonConnect then
+    -- (This Connect counts the restarts that led to it: switchesBySelf.)
+    window.switches = switches
+    window:buttonConnect()
+    window.switches = nil
+  end
 end
 
 -- A download ------------------------------------------------------------------------

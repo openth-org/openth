@@ -1288,6 +1288,13 @@ local function run()
             log(string.format("UI: referred %spatient #%d at step %d", patient.is_emergency and "emergency " or "",
                 patient.mp_id, session.step))
             w:referPatient()
+            -- (One other player: "Refer this patient to NAME?" first; yes.)
+            local box = world.ui:getWindow(UIConfirmDialog)
+            if box then
+              shot("patient-refer-confirm", true)
+              log("UI: refer question: " .. plain_text(box.text or ""))
+              box:ok()
+            end
             w:close()
           else
             log("UI: no patient to refer")
@@ -1441,6 +1448,24 @@ local function run()
             end
             log(string.format("UI: marked %d infected patients for vaccination at step %d", n, session.step))
           end
+        elseif a == "vacccount" then
+          -- How the vaccination goes: the infected, how many are marked,
+          -- vaccinated or have a nurse on the way, and the nurses free in the
+          -- corridors.
+          local hosp = world.ui.hospital
+          local epidemic = hosp.epidemic
+          local infected, marked, vaccinated, coming, free = 0, 0, 0, 0, 0
+          for _, pat in ipairs(epidemic and epidemic.infected_patients or {}) do
+            infected = infected + 1
+            if pat.marked_for_vaccination then marked = marked + 1 end
+            if pat.vaccinated then vaccinated = vaccinated + 1 end
+            if pat.reserved_for then coming = coming + 1 end
+          end
+          for _, st in ipairs(hosp.staff) do
+            if class.is(st, Nurse) and st:isIdle() and not st:getRoom() then free = free + 1 end
+          end
+          log(string.format("UI: vaccination at step %d: %d infected, %d marked, %d vaccinated, %d with a nurse coming, %d nurses free",
+              session.step, infected, marked, vaccinated, coming, free))
         elseif a == "vaccmode" then
           -- vaccmode[:right|esc|look]: click the epidemic watch's syringe
           -- button (or right-click the map, press Esc, or only look) with real
@@ -2117,6 +2142,16 @@ local function run()
               picked[#picked + 1] = tostring(hunt.picked.profile:getFullName())
             end
             shot("headhunt")
+            -- The first row as shown, and a consultant with every specialism
+            -- (the longest line: shortened to fit its row).
+            local panel = hunt.rows[1].panel_for_sprite
+            local row_w = (panel.w - 8) * TheApp.gfx:getUIScale()
+            local long = hunt_class.rowText({profile = {humanoid_class = "Doctor", is_consultant = 1,
+                is_surgeon = 1, is_psychiatrist = 1, is_researcher = 1, skill = 0.99, wage = 1250,
+                getFullName = function() return "W. LONGBOTTOMSMITH" end}},
+                function(t) return panel.label_font:sizeOf(t) <= row_w end)
+            log(string.format("UI: headhunt row 1 %q; every specialism %q (%d of %d px)", tostring(panel.label),
+                long, (panel.label_font:sizeOf(long)), row_w))
             hunt:send()
           end
           log(string.format("UI: dirty trick %s level %s against hospital %s at step %d: %s%s", trick, level, to,
@@ -2465,12 +2500,38 @@ local function run()
             for _, job in ipairs(MultiplayerSession.ASSISTANT_JOBS or {}) do
               jobs[#jobs + 1] = job.name .. ":" .. (MultiplayerSession.assistantMay(world, hosp, job.name) and 1 or 0)
             end
+            -- Patients queueing at its rooms' doors, patients in it, and its
+            -- progress on the level's goals (the best win group: each goal's
+            -- value/target, how many are met).
+            local queued, longest = 0, 0
+            for _, r in pairs(world.rooms) do
+              local q = r.hospital == hosp and r.is_active and r.door and r.door.queue
+              if q then
+                local n = q:reportedSize()
+                queued, longest = queued + n, math.max(longest, n)
+              end
+            end
+            local ec, progress = world.endconditions, {}
+            local met, total = 0, 0
+            local group = ec and ec.win_goals and ec.win_goals[ec:_findBestWinGroup(hosp)]
+            local criteria = {}
+            for crit in pairs(group or {}) do criteria[#criteria + 1] = crit end
+            table.sort(criteria)
+            for _, crit in ipairs(criteria) do
+              local goal = group[crit]
+              local now = ec:getAttribute(hosp, crit) or 0
+              local ok = (now - goal.win_value) * (goal.max_min == 1 and 1 or -1) >= 0
+              total, met = total + 1, met + (ok and 1 or 0)
+              progress[#progress + 1] = string.format("%s:%d/%d", crit, math.floor(now), goal.win_value)
+            end
             parts[#parts + 1] = string.format("[%d %s opened=%s balance=%d reputation=%d rooms=%s staff=%s corridor_objects=%d"
-                .. " value=%d cured=%d deaths=%d visitors=%d loan=%d goals=%s assistant=%s]", h,
+                .. " value=%d cured=%d deaths=%d visitors=%d loan=%d goals=%s assistant=%s"
+                .. " patients=%d queued=%d longest_queue=%d goals_met=%d/%d progress=%s]", h,
                 tostring(hosp.name), tostring(hosp.opened or false), math.floor(hosp.balance), math.floor(hosp.reputation),
                 table.concat(rooms, ","), table.concat(st, ","), objects, math.floor(hosp.value or 0),
                 hosp.num_cured or 0, hosp.num_deaths or 0, hosp.num_visitors or 0, hosp.loan or 0,
-                tostring(world.endconditions and world.endconditions:goalsMet(hosp) or false), table.concat(jobs, ","))
+                tostring(world.endconditions and world.endconditions:goalsMet(hosp) or false), table.concat(jobs, ","),
+                #(hosp.patients or {}), queued, longest, met, total, table.concat(progress, ","))
           end
           log(string.format("UI: hospitals at step %d (%s, month %d): %s", session.step, d:tostring(),
               d:monthOfGame(), table.concat(parts, " ")))
@@ -3212,6 +3273,16 @@ local function run()
           end
           log(string.format("UI: overlay at step %d: %d marks %s", session.step, #marks,
               table.concat(marks, " ", 1, math.min(#marks, 40))))
+        elseif a == "mpmenu" then
+          -- The MULTIPLAYER menu's items (Assistant only while a bot plays
+          -- this hospital too: MultiplayerLobby:_showAssistantMenu).
+          local titles = {}
+          for _, m in ipairs(world.ui.menu_bar and world.ui.menu_bar.menus or {}) do
+            if plain_text(m.title) == plain_text(_S.multiplayer_window.menu_caption) then
+              for _, item in ipairs(m.menu.items) do titles[#titles + 1] = plain_text(item.title) end
+            end
+          end
+          log(string.format("UI: multiplayer menu at step %d: %s", session.step, table.concat(titles, " | ")))
         elseif a == "uistate" then
           -- What decides whether clicks on the map reach people and objects.
           local ui = world.ui

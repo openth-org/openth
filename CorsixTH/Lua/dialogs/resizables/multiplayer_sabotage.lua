@@ -43,7 +43,7 @@ local INFO_H = 56 -- the box saying what the chosen level does
 --!param target (Hospital) optional: the rival to play tricks on
 function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   local sabotage = MultiplayerSession.sabotage
-  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 92
+  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 52
   self:UIResizable(ui, WIDTH, height, col.bg)
   self.esc_closes = true
   self.resizable = false
@@ -57,15 +57,17 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self.white_font = ui.app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   self.info = S.sabotage_pick
 
-  self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
-  self.title_panel.lowered = true
   if not self.target then
+    self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
+    self.title_panel.lowered = true
     self.title_panel:setLabel(S.sabotage_alone)
     self:addBevelPanel(WIDTH - 130, height - 45, 110, 30, col.button):setLabel(S.sabotage_close)
         :makeButton(0, 0, 110, 30, nil, self.close)
     return
   end
-  self.title_panel:setLabel(S.sabotage_caption:format(self.target.name))
+  -- The rival and the buttons to change it, as in the trade window (Argus,
+  -- 2026-11-28: one header for all, no "Next rival" below).
+  self.who_panel = MultiplayerSession.addTargetHeader(self, self.target, self.previousRival, self.nextRival)
 
   local y = 40
   for _, kind in ipairs(sabotage.KINDS) do
@@ -86,13 +88,11 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self:addBevelPanel(20, self.info_y, WIDTH - 40, INFO_H, col.caption).lowered = true
   y = y + INFO_H + 10
 
-  self:addBevelPanel(20, y + 5, 180, 30, col.button):setLabel(S.sabotage_next)
-      :makeButton(0, 0, 180, 30, nil, self.nextRival)
-  self.status_panel = self:addBevelPanel(20, y + 45, WIDTH - 160, 25, col.bg)
+  self.status_panel = self:addBevelPanel(20, y + 5, WIDTH - 160, 25, col.bg)
   self.status_panel:setLabel("")
   self.status_panel.lowered = true
   self.status_panel:setVisible(false) -- (shown with a message)
-  self:addBevelPanel(WIDTH - 130, y + 42, 110, 30, col.button):setLabel(S.sabotage_close)
+  self:addBevelPanel(WIDTH - 130, y + 2, 110, 30, col.button):setLabel(S.sabotage_close)
       :makeButton(0, 0, 110, 30, nil, self.close)
 end
 
@@ -147,8 +147,9 @@ function UIMultiplayerSabotage:_nextTarget(current)
   end
 end
 
-function UIMultiplayerSabotage:nextRival()
-  local target = self:_nextTarget(self.target)
+--!param target (Hospital) optional: this rival instead of the next one
+function UIMultiplayerSabotage:nextRival(target)
+  target = target or self:_nextTarget(self.target)
   if target and target ~= self.target then
     local ui = self.ui
     self:close()
@@ -156,9 +157,17 @@ function UIMultiplayerSabotage:nextRival()
   end
 end
 
+--! The rival before this one (wrapping), as nextRival goes the other way.
+function UIMultiplayerSabotage:previousRival()
+  local h = MultiplayerSession.stepTarget(self.world, self.target, -1,
+      function(other) return self.world:mpRivals(self.hospital, other) and not other.mp_place end)
+  if h then return self:nextRival(h) end
+end
+
 function UIMultiplayerSabotage:draw(canvas, x_, y_)
   UIResizable.draw(self, canvas, x_, y_)
   MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
+  MultiplayerSession.drawTargetFrame(canvas, self, self.who_panel, x_, y_)
   if not self.info_y then return end
   local s = TheApp.gfx:getUIScale()
   local x, y = self.x * s + x_, self.y * s + y_
@@ -348,10 +357,27 @@ class "UIMultiplayerHeadhunt" (UIResizable)
 ---@operator call: UIMultiplayerHeadhunt
 local UIMultiplayerHeadhunt = _G["UIMultiplayerHeadhunt"] ---@type UIMultiplayerHeadhunt
 
-local HUNT_WIDTH = 480
+-- (560: a consultant's four specialisms with skill and pay fit in English.)
+local HUNT_WIDTH = 560
 
 --! Is this staff profile flag set (1, true; not 0 or nil)?
 local function has(v) return v ~= nil and v ~= 0 and v ~= false end
+
+--! A translated string's text (a string proxy otherwise prints as
+--! "<LocalisedString> Current value:Nurse"; Jan's eu2 screenshot, 2026-11-28).
+local function plain(s)
+  return (tostring(s):gsub("^<LocalisedString> Current value:", ""))
+end
+
+--! `word` cut to its first four letters and a dot ("Psychiatrist": "Psyc.").
+local function shortWord(word)
+  local short, n = "", 0
+  for ch in word:gmatch("[\1-\127\194-\244][\128-\191]*") do
+    if n == 4 then return short .. "." end
+    short, n = short .. ch, n + 1
+  end
+  return word
+end
 
 --!param tricks (UIMultiplayerSabotage) the dirty tricks window it came from
 --!param level (integer) the headhunter level bought
@@ -377,15 +403,16 @@ function UIMultiplayerHeadhunt:UIMultiplayerHeadhunt(ui, tricks, level)
     local y = 40 + (row - 1) * (SPY_ROW_H + 2)
     local panel = self:addBevelPanel(20, y, HUNT_WIDTH - 40, SPY_ROW_H, Colours.Setting, nil, nil, nil,
         Colours.SettingActive)
+    panel:setLabel("") -- (its font, to measure the lines: _showPage)
     self.rows[row] = panel:makeToggleButton(0, 0, HUNT_WIDTH - 40, SPY_ROW_H, nil,
         function(window, state) window:pickRow(row, state) end)
   end
   local y = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 5
-  self.page_panel = self:addBevelPanel(20, y, 290, 28, col.caption)
+  self.page_panel = self:addBevelPanel(20, y, HUNT_WIDTH - 190, 28, col.caption)
   self.page_panel.lowered = true
-  self:addBevelPanel(320, y, 65, 28, col.button):setLabel(S.research_previous)
+  self:addBevelPanel(HUNT_WIDTH - 160, y, 65, 28, col.button):setLabel(S.research_previous)
       :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(-1) end)
-  self:addBevelPanel(395, y, 65, 28, col.button):setLabel(S.research_next)
+  self:addBevelPanel(HUNT_WIDTH - 85, y, 65, 28, col.button):setLabel(S.research_next)
       :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(1) end)
   self.status_panel = self:addBevelPanel(20, height - 72, HUNT_WIDTH - 40, 22, col.bg)
   self.status_panel.lowered = true
@@ -404,7 +431,9 @@ function UIMultiplayerHeadhunt:draw(canvas, x_, y_)
 end
 
 --! A member of staff's line: name, kind and specialisms, skill, pay.
-function UIMultiplayerHeadhunt.rowText(staff)
+--!param fits (function, optional) whether a line fits its row; a line that
+--! does not gets its kind and specialisms shortened, the last first.
+function UIMultiplayerHeadhunt.rowText(staff, fits)
   local T = _S.staff_title
   local p = staff.profile
   local kinds = {}
@@ -416,9 +445,18 @@ function UIMultiplayerHeadhunt.rowText(staff)
     if has(p.is_psychiatrist) then kinds[#kinds + 1] = T.psychiatrist end
     if has(p.is_researcher) then kinds[#kinds + 1] = T.researcher end
   end
-  for i, k in ipairs(kinds) do kinds[i] = tostring(k) end
-  return _S.multiplayer_window.sabotage_headhunt_row:format(p:getFullName(), table.concat(kinds, ", "),
-      math.floor((p.skill or 0) * 100 + 0.5), math.floor(p.wage or 0))
+  for i, k in ipairs(kinds) do kinds[i] = plain(k) end
+  local name, skill, wage = plain(p:getFullName()), math.floor((p.skill or 0) * 100 + 0.5), math.floor(p.wage or 0)
+  local function line()
+    return plain(_S.multiplayer_window.sabotage_headhunt_row:format(name, table.concat(kinds, ", "), skill, wage))
+  end
+  local text = line()
+  for i = #kinds, 1, -1 do
+    if not fits or fits(text) then break end
+    kinds[i] = shortWord(kinds[i])
+    text = line()
+  end
+  return text
 end
 
 function UIMultiplayerHeadhunt:_pages()
@@ -427,9 +465,12 @@ end
 
 function UIMultiplayerHeadhunt:_showPage()
   local first = (self.page - 1) * SPY_ROWS
+  local scale = TheApp.gfx:getUIScale()
   for row, button in ipairs(self.rows) do
     local staff = self.staff[first + row]
-    button:setLabel(staff and UIMultiplayerHeadhunt.rowText(staff) or "")
+    local panel = button.panel_for_sprite
+    local function fits(text) return panel.label_font:sizeOf(text) <= (panel.w - 8) * scale end
+    button:setLabel(staff and UIMultiplayerHeadhunt.rowText(staff, fits) or "")
     button:enable(staff ~= nil)
     if (staff ~= nil and self.picked == staff) ~= (button.toggled or false) then button:toggle() end
   end

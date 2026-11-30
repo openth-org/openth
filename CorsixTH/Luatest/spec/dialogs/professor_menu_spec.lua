@@ -560,6 +560,71 @@ describe("Professor menu", function()
     assert.is_true(UIProfessorMenu.CHALK[2] >= 160 and UIProfessorMenu.CHALK[2] + UIProfessorMenu.CHALK[4] <= 182)
   end)
 
+  it("turns his stick about his fist to point at a new item", function()
+    -- A stick (colour 1) from 48,59 to 132,199 held in a fist (2, skin).
+    local W = 320
+    local rgb = setmetatable({[1] = {150, 150, 150}, [2] = {200, 120, 80}},
+        {__index = function() return {0, 0, 0} end})
+    local pixels = {}
+    for y = 59, 199 do
+      local x = 48 + (y - 59) * 84 / 140
+      for dx = -1, 1 do pixels[y * W + math.floor(x + 0.5) + dx] = 1 end
+    end
+    for y = 145, 165 do
+      for x = 98, 112 do pixels[y * W + x] = 2 end
+    end
+    local pose = {tip = {48, 59}, butt = {132, 199}, fist_top = 139, keep_x = 150}
+    local out = UIProfessorMenu.pointingArm({pixels = pixels, w = W}, {0, 0}, pose, {20, 50}, rgb)
+    local function at(x, y) return out[y * W + x + 1] end
+    assert.is_nil(at(48, 59), "the old stick's tip is gone")
+    assert.is_nil(at(66, 89), "and the old stick above the fist")
+    assert.equal(1, at(21, 51), "the new stick reaches the item")
+    assert.equal(2, at(105, 155), "the fist in front of it")
+    -- (Under the fist the stick goes on, the other way.)
+    local below = 0
+    for i, c in pairs(out) do
+      local y = math.floor((i - 1) / W)
+      if c == 1 and y > 170 then below = below + 1 end
+    end
+    assert.is_true(below > 20)
+    -- His hand under the picture (a pivot, no stick behind it): the stick
+    -- starts there, and the blackboard's black at its edges is left out.
+    rgb[3] = {12, 12, 12}
+    for y = 59, 199 do
+      local x = 48 + (y - 59) * 84 / 140
+      pixels[y * W + math.floor(x + 0.5) + 2] = 3
+    end
+    pose = {tip = {48, 59}, butt = {132, 199}, fist_top = 200, keep_x = 160, pivot = {132, 199}, back = false}
+    out = UIProfessorMenu.pointingArm({pixels = pixels, w = W}, {0, 0}, pose, {20, 50}, rgb)
+    -- (Halfway to the item; at the thin tip only a pixel at least half
+    -- covered is the stick's without a picture under it.)
+    assert.is_true(at(76, 124) == 1 or at(76, 125) == 1, "from below the picture to the item")
+    for i, c in pairs(out) do
+      assert.is_true(c ~= 3, "no black edge")
+      local x = (i - 1) % W
+      if c == 1 then assert.is_true(x <= 134, "nothing past his hand") end
+    end
+  end)
+
+  it("mixes the stick's edges with the picture under it", function()
+    -- A grey stick (1) over white paper (4): its edges are greys between,
+    -- the palette's nearest (5), not stair steps of the stick's own colour.
+    local W = 320
+    local rgb = setmetatable({[1] = {150, 150, 150}, [4] = {250, 250, 250}, [5] = {200, 200, 200}},
+        {__index = function() return {0, 0, 0} end})
+    local pixels = {}
+    for y = 59, 199 do
+      local x = 48 + (y - 59) * 84 / 140
+      for dx = -1, 1 do pixels[y * W + math.floor(x + 0.5) + dx] = 1 end
+    end
+    local under = setmetatable({}, {__index = function() return 4 end})
+    local pose = {tip = {48, 59}, butt = {132, 199}, fist_top = 139, keep_x = 150}
+    local out = UIProfessorMenu.pointingArm({pixels = pixels, w = W}, {0, 0}, pose, {20, 120}, rgb, under)
+    local seen = {}
+    for _, c in pairs(out) do seen[c] = true end
+    assert.is_true(seen[1] and seen[5], "the stick and its smooth edge")
+  end)
+
   it("decodes his arm's pictures as the engine does", function()
     local decode = UIProfessorMenu.decodeChunks
     local function bytes(...) return string.char(...) end

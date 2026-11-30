@@ -315,6 +315,21 @@ do
   tworld.mp_auction = {}
   keeps(ask(5), "auction", "during an auction")
   tworld.mp_auction = nil
+  -- The other way round: an ally offers it a plot (M:plotAnswer). Taken even
+  -- with most of its land free (Agnes and Fergus said no to free plots as
+  -- "roomy" while no room fitted, 2026-11-28); refused only when it cannot
+  -- pay, a loan included.
+  MultiplayerSession.landFill = function() return 0.29 end
+  MultiplayerSession.maxLoan = function() return 20000 end
+  MultiplayerSession.BOT_AUCTION_RESERVE = 5000
+  mine.balance, mine.loan = 2000, 0
+  local ok, line = m:plotAnswer({plot = 13, price = 0})
+  eq(ok, true, "a free plot, most of its land free: taken")
+  eq(line, EN_CHAT.plot.take[1], "the thanks")
+  eq((m:plotAnswer({plot = 13, price = 15000})), true, "a price it pays with a loan")
+  ok, line = m:plotAnswer({plot = 13, price = 30000})
+  eq(ok, false, "a price it cannot pay")
+  eq(line, EN_CHAT.plot.broke[1], "cannot pay")
   MultiplayerSession = nil
 end
 print("plot requests ok")
@@ -935,7 +950,8 @@ print("assistant loan ok")
 -- A staff room beside the research department (Argus, 2026-11-22): a
 -- hospital with research but its staff rooms far away wants another one.
 do
-  local hosp = {}
+  local researchers = 1
+  local hosp = {countStaffOfCategory = function(_, cat) return cat == "Researcher" and researchers or 0 end}
   local function room(id, x, y)
     return {hospital = hosp, is_active = true, door = {tile_x = x}, room_info = {id = id},
         getEntranceXY = function() return x, y end}
@@ -945,6 +961,13 @@ do
   w.rooms[#w.rooms + 1] = room("staff_room", 58, 55)
   eq(M.staffFarFromResearch(w, hosp), false, "a staff room beside research")
   eq(M.staffFarFromResearch({rooms = {room("staff_room", 20, 20)}}, hosp), false, "no research: nothing to say")
+  -- (Jan, 2026-11-28: a staff room 17 tiles from research is near enough,
+  -- and none is built for a research room without a researcher.)
+  w = {rooms = {room("research", 41, 88), room("staff_room", 59, 85)}}
+  eq(M.staffFarFromResearch(w, hosp), false, "17 tiles away is near enough")
+  w = {rooms = {room("research", 50, 50), room("staff_room", 20, 20)}}
+  researchers = 0
+  eq(M.staffFarFromResearch(w, hosp), false, "no researcher: no staff room for research")
 end
 print("staff room by research ok")
 

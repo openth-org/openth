@@ -89,10 +89,12 @@ end
 local ASSIST_W = 82
 local SIDE_W = ASSIST_W + 5
 
---! Whether the room view has the assistants' column: a new game on a server
---! that runs bots.
+--! Whether the room view has the assistants' column: a new game, or a saved
+--! one being continued, on a server that runs bots.
 local function sideColumn(lobby)
-  return lobby ~= nil and lobby.room ~= nil and lobby.room.bots == "1" and lobby.room.free == "1"
+  -- (A saved game being continued too: Argus, 2026-11-28.)
+  return lobby ~= nil and lobby.room ~= nil and lobby.room.bots == "1" and
+      (lobby.room.free == "1" or lobby.room["continue"] == "1")
 end
 
 --! How many places a new room on this level may have: as many as the level
@@ -156,6 +158,12 @@ function UIMultiplayer:UIMultiplayer(ui, status)
   if self.pack_offer then
     status = self.pack_offer.how == "newer_game" and _S.multiplayer_window.version_newer_game or
         _S.multiplayer_window.version_other
+    -- The game has the server's build already: it restarts as it by itself
+    -- (once per Connect; onTick), no click on the button.
+    if not lobby.switched and MultiplayerPack.switchesBySelf(self.pack_offer, lobby.switches) then
+      self.switch_in = 3
+      status = _S.multiplayer_window.version_starting
+    end
   end
   self:UIResizable(ui, WIDTH + (self.view == "room" and sideColumn(lobby) and SIDE_W or 0),
       viewHeight(self.view, lobby) + ((self.download or self.pack_offer) and 35 or 0), col.bg)
@@ -314,14 +322,20 @@ end
 --! Get the server's build of the game and restart as it (it joins the
 --! server again by itself).
 function UIMultiplayer:buttonGetVersion()
+  self:_getVersion(1)
+end
+
+--!param switches (integer) the restarts for this Connect, with this one
+function UIMultiplayer:_getVersion(switches)
   local offer = self.pack_offer
   if not offer then return end
   local address = self.lobby and self.lobby.address ~= "" and self.lobby.address or self.address_box.text
   local name = self.name_box.text
   if offer.how == "download" then
-    self.ui:addWindow(UIMultiplayerDownload(self.ui, offer, address, name))
+    self.ui:addWindow(UIMultiplayerDownload(self.ui, offer, address, name, switches))
   else
-    MultiplayerPack.switchTo(TheApp, offer.how == "switch" and offer.build or nil, address, name)
+    MultiplayerPack.switchTo(TheApp, offer.how == "switch" and offer.build or nil, address, name,
+        switches)
   end
 end
 
@@ -338,6 +352,9 @@ function UIMultiplayer:buttonConnect()
   end
   self.connecting = connecting
   self.connecting_address = address
+  -- (The restarts as another build that led to this Connect: none when the
+  -- player clicked it; MultiplayerPack.afterStart sets them.)
+  connecting.switches = self.switches or 0
   self:setStatus(S.connecting:format(address))
 end
 
@@ -348,9 +365,10 @@ end
 
 --! The connection is made: the lobby takes over (the window shows the rooms
 --! once the server has answered).
-function UIMultiplayer:_connected(lobby, address, name)
+function UIMultiplayer:_connected(lobby, address, name, switches)
   TheApp.mp_lobby = lobby
   self.lobby = lobby
+  lobby.switches = switches
   TheApp.config.multiplayer_server = address
   if name:find("%S") then TheApp.config.player_name = name end
   TheApp:saveConfig()
@@ -1318,13 +1336,23 @@ end
 -- Updates ---------------------------------------------------------------------
 
 function UIMultiplayer:onTick()
+  if self.switch_in then
+    -- ("Starting" has been shown; restart as the server's build.)
+    self.switch_in = self.switch_in - 1
+    if self.switch_in <= 0 then
+      self.switch_in = nil
+      if self.lobby then self.lobby.switched = true end
+      self:_getVersion((self.lobby and self.lobby.switches or 0) + 1)
+      return
+    end
+  end
   if self.connecting then
     local lobby, err = MultiplayerLobby.pollConnect(self.connecting)
     if lobby ~= nil then
-      local name = self.connecting.name
+      local name, switches = self.connecting.name, self.connecting.switches
       self.connecting = nil
       if lobby then
-        self:_connected(lobby, self.connecting_address, name)
+        self:_connected(lobby, self.connecting_address, name, switches)
       else
         self:setStatus(err)
       end
@@ -1363,6 +1391,7 @@ function UIMultiplayer:onTick()
         -- (Not the server's words about GitHub: the game can get its version.)
         status = self.pack_offer.how == "newer_game" and _S.multiplayer_window.version_newer_game or
             _S.multiplayer_window.version_other
+        if self.switch_in then status = _S.multiplayer_window.version_starting end
       end
       if status then self:setStatus(status) end
     end

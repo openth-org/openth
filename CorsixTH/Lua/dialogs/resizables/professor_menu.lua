@@ -27,7 +27,8 @@ local TH = require("TH")
 --! at the parts of the skull on his chart (QData Main01M, a 320x200 picture,
 --! and Main02M, his arm pointing at each part, which turns pink). The menu
 --! items the original did not have are on the skeleton beside the skull and
---! on the small skull, which turn pink the same way. The name of the item
+--! on the small skull, which turn pink the same way, and he points at them
+--! too with one of his arm's pictures, its stick turned. The name of the item
 --! pointed at, and what it does, are written on the chart in place of its
 --! own writing. The picture is the menu's background (UI:setMenuBackground),
 --! so it stays behind the windows the menu opens; this window draws the
@@ -392,6 +393,19 @@ end
 -- do not share a corner: each is a pixel or two off the others (found by
 -- matching each one's lines with the picture's).
 local ARMS_AT = {{18, 23}, {18, 23}, {18, 22}, {16, 23}, {18, 23}}
+-- His arm's pictures he points at the new items with (UIProfessorMenu.SPOTS
+-- `point` and `pose`), the stick turned in his hand: the middle of the old
+-- stick's ends (`tip`, `butt`) on the picture, the top row of his fist, and
+-- the column left of which everything above his fist is the stick or the
+-- pink it points at. The stick turns about the middle of his fist, or about
+-- `pivot` without `back` (the Exit picture: his hand is under the picture).
+-- Each item has the picture whose stick turns least (Argus, 2026-11-29:
+-- turned far, the stick lay across his hand instead of in it).
+local POSES = {
+  [2] = {tip = {48, 59}, butt = {132, 199}, fist_top = 139, keep_x = 150},
+  [3] = {tip = {105, 58}, butt = {130, 199}, fist_top = 150, keep_x = 160},
+  [5] = {tip = {84, 135}, butt = {152, 199}, fist_top = PIC_H, keep_x = 160, pivot = {152, 199}, back = false},
+}
 -- The chart's own writing (x0, y0, x1, y1), rubbed out when he says what he
 -- points at: under the small skull, between the big skull and the paper's
 -- shaded edge. The end of his speech mark, over that edge (MARK), is mended
@@ -423,7 +437,11 @@ local LABEL_TTF_COL = {red = 255, green = 255, blue = 255, alpha = 192}
 --! method it calls, its outline on the picture (x, y pairs) and, on the
 --! skull, the picture of his arm pointing at it; elsewhere, what turns pink
 --! if not the shape of the drawing in its outline (`pink`: outlines, all of
---! whose paper turns pink with `fill`, each leg on its own).
+--! whose paper turns pink with `fill`, each leg on its own), where he points
+--! his stick (`point`: x, y, with his arm's picture `pose`, POSES; Jan,
+--! 2026-11-29: he pointed at the original items only) and, if not where the
+--! chart's writing was, where he writes (`text`: x and width, clear of his
+--! stick).
 UIProfessorMenu.SPOTS = {
   {item = "continue", button = "buttonContinueGame", arm = 1,
     outline = {57, 31, 75, 26, 105, 31, 96, 47, 85, 56, 71, 50}},
@@ -435,19 +453,19 @@ UIProfessorMenu.SPOTS = {
     outline = {64, 122, 98, 122, 99, 143, 89, 148, 77, 148, 66, 141}},
   {item = "multiplayer", button = "buttonMultiplayer", arm = 4,
     outline = {55, 85, 85, 60, 114, 85, 120, 98, 104, 115, 89, 118, 67, 116, 49, 97}},
-  {item = "custom_campaign", button = "buttonCustomCampaign",
+  {item = "custom_campaign", button = "buttonCustomCampaign", point = {20, 50},
     outline = {4, 33, 26, 33, 28, 45, 24, 57, 20, 65, 9, 65, 5, 57, 2, 45}},
-  {item = "custom_level", button = "buttonCustomGame",
+  {item = "custom_level", button = "buttonCustomGame", point = {24, 80}, pose = 5,
     outline = {0, 66, 33, 66, 34, 96, 0, 96},
     pink = {{0, 68, 30, 68, 30, 96, 0, 96}}},
-  {item = "discord", button = "buttonDiscord",
+  {item = "discord", button = "buttonDiscord", point = {37, 103}, pose = 5,
     outline = {30, 96, 42, 96, 43, 111, 30, 111},
     pink = {{fill = true, 31, 96, 39, 96, 41, 100, 42, 108, 38, 111, 29, 111, 28, 104, 31, 100}}},
-  {item = "map_edit", button = "buttonMapEdit",
+  {item = "map_edit", button = "buttonMapEdit", point = {26, 104}, pose = 5,
     outline = {2, 97, 30, 97, 30, 112, 33, 148, 1, 148, 1, 112},
     pink = {{fill = true, 2, 96, 13, 96, 13, 112, 14, 128, 14, 140, 16, 147, 0, 147, 1, 140, 4, 128, 3, 112},
       {fill = true, 20, 96, 29, 96, 29, 112, 31, 122, 31, 138, 34, 142, 34, 147, 19, 147, 20, 140, 20, 112}}},
-  {item = "options", button = "buttonOptions",
+  {item = "options", button = "buttonOptions", point = {134, 40}, pose = 3, text = {137, 31},
     outline = {133, 26, 160, 24, 168, 35, 168, 50, 158, 58, 147, 66, 136, 62, 132, 45}},
 }
 
@@ -1213,6 +1231,139 @@ local function side(app, loaded, kind, light, look, movie)
   return loaded.sides[key]
 end
 
+-- How much narrower the new stick is at its tip than at his hand.
+local TAPER = 0.7
+
+--! His arm pointing at `target` (x, y on the picture): his arm's picture
+--! `arm` (as UIProfessorMenu.art has it) at `at` on the picture without its
+--! stick, the pink and anything else above his fist (POSES: `pose`), and a
+--! straight stick from below his fist through its middle (or from its
+--! `pivot`) to the target, in the old stick's colours across it (not the
+--! blackboard's black at its edges) and narrowing to its tip (TAPER),
+--! behind his fingers. Its edges are smooth: a pixel the stick covers in
+--! part is the stick's colour mixed with what is under it, as the nearest
+--! of the palette's colours (Argus, 2026-11-29: drawn pixel by pixel it
+--! looked made of steps).
+--!param rgb (table) the palette's colours, by colour (skin: reddish)
+--!param under (table or nil) the picture's colours by position (from 1),
+--! to mix the edges with (without it, a pixel at least half covered is the
+--! stick's)
+--!return (table) the arm's colours by position on the picture (from 1)
+function UIProfessorMenu.pointingArm(arm, at, pose, target, rgb, under)
+  local function round(v) return math.floor(v + 0.5) end
+  local function skin(c)
+    local p = rgb[c]
+    return p[1] > p[2] + 25 and p[2] > p[3] + 5 and p[1] > 120
+  end
+  local tip, butt = pose.tip, pose.butt
+  local dx, dy = butt[1] - tip[1], butt[2] - tip[2]
+  local len2 = dx * dx + dy * dy
+  local len = math.sqrt(len2)
+  local pix = {}
+  for pos, c in pairs(arm.pixels) do
+    local x, y = at[1] + pos % arm.w, at[2] + math.floor(pos / arm.w)
+    if x < PIC_W and y < PIC_H then pix[y * PIC_W + x + 1] = c end
+  end
+  -- The old stick's colours across it, halfway along.
+  local across = {}
+  for o = -3, 3 do
+    local x, y = round(tip[1] + dx / 2 - dy / len * o), round(tip[2] + dy / 2 + dx / len * o)
+    local c = pix[y * PIC_W + x + 1]
+    local p = c and rgb[c]
+    if p and p[1] + p[2] + p[3] >= 240 then across[o] = c end
+  end
+  local kept = {}
+  for i, c in pairs(pix) do
+    local x, y = (i - 1) % PIC_W, math.floor((i - 1) / PIC_W)
+    local t = ((x - tip[1]) * dx + (y - tip[2]) * dy) / len2
+    local d = math.sqrt((x - tip[1] - t * dx) ^ 2 + (y - tip[2] - t * dy) ^ 2)
+    -- (Below his fist the old stick's dark edge is wider.)
+    if skin(c) or not (d <= 2.6 or (y < pose.fist_top and x < pose.keep_x) or
+        (y >= pose.fist_top + 18 and d <= 5.5)) then
+      kept[i] = c
+    end
+  end
+  local out = {}
+  for i, c in pairs(kept) do out[i] = c end
+  -- The new stick: through where the old one crossed the middle of his fist,
+  -- from as far below it as the old one reached.
+  local fx, fy
+  if pose.pivot then
+    fx, fy = pose.pivot[1], pose.pivot[2]
+  else
+    fy = pose.fist_top + 14
+    fx = tip[1] + dx * (fy - tip[2]) / dy
+  end
+  local tx, ty = target[1] - fx, target[2] - fy
+  local reach = math.sqrt(tx * tx + ty * ty)
+  local ux, uy = tx / reach, ty / reach
+  local back = pose.back == false and 0 or math.sqrt((butt[1] - fx) ^ 2 + (butt[2] - fy) ^ 2)
+  -- (Across it: the old stick's colours from `lo` to `hi`.)
+  local lo, hi
+  for o = -3, 3 do
+    if across[o] then
+      lo = lo or o
+      hi = o
+    end
+  end
+  if not lo then return out end
+  local nearest = {}
+  local function paletteColour(r, g, b)
+    local key = math.floor(r + 0.5) * 65536 + math.floor(g + 0.5) * 256 + math.floor(b + 0.5)
+    local found = nearest[key]
+    if found then return found end
+    local best = math.huge
+    for c = 0, 254 do
+      local q = rgb[c]
+      local d = (q[1] - r) ^ 2 + (q[2] - g) ^ 2 + (q[3] - b) ^ 2
+      if d < best then found, best = c, d end
+    end
+    nearest[key] = found
+    return found
+  end
+  -- Across the new stick the old one's way round, and the pixels it may
+  -- touch.
+  local nx, ny = uy, -ux
+  local from_x, from_y = fx - ux * back, fy - uy * back
+  local x0 = math.max(0, math.floor(math.min(from_x, target[1])) - 5)
+  local x1 = math.min(PIC_W - 1, math.ceil(math.max(from_x, target[1])) + 5)
+  local y0 = math.max(0, math.floor(math.min(from_y, target[2])) - 5)
+  local y1 = math.min(PIC_H - 1, math.ceil(math.max(from_y, target[2])) + 5)
+  for y = y0, y1 do
+    for x = x0, x1 do
+      local i = y * PIC_W + x + 1
+      local along = (x - fx) * ux + (y - fy) * uy
+      local off = (x - fx) * nx + (y - fy) * ny
+      -- (A pointer, not a cane: as wide as the old stick at his hand,
+      -- narrower towards the tip, as the original's; Argus, 2026-11-29.)
+      local wide = 1 - TAPER * math.min(1, math.max(0, along / reach))
+      local cover = math.min(off - (lo - 0.5) * wide, (hi + 0.5) * wide - off, reach - along) + 0.5
+      if pose.back ~= false then cover = math.min(cover, along + back + 0.5) end
+      if cover > 0 and not (kept[i] and skin(kept[i])) then
+        cover = math.min(1, cover)
+        -- The old stick's colour at that place across it.
+        local o = math.max(lo, math.min(hi, off / wide))
+        local o0 = math.floor(o)
+        local c0, c1 = across[o0] or across[o0 + 1], across[o0 + 1] or across[o0]
+        local p0, p1 = rgb[c0 or across[lo]], rgb[c1 or c0 or across[lo]]
+        local f = o - o0
+        local r = p0[1] + (p1[1] - p0[1]) * f
+        local g = p0[2] + (p1[2] - p0[2]) * f
+        local b = p0[3] + (p1[3] - p0[3]) * f
+        local below = out[i] or (under and under[i])
+        if below and cover < 1 then
+          local q = rgb[below]
+          r, g, b = r * cover + q[1] * (1 - cover), g * cover + q[2] * (1 - cover), b * cover + q[3] * (1 - cover)
+          out[i] = paletteColour(r, g, b)
+        elseif cover >= 0.5 then
+          out[i] = paletteColour(r, g, b)
+        end
+      end
+    end
+  end
+  return out
+end
+
 --! The picture with a spot pointed at, made the first time (Argus: drawn as
 --! one picture, his arm and the pink are as smooth as the rest and line up
 --! with it): the chart's writing rubbed out, then his arm pointing at the
@@ -1235,6 +1386,13 @@ local function view(app, loaded, spot)
       for x = run[1], run[1] + run[3] - 1 do
         local i = run[2] * PIC_W + x + 1
         px[i] = pink_of[px[i]]
+      end
+    end
+    if spot.point then
+      local n = spot.pose or 2
+      for i, c in pairs(UIProfessorMenu.pointingArm(loaded.arms[n], ARMS_AT[n], POSES[n], spot.point,
+          loaded.rgb, px)) do
+        px[i] = c
       end
     end
   end
@@ -1705,7 +1863,9 @@ end
 --!return (table) `text`, `k` (the scale), `x` (where its space starts on the
 --! picture), `w` (the width to wrap at, in the font's pixels) and `h` (its
 --! height)
-local function fit(font, text, f, max_h, biggest)
+local function fit(font, text, f, max_h, biggest, spaces)
+  spaces = spaces or {{TEXT_X, TEXT_W}, {WIDE_X, WIDE_W}}
+  local last = spaces[#spaces]
   local k = math.max(1, math.floor(biggest + 0.5))
   -- (sizeOf gives the last line's width: each word has to fit a line, as a
   -- longer one is not broken.)
@@ -1714,7 +1874,7 @@ local function fit(font, text, f, max_h, biggest)
     widest = math.max(widest, (font:sizeOf(word)))
   end
   while true do
-    for _, space in ipairs({{TEXT_X, TEXT_W}, {WIDE_X, WIDE_W}}) do
+    for _, space in ipairs(spaces) do
       local w = math.floor(space[2] * f / k)
       local _, h = font:sizeOf(text, w)
       if widest <= w and h * k <= max_h then
@@ -1725,7 +1885,7 @@ local function fit(font, text, f, max_h, biggest)
       -- Too long even at the font's own size (a small screen): words off its
       -- end, also any too wide for a line (the font would draw the rest in
       -- one line, off the chart).
-      local w = math.floor(WIDE_W * f)
+      local w = math.floor(last[2] * f)
       local _, h = font:sizeOf(text, w)
       local words = {}
       for word in text:gmatch("%S+") do words[#words + 1] = word end
@@ -1740,10 +1900,32 @@ local function fit(font, text, f, max_h, biggest)
         text = table.concat(words, " ") .. "..."
         h = select(2, font:sizeOf(text, w))
       end
-      return {text = text, k = 1, x = WIDE_X, w = w, h = h}
+      return {text = text, k = 1, x = last[1], w = w, h = h}
     end
     k = k - 1
   end
+end
+
+--! Draw `text` wrapped at `w` and centred, a line at a time. (The engine
+--! put a first line at the left when the text's last letter was the one
+--! that did not fit: "Map" of "Map Editor" at 1920 x 1080, Argus,
+--! 2026-11-28. Fixed in th_gfx_font.cpp; drawn this way for older ones.)
+local function draw_centred(font, canvas, text, x, y, w)
+  if text:find("//", 1, true) then
+    font:drawWrapped(canvas, text, x, y, w, "center")
+    return
+  end
+  local line
+  for word in text:gmatch("%S+") do
+    local longer = line and (line .. " " .. word) or word
+    if line and font:sizeOf(longer) > w then
+      y = font:drawWrapped(canvas, line, x, y, w, "center")
+      line = word
+    else
+      line = longer
+    end
+  end
+  if line then font:drawWrapped(canvas, line, x, y, w, "center") end
 end
 
 --! What he writes for a spot at a picture scale: its name at the biggest
@@ -1758,10 +1940,12 @@ function UIProfessorMenu:_saying(spot, f)
   local saying = self.sayings[key]
   if saying then return saying end
   local font = self.ink_font
-  local name = fit(font, plain(_S.main_menu[spot.item]), f, NAME_H * f, f / 2)
+  -- (Clear of his stick where it crosses the writing: spot.text.)
+  local spaces = spot.text and {spot.text}
+  local name = fit(font, plain(_S.main_menu[spot.item]), f, NAME_H * f, f / 2, spaces)
   local name_h = name.h * name.k
   local info = fit(font, plain(_S.tooltip.main_menu[spot.item]), f,
-      (TEXT_BOTTOM - TEXT_TOP - GAP) * f - name_h, f / 3)
+      (TEXT_BOTTOM - TEXT_TOP - GAP) * f - name_h, f / 3, spaces)
   local block = name_h + GAP * f + info.h * info.k
   local top = TEXT_TOP * f + math.max(0, ((WRITING_BOTTOM - TEXT_TOP) * f - block) / 2)
   name.y = top
@@ -1785,8 +1969,8 @@ function UIProfessorMenu:draw(canvas, x, y)
     for _, part in ipairs(self:_saying(spot, l.scale)) do
       local k = part.k
       canvas:scale(k)
-      self.ink_font:drawWrapped(canvas, part.text, math.floor((l.x + part.x * l.scale) / k),
-          math.floor((l.y + part.y) / k), part.w, "center")
+      draw_centred(self.ink_font, canvas, part.text, math.floor((l.x + part.x * l.scale) / k),
+          math.floor((l.y + part.y) / k), part.w)
       canvas:scale(1)
     end
   end

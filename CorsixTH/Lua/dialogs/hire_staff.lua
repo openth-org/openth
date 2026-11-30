@@ -184,9 +184,17 @@ function UIHireStaff:_mpFollow()
     else
       self.current_index = math.max(1, math.min(self.current_index, #pool))
       local was_ours = self.mp_hiring and self.mp_hiring[self.mp_shown]
+      -- Who hired them (a person or a bot of this hospital), or they left
+      -- the list: it is made anew at each month's start. (Jan, 2026-11-28,
+      -- read "Your team mate just hired that candidate" with nobody else
+      -- hiring in his hospital.) Nothing when this player hired them.
+      local session = TheApp.mp_session
+      local by = MultiplayerSession.hired_by and MultiplayerSession.hired_by[self.mp_shown]
+      if by and by == session.peer_id then was_ours = true end
       if not was_ours and pool[self.current_index] and self.ui.adviser then
-        self.ui.adviser:say({text = "Your team mate just hired that candidate. Here is the next one.",
-            priority = 5})
+        local S = _S.multiplayer_window
+        local name = by and session.peer_name and session.peer_name(by)
+        self.ui.adviser:say({text = name and S.hire_taken_by:format(name) or S.hire_gone, priority = 5})
       end
     end
     self:updateTooltips()

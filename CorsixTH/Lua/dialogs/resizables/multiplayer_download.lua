@@ -47,7 +47,8 @@ end
 --!param offer (table) MultiplayerPack.offer's: the build and its size
 --!param address (string) the server ("host:port"), joined again afterwards
 --!param name (string) the player's name there
-function UIMultiplayerDownload:UIMultiplayerDownload(ui, offer, address, name)
+--!param switches (integer) the restarts for that Connect with this one (default 1)
+function UIMultiplayerDownload:UIMultiplayerDownload(ui, offer, address, name, switches)
   local S = _S.multiplayer_window
   self:UIResizable(ui, W, H, col.bg)
   self.resizable = false
@@ -55,7 +56,7 @@ function UIMultiplayerDownload:UIMultiplayerDownload(ui, offer, address, name)
   self.esc_closes = true
   self:setDefaultPosition(0.5, 0.4)
   self.default_button_sound = "selectx.wav"
-  self.offer, self.address, self.name = offer, address, name
+  self.offer, self.address, self.name, self.switches = offer, address, name, switches
   self:addBevelPanel(20, 10, W - 40, 20, col.title):setLabel(S.version_caption).lowered = true
   self.text_panel = self:addBevelPanel(20, 40, W - 40, 20, col.bg)
   self.text_panel.lowered = true
@@ -113,7 +114,7 @@ function UIMultiplayerDownload:onTick()
     -- ("Starting" has been shown; restart as the server's build.)
     self.starting = self.starting + 1
     if self.starting > 3 then
-      MultiplayerPack.switchTo(TheApp, self.offer.build, self.address, self.name)
+      MultiplayerPack.switchTo(TheApp, self.offer.build, self.address, self.name, self.switches)
       return
     end
   elseif dl.state == "checking" and self.ticks_checking < 3 then

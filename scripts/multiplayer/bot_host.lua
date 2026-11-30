@@ -326,7 +326,12 @@ local function route(m, line)
   if verb == "LEFT" and f.peer then
     left_seen[tonumber(f.peer)] = f
   end
-  m.lobby:handleLine(line)
+  -- (In its own place: a chat line asks it for something, and it answers as
+  -- its own hospital. Jan, 2026-11-28: Bot Edna, Argus's assistant, told
+  -- Argus "I don't take orders from rivals": the leader's hospital was
+  -- asked whether Argus is an ally.)
+  local ok, err = as_member(m, function() m.lobby:handleLine(line) end)
+  if not ok then m.chunk.log("ERROR in a line from the server: " .. tostring(err)) end
 end
 
 local function member_gone(m, why)
