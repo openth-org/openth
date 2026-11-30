@@ -365,7 +365,9 @@ end
 --! Days an evil handyman works in a hospital before its adviser wonders
 --! aloud about him (and again after as many more), so that a player who
 --! never looks at their handymen gets a hint (Jan: Argus had no idea).
-sabotage.HINT_DAYS = 30
+--! 14 (Jan, 2026-11-30: after 30 days it never came, as Argus threw them
+--! out within about 12).
+sabotage.HINT_DAYS = 14
 
 --! An evil handyman's hint is due (every HINT_DAYS he works in a hospital):
 --! its adviser wonders aloud, for twice as long as usual, but at most once
