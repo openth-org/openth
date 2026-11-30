@@ -1387,6 +1387,15 @@ function MultiplayerLobby:_onHOLD(f)
   session.repair_why = f.why or "desync"
   self.log(string.format("multiplayer: held at step %d (%s at step %s)", session.step,
       session.repair_why, tostring(f.step)))
+  -- Every game held for a desync sends its state to the server's log, not
+  -- only the ones that found it: a game the others outvoted shows up only
+  -- this way (2026-11-30: the bots' shared game differed from the person's
+  -- and the referee's, and only those two had sent theirs).
+  local found = session.desync and session.desync.step == tonumber(f.step)
+  if session.repair_why == "desync" and not found and session.send_diagnostics and session.world then
+    local ok, text = pcall(MultiplayerSession.diagnostics, session.world)
+    if ok then session.send_diagnostics(session.step, text) end
+  end
   self:send("HELD", {step = session.step})
 end
 
