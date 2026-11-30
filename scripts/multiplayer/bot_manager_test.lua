@@ -649,6 +649,28 @@ do
       "research: nothing left to research, left alone")
 end
 
+-- Spending for the value (Argus, 2026-11-30): half the money goal in the
+-- bank (no money goal: 90% of the cures), the value short, from day 120;
+-- never the bank below half the money goal.
+do
+  local function state(day, bal_p, val_p, cured_p, balance)
+    local st = {day = day, balance = balance or 300000, goals = {}, goal_progress = {}}
+    if bal_p then st.goals.balance = {now = 400000 * bal_p, want = 400000}; st.goal_progress.balance = bal_p end
+    if val_p then st.goals.value = {now = 300000 * val_p, want = 300000}; st.goal_progress.value = val_p end
+    if cured_p then st.goals.num_cured = {now = 1000 * cured_p, want = 1000}; st.goal_progress.num_cured = cured_p end
+    return st
+  end
+  eq(M.valuePush(state(700, 0.9, 0.8)), true, "value: half the money in the bank, the value short")
+  eq(M.valuePush(state(700, 0.4, 0.8)), false, "value: not with less than half the money")
+  eq(M.valuePush(state(700, 0.9, 1)), false, "value: not once the value is met")
+  eq(M.valuePush(state(60, 0.9, 0.8)), false, "value: not in the first months")
+  eq(M.valuePush(state(700, nil, 0.8, 0.95)), true, "value: no money goal, 90% of the cures")
+  eq(M.valuePush(state(700, nil, 0.8, 0.5)), false, "value: no money goal, too few cures")
+  eq(M.valuePush(state(700, 0.9, nil)), false, "value: no value goal")
+  eq(M.valueSpare(state(700, 0.9, 0.8, nil, 300000), 3000), 100000, "value: spare above half the money goal")
+  eq(M.valueSpare(state(700, nil, 0.8, 0.95, 50000), 3000), 47000, "value: no money goal, above the reserve")
+end
+
 print("rivals ok")
 
 -- A project that finds no floor gives the next one its turn the same day,

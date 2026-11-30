@@ -125,18 +125,28 @@ local GP_BUSY_QUEUE = 3
 -- what adds value: every plot it can get, a decontamination room nobody is
 -- sent to (its queue set to 0), and an atom analyser and a computer in each
 -- research department, until the value is reached. Their score: above
--- corridor things and most rooms.
-local VALUE_PUSH_CASH, VALUE_PUSH_CURED, VALUE_PUSH_SCORE = 0.5, 0.9, 40
+-- corridor things and most rooms. Not before VALUE_PUSH_FROM (game days:
+-- where the starting money is half the money goal already, the bots spent
+-- it all on land in their first fortnight), and never the bank below half
+-- the money goal (M.valueSpare).
+local VALUE_PUSH_CASH, VALUE_PUSH_CURED, VALUE_PUSH_SCORE, VALUE_PUSH_FROM = 0.5, 0.9, 40, 120
 local VALUE_RESEARCH_OBJECTS = {"analyser", "computer"}
 
 --! Is it time to spend for the hospital's value (see VALUE_PUSH_CASH)?
---!param s the state (M:assess): goals, goal_progress
+--!param s the state (M:assess): day, goals, goal_progress
 function M.valuePush(s)
   local value = s.goal_progress and s.goal_progress.value
-  if not value or value >= 1 then return false end
+  if not value or value >= 1 or (s.day or 0) < VALUE_PUSH_FROM then return false end
   if s.goals.balance then return (s.goal_progress.balance or 0) >= VALUE_PUSH_CASH end
   local cured = s.goal_progress.num_cured
   return cured ~= nil and cured >= VALUE_PUSH_CURED
+end
+
+--! The money a value purchase may use: what is in the bank above half the
+--! money goal (and above `reserve`).
+function M.valueSpare(s, reserve)
+  local cash = s.goals and s.goals.balance
+  return s.balance - math.max(reserve, cash and cash.want * VALUE_PUSH_CASH or 0)
 end
 -- What each patient waiting above that line is worth to another room (a
 -- queue of 10 for one room: 18, above a bench's 15).
@@ -1411,12 +1421,14 @@ function M:projects(s)
           s.goals.value.want))
     end
     local _, price = bot:cheapestPlot()
-    if price and (hosp.loan or 0) == 0 and s.balance - price >= RESERVE then
+    if price and (hosp.loan or 0) == 0 and M.valueSpare(s, RESERVE) >= price then
       add("buy:land", VALUE_PUSH_SCORE, function() return bot:buyPlot() end, price)
     end
   end
   if M.valuePush(s) then
-    if not (s.rooms.decontamination or s.building.decontamination) then
+    local decon = rooms_by_id.decontamination
+    if decon and not (s.rooms.decontamination or s.building.decontamination) and
+        M.valueSpare(s, RESERVE) >= bot:roomCost(decon) then
       self.value_decon = true
       room("decontamination", VALUE_PUSH_SCORE - 2)
     end
@@ -1431,12 +1443,14 @@ function M:projects(s)
           if not have[obj] and bot:extraAllowed(rm, obj) and
               s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
             local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
-            add(key, VALUE_PUSH_SCORE - 4, function()
-              self.extra_tried[key] = s.day
-              local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
-              if done then self:note(fmt("day %d: a %s into research #%d, for the value", s.day, obj, rm.id)) end
-              return done, why
-            end, ok and cost or 0)
+            if ok and cost and M.valueSpare(s, RESERVE) >= cost then
+              add(key, VALUE_PUSH_SCORE - 4, function()
+                self.extra_tried[key] = s.day
+                local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
+                if done then self:note(fmt("day %d: a %s into research #%d, for the value", s.day, obj, rm.id)) end
+                return done, why
+              end, cost)
+            end
           end
         end
       end
