@@ -320,6 +320,24 @@ function UIBottomPanel:draw(canvas, x, y)
   if missing > 0 then
     build.drawCount(canvas, self.white_font, x + 213 * s, y + 9 * s, missing, build.COUNT_MISSING)
   end
+  -- Everything researched: a green circle with a tick on the research
+  -- button's top left corner, as on the build button (Argus, 2026-11-30).
+  if build and hospital and self.additional_panels[1].visible and UIBottomPanel.researchDone(hospital) then
+    build.drawTick(canvas, x + (486 + self.offset) * s, y + 9 * s, build.COUNT_HAVE)
+  end
+end
+
+--! Has `hospital` nothing left to research (no area of cure, diagnosis,
+--! drugs or improvements with anything to research)?
+function UIBottomPanel.researchDone(hospital)
+  local research = hospital.research
+  local policy = research and research.research_policy
+  if not policy then return false end
+  for _, area in ipairs({"cure", "diagnosis", "drugs", "improvements"}) do
+    local current = policy[area] and policy[area].current
+    if current and current ~= research.drain then return false end
+  end
+  return true
 end
 
 function UIBottomPanel:setPosition(x, y)
