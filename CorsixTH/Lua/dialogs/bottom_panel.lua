@@ -320,12 +320,17 @@ function UIBottomPanel:draw(canvas, x, y)
   if missing > 0 then
     build.drawCount(canvas, self.white_font, x + 213 * s, y + 9 * s, missing, build.COUNT_MISSING)
   end
-  -- Everything researched: a green circle with a tick on the research
-  -- button's top left corner, as on the build button (Argus, 2026-11-30).
+  -- Everything researched: a green circle with a tick on the middle of the
+  -- research button's top edge (Argus, 2026-11-30); on a corner it looked
+  -- like it belonged to the button beside it (Jan).
   if build and hospital and self.additional_panels[1].visible and UIBottomPanel.researchDone(hospital) then
-    build.drawTick(canvas, x + (486 + self.offset) * s, y + 9 * s, build.COUNT_HAVE)
+    build.drawTick(canvas, x + (UIBottomPanel.RESEARCH_TICK_X + self.offset) * s, y + 9 * s, build.COUNT_HAVE)
   end
 end
+
+--! Where the research button's tick goes across the panel (its middle,
+--! before the machine menu's offset).
+UIBottomPanel.RESEARCH_TICK_X = 502
 
 --! Has `hospital` nothing left to research (no area of cure, diagnosis,
 --! drugs or improvements with anything to research)?
