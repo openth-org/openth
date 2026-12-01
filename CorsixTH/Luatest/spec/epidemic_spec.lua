@@ -982,11 +982,11 @@ describe("Epidemic:releaseLostVaccinationCall:", function()
   end)
 
   it("keeps a call whose vaccination is still queued", function()
-    local epidemic, nurse, interrupted = setup({walkToVaccinate, vaccinate})
-    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
-    epidemic, nurse, interrupted = setup({idle, vaccinate})
-    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
-    assert.same({}, interrupted)
+    for _, queue in ipairs({{walkToVaccinate, vaccinate}, {idle, vaccinate}}) do
+      local epidemic, nurse, interrupted = setup(queue)
+      assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
+      assert.same({}, interrupted)
+    end
   end)
 
   it("leaves a nurse on another call, or none, alone", function()
