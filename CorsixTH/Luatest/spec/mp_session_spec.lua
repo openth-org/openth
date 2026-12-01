@@ -827,3 +827,14 @@ describe("The win video's letter", function()
     assert(ok, err)
   end)
 end)
+
+describe("The header's name on a player's colour", function()
+  it("is dark on light colours, white on the blue", function()
+    -- (Jan, 2026-12-01: the white menu font on the white hospital's colour.)
+    local function rgb(r, g, b) return {red = r, green = g, blue = b} end
+    assert.is_true(MultiplayerSession.darkText(rgb(236, 236, 236)))  -- white
+    assert.is_true(MultiplayerSession.darkText(rgb(232, 186, 52)))   -- yellow
+    assert.is_true(MultiplayerSession.darkText(rgb(152, 152, 152)))  -- black, lightened
+    assert.is_false(MultiplayerSession.darkText(rgb(70, 120, 235)))  -- blue
+  end)
+end)
