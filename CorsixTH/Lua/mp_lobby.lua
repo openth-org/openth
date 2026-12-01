@@ -1807,6 +1807,12 @@ function MultiplayerLobby:_loadShared(session, step, data, peers, places)
       entity.ticks = true
       self.log(string.format("multiplayer: %s #%s moves again (it was stopped after an error)",
           tostring(entity.humanoid_class), tostring(entity.mp_id)))
+      -- (A vaccination call whose actions went with the error: given up.)
+      local epidemic = class.is(entity, Nurse) and entity.hospital and entity.hospital.epidemic
+      if epidemic and epidemic:releaseLostVaccinationCall(entity) then
+        self.log(string.format("multiplayer: Nurse #%s gave up a vaccination call she had lost",
+            tostring(entity.mp_id)))
+      end
     end
   end
   -- Rooms this player was furnishing by hand: their editors again.

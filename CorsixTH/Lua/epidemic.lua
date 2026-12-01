@@ -1007,6 +1007,28 @@ function Epidemic:cancelEpidemic()
   self.infected_patients = {}
 end
 
+--! A nurse stopped after a game error and switched on again (the lobby's
+--! Continue) may still hold a vaccination call whose walk and vaccination
+--! went with the error. She then wanders with it, and nobody else is sent
+--! to that patient (OpenTH 2026-12-01, Argus's game). Give the call up, so
+--! that the patient is called for afresh. Returns true if it did.
+--!param nurse (Nurse) the nurse switched on again.
+function Epidemic:releaseLostVaccinationCall(nurse)
+  local call = nurse.on_call
+  local patient = call and call.key == "vaccinate" and call.object
+  if not patient then
+    return false
+  end
+  for _, action in ipairs(nurse.action_queue) do
+    if (class.is(action, VaccinateAction) and action.patient == patient) or
+        (action.name == "walk" and action.walking_to_vaccinate) then
+      return false
+    end
+  end
+  self:interruptVaccinationActions(nurse)
+  return true
+end
+
 function Epidemic:afterLoad(old, new)
   if old < 106 then
     self.level_config = nil

@@ -949,3 +949,52 @@ describe("Epidemic:interruptVaccinationActions:", function()
     end)
   end)
 end)
+
+describe("Epidemic:releaseLostVaccinationCall:", function()
+  -- OpenTH, 2026-12-01 (Argus's game): a nurse stopped after a game error
+  -- kept her vaccination call while her walk and vaccination were gone; the
+  -- lobby's Continue switches her on again and must let go of the call.
+  local function setup(queue)
+    local epidemic = makeEpidemic(makeWorld(corridorDistances(3)))
+    local patient = makeWalkingPatient(2, 1, {1, 2, 3}, {1, 1, 1}, 1)
+    local nurse = setmetatable(makeNurse(1, 1), {__index = Nurse})
+    nurse.on_call = {key = "vaccinate", object = patient}
+    for i, make in ipairs(queue) do nurse.action_queue[i] = make(patient) end
+    local interrupted = {}
+    epidemic.interruptVaccinationActions = function(_, n)
+      interrupted[#interrupted + 1] = n
+    end
+    return epidemic, nurse, interrupted
+  end
+  local function idle() return {name = "idle"} end
+  local function meander() return {name = "meander"} end
+  local function vaccinate(patient)
+    return setmetatable({name = "vaccinate", patient = patient}, {__index = VaccinateAction})
+  end
+  local function walkToVaccinate()
+    return {name = "walk", walking_to_vaccinate = true}
+  end
+
+  it("gives up a call with no vaccination left in her queue", function()
+    local epidemic, nurse, interrupted = setup({idle, meander})
+    assert.is_true(epidemic:releaseLostVaccinationCall(nurse))
+    assert.same({nurse}, interrupted)
+  end)
+
+  it("keeps a call whose vaccination is still queued", function()
+    local epidemic, nurse, interrupted = setup({walkToVaccinate, vaccinate})
+    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
+    epidemic, nurse, interrupted = setup({idle, vaccinate})
+    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
+    assert.same({}, interrupted)
+  end)
+
+  it("leaves a nurse on another call, or none, alone", function()
+    local epidemic, nurse, interrupted = setup({meander})
+    nurse.on_call = {key = "repair", object = {}}
+    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
+    nurse.on_call = nil
+    assert.is_false(epidemic:releaseLostVaccinationCall(nurse))
+    assert.same({}, interrupted)
+  end)
+end)
