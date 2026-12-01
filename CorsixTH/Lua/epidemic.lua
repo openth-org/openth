@@ -680,8 +680,17 @@ end
 
   This is what lets a nurse who is faster than the patient catch one walking away
   from her, rather than only meeting them where their routes happen to cross.
-  @param nurse (Nurse) the nurse walking to vaccinate the patient.]]
-local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinationPatient(nurse)
+  @param nurse (Nurse) the nurse walking to vaccinate the patient.
+  @param walk (WalkAction) the walk that stepped onto the tile. It may no longer
+  be the nurse's current action: a call given up while she walks replaces it
+  (setNextAction), and the walk still finishes its tile. Then there is nothing
+  to cut short (OpenTH 2026-12-01: Argus's game, "attempt to call a nil value
+  (method 'truncatePath')" on her idle action).]]
+local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinationPatient(nurse, walk)
+  walk = walk or nurse:getCurrentAction()
+  if nurse:getCurrentAction() ~= walk or not walk.truncatePath then
+    return
+  end
   local patient = nurse.on_call and nurse.on_call.object
   if not patient or patient.vaccinated then
     return
@@ -691,7 +700,7 @@ local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinati
   end
   -- End the walk on the next tick, where the queued vaccination will find the
   -- patient alongside and go ahead.
-  nurse:getCurrentAction():truncatePath()
+  walk:truncatePath()
 end
 
 --[[ In response to a vaccination call by the vaccination candidate

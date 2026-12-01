@@ -622,21 +622,23 @@ describe("the walk's tile-step callback:", function()
     return nurse.action_queue[1].on_tile_step
   end
 
-  -- The callback truncates whatever getCurrentAction returns, so the count has
-  -- to live on one stable table rather than a fresh closure per call.
+  -- The callback truncates the walk it is given, and only while that walk is
+  -- still the nurse's current action, so the walk is one stable table.
   local function makeCallbackNurse()
     local state = {truncated = 0}
     local nurse = makeNurse(1, 1, "fast")
+    local walk = {
+      name = "walk",
+      truncatePath = function()
+        state.truncated = state.truncated + 1
+      end,
+    }
     nurse.getCurrentAction = function()
-      return {
-        truncatePath = function()
-          state.truncated = state.truncated + 1
-        end,
-      }
+      return walk
     end
     return nurse, function()
       return state.truncated
-    end
+    end, walk
   end
 
   it("cuts the walk short when the patient comes into reach", function()
@@ -682,6 +684,37 @@ describe("the walk's tile-step callback:", function()
     nurse.on_call = nil
 
     assert.has_no.errors(function()
+      callback(nurse)
+    end)
+    assert.equals(0, truncated())
+  end)
+
+  it("cuts short the walk it is given", function()
+    local patient = makeWalkingPatient(2, 1, {1, 2, 3}, {1, 1, 1}, 1)
+    local nurse, truncated, walk = makeCallbackNurse()
+    local callback = captureCallback(nurse, patient)
+    nurse.on_call = {object = patient}
+
+    callback(nurse, walk)
+
+    assert.equals(1, truncated())
+  end)
+
+  it("leaves a walk alone that is no longer the nurse's current action", function()
+    -- OpenTH, 2026-12-01 (Argus's game): the call was given up while the nurse
+    -- walked, setNextAction put an idle action first, and the walk still
+    -- finished its tile and called back: "attempt to call a nil value (method
+    -- 'truncatePath')" on the idle action.
+    local patient = makeWalkingPatient(2, 1, {1, 2, 3}, {1, 1, 1}, 1)
+    local nurse, truncated, walk = makeCallbackNurse()
+    local callback = captureCallback(nurse, patient)
+    nurse.on_call = {object = patient}
+    nurse.getCurrentAction = function()
+      return {name = "idle"}
+    end
+
+    assert.has_no.errors(function()
+      callback(nurse, walk)
       callback(nurse)
     end)
     assert.equals(0, truncated())
