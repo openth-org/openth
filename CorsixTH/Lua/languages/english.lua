@@ -892,9 +892,9 @@ multiplayer_window = {
       "20 rats move in. While they run about they cost them up to 3 reputation a day (up to 30 days), until shot.",
     },
     headhunter = {
-      "Their best junior doctor or nurse gets a better offer: they pay a 50% pay rise within 10 days, or lose them to the hiring list (kept for you for 2 weeks).",
-      "Their best doctor gets a better offer: they pay a 75% pay rise within 10 days, or lose them to the hiring list (kept for you for 2 weeks).",
-      "Their best consultant or specialist gets a better offer: they double their wage within 10 days, or lose them to the hiring list (kept for you for 2 weeks).",
+      "One of their junior doctors or nurses (you pick) gets a better offer: they pay a 50% pay rise within 10 days, or that person comes to work for you.",
+      "One of their doctors (you pick) gets a better offer: they pay a 75% pay rise within 10 days, or that person comes to work for you.",
+      "One of their consultants or specialists (you pick) gets a better offer: they double their wage within 10 days, or that person comes to work for you.",
     },
     boiler = {
       "Their boiler breaks down: too cold in winter, too hot in summer, until their handymen repair it (a short repair).",
