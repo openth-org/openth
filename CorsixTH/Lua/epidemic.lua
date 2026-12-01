@@ -680,8 +680,17 @@ end
 
   This is what lets a nurse who is faster than the patient catch one walking away
   from her, rather than only meeting them where their routes happen to cross.
-  @param nurse (Nurse) the nurse walking to vaccinate the patient.]]
-local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinationPatient(nurse)
+  @param nurse (Nurse) the nurse walking to vaccinate the patient.
+  @param walk (WalkAction) the walk that stepped onto the tile. It may no longer
+  be the nurse's current action: a call given up while she walks replaces it
+  (setNextAction), and the walk still finishes its tile. Then there is nothing
+  to cut short (OpenTH 2026-12-01: Argus's game, "attempt to call a nil value
+  (method 'truncatePath')" on her idle action).]]
+local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinationPatient(nurse, walk)
+  walk = walk or nurse:getCurrentAction()
+  if nurse:getCurrentAction() ~= walk or not walk.truncatePath then
+    return
+  end
   local patient = nurse.on_call and nurse.on_call.object
   if not patient or patient.vaccinated then
     return
@@ -691,7 +700,7 @@ local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinati
   end
   -- End the walk on the next tick, where the queued vaccination will find the
   -- patient alongside and go ahead.
-  nurse:getCurrentAction():truncatePath()
+  walk:truncatePath()
 end
 
 --[[ In response to a vaccination call by the vaccination candidate
@@ -996,6 +1005,28 @@ function Epidemic:cancelEpidemic()
   -- Clear epidemic patients
   self:clearAllInfectedPatients()
   self.infected_patients = {}
+end
+
+--! A nurse stopped after a game error and switched on again (the lobby's
+--! Continue) may still hold a vaccination call whose walk and vaccination
+--! went with the error. She then wanders with it, and nobody else is sent
+--! to that patient (OpenTH 2026-12-01, Argus's game). Give the call up, so
+--! that the patient is called for afresh. Returns true if it did.
+--!param nurse (Nurse) the nurse switched on again.
+function Epidemic:releaseLostVaccinationCall(nurse)
+  local call = nurse.on_call
+  local patient = call and call.key == "vaccinate" and call.object
+  if not patient then
+    return false
+  end
+  for _, action in ipairs(nurse.action_queue) do
+    if (class.is(action, VaccinateAction) and action.patient == patient) or
+        (action.name == "walk" and action.walking_to_vaccinate) then
+      return false
+    end
+  end
+  self:interruptVaccinationActions(nurse)
+  return true
 end
 
 function Epidemic:afterLoad(old, new)

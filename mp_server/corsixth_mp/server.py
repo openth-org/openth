@@ -522,12 +522,16 @@ class Room:
 
     def current_mode(self) -> str:
         """The mode: a saved game's own, or what a free room's colours and
-        teams make now (with one player: the preset, what it starts as)."""
+        teams make now (with one player: the preset, what it starts as).
+        Assistants do not count: each has its person's colour and team, so
+        a race of everyone alone with an assistant read as a race of teams
+        and nobody could trade with a rival (2026-12-01)."""
         if self.mode != "free":
             return self.mode
-        if len(self.players) < 2:
+        seats = [(p.colour, p.team) for p in self.players.values() if not p.assistant_of]
+        if len(seats) < 2:
             return self.preset
-        return derive_mode([(p.colour, p.team) for p in self.players.values()])
+        return derive_mode(seats)
 
     def seat_newcomer(self, player: Player) -> None:
         """A free room: a new player (or bot) gets the first colour nobody has,

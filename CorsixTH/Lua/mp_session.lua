@@ -1426,10 +1426,23 @@ function MultiplayerSession.addTargetHeader(window, target, previous, forward)
   window:addBevelPanel(20, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_previous_player)
       :makeButton(0, 0, 76, 26, nil, previous)
   local who = window:addBevelPanel(102, 8, width - 204, 26, band)
+  -- (On a light colour the name is black: in the white menu font it could
+  -- not be read on the white hospital's colour, Jan 2026-12-01.)
+  local ui = window.ui
+  if c and MultiplayerSession.darkText(band) and ui and ui.tooltip_font then
+    who:setLabel("", ui.tooltip_font)
+  end
   MultiplayerSession.fitLabel(who, S.trade_who:format(target.name, relation), target.name)
   window:addBevelPanel(width - 96, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_next_player_short)
       :makeButton(0, 0, 76, 26, nil, forward)
   return who
+end
+
+--! Whether text on a panel of colour `band` ({red, green, blue}) should be
+--! dark: on every light colour (only a darker one, the blue hospital's, keeps
+--! the white menu font).
+function MultiplayerSession.darkText(band)
+  return band.red * 0.3 + band.green * 0.59 + band.blue * 0.11 >= 140
 end
 
 --! A dark frame round the header's name panel (a lavender player stood out

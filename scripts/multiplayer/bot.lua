@@ -3230,6 +3230,56 @@ function Bot:editTick()
   return true
 end
 
+--! Game steps a room editor of its own stays unattended before the bot
+--! takes it up (Bot:takeUpLeftovers): a command for it may still be on its
+--! way through the game.
+local LEFTOVER_STEPS = 400
+
+--! Room editors of its own that nobody works on: a room whose walls came
+--! down in an edit that was given up, a new room given up while being
+--! furnished (in multiplayer one cancel only takes its walls down), or any
+--! of them after a load (the bot's own state is not saved). Each is taken
+--! up again (Bot:editRoom's state with adopt, probe_builder edit_tick): an
+--! edited room drawn again where it was and finished, a new one with its
+--! walls down removed, one with its walls up finished. (Argus's save of
+--! 2026-11-30 had nine such rooms: out of sight, but counted as being
+--! built, so Edna and Agnes never built a second operating theatre or
+--! ward.) True when it took one up.
+function Bot:takeUpLeftovers()
+  local world, session = self.world, TheApp.mp_session
+  if not (session and world.mp_furnishing) then return false end
+  local step = session.step
+  self.leftover_seen = self.leftover_seen or {}
+  local seen = self.leftover_seen
+  for id in pairs(seen) do
+    if not world.mp_furnishing[id] then seen[id] = nil end
+  end
+  local found
+  for id, entry in pairs(world.mp_furnishing) do
+    if entry.peer == session.peer_id then
+      seen[id] = seen[id] or step
+      if step - seen[id] >= LEFTOVER_STEPS and (not found or id < found) then found = id end
+    end
+  end
+  if not found then return false end
+  -- (Not again at once, whatever comes of it.)
+  seen[found] = step
+  local entry, rm = world.mp_furnishing[found], world.rooms[found]
+  if not rm then return false end
+  local steps
+  if entry.unbuilt then
+    steps = entry.edit and {"redraw", "place", "done"} or {"delete"}
+  else
+    steps = {"place", "done"}
+  end
+  -- (recovering: a redraw that fails is not tried again, the room goes.)
+  self.editing = {room_type = rm.room_info.id, room_id = found, steps = steps, adopt = true,
+      recovering = steps[1] == "redraw" and "redraw" or nil}
+  log(fmt("taking up %s #%d, left in its editor%s: %s", rm.room_info.id, found,
+      entry.unbuilt and " with its walls down" or "", table.concat(steps, ", ")))
+  return true
+end
+
 -- Colder than this on the heat map (0..1; 50 is degrees: 0.25 is 12.5, a
 -- patient is cold below 0.22) a radiator is wanted.
 Bot.COLD = 0.25
@@ -4592,7 +4642,10 @@ function Bot:attach(world)
     local month = world:date():monthOfGame()
     self.start_day = day
     self.plan = {
-      desk = self:later(rand(2, 5)),
+      -- (Its own hospital: the reception desk on the very first day, and
+      -- open as soon as it has its receptionist, M:think. Argus,
+      -- 2026-11-30. Sharing a person's hospital: a few days, theirs first.)
+      desk = self:sharesWithPerson() and self:later(rand(2, 5)) or day,
       room = self:later(rand(5, 9)),
       staff = day,
       extras = 1,
@@ -4778,7 +4831,7 @@ function Bot:think()
   if self.manager then
     -- The smart brain: a room being furnished or edited first, then the
     -- manager.
-    if self:furnishTick() or self:editTick() then return end
+    if self:furnishTick() or self:editTick() or self:takeUpLeftovers() then return end
     -- (Not when bots leave the building to the person sharing the hospital:
     -- the "helpers" game option.)
     local leaves_building = self:leavesBuilding()

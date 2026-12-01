@@ -1387,6 +1387,15 @@ function MultiplayerLobby:_onHOLD(f)
   session.repair_why = f.why or "desync"
   self.log(string.format("multiplayer: held at step %d (%s at step %s)", session.step,
       session.repair_why, tostring(f.step)))
+  -- Every game held for a desync sends its state to the server's log, not
+  -- only the ones that found it: a game the others outvoted shows up only
+  -- this way (2026-11-30: the bots' shared game differed from the person's
+  -- and the referee's, and only those two had sent theirs).
+  local found = session.desync and session.desync.step == tonumber(f.step)
+  if session.repair_why == "desync" and not found and session.send_diagnostics and session.world then
+    local ok, text = pcall(MultiplayerSession.diagnostics, session.world)
+    if ok then session.send_diagnostics(session.step, text) end
+  end
   self:send("HELD", {step = session.step})
 end
 
@@ -1798,6 +1807,12 @@ function MultiplayerLobby:_loadShared(session, step, data, peers, places)
       entity.ticks = true
       self.log(string.format("multiplayer: %s #%s moves again (it was stopped after an error)",
           tostring(entity.humanoid_class), tostring(entity.mp_id)))
+      -- (A vaccination call whose actions went with the error: given up.)
+      local epidemic = class.is(entity, Nurse) and entity.hospital and entity.hospital.epidemic
+      if epidemic and epidemic:releaseLostVaccinationCall(entity) then
+        self.log(string.format("multiplayer: Nurse #%s gave up a vaccination call she had lost",
+            tostring(entity.mp_id)))
+      end
     end
   end
   -- Rooms this player was furnishing by hand: their editors again.

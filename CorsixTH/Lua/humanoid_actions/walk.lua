@@ -47,7 +47,7 @@ function WalkAction:WalkAction(x, y, trimmed)
   self.truncate_only_on_high_priority = false
   self.walking_to_vaccinate = false -- Nurse walking with the intention to vaccinate
   self.is_entering = false -- Whether the walk enters a room.
-  self.on_tile_step = nil -- Optional, called after each tile stepped onto
+  self.on_tile_step = nil -- Optional, called after each tile stepped onto (humanoid, this walk)
 end
 
 function WalkAction:truncateOnHighPriority()
@@ -78,7 +78,9 @@ end
 --! Lets a nurse walking towards a patient who is on the move notice them coming
 --! into reach part way along, rather than only at the destination.
 --! on_next_tile_set cannot be used for this, as navigateDoor takes it over.
---!param on_tile_step (function) Called as on_tile_step(humanoid), or nil.
+--!param on_tile_step (function) Called as on_tile_step(humanoid, walk), or nil. The walk
+--! may no longer be the humanoid's current action by then (replaced by
+--! setNextAction while it finishes its tile).
 --!return (action) self, for daisy-chaining.
 function WalkAction:setOnTileStep(on_tile_step)
   assert(on_tile_step == nil or type(on_tile_step) == "function",
@@ -257,7 +259,7 @@ local action_walk_tick; action_walk_tick = permanent"action_walk_tick"( function
       action.on_next_tile_set()
     end
     if action.on_tile_step then
-      action.on_tile_step(humanoid)
+      action.on_tile_step(humanoid, action)
     end
     humanoid:finishAction(action)
     return
@@ -336,7 +338,7 @@ local action_walk_tick; action_walk_tick = permanent"action_walk_tick"( function
     on_next_tile_set()
   end
   if action.on_tile_step then
-    action.on_tile_step(humanoid)
+    action.on_tile_step(humanoid, action)
   end
 end)
 

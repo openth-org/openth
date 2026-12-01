@@ -770,7 +770,7 @@ describe("Evil handyman hints", function()
   require("date")
   local sabotage = MultiplayerSession.sabotage
 
-  it("wonders at most once a month, however many evil handymen there are", function()
+  it("wonders at most once in 14 days, however many evil handymen there are", function()
     local said = {}
     local old_tell, old_S = MultiplayerSession.tellPlayer, _G._S
     MultiplayerSession.tellPlayer = function(_, hospital, text, longer)
@@ -786,12 +786,12 @@ describe("Evil handyman hints", function()
       sabotage.hint(world, a)
       world.game_date = Date(3, 3, 12, 0)
       sabotage.hint(world, b) -- 11 days after a's: not again
-      sabotage.hint(world, c) -- another hospital: its own month
-      world.game_date = Date(3, 3, 31, 0)
-      sabotage.hint(world, a) -- 30 days after a's first: the next words
-      world.game_date = Date(3, 4, 11, 0)
+      sabotage.hint(world, c) -- another hospital: its own 14 days
+      world.game_date = Date(3, 3, 15, 0)
+      sabotage.hint(world, a) -- 14 days after a's first: the next words
+      world.game_date = Date(3, 3, 26, 0)
       sabotage.hint(world, b)
-      world.game_date = Date(3, 4, 30, 0)
+      world.game_date = Date(3, 3, 29, 0)
       sabotage.hint(world, a)
       assert.equal(4, #said)
       assert.same({mine, "one", 2}, {said[1].hospital, said[1].text, said[1].longer})
@@ -825,5 +825,16 @@ describe("The win video's letter", function()
     end)
     _G._S = old_S
     assert(ok, err)
+  end)
+end)
+
+describe("The header's name on a player's colour", function()
+  it("is dark on light colours, white on the blue", function()
+    -- (Jan, 2026-12-01: the white menu font on the white hospital's colour.)
+    local function rgb(r, g, b) return {red = r, green = g, blue = b} end
+    assert.is_true(MultiplayerSession.darkText(rgb(236, 236, 236)))  -- white
+    assert.is_true(MultiplayerSession.darkText(rgb(232, 186, 52)))   -- yellow
+    assert.is_true(MultiplayerSession.darkText(rgb(152, 152, 152)))  -- black, lightened
+    assert.is_false(MultiplayerSession.darkText(rgb(70, 120, 235)))  -- blue
   end)
 end)

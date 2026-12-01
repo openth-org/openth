@@ -2042,6 +2042,32 @@ def test_assistants_help_in_a_hospital_and_take_no_place(monkeypatch):
     run_with_bots(body)
 
 
+def test_an_assistant_leaves_a_race_of_everyone_alone_as_it_is(monkeypatch):
+    """2026-12-01: an assistant has its person's colour and team, and counted
+    as a place of its own, so a race of everyone alone with an assistant
+    became a race of teams (no trading with rivals in the game)."""
+    async def body(server, port, bots):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="race", password="", max=2, mode="competitive", level=2, hospitals=2))
+        await ann.expect("JOINED")
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="race", password=""))
+        await ben.expect("JOINED")
+        await ann.expect("LOBBY", mode="competitive")
+        ben.send(encode("READY", ready=1))
+        ann.send(encode("BOT", assist=1))
+        await started_bots(bots, 1)
+        agnes = await connect_bot(port, bots[0])
+        await agnes.expect("JOINED")
+        await ann.expect("PLAYER", name="Bot Agnes", assists="1")
+        await ann.expect("LOBBY", mode="competitive")
+        assert server.rooms["race"].current_mode() == "competitive"
+        ann.send(encode("START"))
+        st = await ann.expect("START")
+        assert st["mode"] == "competitive"
+    run_with_bots(body)
+
+
 def test_an_assistant_in_a_saved_game():
     """Argus, 2026-11-28: a saved game, loaded, could not have an assistant.
     It takes no place, and plays its person's saved hospital."""

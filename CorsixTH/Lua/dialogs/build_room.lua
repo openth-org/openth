@@ -186,6 +186,24 @@ function UIBuildRoom.drawCount(canvas, font, cx, cy, n, style)
   font:draw(canvas, tostring(n), cx - r, cy - r + s, 2 * r, 2 * r)
 end
 
+--! A tick in a small circle of `style` around (`cx`, `cy`), the size of
+--! drawCount's: on the research button once everything is researched
+--! (Argus, 2026-11-30). The game's fonts have no tick, so it is drawn: a
+--! short stroke down and a long one up, white.
+function UIBuildRoom.drawTick(canvas, cx, cy, style)
+  local s = TheApp.gfx:getUIScale()
+  local r = 6 * s
+  fill_circle(canvas, canvas:mapRGB(style.rim[1], style.rim[2], style.rim[3]), cx, cy, r)
+  fill_circle(canvas, canvas:mapRGB(style.fill[1], style.fill[2], style.fill[3]), cx, cy, r - s)
+  local white = canvas:mapRGB(255, 255, 255)
+  local t = math.max(2, math.floor(1.5 * s + 0.5))
+  -- (Points on a grid of s pixels, the circle's middle at 0, 0.)
+  local points = {{-3, 0}, {-2, 1}, {-1, 2}, {0, 1}, {1, 0}, {2, -1}, {3, -2}}
+  for _, p in ipairs(points) do
+    canvas:drawRect(white, cx + p[1] * s - math.floor(t / 2), cy + p[2] * s - math.floor(t / 2), t, t)
+  end
+end
+
 -- One character of UTF-8 text.
 local CHAR = "[\1-\127\194-\244][\128-\191]*"
 

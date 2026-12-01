@@ -20,6 +20,8 @@ SOFTWARE. --]]
 
 require("corsixth")
 require("class_test_base")
+require("date")
+require("mp_session")
 require("mp_lobby")
 
 local MultiplayerLobby = _G["MultiplayerLobby"]
@@ -347,6 +349,26 @@ describe("MultiplayerLobby", function()
     assert.is_nil(lobby.room)
     assert.equal("LIST", t.sent[#t.sent])
     assert.equal("LEAVE", t.sent[#t.sent - 1])
+  end)
+
+  it("sends its state to the server's log when held for a desync another game found", function()
+    local lobby, t = make_lobby()
+    local sent = {}
+    local session = {lobby = lobby, step = 1703, world = {},
+        send_diagnostics = function(step, text) sent[#sent + 1] = {step, text} end}
+    local saved_app, saved_diag = rawget(_G, "TheApp"), MultiplayerSession.diagnostics
+    _G.TheApp = {mp_session = session}
+    MultiplayerSession.diagnostics = function() return "state" end
+    lobby:_onHOLD({why = "desync", step = "1703"})
+    assert.same({{1703, "state"}}, sent)
+    assert.equal("HELD step=1703", t.sent[#t.sent])
+    -- (The game that found it sent its state then; a rejoin is no desync.)
+    session.desync = {step = 1703}
+    lobby:_onHOLD({why = "desync", step = "1703"})
+    session.desync = nil
+    lobby:_onHOLD({why = "rejoin", step = "1703"})
+    assert.equal(1, #sent)
+    _G.TheApp, MultiplayerSession.diagnostics = saved_app, saved_diag
   end)
 
   it("offers an assistant to one's own hospital, the owner's to anybody's", function()
