@@ -51,6 +51,12 @@ function UILoadMultiplayerGame:choiceMade(name)
   self:close()
 end
 
+--! The lobby's connection keeps answering the server meanwhile.
+function UILoadMultiplayerGame:onTick()
+  MultiplayerLobby.keepAlive()
+  return UIFileBrowser.onTick(self)
+end
+
 function UILoadMultiplayerGame:close()
   UIResizable.close(self)
   -- Back to the lobby (its room list), or the main menu if it went away.

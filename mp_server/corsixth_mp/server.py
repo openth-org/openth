@@ -151,6 +151,10 @@ RECLAIM_SILENT = 5.0
 # CORSIXTH_MP_KEEP_PLACES=0: neither (a room closes once nobody plays, as
 # before; the older test scripts expect that).
 KEEP_PLACES = os.environ.get("CORSIXTH_MP_KEEP_PLACES", "1") != "0"
+# CORSIXTH_MP_OWNER_SEATS=1: the room owner may change anybody's colour and
+# team, people's too, as before 4 December 2026 (the scripted tests seat
+# every player from the host's game).
+OWNER_SEATS_ALL = os.environ.get("CORSIXTH_MP_OWNER_SEATS", "0") == "1"
 # The speed a game starts at (pacing.start_speed: Slower unless set; the test
 # scripts' servers start at Normal).
 START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPEED)
@@ -159,11 +163,28 @@ START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPE
 # (in a race; 1 on, unlocked month by month in the first year, 2 on from the
 # start: no button, for the test rooms, 0 off), research sharing (1 on,
 # 0 off), allied bots building (1 on, 0 off) and the rat attack among the
-# dirty tricks (0 off, 1 on; off by default: Jan, 2026-11-08). The first
-# value is the default; any other is sent as <name>=<value> in LOBBY and
-# START.
+# dirty tricks (0 off, 1 on; off by default: Jan, 2026-11-08), how many
+# patients come (2: twice a single player hospital's, the default since
+# 4 December 2026 (Jan); 1 as many; 4 four times, as before:
+# World:_prepareSpawnDates) and the staff to hire (1: every hospital a list
+# of its own with the same people, 2: one list for all: World:staffPool).
+# The first value is the default; any other is sent as <name>=<value> in
+# LOBBY and START, and those of ALWAYS_SENT always are (a game of another
+# default, or a test server's: CORSIXTH_MP_PATIENTS, still plays the same).
+_PATIENTS = os.environ.get("CORSIXTH_MP_PATIENTS", "2")
 GAME_OPTIONS = {"auctions": ("1", "2", "0"), "tricks": ("1", "0", "2"), "sharing": ("1", "0"),
-                "helpers": ("1", "0"), "rats": ("0", "1")}
+                "helpers": ("1", "0"), "rats": ("0", "1"),
+                "patients": (_PATIENTS,) + tuple(v for v in ("2", "1", "4") if v != _PATIENTS),
+                "staff": ("1", "2")}
+ALWAYS_SENT = ("patients", "staff")
+
+
+def option_fields(options: dict[str, str]) -> dict[str, str]:
+    """A room's game options for LOBBY and START: those not as by default,
+    and those of ALWAYS_SENT in any case."""
+    fields = {name: GAME_OPTIONS[name][0] for name in ALWAYS_SENT}
+    fields.update(options)
+    return dict(sorted(fields.items()))
 # A player the room owner removed (KICK) may not come back to that room for
 # this many seconds.
 KICK_BLOCK_SECONDS = 300.0
@@ -1495,10 +1516,13 @@ class Server:
             self._send_lobby(player.room)
 
     def _on_seat(self, player: Player, f: dict[str, str]) -> None:
-        """A free room in the lobby: a player picks their colour (colour=1-8)
-        and/or team (team=1-8); the owner may change anybody's, bots' too
-        (peer=<peer>). A hospital never holds rivals: a colour somebody has
-        brings their team, and a new team moves everybody of that colour."""
+        """A free room in the lobby: a player picks their own colour
+        (colour=1-8) and/or team (team=1-8); the owner also the bots'
+        (peer=<peer>), nobody another person's (the players of 3 December
+        2026 kept changing each other's). A hospital never holds rivals: a
+        colour somebody has brings their team, and a new team for somebody
+        who shares a hospital takes them to a colour of their own (it moves
+        nobody else)."""
         room = player.room
         if room is None or room.state != "lobby":
             return
@@ -1508,8 +1532,10 @@ class Server:
         who = player
         if f.get("peer"):
             who = room.players.get(int(f["peer"])) if f["peer"].isdigit() else None
-            if who is None or (who is not player and room.owner is not player):
-                self._error(player, "not_owner", "Only the room owner changes other players")
+            if who is None or (who is not player and (room.owner is not player or
+                                                     not (who.is_bot or OWNER_SEATS_ALL))):
+                self._error(player, "not_owner",
+                            "You change only your own colour and team (the room owner also the bots')")
                 return
         if who.assistant_of:
             self._error(player, "assistant", "An assistant stays in its player's hospital")
@@ -1525,10 +1551,17 @@ class Server:
             mates = [p for p in room.players.values() if p is not who and p.colour == colour]
             if mates:
                 who.team = mates[0].team
-        if team is not None:
-            for p in room.players.values():
-                if p.colour == who.colour:
-                    p.team = team
+        if team is not None and team != who.team:
+            mates = [p for p in room.players.values()
+                     if p is not who and p.colour == who.colour and p.assistant_of != who.peer]
+            if mates:
+                taken = {p.colour for p in room.players.values()}
+                free = [c for c in COLOURS if c not in taken]
+                if not free:
+                    self._error(player, "no_colour", "Every colour is taken: pick another hospital's colour")
+                    return
+                who.colour = free[0]
+            who.team = team
         for p in room.players.values():
             if p.assistant_of == who.peer:
                 p.colour, p.team = who.colour, who.team
@@ -1952,7 +1985,7 @@ class Server:
                               free=1 if room.mode == "free" else None, level=room.level,
                               delay=p.delay, speed=p.max_speed, one_way=p.one_way_ms,
                               latency=p.command_latency_ms.get(pacing.TARGET_SPEED),
-                              **dict(sorted(room.options.items()))))
+                              **option_fields(room.options)))
 
     def _on_option(self, player: Player, f: dict[str, str]) -> None:
         """The room owner sets game options in the lobby: <name>=<value>
@@ -2019,7 +2052,7 @@ class Server:
         assists = sorted(n for n, p in room.players.items() if p.assistant_of)
         if assists:
             room.start_fields["assists"] = ",".join(str(n) for n in assists)
-        for name, value in sorted(room.options.items()):
+        for name, value in option_fields(room.options).items():
             room.start_fields[name] = value
         if free:
             # Every peer works out the hospitals and teams from these

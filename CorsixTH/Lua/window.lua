@@ -1014,6 +1014,7 @@ function Textbox:Textbox()
   self.cursor_counter = nil
   self.cursor_state = nil
   self.cursor_pos = nil
+  self.masked = nil
 end
 
 local textbox_mt = permanent("Window.<textbox_mt>", getmetatable(Textbox()))
@@ -1082,7 +1083,7 @@ function Textbox:setActive(active)
     self.cursor_pos[1] = type(self.text) == "table" and #self.text or 1
     self.cursor_pos[2] = type(self.text) == "table" and string.len(self.text[#self.text]) or string.len(self.text)
     -- Update text
-    self.panel:setLabel(self.text)
+    self.panel:setLabel(self:shownText())
     TheApp:startTextInput()
   else
     self.cursor_state = false
@@ -1300,7 +1301,7 @@ function Textbox:keyInput(char, rawchar)
       self.text = new_line
     end
     -- update label
-    self.panel:setLabel(self.text)
+    self.panel:setLabel(self:shownText())
   end
   -- make cursor visible
   self.cursor_counter = 0
@@ -1331,7 +1332,7 @@ function Textbox:textInput(text)
   end
 
   -- update label
-  self.panel:setLabel(self.text)
+  self.panel:setLabel(self:shownText())
 end
 
 --[[ Limit input handled by textbox to specific classes of characters
@@ -1366,7 +1367,22 @@ end
 ]]
 function Textbox:setText(text)
   self.text = text
-  self.panel:setLabel(self.text)
+  self.panel:setLabel(self:shownText())
+  return self
+end
+
+--! What the box shows: its text, or while it is masked (setMasked: a
+--! password on a streamer's screen) a star for each byte of it, so that the
+--! cursor, which counts bytes, stays in its place.
+function Textbox:shownText()
+  if self.masked and type(self.text) == "string" then return string.rep("*", #self.text) end
+  return self.text
+end
+
+--! Show the text as stars (true) or as it is (false).
+function Textbox:setMasked(masked)
+  self.masked = masked or nil
+  self.panel:setLabel(self:shownText())
   return self
 end
 

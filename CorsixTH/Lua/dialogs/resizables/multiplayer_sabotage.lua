@@ -174,18 +174,31 @@ function UIMultiplayerSabotage:draw(canvas, x_, y_)
   self.white_font:drawWrapped(canvas, self.info, x + 28 * s, y + (self.info_y + 6) * s, (WIDTH - 56) * s)
 end
 
---! A level button: the first click says what it does and what it costs,
---! a second click on the same one buys it.
+--! A level button: what it does, and a question whether to buy it, yes or
+--! no (a second click used to buy it: players clicked on and on and bought
+--! four evil handymen, 3 December 2026). Espionage, the headhunter and the
+--! litter bomb go on to a window of their own instead (what to steal, whom
+--! to tempt away, where to put it), which asks enough.
 function UIMultiplayerSabotage:choose(kind, level)
   local S = _S.multiplayer_window
-  if self.chosen_kind == kind and self.chosen_level == level then
-    self.chosen_kind, self.chosen_level = nil, nil
-    self.info = S.sabotage_pick
-    return self:buy(kind, level)
-  end
+  local sabotage = MultiplayerSession.sabotage
   self.chosen_kind, self.chosen_level = kind, level
   self.info = S["sabotage_" .. kind] .. " L" .. level .. ": " .. S.sabotage_levels[kind][level]
-  self:setStatus(S.sabotage_again:format(level, MultiplayerSession.sabotage.price(self.world, self.hospital, kind, level)))
+  self:setStatus("")
+  if kind == "espionage" or kind == "headhunter" or kind == "litter_bomb" or not self.target then
+    return self:buy(kind, level)
+  end
+  -- (What cannot be done is said at once, without a question.)
+  local why = sabotage.refusal(self.world, self.hospital, self.target, kind, level)
+  if why then
+    self.ui:playSound("wrong2.wav")
+    self:setStatus(why)
+    return
+  end
+  local text = S.sabotage_confirm:format(S["sabotage_" .. kind], level, self.target.name,
+      sabotage.price(self.world, self.hospital, kind, level))
+  self.ui:addWindow(UIConfirmDialog(self.ui, false, text,
+      --[[persistable:multiplayer_sabotage_confirm]] function() self:buy(kind, level) end))
 end
 
 function UIMultiplayerSabotage:setStatus(text)

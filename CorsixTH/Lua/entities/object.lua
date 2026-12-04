@@ -783,11 +783,21 @@ function Object:onClick(ui, button, data)
         ui:playSound("pickup.wav")
         return
       end
+      -- Nothing to pick up, as in single player: a room's own object (a desk,
+      -- a machine: players clicking at patients hit them and kept getting
+      -- "not available in multiplayer", 3 December 2026), anything while the
+      -- room editor is open, or another hospital's.
+      if window or not self.object_type.corridor_object or
+          not (ui.hospital and ui.hospital:isInHospital(self.tile_x, self.tile_y)) then
+        return
+      end
       -- (A corridor object in one of this player's rooms, a plant or a
       -- radiator, too, as in single player: MultiplayerSession.roomOpenForObjects.)
-      if window or not self.object_type.corridor_object or
-          (room and not MultiplayerSession.roomOpenForObjects(self.world, room, ui.hospital)) then
-        MultiplayerSession.blockUnsupported(ui)
+      if room and not MultiplayerSession.roomOpenForObjects(self.world, room, ui.hospital) then
+        ui:playSound("wrong2.wav")
+        if ui.adviser then
+          ui.adviser:say({text = _S.multiplayer_window.object_room_busy, priority = 10})
+        end
         return
       end
       local place = UIPlaceObjects(ui, {{object = self.object_type, qty = 1, existing_object = self}}, false)

@@ -85,8 +85,17 @@ function UIBottomPanel:drawPanels()
     :setTooltip(_S.tooltip.toolbar.bank_button:format(hotkey_value_label("ingame_panel_bankManager", hotkeys),
         hotkey_value_label("ingame_panel_bankStats", hotkeys)))
   self:addPanel( 3,  40, 0) -- Background for balance, rep and date
+  -- (With the red number on it, what that number is: players took it for a
+  -- limit on rooms, 3 December 2026.)
+  local rooms_tip = _S.tooltip.toolbar.rooms:format(hotkey_value_label("ingame_panel_buildRoom", hotkeys))
   self:addPanel( 4, 206, 0):makeButton(6, 6, 35, 36, 5, self.dialogBuildRoom)
-    :setTooltip(_S.tooltip.toolbar.rooms:format(hotkey_value_label("ingame_panel_buildRoom", hotkeys)))
+    :setDynamicTooltip(--[[persistable:bottom_panel_rooms_tooltip]] function()
+      local build = rawget(_G, "UIBuildRoom")
+      local hospital = self.ui.hospital
+      local missing = build and hospital and build.missingRoomKinds(self.ui.app.world, hospital) or 0
+      if missing == 0 then return rooms_tip end
+      return rooms_tip .. ". " .. _S.tooltip.toolbar.rooms_missing:format(missing)
+    end)
   self:addPanel( 6, 248, 0):makeButton(1, 6, 35, 36, 7, self.dialogFurnishCorridor)
     :setTooltip(_S.tooltip.toolbar.objects:format(hotkey_value_label("ingame_panel_furnishCorridor", hotkeys)))
   self:addPanel( 8, 285, 0):makeButton(1, 6, 35, 36, 9, self.editRoom):setSound()

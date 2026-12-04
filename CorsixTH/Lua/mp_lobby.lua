@@ -489,6 +489,17 @@ function MultiplayerLobby:poll()
   end
 end
 
+--! Keep the connection alive while another window stands in for the lobby's
+--! (the level browser, Load MP game): read and answer what has arrived, the
+--! server's PINGs among it (it closes a connection silent for 20 seconds:
+--! players browsing the levels for a while lost theirs, 3 December 2026).
+--! Returns the lobby, if there is one.
+function MultiplayerLobby.keepAlive()
+  local lobby = TheApp and TheApp.mp_lobby
+  if lobby and (lobby.state == "connected" or lobby.state == "in_room") then lobby:poll() end
+  return lobby
+end
+
 function MultiplayerLobby:handleLine(line)
   local verb, f = MultiplayerLobby.decode(line)
   if not verb then return end
@@ -685,7 +696,13 @@ function MultiplayerLobby:_writeLocalSave(session, kind, info)
   f:close()
   self.log(string.format("multiplayer: SAVED %s at step %d: %s", label, session.step,
       MultiplayerSession.defaultFingerprint(world)))
-  if kind ~= "autosave" then session.notify(_S.multiplayer_window.saved_note:format(label)) end
+  if kind ~= "autosave" then
+    session.notify(_S.multiplayer_window.saved_note:format(label))
+    -- Every game tells the others that it has the file, so that everybody
+    -- sees that all of them saved (handlers.game_saved: the host of
+    -- 3 December 2026 could not tell whether the others had a save).
+    session:issue({kind = "game_saved"})
+  end
 end
 
 --! The host of a room continuing a saved game sends the save once the game
@@ -806,6 +823,10 @@ function MultiplayerLobby:auctionsOn() return self:optionOn("auctions") end
 --! (_S.multiplayer_window, _S.tooltip.multiplayer_window). An option with
 --! `choices` has more values than on and off: one button each, one chosen
 --! at a time (the first the default); `short` for each other than it.
+--! The Patients option's default (the server's GAME_OPTIONS["patients"][0],
+--! which it always sends; this is for a server that does not know it).
+MultiplayerLobby.PATIENTS_DEFAULT = "2"
+
 MultiplayerLobby.OPTIONS = {
   {name = "auctions", caption = "auctions_caption", tooltip = "auctions", choices = {
     {value = "1", label = "auctions_near", tooltip = "auctions_near"},
@@ -821,6 +842,25 @@ MultiplayerLobby.OPTIONS = {
   -- (Argus: rats should cost nothing; Jan: an option, off by default).
   -- `default` "0": off by default; `short` is then shown when on.
   {name = "rats", default = "0", on = "rats_on", off = "rats_off", short = "rat_attacks", tooltip = "rats"},
+  -- How many patients come (World:_prepareSpawnDates): a single player
+  -- hospital shares the campaign level's with its 3 computer rivals and gets
+  -- a quarter; "1" gives each hospital that, "2" twice (the default, Jan,
+  -- 2026-12-04), "4" four times (all of it, as before: "a hectic battle
+  -- mode", the players of 3 December). The server says which (GAME_OPTIONS).
+  {name = "patients", caption = "patients_caption", tooltip = "patients",
+    default = MultiplayerLobby.PATIENTS_DEFAULT, choices = {
+    {value = "1", label = "patients_calm", tooltip = "patients_calm", short = "patients_calm_short"},
+    {value = "2", label = "patients_busy", tooltip = "patients_busy", short = "patients_busy_short"},
+    {value = "4", label = "patients_battle", tooltip = "patients_battle", short = "patients_battle_short"},
+  }},
+  -- The staff to hire (World:staffPool): every hospital a list of its own,
+  -- each month the same people under other names (fair: the default), or
+  -- one list for all, where whoever hires somebody first gets them (Jan,
+  -- 2026-12-04: the players of 3 December asked).
+  {name = "staff", caption = "staff_caption", tooltip = "staff", choices = {
+    {value = "1", label = "staff_own", tooltip = "staff_note"},
+    {value = "2", label = "staff_shared", tooltip = "staff_shared", short = "staff_shared_short"},
+  }},
 }
 
 --! The room owner removes a player from the room (the server answers KICKED to them).
@@ -1994,12 +2034,19 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
     end
   end
   if coop then
-    -- Player colours under the patients and staff (MultiplayerSession.drawMarkers).
+    -- Player colours under the patients and staff (MultiplayerSession.drawMarkers):
+    -- off unless chosen, which the config keeps (players took them for health
+    -- bars, and the patients' clothes show whose they are: 3 December 2026).
     local colours = UIMenu()
+    local tags = TheApp.config.multiplayer_colour_tags
+    MultiplayerSession.markers = (tags == "all" or tags == "others") and tags or "off"
     for _, choice in ipairs({"all", "others", "off"}) do
       colours:appendCheckItem(_S.multiplayer_window["menu_colours_" .. choice],
-          MultiplayerSession.markers == choice, function() MultiplayerSession.markers = choice end,
-          "mp_colours")
+          MultiplayerSession.markers == choice, function()
+            MultiplayerSession.markers = choice
+            TheApp.config.multiplayer_colour_tags = choice
+            TheApp:saveConfig()
+          end, "mp_colours")
     end
     menu:appendMenu(_S.multiplayer_window.menu_colours, colours)
   end
@@ -2230,7 +2277,8 @@ function MultiplayerLobby:_beginGame(f)
         -- (tricks=2: every trick from the start, sabotage.unlockMonth; no
         -- button, for the test rooms.)
         tricks_anytime = f.tricks == "2" or nil,
-        helpers_off = f.helpers == "0" or nil, rats_on = f.rats == "1" or nil}
+        helpers_off = f.helpers == "0" or nil, rats_on = f.rats == "1" or nil,
+        patients = tonumber(f.patients or MultiplayerLobby.PATIENTS_DEFAULT), staff_shared = f.staff == "2" or nil}
   end
   f.mode = mode -- (the menu, the bots)
 

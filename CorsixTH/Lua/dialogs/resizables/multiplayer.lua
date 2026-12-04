@@ -430,8 +430,16 @@ function UIMultiplayer:_buildRooms()
 
   y = y + 40
   label(self, 20, y, 110, S.password)
-  self.password_box = textbox(self, 135, y, WIDTH - 155, form.password or "", 20, {"alpha", "numbers", "misc"},
+  -- The password shows as stars, unless Show is pressed: a streamer's
+  -- screen and recorded videos gave it away (3 December 2026).
+  self.password_box = textbox(self, 135, y, WIDTH - 155 - 75, form.password or "", 20, {"alpha", "numbers", "misc"},
       T.password)
+  self.password_box:setMasked(not form.password_shown)
+  self.password_shown = form.password_shown
+  self.show_password_button = self:addBevelPanel(WIDTH - 90, y, 70, 25, col.setting, nil, nil, nil,
+      col.setting_active):setLabel(S.show_password):makeToggleButton(0, 0, 70, 25, nil,
+        function(_, state) self:showPassword(state) end):setTooltip(T.show_password)
+  self.show_password_button:setToggleState(self.password_shown and true or false)
   y = heights.rooms - 50
   button(self, 20, y, 180, S.create, self.buttonCreate)
   button(self, WIDTH - 200, y, 180, S.disconnect, self.buttonDisconnect)
@@ -642,11 +650,18 @@ function UIMultiplayer:setLevel(level)
   self:_showChoice()
 end
 
+--! The password as typed (true) or as stars.
+function UIMultiplayer:showPassword(shown)
+  self.password_shown = shown or nil
+  self.password_box:setMasked(not shown)
+end
+
 --! The new room's settings so far (kept while the level browser or the Load
 --! MP game window is open, and for the next room).
 function UIMultiplayer:_rememberForm()
   local save = self.saves and self.saves[self.continue_index]
   last_room_form = {room = self.room_name, password = self.password_box and self.password_box.text,
+      password_shown = self.password_shown,
       mode = self.new_mode, level = self.new_level, shared = self.new_shared, max = self.new_max,
       continue_path = save and save.path}
 end
@@ -1043,11 +1058,9 @@ function UIMultiplayer:_updateRoom()
     self.place_buttons[i]:setTooltip(p and p.bot == "1" and bots and
         _S.tooltip.multiplayer_window.bot_level or
         p and p.bot ~= "1" and lobby:mayAddAssistant(p.peer) and _S.tooltip.multiplayer_window.add_assistant or nil)
-    -- (Only one's own, and the host anybody's, in a new game.)
+    -- (Only one's own, and the host the bots' too, in a new game: UIMultiplayer.maySeat.)
     local seated = p ~= nil and tonumber(p.colour) ~= nil
-    -- (An assistant's are its person's: they move it.)
-    local may = seated and lobby:isFreeRoom() and (lobby:isOwner() or p.peer == lobby.room.peer) and
-        not p.assists
+    local may = seated and self:maySeat(p)
     local colour_button, team_button = self.colour_buttons[i], self.team_buttons[i]
     colour_button:setVisible(seated)
     colour_button:enable(may)
@@ -1083,7 +1096,7 @@ function UIMultiplayer:_updateRoom()
     if option.choices then
       local value = lobby:optionValue(option.name)
       for _, choice in ipairs(option.choices) do
-        if choice.value == value then short = choice.short end
+        if choice.value == value and value ~= MultiplayerLobby.optionDefault(option.name) then short = choice.short end
       end
     elseif lobby:optionValue(option.name) ~= MultiplayerLobby.optionDefault(option.name) then
       short = option.short
@@ -1264,6 +1277,7 @@ local MENU_MIN_W, MENU_PAD, MENU_FRAME = 90, 12, 9
 --! the room's lines (Jan, 2026-11-12: the level menu looked like more of
 --! them): as wide as its longest item, in the middle of the line, darker, and
 --! framed as a window. `current`: the item shown pressed (the level now).
+--! `line_panel`: another stretch to centre it under; all items are shown.
 function UIMultiplayer:_placeMenu(i, items, callback, current, line_panel)
   for _, w in ipairs(self.windows or {}) do -- (one menu at a time)
     if w == self.player_dropdown then w:close() break end
@@ -1283,42 +1297,70 @@ function UIMultiplayer:_placeMenu(i, items, callback, current, line_panel)
   function anchor.setLabel(b) return b end
   function anchor.setToggleState(b) return b end
   function anchor.toggle() end
-  local menu = UIDropdown(self.ui, self, anchor, items, callback, col.menu, col.menu_hover)
+  local menu = UIDropdown(self.ui, self, anchor, items, callback, col.menu, col.menu_hover, nil, #items)
   menu.border_sprites = TheApp.gfx:loadSpriteTable("Bitmap", "aux_ui", true)
   if current and menu.item_buttons[current] then menu.item_buttons[current]:setToggleState(true) end
   self.player_dropdown = menu
   self:addWindow(menu)
 end
 
---! A player's colour button: the next colour (a colour somebody has means
---! sharing their hospital); the host may change anybody's.
-function UIMultiplayer:clickColour(i)
+--! May this player change the colour and team of `p` (a lobby player)? Their
+--! own, and the host the bots' too, in a new game; never another person's
+--! (the players of 3 December 2026 kept changing each other's). An
+--! assistant's are its person's: they move it.
+function UIMultiplayer:maySeat(p)
   local lobby = self.lobby
-  local p = self:rowPlayer(i)
-  if not (p and lobby:isFreeRoom()) then return end
-  local colour = (tonumber(p.colour) or 1) % MultiplayerLobby.COLOURS + 1
-  if p.peer == lobby.room.peer then
-    lobby:setSeat(colour, nil)
-  elseif lobby:isOwner() then
-    lobby:setSeat(colour, nil, p.peer)
+  if not (p and lobby:isFreeRoom()) or p.assists then return false end
+  return p.peer == lobby.room.peer or (lobby:isOwner() and p.bot == "1")
+end
+
+--! Change the colour or team of `p` (one's own, or a bot's: maySeat).
+function UIMultiplayer:_seat(p, colour, team)
+  if not self:maySeat(p) then return end
+  if p.peer == self.lobby.room.peer then
+    self.lobby:setSeat(colour, team)
+  else
+    self.lobby:setSeat(colour, team, p.peer)
   end
 end
 
---! A player's team button: the next team (for everybody of their colour),
---! with a right click the one before (Jan, 2026-11-21); the host may change
---! anybody's.
+--! A player's colour button: a small menu of the colours, each with who
+--! has it (a colour somebody has means sharing their hospital). Picked
+--! there, not by clicking through the colours: on the way that joined other
+--! players' hospitals and took their teams (3 December 2026).
+function UIMultiplayer:clickColour(i)
+  local lobby, S = self.lobby, _S.multiplayer_window
+  local p = self:rowPlayer(i)
+  if not self:maySeat(p) then return end
+  local items, current = {}, nil
+  for c = 1, MultiplayerLobby.COLOURS do
+    local names
+    for _, other in pairs(lobby.players or {}) do
+      if other ~= p and not other.assists and tonumber(other.colour) == c then
+        names = names and (names .. ", " .. other.name) or other.name
+      end
+    end
+    local name = S.colour_names[c]
+    items[c] = {text = names and S.colour_with:format(name, names) or name}
+    if tonumber(p.colour) == c then current = c end
+  end
+  -- (Under the colour button, to its left: the names stay readable.)
+  local colour = self.colour_buttons[i].panel_for_sprite
+  local line = self.place_buttons[i].panel_for_sprite
+  local w = 220
+  self:_placeMenu(i, items, function(_, c) self:_seat(p, c, nil) end, current,
+      {x = colour.x + colour.w - w, y = line.y, w = w, h = line.h, label_font = line.label_font})
+end
+
+--! A player's team button: the next team, with a right click the one before
+--! (Jan, 2026-11-21). (Somebody who shares a hospital takes a colour of
+--! their own for it: the server moves nobody else.)
 --!param step (number) optional: -1 for the team before
 function UIMultiplayer:clickTeam(i, step)
-  local lobby = self.lobby
   local p = self:rowPlayer(i)
-  if not (p and lobby:isFreeRoom()) then return end
+  if not self:maySeat(p) then return end
   local n = MultiplayerLobby.TEAMS
-  local team = ((tonumber(p.team) or 1) - 1 + (step or 1)) % n + 1
-  if p.peer == lobby.room.peer then
-    lobby:setSeat(nil, team)
-  elseif lobby:isOwner() then
-    lobby:setSeat(nil, team, p.peer)
-  end
+  self:_seat(p, nil, ((tonumber(p.team) or 1) - 1 + (step or 1)) % n + 1)
 end
 
 function UIMultiplayer:buttonReady(state)

@@ -40,13 +40,15 @@ local col = {
   active  = Colours.SettingActive,
 }
 
-local WIDTH, HEIGHT = 600, 440
+local WIDTH, HEIGHT = 600, 470
 local ROWS = 12
 -- The preview: 2 pixels a tile on a 128 tile map (256 pixels; a bigger map
--- in the same space).
-local MAP_X, MAP_Y, TILE = 200, 75, 2
+-- in the same space), under the button that picks it (the map for how many
+-- players: right above the map it changes, Master Hellish, 2026-12-03).
+local MAP_X, MAP_Y, TILE = 200, 100, 2
+local LIST_Y, PLAYERS_Y = 70, 70
 local INFO_X = MAP_X + 128 * TILE + 10
-local TEXT_Y, TEXT_ROWS = 340, 4
+local TEXT_Y, TEXT_ROWS = MAP_Y + 128 * TILE + 10, 4
 local SCROLL_W = 20
 
 -- The preview's colours: each player's starting plot in their hospital's
@@ -128,16 +130,19 @@ function UIMultiplayerLevels:UIMultiplayerLevels(ui, level, players, room)
   local S = _S.multiplayer_window
 
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(S.levels_caption).lowered = true
-  self.several_button = self:addBevelPanel(20, 40, 175, 25, col.row, nil, nil, nil, col.active)
-      :setLabel(S.levels_several):makeToggleButton(0, 0, 175, 25, nil, function() self:setShared(false) end)
-  self.shared_button = self:addBevelPanel(200, 40, 175, 25, col.row, nil, nil, nil, col.active)
-      :setLabel(S.levels_shared):makeToggleButton(0, 0, 175, 25, nil, function() self:setShared(true) end)
-  self.players_button = self:addBevelPanel(WIDTH - 200, 40, 180, 25, col.button):setLabel("")
-      :makeButton(0, 0, 180, 25, nil, self.buttonPlayers):setTooltip(_S.tooltip.multiplayer_window.levels_players)
+  local half = math.floor((WIDTH - 50) / 2)
+  self.several_button = self:addBevelPanel(20, 40, half, 25, col.row, nil, nil, nil, col.active)
+      :setLabel(S.levels_several):makeToggleButton(0, 0, half, 25, nil, function() self:setShared(false) end)
+  self.shared_button = self:addBevelPanel(WIDTH - 20 - half, 40, half, 25, col.row, nil, nil, nil, col.active)
+      :setLabel(S.levels_shared):makeToggleButton(0, 0, half, 25, nil, function() self:setShared(true) end)
+  -- (A click the next number of players, a right click the one before.)
+  self.players_button = self:addBevelPanel(MAP_X, PLAYERS_Y, 128 * TILE, 25, col.button):setLabel("")
+      :makeButton(0, 0, 128 * TILE, 25, nil, self.buttonPlayers, nil, function() self:buttonPlayers(-1) end)
+      :setTooltip(_S.tooltip.multiplayer_window.levels_players)
   self.rows = {}
   for i = 1, ROWS do
     -- (A name too long for its row ends in "...".)
-    self.rows[i] = self:addBevelPanel(20, MAP_Y + (i - 1) * 22, 170, 20, col.row, nil, nil, nil, col.active)
+    self.rows[i] = self:addBevelPanel(20, LIST_Y + (i - 1) * 22, 170, 20, col.row, nil, nil, nil, col.active)
         :setLabel(""):setAutoClip(true):makeToggleButton(0, 0, 170, 20, nil, function() self:select(i) end)
   end
   -- The briefing scrolls (a scrollbar as in the game's other lists, or the
@@ -186,7 +191,11 @@ end
 
 function UIMultiplayerLevels:onTick()
   local lobby = self.lobby
-  if lobby then
+  if not lobby then
+    -- (Browsing levels for a new room: the lobby's connection still has to
+    -- answer the server.)
+    MultiplayerLobby.keepAlive()
+  else
     lobby:poll()
     if lobby.state == "in_game" then return end -- (the game's screen replaced this one)
     if lobby.state ~= "in_room" then
@@ -239,14 +248,16 @@ function UIMultiplayerLevels:select(i)
   self.scrollbar:setRange(1, math.max(count or 1, TEXT_ROWS), TEXT_ROWS, 1)
   for k, row in ipairs(self.rows) do row:setToggleState(k == i) end
   self.choose_button.panel_for_sprite:setLabel(_S.multiplayer_window.levels_choose:format(i))
-  self.players_button.panel_for_sprite:setLabel(_S.multiplayer_window.levels_map_players:format(self.players))
+  self.players_button.panel_for_sprite:setLabel("<   " ..
+      _S.multiplayer_window.levels_map_players:format(self.players) .. "   >")
 end
 
 --! The map shown: for 2, 3, 4 players or (a level with room for more) up to 8:
---! the next one.
-function UIMultiplayerLevels:buttonPlayers()
-  self.players = self.players % self.levels.maxHospitals(self.level) + 1
-  if self.players < 2 then self.players = 2 end
+--! the next one (`step` -1: the one before).
+function UIMultiplayerLevels:buttonPlayers(step)
+  local most = self.levels.maxHospitals(self.level)
+  -- (2 .. most, round.)
+  self.players = (self.players - 2 + (step == -1 and -1 or 1)) % (most - 1) + 2
   self.wanted_players = self.players
   self:select(self.level)
 end
@@ -328,12 +339,13 @@ function UIMultiplayerLevels:preview()
   -- (A map for more players than shown: the others' plots are for sale.)
   local owners = math.min(th:getPlayerCount(), players)
   local w, h = th:size()
-  local rows = {}
+  local rows, plots = {}, {}
   for y = 1, h do
     local runs, run = {}, nil
     for x = 1, w do
       local f = th:getCellFlags(x, y)
       local plot = f.parcelId or 0
+      plots[plot] = true
       local c
       if plot == 0 then
         c = f.passable and GROUND or NATURE
@@ -357,6 +369,13 @@ function UIMultiplayerLevels:preview()
     rows[y] = runs
   end
   rows.size = math.max(w, h)
+  -- (What the info column says about the map: its size, the hospitals'
+  -- starting plots and the plots for sale. Squally, 2026-12-03: are the maps
+  -- for 8 bigger, or only more starts on the same land?)
+  rows.w, rows.h, rows.owners, rows.for_sale = w, h, owners, 0
+  for plot in pairs(plots) do
+    if plot > owners then rows.for_sale = rows.for_sale + 1 end
+  end
   self.previews[key] = rows
   return rows
 end
@@ -367,7 +386,7 @@ function UIMultiplayerLevels:details()
   if self.shared then
     local intro = _S.introduction_texts["level" .. self.level]
     intro = intro and (plain(intro):gsub("//", " "):gsub("^%s+", "")) or ""
-    return {S.levels_shared_note:format(self.level)}, intro
+    return {S.levels_shared_note:format(self.level), self:mapFacts()}, intro
   end
   local def = self.levels.LEVELS[self.level]
   local g = def.goals
@@ -381,10 +400,19 @@ function UIMultiplayerLevels:details()
   if def.map_author and self.levels.ownMap(def, self.players) then
     table.insert(lines, 1, S.levels_map_by:format(def.map_author))
   end
+  table.insert(lines, 1, self:mapFacts())
   local text = plain(S.levels_from_campaign):format(plain(_S.level_names[def.campaign] or def.campaign):upper(),
       def.campaign)
   if def.intro then text = text .. " " .. plain(S[def.intro]) end
   return lines, text
+end
+
+--! The map shown in a line: "128 x 128 tiles, 4 hospitals, 6 plots for
+--! sale" (or "" if it cannot be read).
+function UIMultiplayerLevels:mapFacts()
+  local rows = self:preview()
+  if not rows then return "" end
+  return _S.multiplayer_window.levels_map_facts:format(rows.w, rows.h, rows.owners, rows.for_sale)
 end
 
 function UIMultiplayerLevels:draw(canvas, x, y)
