@@ -547,3 +547,12 @@ multiplayer_server = [[]]
 --
 multiplayer_bot_chat = [[auto]]
 
+
+-------------------------------------------------------------------------------
+-- The colour tags under people in a multiplayer game with several hospitals:
+-- [[all]] (everybody's), [[others]] (other players' people) or [[off]] (the
+-- default: the patients' clothes show whose they are). Also in the game's
+-- MULTIPLAYER menu, PLAYER COLOURS.
+--
+multiplayer_colour_tags = [[off]]
+
