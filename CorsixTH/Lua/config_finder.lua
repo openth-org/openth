@@ -193,6 +193,7 @@ local function new_config_defaults()
     player_name = [[]],
     multiplayer_server = [[]],
     multiplayer_bot_chat = [[auto]],
+    multiplayer_colour_tags = [[off]],
   }
 end
 
@@ -860,7 +861,15 @@ param(config_values, 'multiplayer_server') .. '\n' .. [=[
 -- without greetings and taunts) or [[off]]. Also in the game's MULTIPLAYER
 -- menu, BOT CHAT.
 --]=] .. '\n' ..
-param(config_values, 'multiplayer_bot_chat') .. '\n'
+param(config_values, 'multiplayer_bot_chat') .. '\n' .. [=[
+
+-------------------------------------------------------------------------------
+-- The colour tags under people in a multiplayer game with several hospitals:
+-- [[all]] (everybody's), [[others]] (other players' people) or [[off]] (the
+-- default: the patients' clothes show whose they are). Also in the game's
+-- MULTIPLAYER menu, PLAYER COLOURS.
+--]=] .. '\n' ..
+param(config_values, 'multiplayer_colour_tags') .. '\n'
 
   return table.concat(parts)
 end

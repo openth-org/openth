@@ -354,6 +354,26 @@ def test_owner_allows_the_rat_attack(run):
     run(body)
 
 
+def test_patients_and_staff_lists_are_always_sent(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        # (By default: twice a single player hospital's patients, a list of
+        # its own for every hospital; sent even so, Jan, 2026-12-04.)
+        lobby = await b.expect("LOBBY")
+        assert lobby["patients"] == "2" and lobby["staff"] == "1"
+        a.send(encode("OPTION", patients=4, staff=2))
+        await b.expect("LOBBY", patients=4, staff=2)
+        a.send(encode("OPTION", patients=3))  # no such value
+        a.send(encode("OPTION", patients=2))
+        lobby = await b.expect("LOBBY", patients=2)
+        assert lobby["staff"] == "2"
+        _, sb = await start(a, b)
+        assert sb["patients"] == "2" and sb["staff"] == "2"
+        await a.close()
+        await b.close()
+    run(body)
+
+
 def test_a_finished_game_is_recorded_for_the_daily_report(run, tmp_path, monkeypatch):
     monkeypatch.setenv("CORSIXTH_MP_STATS_DIR", str(tmp_path))
 
@@ -1050,18 +1070,27 @@ def test_colours_and_teams(run):
         c.send(encode("SEAT", colour=2))
         await c.expect("PLAYER", peer="3", colour="2", team="2")
         assert (await c.expect("LOBBY"))["mode"] == "teamshared"
-        # A new team for one of them moves the hospital's whole team.
-        a.send(encode("SEAT", team=3, peer=2))
-        await a.expect("PLAYER", peer="2", team="3")
-        await a.expect("PLAYER", peer="3", team="3")
-        # Only the owner changes somebody else; colours and teams are 1 to 8.
+        # A new team for one who shares a hospital takes them to a colour of
+        # their own; it moves nobody else (the players of 3 December 2026
+        # kept changing each other's).
+        b.send(encode("SEAT", team=3))
+        await b.expect("PLAYER", peer="2", colour="3", team="3")
+        assert (await b.expect("LOBBY"))["mode"] == "competitive"
+        # Nobody changes another person, the owner neither (only bots); colours
+        # and teams are 1 to 8.
+        a.send(encode("SEAT", team=3, peer=3))
+        assert (await a.expect("ERROR"))["code"] == "not_owner"
         b.send(encode("SEAT", colour=4, peer=3))
         assert (await b.expect("ERROR"))["code"] == "not_owner"
         b.send(encode("SEAT", team=9))
         assert (await b.expect("ERROR"))["code"] == "bad_seat"
+        # Cleo shares Ben's hospital again: his team.
+        c.send(encode("SEAT", colour=3))
+        await c.expect("PLAYER", peer="3", colour="3", team="3")
+        assert (await c.expect("LOBBY"))["mode"] == "teamshared"
         # One colour for all: one shared hospital.
-        a.send(encode("SEAT", colour=2))
-        await a.expect("PLAYER", peer="1", colour="2", team="3")
+        a.send(encode("SEAT", colour=3))
+        await a.expect("PLAYER", peer="1", colour="3", team="3")
         assert (await a.expect("LOBBY"))["mode"] == "shared"
         a.send(encode("SEAT", colour=1))
         a.send(encode("SEAT", team=1))
@@ -1070,7 +1099,7 @@ def test_colours_and_teams(run):
         c.send(encode("READY", ready=1))
         a.send(encode("START"))
         st = await a.expect("START")
-        assert st["mode"] == "teamshared" and st["colours"] == "1:1,2:2,3:2" and st["teams"] == "1:1,2:3,3:3"
+        assert st["mode"] == "teamshared" and st["colours"] == "1:1,2:3,3:3" and st["teams"] == "1:1,2:3,3:3"
         # A preset seats newcomers as that mode would (the scripted tests).
         d = await Client.connect(port, "Dan")
         d.send(encode("CREATE", room="race", password="", max=2, mode="competitive", level=1))
@@ -1588,6 +1617,14 @@ def test_team_hospitals_room_and_bots():
         # A bot may share its hospital with a person.
         ben.send(encode("SEAT", colour=2))
         await ann.expect("PLAYER", name="Ben", colour="2", team="2")
+        # The owner moves the bot (not Ben): to team 1, which takes it out of
+        # Ben's hospital to a colour of its own, and back again.
+        ann.send(encode("SEAT", peer=2, team=1))
+        await ann.expect("PLAYER", name="Bot Agnes", colour="3", team="1")
+        ann.send(encode("SEAT", peer=3, team=1))
+        assert (await ann.expect("ERROR"))["code"] == "not_owner"
+        ann.send(encode("SEAT", peer=2, colour=2))
+        await ann.expect("PLAYER", name="Bot Agnes", colour="2", team="2")
         ann.send(encode("START"))
         st = await ann.expect("START")
         assert st["mode"] == "teamshared" and st["teams"] == "1:1,2:2,3:2" and st["colours"] == "1:1,2:2,3:2"
@@ -1624,6 +1661,41 @@ def test_team_hospitals_continued_seats():
         st = await ann.expect("START")
         assert st["mode"] == "teamshared" and st["seats"] == "1:1,2:2,3:1"
     run_with_bots(body)
+
+
+def test_a_person_picks_a_saved_hospital(run):
+    async def body(server, port):
+        # Zed continues a race saved by Ann and Cat (Argus, 2026-12-05: a
+        # save loaded under another name put him in a hospital he could not
+        # change): he gets the first, sees both, and picks Cat's.
+        zed = await Client.connect(port, "Zed")
+        zed.send(encode("CREATE", room="again", password="", max=2, mode="competitive", level=2,
+                        step=300, date="1-02-10T05", seats="ANN,CAT", seat_colours="3,5",
+                        seat_teams="1,2", **{"continue": 1}))
+        await zed.expect("JOINED")
+        lobby = await zed.expect("LOBBY")
+        assert (lobby["hn"], lobby["h1"], lobby["hc1"], lobby["h2"], lobby["hc2"]) == ("2", "ANN", "3", "CAT", "5")
+        assert (await zed.expect("PLAYER", name="Zed"))["seat"] == "1"
+        zed.send(encode("SEAT", hospital=2))
+        me = await zed.expect("PLAYER", name="Zed", seat="2")
+        assert (me["colour"], me["team"]) == ("5", "2")
+        # Cat comes back: her hospital is Zed's now, so she gets the other.
+        cat = await Client.connect(port, "Cat")
+        cat.send(encode("JOIN", room="again", password=""))
+        await cat.expect("JOINED")
+        await cat.expect("PLAYER", name="Cat", seat="1")
+        cat.send(encode("SEAT", hospital=2))
+        assert (await cat.expect("ERROR"))["code"] == "taken"
+        cat.send(encode("SEAT", hospital=3))
+        assert (await cat.expect("ERROR"))["code"] == "bad_seat"
+        # Colours and teams stay those of the saved hospitals.
+        cat.send(encode("SEAT", colour=2))
+        assert (await cat.expect("ERROR"))["code"] == "locked"
+        cat.send(encode("READY", ready=1))
+        zed.send(encode("START"))
+        st = await zed.expect("START")
+        assert st["seats"] == "1:2,2:1"
+    run(body)
 
 
 def test_team_seats_without_a_saved_name():

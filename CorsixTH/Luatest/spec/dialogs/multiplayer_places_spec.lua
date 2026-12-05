@@ -55,19 +55,50 @@ describe("Multiplayer room places", function()
     function lobby.removeBot(_, peer) sent[#sent + 1] = {"remove", peer} end
     function lobby.addBot() sent[#sent + 1] = {"add"} end
     local window = setmetatable({lobby = lobby, row_peer = {1, 3, 4}}, {__index = _G["UIMultiplayer"]})
+    -- The colour menu (UIMultiplayer:_placeMenu): what it lists, and its
+    -- callback, to pick an item as a click would.
+    function window._placeMenu(_, i, items, callback, current)
+      window.menu = {line = i, items = items, callback = callback, current = current}
+    end
+    -- (Where the colour menu goes: under the line's colour button.)
+    local panel = {panel_for_sprite = {x = 400, y = 40, w = 30, h = 25}}
+    window.colour_buttons, window.place_buttons = {panel, panel, panel}, {panel, panel, panel}
     return window, sent
   end
 
-  it("gives the colour to the player on the line, not to the assistant", function()
+  -- (clickColour names the colours: these strings.)
+  local old_S
+  before_each(function()
+    old_S = rawget(_G, "_S")
+    rawset(_G, "_S", {multiplayer_window = {colour_with = "%s (with %s)",
+        colour_names = {"Yellow", "Red", "Purple", "White", "Green", "Blue", "Teal", "Black"}}})
+  end)
+  after_each(function() rawset(_G, "_S", old_S) end)
+
+  it("lets the host change a bot's colour on its line, from the colour menu", function()
     local window, sent = room_window()
-    window:clickColour(2)
-    assert.are.same({{"seat", 3, nil, "3"}}, sent)
+    window:clickColour(3)
+    assert.are.equal(3, window.menu.current)
+    -- (Who has each colour: the host and Ann, not the assistant.)
+    assert.are.equal("Yellow (with Host)", window.menu.items[1].text)
+    assert.are.equal("Red (with Ann)", window.menu.items[2].text)
+    assert.are.equal("White", window.menu.items[4].text)
+    window.menu.callback(nil, 5)
+    assert.are.same({{"seat", 5, nil, "4"}}, sent)
   end)
 
-  it("gives the team to the player on the line, not to the assistant", function()
+  it("gives the team to the bot on the line, not to the player with that peer number", function()
     local window, sent = room_window()
+    window:clickTeam(3)
+    assert.are.same({{"seat", nil, 3, "4"}}, sent)
+  end)
+
+  it("never changes another person's colour or team, not even for the host", function()
+    local window, sent = room_window()
+    window:clickColour(2)
     window:clickTeam(2)
-    assert.are.same({{"seat", nil, 2, "3"}}, sent)
+    assert.is_nil(window.menu)
+    assert.are.same({}, sent)
   end)
 
   it("takes away the bot on the line, not the player with that peer number", function()
@@ -76,9 +107,37 @@ describe("Multiplayer room places", function()
     assert.are.same({{"remove", "4"}}, sent)
   end)
 
+  it("lets a person pick a saved hospital nobody else has in a continued game", function()
+    local window = room_window()
+    local lobby, picked = window.lobby, {}
+    lobby.room = {peer = "1", ["continue"] = "1"}
+    function lobby.isFreeRoom() return false end
+    function lobby.savedHospitals()
+      return {{name = "ANN", colour = 3, team = 1, room_for = 1}, {name = "CAT", colour = 5, team = 2, room_for = 1}}
+    end
+    function lobby.pickSavedHospital(_, index) picked[#picked + 1] = index end
+    lobby.players = {
+      [1] = {peer = "1", name = "Zed", owner = "1", colour = "3", team = "1", seat = "1"},
+      [3] = {peer = "3", name = "Cat", colour = "5", team = "2", seat = "2"},
+    }
+    window.row_peer = {1, 3}
+    _S.multiplayer_window.saved_hospital = "%s: %s"
+    -- (Not another person's line.)
+    window:clickColour(2)
+    assert.is_nil(window.menu)
+    window:clickColour(1)
+    assert.are.equal(1, window.menu.current)
+    assert.are.equal("Purple: ANN", window.menu.items[1].text)
+    assert.are.equal("Green: CAT (with Cat)", window.menu.items[2].text)
+    assert.is_true(window.menu.items[2].disabled)
+    window.menu.callback(nil, 1)
+    assert.are.same({1}, picked)
+  end)
+
   it("still changes the host's own colour without a peer", function()
     local window, sent = room_window()
     window:clickColour(1)
+    window.menu.callback(nil, 2)
     assert.are.same({{"seat", 2, nil, nil}}, sent)
   end)
 end)

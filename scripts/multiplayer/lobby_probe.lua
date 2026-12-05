@@ -251,6 +251,20 @@ local function shot(what, keep_info)
   log(ok and ("SHOT " .. path) or ("SHOT FAILED " .. tostring(err)))
 end
 
+--! A picture with the tooltip of the screen point (x, y, unscaled UI units)
+--! shown, as the mouse resting there shows it.
+local function tip_shot(what, x, y)
+  local ui = TheApp.ui
+  local s = TheApp.gfx:getUIScale()
+  ui.cursor_x, ui.cursor_y = math.floor(x * s), math.floor(y * s)
+  ui.tooltip = ui:getTooltipAt(ui.cursor_x, ui.cursor_y)
+  ui.tooltip_counter = 0
+  log(string.format("UI: tooltip %s at %d,%d: %s", what, ui.cursor_x, ui.cursor_y,
+      ui.tooltip and plain_text(ui.tooltip.text) or "none"))
+  shot(what, true)
+  ui.tooltip, ui.tooltip_counter = nil, nil
+end
+
 --! Centre the game view on a map tile.
 local function look_at(tx, ty)
   local ui = TheApp.ui
@@ -463,6 +477,18 @@ local function run_lobby()
       lv:scroll(3)
       tick()
       shot("levels-mp")
+      if os.getenv("MP_SHOT_MORE_LEVELS") then
+        lv.wanted_players = 8
+        lv:select(10)
+        tick()
+        shot("levels-crossroads-8")
+        lv.wanted_players = 4
+        lv:select(4)
+        tick()
+        shot("levels-rumbletown-4")
+        lv:select(7)
+        lv:scroll(3)
+      end
       log(string.format("UI: levels briefing rows %d, showing from row %d", lv.scrollbar.max_value, lv.skip + 1))
       local names = {}
       for i = 1, lv:count() do names[i] = lv:levelName(i) end
@@ -493,6 +519,17 @@ local function run_lobby()
     if os.getenv("MP_CONTINUE") then
       local save = w:selectContinue(os.getenv("MP_CONTINUE"))
       log("continuing saved game " .. tostring(save and save.label))
+    end
+    if os.getenv("MP_SHOT_PASSWORD") then
+      w.password_box:setText("secret42")
+      w:showPassword(false)
+      shot("password-hidden")
+      w.show_password_button:setToggleState(true)
+      w:showPassword(true)
+      shot("password-shown")
+      w.show_password_button:setToggleState(false)
+      w:showPassword(false)
+      w.password_box:setText(password)
     end
     shot("lobby-create")
     w:buttonCreate()
@@ -621,6 +658,12 @@ local function run_lobby()
     end
     log("UI: room seats " .. seats_text(lobby) .. " (" .. tostring(lobby.summary.mode) .. ")")
     shot("lobby-room-host")
+    if os.getenv("MP_SHOT_COLOUR_MENU") then
+      local win = lobby_window()
+      win:clickColour(1)
+      shot("colour-menu")
+      if win.player_dropdown then win.player_dropdown:close() end
+    end
     -- MP_SHOT_OPTIONS=1: the game options window, as by default, then every
     -- plot auctioned and dirty tricks and research sharing off.
     if os.getenv("MP_SHOT_OPTIONS") then
@@ -1854,6 +1897,10 @@ local function run()
           world.ui:addWindow(UITownMap(world.ui))
           log(string.format("UI: townmap at step %d: town map %s", session.step,
               tostring(world.ui:getWindow(UITownMap) ~= nil)))
+          if os.getenv("MP_SHOT_TIPS") then
+            local map = world.ui:getWindow(UITownMap)
+            tip_shot("townmap-radiator-tip", map.x + 163, map.y + 269)
+          end
         elseif a == "townmaphover" then
           -- townmaphover:auction / :plain: with the town map open, the mouse
           -- over a plot that would go to auction (the cheapest) or one bought
@@ -2116,10 +2163,12 @@ local function run()
           local trick, level, to = entry.arg:match("^(%a+):(%d+):(%d+)$")
           local win = UIMultiplayerSabotage(world.ui, world.hospitals[tonumber(to)])
           world.ui:addWindow(win)
-          -- Two clicks, as a person: the first shows what it does.
+          -- A click, as a person: it shows what it does and asks (yes); or
+          -- espionage, the headhunter: their own window.
           win:choose(trick, tonumber(level))
           shot("sabotage-" .. trick)
-          win:choose(trick, tonumber(level))
+          local ask = world.ui:getWindow(UIConfirmDialog)
+          if ask then ask:ok() end
           -- Espionage: pick the first items of the list, then Steal.
           local spy = world.ui:getWindow(UIMultiplayerSpy)
           local picked = {}
@@ -2247,7 +2296,6 @@ local function run()
           if a == "bombplant" then
             local tricks = UIMultiplayerSabotage(world.ui, aim ~= mine and aim or nil)
             world.ui:addWindow(tricks)
-            tricks:choose("litter_bomb", level)
             shot("sabotage-litter_bomb")
             tricks:choose("litter_bomb", level)
             if world.ui:getWindow(UIMultiplayerSabotage) then
@@ -2434,6 +2482,12 @@ local function run()
           world.ui:addWindow(win)
           win:setCategory(page)
           shot("build-window-" .. page)
+          if os.getenv("MP_SHOT_TIPS") then
+            -- (The first line's count, and the build button's red number.)
+            tip_shot("build-count-tip-" .. page, win.x + 272, win.y + 43)
+            local bar = world.ui.bottom_panel
+            tip_shot("build-button-tip", bar.x + 225, bar.y + 25)
+          end
           win:close()
         elseif a == "assistantmenu" then
           -- A picture of the MULTIPLAYER menu with its ASSISTANT list open,

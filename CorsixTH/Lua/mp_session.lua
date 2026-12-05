@@ -1310,7 +1310,7 @@ end
 -- game. MultiplayerSession.markers: "all", "others" or "off" (the bars).
 --------------------------------------------------------------------------------
 
-MultiplayerSession.markers = "others" -- (a new sight: own people plain at first)
+MultiplayerSession.markers = "off" -- (TheApp.config.multiplayer_colour_tags: the MULTIPLAYER menu)
 
 -- The parts of big objects last drawn in a user's shirt colour
 -- (setFloorMarkers): back to their own when the use is over.
@@ -2075,7 +2075,8 @@ function MultiplayerSession.blockUnsupported(ui)
   if ui then
     ui:playSound("wrong2.wav")
     if ui.adviser then
-      ui.adviser:say({text = "This action is not available in multiplayer yet.", priority = 10})
+      -- (Why: the players of 3 December 2026 got the bare words again and again.)
+      ui.adviser:say({text = _S.multiplayer_window.not_in_multiplayer, priority = 10})
     end
   end
   return true
@@ -2274,6 +2275,30 @@ end
 function handlers.save_game(world, cmd) -- luacheck: ignore 212
   local session = TheApp and TheApp.mp_session
   if session then session:requestLocalSave("save", {name = cmd.name, by = cmd.by}) end
+  return true
+end
+
+--! A player's game has written the save (File > Save; the command comes from
+--! MultiplayerLobby:_writeLocalSave). Once every person's game has, each
+--! game says so, with their names. Only words on the screen: the game itself
+--! does not change. (Bots are left out: several may play in one game.)
+function handlers.game_saved(world, cmd) -- luacheck: ignore 212
+  local session = TheApp and TheApp.mp_session
+  if not session or session.observer then return true end
+  session.saved_by = session.saved_by or {}
+  session.saved_by[tonumber(cmd.peer) or 0] = true
+  -- (The people in the game now, as the server lists them: PLAYERS.)
+  local lobby = session.lobby or TheApp.mp_lobby
+  local names = {}
+  for _, p in ipairs(lobby and lobby.game_players or {}) do
+    if not p.bot and not p.standin and p.connected then
+      if not session.saved_by[p.peer] then return true end
+      names[#names + 1] = p.name
+    end
+  end
+  if #names == 0 then return true end
+  session.saved_by = nil
+  session.notify(_S.multiplayer_window.saved_everywhere:format(table.concat(names, ", ")))
   return true
 end
 

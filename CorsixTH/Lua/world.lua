@@ -133,7 +133,8 @@ function World:World(app, free_build_mode)
         bot_hospitals = coop.bot_hospitals, bot_levels = coop.bot_levels, auctions_off = coop.auctions_off,
         auctions_all = coop.auctions_all,
         tricks_off = coop.tricks_off, tricks_anytime = coop.tricks_anytime, sharing_off = coop.sharing_off,
-        helpers_off = coop.helpers_off, rats_on = coop.rats_on}
+        helpers_off = coop.helpers_off, rats_on = coop.rats_on, patients = coop.patients,
+        staff_shared = coop.staff_shared}
     self.mp_local_index = coop.local_index
     for i = 1, coop.players do
       local hospital = PlayerHospital(self, avail_rooms, coop.names[i] or ("PLAYER " .. i), i)
@@ -761,11 +762,11 @@ end
 --! {profile, ...}}. In multiplayer with a hospital each, every hospital has
 --! its own: each month the same people as the others' (copyProfile), so
 --! hiring takes nobody from another hospital. The players of one hospital
---! share its list. Otherwise (single player, one shared hospital): the
---! world's list.
+--! share its list. Otherwise (single player, one shared hospital, or the
+--! room's option of one list for all: mp_coop.staff_shared): the world's.
 function World:staffPool(hospital)
   hospital = hospital or self:getUIHospital()
-  if not self.mp_coop or not hospital then return self.available_staff end
+  if not self.mp_coop or not hospital or self.mp_coop.staff_shared then return self.available_staff end
   if hospital.available_staff_made ~= self.available_staff_made or not hospital.available_staff then
     local index = self:getHospitalIndex(hospital) or 1
     local pool = {}
@@ -1898,9 +1899,20 @@ function World:_prepareSpawnDates(first_game_month)
 
   -- Decide on number of visitors
   local number_of_spawns = math.ceil(self.spawn_rate)
-  -- Multiplayer co-op: the patients are shared out between the players'
-  -- hospitals, so there are as many as each would get alone.
-  if self.mp_coop then number_of_spawns = number_of_spawns * self.mp_coop.players end
+  -- Multiplayer: the patients are shared out between the players'
+  -- hospitals. A single player hospital shares the level's with the
+  -- campaign's 3 computer rivals (World:chooseHospitalForPatient: a quarter
+  -- each); the room's Patients option gives each hospital 1, 2 or 4 times
+  -- that (mp_coop.patients; 4, the level's whole number each, before
+  -- 4 December 2026 and in games saved before).
+  if self.mp_coop then
+    local pace = self.mp_coop.patients or 4
+    if pace == 4 then
+      number_of_spawns = number_of_spawns * self.mp_coop.players
+    else
+      number_of_spawns = math.ceil(self.spawn_rate * self.mp_coop.players * pace / 4)
+    end
+  end
   -- If Roujin's Challenge is on, add a fixed bonus to the spawn pool for this player.
   if local_hospital.hosp_cheats:isCheatActive("spawn_rate_cheat") then
     local roujin_bonus = 40

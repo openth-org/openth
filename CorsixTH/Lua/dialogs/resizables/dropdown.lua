@@ -43,7 +43,9 @@ local UIDropdown = _G["UIDropdown"] ---@type UIDropdown
 -- Optional if parent_window is a UIResizable
 --!param disabled_colour (table) Colour of the disabled items in the form of {red = ..., green = ..., blue = ...}.
 -- Optional.
-function UIDropdown:UIDropdown(ui, parent_window, parent_button, items, callback, colour, scrollbar_colour, disabled_colour)
+--!param max_rows (integer) Optional: the most rows shown before a scrollbar (7).
+function UIDropdown:UIDropdown(ui, parent_window, parent_button, items, callback, colour, scrollbar_colour, disabled_colour,
+    max_rows)
   assert(colour or parent_window.colour,
       "Dropdown has no colours available to it. Please specify one in the colour parameter.")
   self.colour = colour or parent_window.colour
@@ -67,7 +69,8 @@ function UIDropdown:UIDropdown(ui, parent_window, parent_button, items, callback
   self.parent_button = parent_button
   self.items = items
   self.callback = callback
-  local scrollbar_threshold = 7
+  -- (max_rows: more rows before a scrollbar, the lobby's 8 colours.)
+  local scrollbar_threshold = max_rows or 7
   local show_scrollbar = #items > scrollbar_threshold
   self.num_rows = math.min(scrollbar_threshold, #items)
 

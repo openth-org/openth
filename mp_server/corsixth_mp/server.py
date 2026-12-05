@@ -151,6 +151,10 @@ RECLAIM_SILENT = 5.0
 # CORSIXTH_MP_KEEP_PLACES=0: neither (a room closes once nobody plays, as
 # before; the older test scripts expect that).
 KEEP_PLACES = os.environ.get("CORSIXTH_MP_KEEP_PLACES", "1") != "0"
+# CORSIXTH_MP_OWNER_SEATS=1: the room owner may change anybody's colour and
+# team, people's too, as before 4 December 2026 (the scripted tests seat
+# every player from the host's game).
+OWNER_SEATS_ALL = os.environ.get("CORSIXTH_MP_OWNER_SEATS", "0") == "1"
 # The speed a game starts at (pacing.start_speed: Slower unless set; the test
 # scripts' servers start at Normal).
 START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPEED)
@@ -159,11 +163,28 @@ START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPE
 # (in a race; 1 on, unlocked month by month in the first year, 2 on from the
 # start: no button, for the test rooms, 0 off), research sharing (1 on,
 # 0 off), allied bots building (1 on, 0 off) and the rat attack among the
-# dirty tricks (0 off, 1 on; off by default: Jan, 2026-11-08). The first
-# value is the default; any other is sent as <name>=<value> in LOBBY and
-# START.
+# dirty tricks (0 off, 1 on; off by default: Jan, 2026-11-08), how many
+# patients come (2: twice a single player hospital's, the default since
+# 4 December 2026 (Jan); 1 as many; 4 four times, as before:
+# World:_prepareSpawnDates) and the staff to hire (1: every hospital a list
+# of its own with the same people, 2: one list for all: World:staffPool).
+# The first value is the default; any other is sent as <name>=<value> in
+# LOBBY and START, and those of ALWAYS_SENT always are (a game of another
+# default, or a test server's: CORSIXTH_MP_PATIENTS, still plays the same).
+_PATIENTS = os.environ.get("CORSIXTH_MP_PATIENTS", "2")
 GAME_OPTIONS = {"auctions": ("1", "2", "0"), "tricks": ("1", "0", "2"), "sharing": ("1", "0"),
-                "helpers": ("1", "0"), "rats": ("0", "1")}
+                "helpers": ("1", "0"), "rats": ("0", "1"),
+                "patients": (_PATIENTS,) + tuple(v for v in ("2", "1", "4") if v != _PATIENTS),
+                "staff": ("1", "2")}
+ALWAYS_SENT = ("patients", "staff")
+
+
+def option_fields(options: dict[str, str]) -> dict[str, str]:
+    """A room's game options for LOBBY and START: those not as by default,
+    and those of ALWAYS_SENT in any case."""
+    fields = {name: GAME_OPTIONS[name][0] for name in ALWAYS_SENT}
+    fields.update(options)
+    return dict(sorted(fields.items()))
 # A player the room owner removed (KICK) may not come back to that room for
 # this many seconds.
 KICK_BLOCK_SECONDS = 300.0
@@ -296,6 +317,11 @@ class Player:
     last_ask: dict[str, float] = field(default_factory=dict)
     colour: int = 0  # the hospital's colour (1-8), a free room
     team: int = 0  # the team (1-8), a free room
+    # A continued game: the saved hospital (1-based) this person picked
+    # (SEAT hospital=<n>; Argus, 2026-12-05), and the one they get now
+    # (Server._seats), shown in the room. 0: none.
+    chosen_seat: int = 0
+    saved_seat: int = 0
     # Theme Hospital data of another edition (its identity; "" = the server's):
     # this player's game never loads a level, it gets the referee's game.
     other_data: str = ""
@@ -575,8 +601,23 @@ class Room:
             return
         for peer, index in Server._seats(self).items():
             pl = self.players[peer]
+            pl.saved_seat = index
             pl.colour = self.seat_colours[index - 1] if index <= len(self.seat_colours) else 0
             pl.team = self.seat_teams[index - 1] if index <= len(self.seat_teams) else 0
+
+    def saved_seat_fields(self) -> dict[str, object]:
+        """A continued game's hospitals for LOBBY (hn=<count>, h<i>=<name>,
+        hc<i>=<colour>, ht<i>=<team>), so that each person can pick theirs."""
+        if self.mode == "free" or not self.seat_names:
+            return {}
+        fields: dict[str, object] = {"hn": len(self.seat_names)}
+        for i, name in enumerate(self.seat_names, 1):
+            fields[f"h{i}"] = name
+            if i <= len(self.seat_colours):
+                fields[f"hc{i}"] = self.seat_colours[i - 1]
+            if i <= len(self.seat_teams):
+                fields[f"ht{i}"] = self.seat_teams[i - 1]
+        return fields
 
 
 class Server:
@@ -1495,21 +1536,29 @@ class Server:
             self._send_lobby(player.room)
 
     def _on_seat(self, player: Player, f: dict[str, str]) -> None:
-        """A free room in the lobby: a player picks their colour (colour=1-8)
-        and/or team (team=1-8); the owner may change anybody's, bots' too
-        (peer=<peer>). A hospital never holds rivals: a colour somebody has
-        brings their team, and a new team moves everybody of that colour."""
+        """A free room in the lobby: a player picks their own colour
+        (colour=1-8) and/or team (team=1-8); the owner also the bots'
+        (peer=<peer>), nobody another person's (the players of 3 December
+        2026 kept changing each other's). A hospital never holds rivals: a
+        colour somebody has brings their team, and a new team for somebody
+        who shares a hospital takes them to a colour of their own (it moves
+        nobody else)."""
         room = player.room
         if room is None or room.state != "lobby":
             return
         if room.mode != "free":
+            if f.get("hospital", "").isdigit() and not player.is_bot:
+                self._choose_saved_seat(player, room, int(f["hospital"]))
+                return
             self._error(player, "locked", "A saved game keeps its colours and teams")
             return
         who = player
         if f.get("peer"):
             who = room.players.get(int(f["peer"])) if f["peer"].isdigit() else None
-            if who is None or (who is not player and room.owner is not player):
-                self._error(player, "not_owner", "Only the room owner changes other players")
+            if who is None or (who is not player and (room.owner is not player or
+                                                     not (who.is_bot or OWNER_SEATS_ALL))):
+                self._error(player, "not_owner",
+                            "You change only your own colour and team (the room owner also the bots')")
                 return
         if who.assistant_of:
             self._error(player, "assistant", "An assistant stays in its player's hospital")
@@ -1525,15 +1574,46 @@ class Server:
             mates = [p for p in room.players.values() if p is not who and p.colour == colour]
             if mates:
                 who.team = mates[0].team
-        if team is not None:
-            for p in room.players.values():
-                if p.colour == who.colour:
-                    p.team = team
+        if team is not None and team != who.team:
+            mates = [p for p in room.players.values()
+                     if p is not who and p.colour == who.colour and p.assistant_of != who.peer]
+            if mates:
+                taken = {p.colour for p in room.players.values()}
+                free = [c for c in COLOURS if c not in taken]
+                if not free:
+                    self._error(player, "no_colour", "Every colour is taken: pick another hospital's colour")
+                    return
+                who.colour = free[0]
+            who.team = team
         for p in room.players.values():
             if p.assistant_of == who.peer:
                 p.colour, p.team = who.colour, who.team
         log.info("room %r: %r has colour %d, team %d (%s)", room.name, who.name, who.colour,
                  who.team, room.current_mode())
+        self._send_lobby(room)
+
+    def _choose_saved_seat(self, player: Player, room: Room, index: int) -> None:
+        """A continued game: a person picks the saved hospital they play
+        (SEAT hospital=<n>), one that no other person fills already (as many
+        people as its name lists, at least one); a bot there moves on (Argus,
+        2026-12-05: a save loaded under another name put him in a hospital
+        he could not change)."""
+        if not 1 <= index <= len(room.seat_names):
+            self._error(player, "bad_seat", "No such hospital in this saved game")
+            return
+        before = player.chosen_seat
+        player.chosen_seat = 0
+        seats = self._seats(room)
+        room_for = max(1, len([n for n in room.seat_names[index - 1].split(TEAM_NAME_JOIN) if n.strip()]))
+        people = [p for p, i in seats.items() if i == index and p != player.peer
+                  and not room.players[p].is_bot and not room.players[p].assistant_of]
+        if len(people) >= room_for:
+            player.chosen_seat = before
+            self._error(player, "taken", "Another player has that hospital")
+            return
+        player.chosen_seat = index
+        log.info("room %r: %r picks saved hospital %d (%s)", room.name, player.name, index,
+                 room.seat_names[index - 1])
         self._send_lobby(room)
 
     def _on_chat(self, player: Player, f: dict[str, str]) -> None:
@@ -1943,7 +2023,8 @@ class Server:
                                   rtt=round(pl.rtt), owner=room.owner is pl,
                                   bot=1 if pl.is_bot else None, colour=pl.colour or None,
                                   level=pl.bot_level if pl.is_bot and pl.bot_level != "normal" else None,
-                                  team=pl.team or None, assists=pl.assistant_of or None))
+                                  team=pl.team or None, assists=pl.assistant_of or None,
+                                  seat=pl.saved_seat or None))
         room.broadcast(encode("LOBBY", room=room.name, count=len(room.players),
                               starting=len(room.bots_pending) or None,
                               assistants=room.assistants() or None, open=room.open_places(),
@@ -1952,7 +2033,7 @@ class Server:
                               free=1 if room.mode == "free" else None, level=room.level,
                               delay=p.delay, speed=p.max_speed, one_way=p.one_way_ms,
                               latency=p.command_latency_ms.get(pacing.TARGET_SPEED),
-                              **dict(sorted(room.options.items()))))
+                              **option_fields(room.options), **room.saved_seat_fields()))
 
     def _on_option(self, player: Player, f: dict[str, str]) -> None:
         """The room owner sets game options in the lobby: <name>=<value>
@@ -2019,7 +2100,7 @@ class Server:
         assists = sorted(n for n, p in room.players.items() if p.assistant_of)
         if assists:
             room.start_fields["assists"] = ",".join(str(n) for n in assists)
-        for name, value in sorted(room.options.items()):
+        for name, value in option_fields(room.options).items():
             room.start_fields[name] = value
         if free:
             # Every peer works out the hospitals and teams from these
@@ -2061,19 +2142,25 @@ class Server:
 
     @staticmethod
     def _seats(room: Room) -> dict[int, int]:
-        """A saved game with several hospitals: peer -> hospital (1-based). A
-        player sits in the hospital whose name lists theirs ("ANN + BEN");
-        anybody else gets the hospital with the fewest players; an assistant
-        its person's."""
+        """A saved game with several hospitals: peer -> hospital (1-based).
+        A person who picked a hospital sits there (Room.chosen_seat; Argus,
+        2026-12-05); then a player sits in the hospital whose name lists
+        theirs ("ANN + BEN") while it has room for them (as many as its name
+        lists); anybody else gets the hospital with the fewest players; an
+        assistant its person's."""
         teams = [[n.strip().upper() for n in seat.split(TEAM_NAME_JOIN)] for seat in room.seat_names]
         seats: dict[int, int] = {}
         helpers = {peer for peer, p in room.players.items() if getattr(p, "assistant_of", 0)}
         for peer in sorted(room.players):
-            if peer in helpers:
+            chosen = getattr(room.players[peer], "chosen_seat", 0)
+            if peer not in helpers and 1 <= chosen <= len(teams):
+                seats[peer] = chosen
+        for peer in sorted(room.players):
+            if peer in helpers or peer in seats:
                 continue
             name = room.players[peer].name.upper()
             for i, members in enumerate(teams, 1):
-                if name in members:
+                if name in members and sum(1 for s in seats.values() if s == i) < max(1, len(members)):
                     seats[peer] = i
                     break
         count = max(len(teams), 2)

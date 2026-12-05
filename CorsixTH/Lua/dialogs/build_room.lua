@@ -283,11 +283,31 @@ function UIBuildRoom:setCategory(index)
   for i = 5, 14 do
     self.buttons[i].enabled = i < last
     if i < last then
-      self.buttons[i]:setTooltip(self.list[i - 4].tooltip)
+      -- Over the count at the line's end: what it means (players took the
+      -- counts for a limit on rooms, 3 December 2026); elsewhere the room's.
+      local room = self.list[i - 4]
+      self.buttons[i]:setDynamicTooltip(--[[persistable:build_room_list_tooltip]] function(x)
+        local s = TheApp.gfx:getUIScale()
+        if x >= UIBuildRoom.COUNT_TIP_X * s then
+          return UIBuildRoom.countTooltip(self.ui.app.world, self.ui.hospital, room)
+        end
+        return room.tooltip
+      end)
     else
       self.buttons[i]:setTooltip()
     end
   end
+end
+
+-- Where a list line's count begins (the circle's left edge, a little more).
+UIBuildRoom.COUNT_TIP_X = 266
+
+--! What the count beside `room` in the build window means, for `hospital`.
+function UIBuildRoom.countTooltip(world, hospital, room)
+  local T = _S.tooltip.build_room_window
+  local n = UIBuildRoom.roomCounts(world, hospital)[room.id] or 0
+  if n > 0 then return T.count_have:format(n) end
+  return NOT_MISSED[room.id] and T.count_optional or T.count_missing
 end
 
 function UIBuildRoom:buildRoom(index)
