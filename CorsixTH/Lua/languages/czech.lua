@@ -5288,3 +5288,6 @@ multiplayer_window.staff_shared = "Jeden seznam"
 multiplayer_window.staff_shared_short = "jeden seznam personálu"
 tooltip.multiplayer_window.staff = "Odkud nemocnice najímají personál"
 tooltip.multiplayer_window.staff_shared = "Jeden seznam pro všechny nemocnice: kdo někoho najme první, ten ho má, ostatní uvidí dalšího"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Vaše nemocnice v této uložené hře. Kliknutím vyberete jinou, kterou nemá žádný jiný hráč"

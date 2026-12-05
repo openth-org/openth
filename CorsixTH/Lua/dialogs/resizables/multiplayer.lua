@@ -1061,9 +1061,11 @@ function UIMultiplayer:_updateRoom()
     -- (Only one's own, and the host the bots' too, in a new game: UIMultiplayer.maySeat.)
     local seated = p ~= nil and tonumber(p.colour) ~= nil
     local may = seated and self:maySeat(p)
+    -- (A continued game: the own colour button picks a saved hospital.)
+    local pick = seated and self:mayPickSaved(p)
     local colour_button, team_button = self.colour_buttons[i], self.team_buttons[i]
     colour_button:setVisible(seated)
-    colour_button:enable(may)
+    colour_button:enable(may or pick)
     team_button:setVisible(seated)
     team_button:enable(may)
     if seated then
@@ -1071,7 +1073,8 @@ function UIMultiplayer:_updateRoom()
       local panel = colour_button.panel_for_sprite
       panel:setColour({red = rgb[1], green = rgb[2], blue = rgb[3]})
       panel.disabled_colour = panel.colour -- (the colour shows when fixed too)
-      colour_button:setTooltip(S.colour_names[tonumber(p.colour)] .. ": " .. _S.tooltip.multiplayer_window.colour)
+      colour_button:setTooltip(S.colour_names[tonumber(p.colour)] .. ": " ..
+          (pick and _S.tooltip.multiplayer_window.colour_saved or _S.tooltip.multiplayer_window.colour))
       team_button.panel_for_sprite:setLabel(S.team_button:format(tonumber(p.team) or 1))
     end
   end
@@ -1314,6 +1317,39 @@ function UIMultiplayer:maySeat(p)
   return p.peer == lobby.room.peer or (lobby:isOwner() and p.bot == "1")
 end
 
+--! May this player pick another saved hospital for `p`? Only their own
+--! line, a person's, in a continued game (Argus, 2026-12-05).
+function UIMultiplayer:mayPickSaved(p)
+  local lobby = self.lobby
+  return p ~= nil and not lobby:isFreeRoom() and p.bot ~= "1" and not p.assists and
+      p.peer == lobby.room.peer and lobby:savedHospitals() ~= nil
+end
+
+--! A continued game: the own colour button lists the saved hospitals, each
+--! with its colour and who has it; one that no other person fills already
+--! can be picked (Argus, 2026-12-05).
+function UIMultiplayer:savedHospitalMenu(i, p)
+  local lobby, S = self.lobby, _S.multiplayer_window
+  local items, current = {}, nil
+  for index, h in ipairs(lobby:savedHospitals() or {}) do
+    local names, people = nil, 0
+    for _, other in pairs(lobby.players or {}) do
+      if other ~= p and tonumber(other.seat) == index and other.bot ~= "1" and not other.assists then
+        names = names and (names .. ", " .. other.name) or other.name
+        people = people + 1
+      end
+    end
+    local text = S.saved_hospital:format(S.colour_names[h.colour or 1] or "?", h.name)
+    items[index] = {text = names and S.colour_with:format(text, names) or text, disabled = people >= h.room_for}
+    if tonumber(p.seat) == index then current = index end
+  end
+  local colour = self.colour_buttons[i].panel_for_sprite
+  local line = self.place_buttons[i].panel_for_sprite
+  local w = 300
+  self:_placeMenu(i, items, function(_, index) lobby:pickSavedHospital(index) end, current,
+      {x = colour.x + colour.w - w, y = line.y, w = w, h = line.h, label_font = line.label_font})
+end
+
 --! Change the colour or team of `p` (one's own, or a bot's: maySeat).
 function UIMultiplayer:_seat(p, colour, team)
   if not self:maySeat(p) then return end
@@ -1331,6 +1367,7 @@ end
 function UIMultiplayer:clickColour(i)
   local lobby, S = self.lobby, _S.multiplayer_window
   local p = self:rowPlayer(i)
+  if self:mayPickSaved(p) then return self:savedHospitalMenu(i, p) end
   if not self:maySeat(p) then return end
   local items, current = {}, nil
   for c = 1, MultiplayerLobby.COLOURS do

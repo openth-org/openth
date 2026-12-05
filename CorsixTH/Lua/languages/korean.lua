@@ -3254,3 +3254,6 @@ multiplayer_window.staff_shared = "공동 목록"
 multiplayer_window.staff_shared_short = "공동 직원 목록"
 tooltip.multiplayer_window.staff = "각 병원이 직원을 어디서 고용하는지"
 tooltip.multiplayer_window.staff_shared = "모든 병원이 쓰는 목록 하나: 먼저 고용한 병원이 데려가고, 다른 병원에는 다음 사람이 보입니다"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "이 저장된 게임에서 당신의 병원. 클릭하면 다른 플레이어가 없는 다른 병원을 고릅니다"

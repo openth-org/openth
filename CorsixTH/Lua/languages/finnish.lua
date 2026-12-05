@@ -3894,3 +3894,6 @@ multiplayer_window.staff_shared = "Yksi lista"
 multiplayer_window.staff_shared_short = "yksi henkilökuntalista"
 tooltip.multiplayer_window.staff = "Mistä sairaalat palkkaavat henkilökuntansa"
 tooltip.multiplayer_window.staff_shared = "Yksi lista kaikille sairaaloille: kuka palkkaa jonkun ensin, saa hänet, muut näkevät seuraavan"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Sairaalasi tässä tallennetussa pelissä. Valitse klikkaamalla toinen, jota kenelläkään muulla pelaajalla ei ole"

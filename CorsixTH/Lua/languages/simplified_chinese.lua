@@ -4589,3 +4589,6 @@ multiplayer_window.staff_shared = "共用名单"
 multiplayer_window.staff_shared_short = "共用员工名单"
 tooltip.multiplayer_window.staff = "各医院从哪里雇员工"
 tooltip.multiplayer_window.staff_shared = "所有医院共用一份名单：谁先雇到谁就得到此人，其他医院会看到下一位"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s：%s"
+tooltip.multiplayer_window.colour_saved = "您在这个存档中的医院。点击选择另一家没有其他玩家的医院"

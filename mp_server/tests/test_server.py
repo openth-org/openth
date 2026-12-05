@@ -1663,6 +1663,41 @@ def test_team_hospitals_continued_seats():
     run_with_bots(body)
 
 
+def test_a_person_picks_a_saved_hospital(run):
+    async def body(server, port):
+        # Zed continues a race saved by Ann and Cat (Argus, 2026-12-05: a
+        # save loaded under another name put him in a hospital he could not
+        # change): he gets the first, sees both, and picks Cat's.
+        zed = await Client.connect(port, "Zed")
+        zed.send(encode("CREATE", room="again", password="", max=2, mode="competitive", level=2,
+                        step=300, date="1-02-10T05", seats="ANN,CAT", seat_colours="3,5",
+                        seat_teams="1,2", **{"continue": 1}))
+        await zed.expect("JOINED")
+        lobby = await zed.expect("LOBBY")
+        assert (lobby["hn"], lobby["h1"], lobby["hc1"], lobby["h2"], lobby["hc2"]) == ("2", "ANN", "3", "CAT", "5")
+        assert (await zed.expect("PLAYER", name="Zed"))["seat"] == "1"
+        zed.send(encode("SEAT", hospital=2))
+        me = await zed.expect("PLAYER", name="Zed", seat="2")
+        assert (me["colour"], me["team"]) == ("5", "2")
+        # Cat comes back: her hospital is Zed's now, so she gets the other.
+        cat = await Client.connect(port, "Cat")
+        cat.send(encode("JOIN", room="again", password=""))
+        await cat.expect("JOINED")
+        await cat.expect("PLAYER", name="Cat", seat="1")
+        cat.send(encode("SEAT", hospital=2))
+        assert (await cat.expect("ERROR"))["code"] == "taken"
+        cat.send(encode("SEAT", hospital=3))
+        assert (await cat.expect("ERROR"))["code"] == "bad_seat"
+        # Colours and teams stay those of the saved hospitals.
+        cat.send(encode("SEAT", colour=2))
+        assert (await cat.expect("ERROR"))["code"] == "locked"
+        cat.send(encode("READY", ready=1))
+        zed.send(encode("START"))
+        st = await zed.expect("START")
+        assert st["seats"] == "1:2,2:1"
+    run(body)
+
+
 def test_team_seats_without_a_saved_name():
     # Somebody whose name is not saved joins the hospital with fewer players.
     room = srv.Room(name="r", salt=b"", password_hash=None, build="b", max_players=4,

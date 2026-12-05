@@ -777,6 +777,31 @@ function MultiplayerLobby:setSeat(colour, team, peer)
   self:send("SEAT", {colour = colour, team = team, peer = peer})
 end
 
+--! A continued game's saved hospitals, as the server lists them (LOBBY hn,
+--! h<i>, hc<i>, ht<i>): {{name, colour, team, room_for}, ...}, or nil.
+--! room_for: how many people it holds (as many as its name lists).
+function MultiplayerLobby:savedHospitals()
+  local s = self.summary
+  local n = s and tonumber(s.hn)
+  if not n or n < 1 then return nil end
+  local list = {}
+  for i = 1, n do
+    local name = s["h" .. i] or "?"
+    local people = 0
+    for _ in name:gmatch("[^+]+") do people = people + 1 end
+    list[i] = {name = name, colour = tonumber(s["hc" .. i]), team = tonumber(s["ht" .. i]),
+        room_for = math.max(1, people)}
+  end
+  return list
+end
+
+--! A continued game: play saved hospital `index` (one no other person has;
+--! the server answers with the room as it is then).
+function MultiplayerLobby:pickSavedHospital(index)
+  self.error = nil
+  self:send("SEAT", {hospital = index})
+end
+
 --! Is this room's setup free to change (a new game; a saved one keeps its
 --! colours and teams)?
 function MultiplayerLobby:isFreeRoom()

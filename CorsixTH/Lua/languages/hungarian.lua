@@ -3337,3 +3337,6 @@ multiplayer_window.staff_shared = "Egy lista"
 multiplayer_window.staff_shared_short = "egy személyzeti lista"
 tooltip.multiplayer_window.staff = "Honnan veszik fel a kórházak a személyzetüket"
 tooltip.multiplayer_window.staff_shared = "Egy lista minden kórháznak: aki elsőként vesz fel valakit, azé lesz, a többiek a következőt látják"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "A kórházad ebben a mentett játékban. Kattints, hogy másikat válassz, amely nincs más játékosnál"

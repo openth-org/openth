@@ -107,6 +107,33 @@ describe("Multiplayer room places", function()
     assert.are.same({{"remove", "4"}}, sent)
   end)
 
+  it("lets a person pick a saved hospital nobody else has in a continued game", function()
+    local window = room_window()
+    local lobby, picked = window.lobby, {}
+    lobby.room = {peer = "1", ["continue"] = "1"}
+    function lobby.isFreeRoom() return false end
+    function lobby.savedHospitals()
+      return {{name = "ANN", colour = 3, team = 1, room_for = 1}, {name = "CAT", colour = 5, team = 2, room_for = 1}}
+    end
+    function lobby.pickSavedHospital(_, index) picked[#picked + 1] = index end
+    lobby.players = {
+      [1] = {peer = "1", name = "Zed", owner = "1", colour = "3", team = "1", seat = "1"},
+      [3] = {peer = "3", name = "Cat", colour = "5", team = "2", seat = "2"},
+    }
+    window.row_peer = {1, 3}
+    _S.multiplayer_window.saved_hospital = "%s: %s"
+    -- (Not another person's line.)
+    window:clickColour(2)
+    assert.is_nil(window.menu)
+    window:clickColour(1)
+    assert.are.equal(1, window.menu.current)
+    assert.are.equal("Purple: ANN", window.menu.items[1].text)
+    assert.are.equal("Green: CAT (with Cat)", window.menu.items[2].text)
+    assert.is_true(window.menu.items[2].disabled)
+    window.menu.callback(nil, 1)
+    assert.are.same({1}, picked)
+  end)
+
   it("still changes the host's own colour without a peer", function()
     local window, sent = room_window()
     window:clickColour(1)

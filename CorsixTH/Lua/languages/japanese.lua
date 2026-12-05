@@ -3149,3 +3149,6 @@ multiplayer_window.staff_shared = "共通リスト"
 multiplayer_window.staff_shared_short = "共通のスタッフリスト"
 tooltip.multiplayer_window.staff = "各病院がどこからスタッフを雇うか"
 tooltip.multiplayer_window.staff_shared = "全病院で1つのリスト: 先に雇った病院のものになり、他の病院には次の人が表示されます"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s：%s"
+tooltip.multiplayer_window.colour_saved = "この保存ゲームでのあなたの病院。クリックで、他のプレイヤーがいない別の病院を選べます"

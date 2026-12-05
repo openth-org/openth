@@ -4055,3 +4055,6 @@ multiplayer_window.staff_shared = "Μία λίστα"
 multiplayer_window.staff_shared_short = "μία λίστα προσωπικού"
 tooltip.multiplayer_window.staff = "Από πού προσλαμβάνουν τα νοσοκομεία το προσωπικό τους"
 tooltip.multiplayer_window.staff_shared = "Μία λίστα για όλα τα νοσοκομεία: όποιος προσλάβει κάποιον πρώτος τον παίρνει, οι άλλοι βλέπουν τον επόμενο"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Το νοσοκομείο σας σε αυτό το αποθηκευμένο παιχνίδι. Κάντε κλικ για να επιλέξετε άλλο που δεν έχει κανένας άλλος παίκτης"

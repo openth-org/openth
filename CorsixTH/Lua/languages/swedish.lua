@@ -1478,3 +1478,6 @@ multiplayer_window.staff_shared = "En lista"
 multiplayer_window.staff_shared_short = "en personallista"
 tooltip.multiplayer_window.staff = "Varifrån sjukhusen anställer sin personal"
 tooltip.multiplayer_window.staff_shared = "En lista för alla sjukhus: den som anställer någon först får dem, de andra ser nästa"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Ditt sjukhus i det här sparade spelet. Klicka för att välja ett annat som ingen annan spelare har"
