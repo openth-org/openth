@@ -1,0 +1,6 @@
+/* OpenTH's version number for CorsixTH.rc, made by CMake from
+   Lua/openth_version.lua (change the number there, not here). */
+#define OPENTH_VERSION_MAJOR @OPENTH_VERSION_MAJOR@
+#define OPENTH_VERSION_MINOR @OPENTH_VERSION_MINOR@
+#define OPENTH_VERSION_PATCH @OPENTH_VERSION_PATCH@
+#define OPENTH_VERSION_STR "@OPENTH_VERSION@"

@@ -1720,7 +1720,7 @@ function UIProfessorMenu:UIProfessorMenu(ui)
   self.default_button_sound = "selectx.wav"
   self.label_font = app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil,
       {ttf_color = LABEL_TTF_COL, apply_ui_scale = true})
-  self.release_string = app:getReleaseString()
+  self.release_string = app:getOpenTHVersion() -- OpenTH's number, e.g. 1.6.0
   -- The chart's ink: the fax's font, dark on paper.
   local fax_palette = app.gfx:getPalette("Fax01V.pal")
   self.ink_font = app.gfx:loadFontAndSpriteTable("QData", "Font51V", false, fax_palette)

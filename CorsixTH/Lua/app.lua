@@ -121,7 +121,8 @@ function App:init()
   print("")
   print("---------------------------------------------------------------")
   print("")
-  print("Welcome to CorsixTH " .. self:getReleaseString() .. "!")
+  print("Welcome to OpenTH " .. self:getOpenTHVersion() .. " (CorsixTH " ..
+      self:getReleaseString() .. ")!")
   print("")
   print("---------------------------------------------------------------")
   print("")
@@ -1904,6 +1905,13 @@ function App:getReleaseData(savegame_version)
   return release_data
 end
 
+--- OpenTH's own version number, the one players see (Lua/openth_version.lua),
+--- e.g. "1.6.0". The CorsixTH release string below stays underneath it.
+--- @return string
+function App:getOpenTHVersion()
+  return cth_require("openth_version")
+end
+
 --- Provides the release (or development) string for a given savegame version
 --- @param savegame_version (number?) The version to look up
 --- @return string # A string in the format `v<major>.<minor>.<revision>[patch]`. The `patch` is for development versions.
@@ -2336,9 +2344,9 @@ function App:gamelogHeader()
   table.sort(comp_details)
   local compiled = string.format("Compiled with %s\nSDL renderer: %s\n",
       table.concat(comp_details, ", "), self.video:getRendererDetails())
-  local running = string.format("%s run with api version: %s, game version: %s, savegame version: %s\n",
+  local running = string.format("%s run with api version: %s, game version: OpenTH %s (CorsixTH %s), savegame version: %s\n",
       compile_opts.jit or _VERSION, tostring(cth_require("api_version")),
-      self:getReleaseString(), tostring(SAVEGAME_VERSION))
+      self:getOpenTHVersion(), self:getReleaseString(), tostring(SAVEGAME_VERSION))
   return (compiled .. running)
 end
 

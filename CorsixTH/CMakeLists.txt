@@ -51,6 +51,22 @@ if(FETCH_UNICODE_FONT OR FETCH_SDL_MIXER OR FETCH_SOUNDFONT)
   include(FetchContent)
 endif()
 
+# OpenTH's version number, from Lua/openth_version.lua: OpenTH.exe's file
+# properties (CorsixTH.rc includes the generated openth_version.h) and the
+# macOS app's Get Info.
+set(openth_version_file ${CMAKE_CURRENT_SOURCE_DIR}/Lua/openth_version.lua)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${openth_version_file})
+file(STRINGS ${openth_version_file} openth_version_line REGEX "^return \"[0-9]+\\.[0-9]+\\.[0-9]+\"")
+if(NOT openth_version_line MATCHES "\"([0-9]+)\\.([0-9]+)\\.([0-9]+)\"")
+  message(FATAL_ERROR "No return \"<major>.<minor>.<patch>\" line in ${openth_version_file}")
+endif()
+set(OPENTH_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(OPENTH_VERSION_MINOR ${CMAKE_MATCH_2})
+set(OPENTH_VERSION_PATCH ${CMAKE_MATCH_3})
+set(OPENTH_VERSION ${OPENTH_VERSION_MAJOR}.${OPENTH_VERSION_MINOR}.${OPENTH_VERSION_PATCH})
+message(STATUS "OpenTH version ${OPENTH_VERSION}")
+configure_file(openth_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/openth_version.h)
+
 # Declaration of the executable
 if(APPLE)
   set(corsixth_icon_file ${CMAKE_SOURCE_DIR}/CorsixTH/Icon.icns)
@@ -61,8 +77,12 @@ if(APPLE)
 
   set_target_properties(CorsixTH PROPERTIES LINK_FLAGS_MINSIZEREL "-dead_strip")
   set_target_properties(CorsixTH PROPERTIES XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "@executable_path/../Frameworks")
+  set_target_properties(CorsixTH PROPERTIES
+      MACOSX_BUNDLE_SHORT_VERSION_STRING ${OPENTH_VERSION}
+      MACOSX_BUNDLE_BUNDLE_VERSION ${OPENTH_VERSION})
 elseif(MSVC)
   add_executable(CorsixTH CorsixTH.rc)
+  target_include_directories(CorsixTH PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 else()
   add_executable(CorsixTH "")
 endif()
