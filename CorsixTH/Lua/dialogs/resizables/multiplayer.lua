@@ -205,6 +205,15 @@ function UIMultiplayer:UIMultiplayer(ui, status)
     local status_y = self.view == "rooms" and ROOMS_STATUS_Y or viewHeight(self.view, lobby) - 75
     self.status_panel = self:addBevelPanel(20, status_y, WIDTH - 40, 20, col.bg)
     self.status_panel.lowered = true
+    -- On the connect view the line says where to find people to play with
+    -- while it has no message, and opens OpenTH's Discord (Argus,
+    -- 2026-12-10: the Discord button alone did not tell them).
+    if self.view == "connect" then
+      self.discord_hint = self:addBevelPanel(20, status_y, WIDTH - 40, 20, col.bg, col.bg, col.bg)
+        :setLabel(_S.multiplayer_window.discord_hint)
+        :makeButton(0, 0, WIDTH - 40, 20, nil, function() openURL(UIMainMenu.DISCORD_URL) end)
+        :setTooltip(_S.tooltip.multiplayer_window.discord)
+    end
     self:setStatus(self.status_text)
   end
   -- The multiplayer tips beside it (main menu only).
@@ -225,6 +234,7 @@ function UIMultiplayer:setStatus(text)
   if self.status_panel then
     self.status_panel:setLabel(self.status_text)
     self.status_panel:setVisible(self.status_text ~= "")
+    if self.discord_hint then self.discord_hint:setVisible(self.status_text == "") end
   elseif self.hint_panel then
     self:_updateRoom()
   end

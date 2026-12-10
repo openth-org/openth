@@ -1773,6 +1773,7 @@ tooltip.multiplayer_window.server = "Adresse des Mehrspielerservers, zum Beispie
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: die neueste stabile Version"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: die neueste stabile Version"
 tooltip.multiplayer_window.discord = "OpenTHs Discord: andere Spieler finden, Hilfe bekommen und als Erste von neuen Versionen hören. Öffnet openth.org/discord im Webbrowser."
+multiplayer_window.discord_hint = "Suchst du Mitspieler? Komm auf unseren Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: der neueste Testbuild"
 tooltip.multiplayer_window.share_research = "Forschung, die Sie haben, dem Krankenhaus eines anderen Spielers anbieten, gratis oder für einen Preis. Er muss annehmen."
 tooltip.multiplayer_window.sharing = "Der Host entscheidet: Spieler dürfen Forschung untereinander teilen oder verkaufen, oder nicht (wie im Originalspiel)"

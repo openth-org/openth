@@ -1068,6 +1068,7 @@ multiplayer_window = {
   server_eu1 = "EU1: stable",
   server_us1 = "US1: stable",
   discord = "Discord",
+  discord_hint = "Looking for people to play with? Join our Discord!",
   server_eu2 = "EU2: test builds",
   menu_colours = "  PLAYER COLOURS  ",
   menu_colours_all = "  EVERYBODY'S PEOPLE  ",

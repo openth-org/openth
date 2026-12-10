@@ -3189,6 +3189,7 @@ tooltip.multiplayer_window.server = "멀티플레이어 서버 주소, 예: eu2.
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: 최신 안정 버전"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: 최신 안정 버전"
 tooltip.multiplayer_window.discord = "OpenTH 디스코드: 다른 플레이어를 찾고, 도움을 받고, 새 버전 소식을 가장 먼저 들어 보세요. 웹 브라우저에서 openth.org/discord를 엽니다."
+multiplayer_window.discord_hint = "함께 플레이할 사람을 찾나요? 디스코드에 참여하세요!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: 최신 테스트 빌드"
 tooltip.multiplayer_window.share_research = "가진 연구를 다른 플레이어의 병원에 무료 또는 유료로 제안합니다. 상대가 수락해야 합니다."
 tooltip.multiplayer_window.sharing = "방장이 정합니다: 플레이어끼리 연구를 공유하거나 팔 수 있는지 (원작에서는 불가능)"
