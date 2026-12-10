@@ -985,6 +985,11 @@ function builder.edit_tick(world, state, log)
         log(string.format("UI: edit: the smaller room cannot take what it needs; back to its size at step %d", step))
         local back = state.shrunk
         state.shrunk = nil
+        -- (A shrink that did not work: Bot:editTick leaves the room, and
+        -- rooms of its type, alone from now on. It was not counted as
+        -- failed before, and the same operating theatre was taken in three
+        -- times in a game, 2026-12-10.)
+        state.failed, state.shrink_failed = true, true
         table.insert(state.steps, state.i + 1, string.format("resize:%d:%d", back[1], back[2]))
         table.insert(state.steps, state.i + 2, "place")
         finish_step(true)

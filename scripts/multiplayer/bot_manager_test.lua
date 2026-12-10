@@ -985,6 +985,36 @@ do
 end
 print("spare doctors ok")
 
+-- Fewer staff than the rooms need (2026-12-10: one nurse for a pharmacy, a
+-- ward and a cardiogram for nine months, her hire at 10 below the benches):
+-- the patients waiting at those rooms raise the hire.
+eq(M.shortStaffScore(1, 0), 10, "a nurse short, nobody waiting: 10")
+eq(M.shortStaffScore(1, 14), 38, "a nurse short, 14 waiting at her rooms: above the benches")
+eq(M.shortStaffScore(1, 60), 50, "no higher than 40 for the queues")
+eq(M.shortStaffScore(2, nil), 12, "two short, no queue known")
+print("short staff ok")
+
+-- How far a room may be taken in (2026-12-10: an operating theatre built
+-- 6x7 by the experts' recipe was taken in to 6x6, and its things did not fit).
+do
+  local saved = rawget(_G, "TheApp")
+  local learned, Learned = M.learned, M.Learned
+  TheApp = {rooms = {{id = "operating_theatre", minimum_size = 6}, {id = "gp", minimum_size = 4}}}
+  M.learned, M.Learned = nil, nil
+  eq(M.shrinkTo("operating_theatre", true), 6, "land to buy, no recipe: its smallest")
+  eq(M.shrinkTo("operating_theatre", false), 7, "no land left: one more than its smallest")
+  M.learned = {}
+  M.Learned = {
+    recipe = function(_, id) if id == "operating_theatre" then return {w = 6, d = 7, objects = {}} end end,
+    extras = function() return {} end,
+  }
+  eq(M.shrinkTo("operating_theatre", true), 7, "the experts' 6x7 theatre: never below 7")
+  eq(M.shrinkTo("gp", true), 4, "no recipe for a GP's office: its smallest")
+  M.learned, M.Learned = learned, Learned
+  TheApp = saved
+end
+print("shrink sizes ok")
+
 -- An assistant's loan (Argus and Jan, 2026-11-21): in a month's last days,
 -- once a month, with more than $10,000 in the bank it repays what leaves at
 -- least $5,000.
