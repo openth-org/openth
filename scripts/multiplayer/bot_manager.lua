@@ -163,6 +163,10 @@ end
 -- What each patient waiting above that line is worth to another room (a
 -- queue of 10 for one room: 18, above a bench's 15).
 local BUSY_ROOM_SCORE = 3
+-- Fewer staff of a kind than its rooms need: each patient waiting at those
+-- rooms adds this to the hire, up to the most (M.shortStaffScore; 7 waiting:
+-- 24, above most benches).
+local STAFF_QUEUE_SCORE, STAFF_QUEUE_MAX = 2, 40
 -- The model's plan names a room the hospital has: another one only while at
 -- least this many patients per room wait for those (M.planRoomWanted).
 local PLAN_COPY_QUEUE = 2
@@ -511,6 +515,21 @@ function M.roomPlan(id)
   if id == "staff_room" then copy.sofa = math.max(copy.sofa or 0, STAFF_ROOM_SOFAS) end
   M.comfortExtras(id, copy)
   return SIZES_OF(id), copy
+end
+
+--! The size a room of type `id` may be taken in to (edit:shrink): its
+--! planned size while there is `land` left to buy, else one more than its
+--! smallest (shrink_size); never below the size the type is planned at
+--! (M.roomPlan, the experts' recipe): their things do not fit a smaller
+--! room. 2026-12-10: 67 of 78 shrinks in the 3-year races failed, each
+--! closing the room and stopping the bot for 3 to 44 game days (an operating
+--! theatre built 6x7 by the recipe, taken in to 6x6: no place for its x-ray
+--! viewer).
+function M.shrinkTo(id, land)
+  local base = (land and SIZES_OF or shrink_size)(id)
+  local plan = M.roomPlan(id)
+  if base and plan then return math.max(base, plan) end
+  return base or plan
 end
 
 --! A manager for the bot `bot` (its helpers: drawRoom, hireCategory,
@@ -1323,10 +1342,17 @@ function M:projects(s)
   for cat, k in pairs(want) do
     if SPECIALISTS[cat] then busy_specialists = busy_specialists + math.min(staff(cat), k) end
   end
+  -- (Patients waiting at the rooms each kind works in: M.shortStaffScore.)
+  local queued_for = {}
+  for id in pairs(s.rooms) do
+    for cat in pairs(rooms_by_id[id] and rooms_by_id[id].required_staff or {}) do
+      queued_for[cat] = (queued_for[cat] or 0) + (s.queue[id] or 0)
+    end
+  end
   for cat, k in pairs(want) do
     local have = staff(cat)
     if cat == "Doctor" then k, have = plain, have - busy_specialists end
-    if have < k then hire(cat, 8 + (k - have) * 2) end
+    if have < k then hire(cat, M.shortStaffScore(k - have, queued_for[cat])) end
   end
   -- A spare nurse once two rooms need one (M.nurseSlack): a ward whose only
   -- nurse is on a break stands still.
@@ -1397,11 +1423,12 @@ function M:projects(s)
   -- No floor for what it wants: first a room that is bigger than it needs
   -- taken in by a row (no cost, and the land may be gone), then land.
   -- With no land left to buy, rooms go down to one more than their smallest
-  -- size, the plant and radiator still in (shrink_size).
+  -- size, the plant and radiator still in (shrink_size); never below the
+  -- size the type is planned at (M.shrinkTo).
   local wanted = self:landWanted(s)
   local _, land_price
   if wanted then _, land_price = bot:cheapestPlot() end
-  local size_of = land_price and SIZES_OF or shrink_size
+  local function size_of(id) return M.shrinkTo(id, land_price ~= nil) end
   -- (One room at a time, a month apart: each edit closes the room a while.)
   -- (Never in a hospital a person plays in too: the rooms are theirs as well.)
   if wanted and #bot:hospitalMates() == 0 and
@@ -2086,6 +2113,17 @@ end
 
 function M.doctorSlack(n)
   return 1 + math.floor(n / 8)
+end
+
+--! The score of hiring one of a kind its rooms need more of: `short` people
+--! fewer than its rooms need, `queued` patients waiting at the rooms that
+--! need that kind (one person takes turns in two rooms, and both queues
+--! grow). 2026-12-10: in the 3-year races Bot Agnes, with no model, kept one
+--! nurse for a pharmacy, a ward and a cardiogram for nine months (queues of
+--! 7 to 11), and one psychiatrist for two psychiatry rooms for a year
+--! (queue 12 to 20): the hire scored 10, the benches 15 to 30.
+function M.shortStaffScore(short, queued)
+  return 8 + short * 2 + math.min(STAFF_QUEUE_MAX, (queued or 0) * STAFF_QUEUE_SCORE)
 end
 
 --! How many nurses more than its rooms need (`n`) a hospital keeps: none

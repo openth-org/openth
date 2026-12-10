@@ -3175,6 +3175,7 @@ function Bot:oversizedRoom(size_of)
     local want = size_of(id) or (rm.room_info.minimum_size or 4) + 1
     local failed = self.edit_failed and self.edit_failed[rm.id]
     if rm.hospital == hospital and rm.built and rm.is_active and not rm.crashed and
+        not (self.shrink_failed_type and self.shrink_failed_type[id]) and
         (rm.width > want or rm.height > want) and rm:getPatientCount() == 0 and
         not (failed and today - failed < SHRINK_RETRY_DAYS) then
       local function things(x0, y0, x1, y1)
@@ -3243,6 +3244,15 @@ function Bot:editTick()
     if self.editing.failed and self.editing.room_id then
       self.edit_failed = self.edit_failed or {}
       self.edit_failed[self.editing.room_id] = self:gameDay()
+    end
+    -- (Its things did not fit the smaller room: the type's other rooms hold
+    -- the same, so none of them is taken in again this game. 2026-12-10:
+    -- 67 of 78 shrinks in the 3-year races failed so, each one 3 to 44 game
+    -- days of a closed room and a bot doing nothing else.)
+    if self.editing.shrink_failed and self.editing.room_type then
+      self.shrink_failed_type = self.shrink_failed_type or {}
+      self.shrink_failed_type[self.editing.room_type] = true
+      log(fmt("no more shrinking of %s rooms this game", self.editing.room_type))
     end
     self.editing = nil
   end

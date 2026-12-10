@@ -215,6 +215,12 @@ best project it can afford is done, one every one to four game days.
 - **A spare nurse** (Jan, 2026-11-14: Clive's two wards stood without a nurse
   while his were on a break): once two rooms or more need a nurse, a bot
   hires 1 nurse more than they need, and 1 more for every 8 places.
+- **Fewer staff than the rooms need** (2026-12-10): the hire scores 8, 2 for
+  each one missing, and 2 for each patient waiting at the rooms of that kind
+  (up to 40; `M.shortStaffScore`). Before, it scored 10 whatever the queues,
+  below the benches: a bot without the model kept one nurse for a pharmacy,
+  a ward and a cardiogram for nine months, and one psychiatrist for two
+  psychiatry rooms for a year.
 - **Handymen** (2026-11-13, Clive's corridors full of litter): one for every
   four rooms from the 3rd room, one more for every 8 pieces of litter and every
   4 machines, at most 8. The first mostly repairs (while there are machines),
@@ -244,7 +250,12 @@ best project it can afford is done, one every one to four game days.
   by a row or column (the room editor, walls down, drawn again one tile
   smaller on a side with nothing on it, its things put back: `Bot:shrinkRoom`,
   the `shrink:<side>` edit step); with no land left to buy, rooms go down to
-  their smallest size. Then it buys land. It also looks for land once rooms
+  one more than their smallest size, never below the size the type is built
+  at by the experts' recipe (`M.shrinkTo`). A shrink whose things do not fit
+  the smaller room puts the room back and ends shrinking of that room type
+  for the game (`shrink_failed_type`): in the 3-year races 67 of 78 shrinks
+  failed so, each closing the room and stopping the bot for 3 to 44 game
+  days. Then it buys land. It also looks for land once rooms
   take `MultiplayerSession.BOT_LAND_FILL` (70%) of its indoor floor
   (`MultiplayerSession.landFill`), urgent enough to borrow for. At an
   auction it bids with its money (keeping $5,000) and, from
@@ -485,9 +496,15 @@ on it: with many players it costs too much. What works without it:
   with no land left to buy, another theatre or ward only for a real queue and
   only while 50 tiles stay free: in two reruns of that race the bot without
   the plans ended on 4 of 5 goals (the bot with them 3), 418 and 437 cured.
-  Still open: in year 1 its queues on the busier side are about twice as long
-  (10 to 12 days' wait against 4 to 6, more patients leaving); it catches up
-  by year 2 (level 10: all goals a month after the bot with the plans).
+  In year 1 its queues on the busier side were still about twice as long
+  (10 to 12 days' wait against 4 to 6): one nurse for nine months and one
+  psychiatrist for two rooms (the staff hire scored below benches), and room
+  shrinks that failed and froze it for up to a month. Fixed by
+  `M.shortStaffScore` and `M.shrinkTo` with `shrink_failed_type`; the same
+  three races again: year-1 wait 7.8 to 8.6 days (bot with the plans 3.7 to
+  5.4; its side gets more patients), patients leaving unserved halved, more
+  cured than the bot with the plans; end of year 3 on level 5: 3 and 4 of 5
+  goals against 2 and 2; level 10: all five goals in month 24 for both.
   The races also measure how long patients
   wait at doors (lobby_probe `hospitals`: queue_served, queue_served_days,
   queue_max_days, queue_left, queue_left_days).
