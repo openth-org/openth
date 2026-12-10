@@ -381,6 +381,28 @@ do
 end
 print("rooms taken down ok")
 
+-- Another big room on scarce floor (M:bigCopyBlocked): with no land left to
+-- buy, a second operating theatre or ward only for a real queue, and only
+-- while floor stays free for GP's offices and diagnosis (Bot Agnes, level 5,
+-- 2026-12-10: four theatres and two wards on three plots, then no GP's office).
+do
+  local plot, free = 3, 200
+  local m = setmetatable({bot = {cheapestPlot = function() return plot end,
+      freeFloor = function() return free end}}, M)
+  local st = {day = 100, rooms = {operating_theatre = 1, gp = 2}, queue = {operating_theatre = 2, gp = 4}}
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "land to buy: as before")
+  st.day, plot = 101, nil
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6) ~= nil, true, "no land, a short queue: it waits")
+  eq(m:bigCopyBlocked(st, "gp", 4), nil, "small rooms never wait")
+  st.queue.operating_theatre = 8
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "a long queue, floor to spare: built")
+  free = M.FLOOR_KEEP + 30
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6) ~= nil, true, "less than FLOOR_KEEP left beside it: it waits")
+  st.rooms.operating_theatre = nil
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "the first one: always")
+end
+print("big rooms on scarce floor ok")
+
 -- The floor in one piece: a corridor 7 tiles long and 3 wide, the entrance at
 -- its west end, a room's door at its east end. A bench or drinks machine
 -- (a whole tile) or a radiator (one side of a tile) that would cut it in two

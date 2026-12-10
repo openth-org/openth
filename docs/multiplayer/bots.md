@@ -469,9 +469,28 @@ environment):
 **Without the language model.** Jan (2026-11-28) wants the bots not to depend
 on it: with many players it costs too much. What works without it:
 
-- Play: the manager decides everything itself (an easy bot never asks, and
-  `MP_BOT_BRAIN=manager` is the same brain without advice). The weekly plan
-  only adds weights to projects the manager already scores.
+- Play: the manager decides everything itself (since 2026-12-10 only a hard
+  bot asks for the weekly plan and the review of a failing hospital, a normal
+  one only about what people say to it, an easy one nothing;
+  `MP_BOT_BRAIN=manager` is the same brain without advice, `advised` asks for
+  plans at any level, for comparisons). The weekly plan only adds weights to
+  projects the manager already scores.
+- How much the plans add (Jan's 3-year 1v1 races, 2026-12-10, two Normal bots
+  with the experts' layouts, one with the plans, sides swapped; levels 10 and
+  5): even in three of four races (level 10: both met all five goals by month
+  24). The fourth, on level 5, the bot without the plans lost from the
+  cramped side (three plots against eight): it filled the floor with four
+  operating theatres and two wards and found none for GP's offices from month
+  18 (queues of 20, 139 deaths against 63). Fixed by `M:bigCopyBlocked`:
+  with no land left to buy, another theatre or ward only for a real queue and
+  only while 50 tiles stay free: in two reruns of that race the bot without
+  the plans ended on 4 of 5 goals (the bot with them 3), 418 and 437 cured.
+  Still open: in year 1 its queues on the busier side are about twice as long
+  (10 to 12 days' wait against 4 to 6, more patients leaving); it catches up
+  by year 2 (level 10: all goals a month after the bot with the plans).
+  The races also measure how long patients
+  wait at doors (lobby_probe `hospitals`: queue_served, queue_served_days,
+  queue_max_days, queue_left, queue_left_days).
 - Characters: their play, greetings, remarks and stock answers
   (`bot_chat.persona.<name>.replies`: hello, how are you, thanks, an insult,
   anything else) come from the bot itself; the model, when there is one,
@@ -660,10 +679,12 @@ What needs the model today:
   months 4 to 6, then every 45 to 90 days. Half the time it drops a hint in
   the chat a little later.
 - **Levels** (Jan, 2026-11-14: the players did not want bots that cheat): an
-  easy bot plays its plain rules without the language model; a normal bot
-  plays as the experts do (`Bot.skill` "hard": learned rooms and corridors,
-  bigger research, extinguishers, the trick timing above) and gets nothing
-  extra in the game; a hard bot plays the same and cheats
+  easy bot plays its plain rules; a normal bot plays as the experts do
+  (`Bot.skill` "hard": learned rooms and corridors, bigger research,
+  extinguishers, the trick timing above) and gets nothing extra in the game;
+  only a hard bot asks the language model for weekly plans (Jan, 2026-12-10:
+  they were all the calls a game made, and added little; a normal bot asks it
+  only about what people say to it); a hard bot plays the same and cheats
   (World.MP_BOT_LEVEL_BONUS: $3,000 and 3 reputation a month, its value a
   fifth more towards the goals, every second death, higher auction bids). A
   new bot is a normal one (server.py `BOT_DEFAULT_LEVEL`).

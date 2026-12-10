@@ -7,7 +7,7 @@
 # (default "plan:script smart:smart": the fixed building plan against the
 # hospital manager, bot_manager.lua; "manager" is the manager without the
 # server's advice). With ANTHROPIC_API_KEY set (and the anthropic package
-# for MP_PYTHON) the "smart" bots get the language model's advice.
+# for MP_PYTHON) the "advised" bots (and hard "smart" ones) get the language model's advice.
 # MP_YEAR_REALTIME=1 plays at Normal speed in real time, as with people (a
 # game year takes about 17 minutes), so the advice comes as often as it would
 # in a real game (once a game month); otherwise everything runs as fast as it
@@ -25,8 +25,9 @@
 # the server allows the extra place, and MP_BOT_WATCHER=wmatch makes the bots
 # ignore the watcher (that bot plays the hospital alone).
 # MP_BOT_RESEARCH="Bot Bertie" makes that bot research hard (four desks).
-# MP_YEAR_BRAINS sets each bot's brain instead ("Agnes=smart;Bertie=manager":
-# in a match, one bot with the language model's advice and one without).
+# MP_YEAR_BRAINS sets each bot's brain instead ("Agnes=advised;Bertie=manager":
+# in a match, one bot with the language model's advice and one without; a
+# "smart" bot asks for advice only as a hard bot).
 # MP_YEAR_PHOTOS="6,12" saves pictures of the bots' hospitals at those game
 # months in <output>/shots (MP_YEAR_SCREEN, default 2880x1800, sets the size).
 #

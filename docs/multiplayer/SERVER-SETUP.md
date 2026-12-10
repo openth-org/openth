@@ -403,9 +403,10 @@ sudo chmod 640 /etc/openth-secrets.env
 sudo nano /etc/openth-secrets.env
 ```
 
-- **Advice for the bots:** normal and hard bots ask a language model
-  (Claude Haiku, through the Anthropic API) for a plan now and then, and use
-  it to answer players in the chat. Add a line `ANTHROPIC_API_KEY=...` with
+- **Advice for the bots:** hard bots ask a language model (Claude Haiku,
+  through the Anthropic API) for a plan once a game week (normal bots did
+  too until 2026-12-10); hard and normal bots use it to answer players who
+  speak to them in the chat and to do what they ask. Add a line `ANTHROPIC_API_KEY=...` with
   your key. Optional in the same file: `OPENTH_AI_MODEL` (default
   `claude-haiku-5-5`) and `OPENTH_AI_DAILY_USD`, the most it may cost a
   day (default 3 dollars). Without a key, or over the budget, the bots play on

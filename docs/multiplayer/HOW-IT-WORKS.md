@@ -329,8 +329,8 @@ cannot tell a bot's command from a person's.
   would desync it. Its choices come from its own generator, and any game draw
   its code causes is undone.
 - A bot can ask the server for advice from a small language model (Claude
-  Haiku): once a game week it sends a report of its hospital and gets back
-  priorities, and it can answer chat. The API key stays on the server; the
+  Haiku): a hard bot sends a report of its hospital once a game week and gets
+  back priorities; normal and hard bots answer chat with it. The API key stays on the server; the
   bot still checks and does everything itself, and plays on its own rules
   when there is no advice. Optional, with a daily budget.
 - Levels: easy, normal and hard. A hard bot gets hidden help (money and
