@@ -146,9 +146,9 @@ away again. A room for four can have up to three bots. Bots never keep a person
 out: somebody who joins a full room takes the place of the bot that joined
 last, and that bot leaves (not an assistant, nor in a continued game). A new bot is a normal
 one; a right click on a bot opens a small menu to pick how good it is:
-**Easy** (plays simply, no help from the language model), **Normal** (plays
-as the expert players do, with the language model's advice, and gets nothing
-extra: it does not cheat) or **Hard** (as normal, and cheats: $3,000 and 3
+**Easy** (plays simply), **Normal** (plays as the expert players do, and
+gets nothing extra: it does not cheat) or **Hard** (as normal, with the
+language model's weekly plans where the server has it, and cheats: $3,000 and 3
 reputation a month the others do not see, its hospital's value counts a fifth
 more towards the goals, only every second death counts, and it bids higher at
 auctions).

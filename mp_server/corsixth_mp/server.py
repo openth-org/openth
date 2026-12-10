@@ -120,11 +120,12 @@ BOT_NAMES = ("Bot Agnes", "Bot Bertie", "Bot Clive", "Bot Dora", "Bot Edna", "Bo
              "Bot Gwen", "Bot Hector")
 BOT_START_TIMEOUT = 60.0
 # A bot's level (the room owner picks it: Jan, 2026-11-12; 2026-11-14 the
-# players asked for bots that do not cheat): easy (no advice from the
-# language model, the simpler play), normal (advice, the experts' play,
-# nothing extra), hard (as normal, with hidden money and other help in the
-# game: World.MP_BOT_LEVEL_BONUS). A new bot is a normal one unless the
-# owner says otherwise.
+# players asked for bots that do not cheat): easy (the simpler play, no
+# language model), normal (the experts' play, nothing extra; the model only
+# for what people say to it), hard (as normal, with the model's weekly plans
+# and hidden money and other help in the game: World.MP_BOT_LEVEL_BONUS;
+# plans only for hard bots since 2026-12-10, Jan: they were the cost). A new
+# bot is a normal one unless the owner says otherwise.
 BOT_LEVELS = ("easy", "normal", "hard")
 BOT_DEFAULT_LEVEL = "normal"
 # A running game's places (Jan, 2026-11-12): somebody may join it and take

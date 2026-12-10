@@ -107,6 +107,18 @@ local COPIES = {gp = 14, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, to
     cardiogram = 2, scanner = 2, ultrascan = 2, blood_machine = 2, x_ray = 2, inflation = 2,
     fracture_clinic = 2, hair_restoration = 2, slack_tongue = 2, electrolysis = 2, dna_fixer = 1,
     jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1}
+-- Big rooms whose second (third) copy waits while the floor is scarce (no
+-- land left to buy): only for patients queueing for the ones it has, and only
+-- while FLOOR_KEEP tiles stay free for the small rooms every patient goes
+-- through (GP's offices, diagnosis): M:bigCopyBlocked. (Jan's 3-year races,
+-- 2026-12-10: without the language model's plans, Bot Agnes on level 5's
+-- cramped side built four operating theatres and two wards on her three
+-- plots, found no floor for a GP's office from month 18 and lost: queues of
+-- 20, 139 deaths, $200,000 unspent. The bot with the plans, on the same land,
+-- built two theatres, one ward and eight GP's offices.)
+local BIG_COPIES = {operating_theatre = true, ward = true}
+local FLOOR_KEEP = 50
+M.FLOOR_KEEP = FLOOR_KEEP
 -- Staff rooms: one for every this many staff, up to COPIES.staff_room
 -- (Argus, 2026-11-28: Clive had one with 4 sofas for 56 staff, six doctors
 -- in it at once; Argus has three with 6 sofas each for 53).
@@ -1084,6 +1096,20 @@ function M:projects(s)
     local want, extras = M.roomPlan(id)
     if id == "training" then
       want, extras.lecture_chair = self:trainingPlan()
+    end
+    -- (Another big room on scarce floor: M:bigCopyBlocked. Not what a team
+    -- mate asked for.)
+    if not self.wishes["room:" .. id] then
+      local why = self:bigCopyBlocked(s, id, size or want)
+      if why then
+        local said = self.big_copy_said or {}
+        self.big_copy_said = said
+        if not said[id] or s.day - said[id] >= 30 then
+          said[id] = s.day
+          self:note(fmt("day %d: no other %s for now: %s", s.day, id, why))
+        end
+        return
+      end
     end
     add("room:" .. id, score, function()
       -- (A team mate may have asked for it beside something: "a toilet next
@@ -2372,6 +2398,37 @@ function M:landFill(s)
     self.fill = MultiplayerSession.landFill(self.bot.world, s.hosp)
   end
   return self.fill
+end
+
+--! Is the floor scarce: no plot of land left that it could buy (asked once
+--! a game day).
+function M:floorScarce(s)
+  if self.scarce_day ~= s.day then
+    self.scarce_day = s.day
+    self.scarce = self.bot:cheapestPlot() == nil
+  end
+  return self.scarce
+end
+
+--! Why another big room of this kind (BIG_COPIES) waits, or nil: on scarce
+--! floor (M:floorScarce) a second (third) operating theatre or ward only
+--! for patients queueing at the ones it has (more than BUSY_QUEUE each), and
+--! only while FLOOR_KEEP tiles of floor stay free besides it for the small
+--! rooms (GP's offices, diagnosis) every patient needs.
+--!param s (table) the day's state (M:state)
+--!param id (string) the room kind
+--!param size (number) optional: the side of the room it would draw
+function M:bigCopyBlocked(s, id, size)
+  local have = s.rooms[id] or 0
+  if not BIG_COPIES[id] or have < 1 or not self:floorScarce(s) then return nil end
+  if (s.queue[id] or 0) / have <= BUSY_QUEUE then
+    return "no land left to buy, and the ones it has keep up"
+  end
+  local side = size or M.roomPlan(id) or 6
+  if self.bot:freeFloor() - side * side < FLOOR_KEEP then
+    return "no land left to buy, and the floor is kept for GP's offices and diagnosis"
+  end
+  return nil
 end
 
 --! Does it need land: how many kinds of room found no floor in the last 30

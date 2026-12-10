@@ -30,8 +30,10 @@
 --   MP_BOT_TOKEN         token the server gave this bot
 --   MP_BOT_NAME          its name (also the name of its hospital)
 --   MP_BOT_MODE          the room's mode (shared, coop, competitive, teams, ...)
---   MP_BOT_LEVEL         easy (no advice from the language model; the game gives
---                        it no hidden money), normal or hard (the game helps it more)
+--   MP_BOT_LEVEL         easy (plain rules, never asks the language model),
+--                        normal (the experts' play; asks the model only about
+--                        what people say to it) or hard (that, the model's weekly
+--                        plans, and the game helps it more)
 --   MP_BOT_STANDIN       1: it plays the place of a person who left, under their
 --                        name, until somebody takes it: quietly (no chat, no asks,
 --                        no dirty tricks)
@@ -68,8 +70,11 @@
 --                        answer at once (scripted tests)
 --   MP_BOT_BRAIN         "smart" (default: scripts/multiplayer/bot_manager.lua
 --                        decides from the hospital's needs, with the server's
---                        advice if it has any), "manager" (the same without
---                        advice) or "script" (the fixed plan below);
+--                        weekly plans if it has any and the bot is a hard one),
+--                        "advised" (smart, asking for the plans at any level: to
+--                        compare a bot with the plans and one without),
+--                        "manager" (the same without advice) or "script" (the
+--                        fixed plan below);
 --                        "Name=script;Other=smart" per bot
 --                        or per room
 
@@ -534,7 +539,8 @@ function Bot.new(lobby)
         typing = function(text) return (1.5 + #text * 0.06 + rand() * 2) * TYPING end, learned_module = Learned})
   end
   -- "manager": the same brain, without the language model's advice; an easy
-  -- bot never asks it either (Bot:applyLevel).
+  -- bot never asks it either, a normal one only about what people say to it
+  -- (Bot:applyLevel).
   if self.brain == "manager" then self.ai = "off" end
   self:applyLevel(self.level)
   log("brain: " .. self.brain .. ", level " .. self.level)
@@ -542,7 +548,9 @@ function Bot.new(lobby)
 end
 
 --! Play at this level (easy, normal, hard): an easy bot asks the language
---! model nothing, only a hard one builds as the experts do. MP_BOT_LEVEL is
+--! model nothing, a normal one only about what people say to it, a hard one
+--! also for its weekly plans; a normal or hard one builds as the experts do.
+--! MP_BOT_LEVEL is
 --! the level it was started at; the room's owner may change it in the room
 --! before the game starts, and the game's own (START) wins: Bot:attach.
 function Bot:applyLevel(level)
@@ -557,6 +565,15 @@ function Bot:applyLevel(level)
   elseif level ~= "easy" and self.ai_easy then
     self.ai, self.ai_easy = nil, nil
   end
+  -- (The language model's weekly plans, and its review of a failing
+  -- hospital, only for a hard bot: Jan, 2026-12-10, after 3-year races of a
+  -- bot with them against the same bot without: even in three of four, the
+  -- fourth lost to a rule gap since fixed (M:bigCopyBlocked), and the plans
+  -- were all the calls a game made. A normal bot still asks the model about
+  -- what a person says to it by name or privately, "Agnes, build a
+  -- psychiatry": only the model turns that into a project, and it is rare.)
+  self.plans_off = level ~= "hard" and self.brain ~= "advised"
+  if self.plans_off then log("no weekly plans from the language model (only hard bots ask)") end
   self.expert_data = self.skill == "hard" and self.expert_data_read or nil
   if self.expert_data then log("builds as the experts do (a hard bot)") end
   self.expert_plan_world = nil -- (the plan for its place is looked up again)
@@ -944,6 +961,7 @@ function Bot:askPlan()
   if not report then return false end
   -- (Tests: a fixed plan, as the model would send it.)
   local fixed = os.getenv("MP_BOT_PLAN")
+  if self.plans_off and not (fixed and fixed ~= "") then return false end
   if fixed and fixed ~= "" then
     local plan = {priorities = {}}
     for action, weight in fixed:gmatch("([%w_:]+):(%d+)") do
@@ -980,6 +998,7 @@ end
 --! ({priorities = {{action, weight}}, note}) or nil if none came within a
 --! minute. False if it did not ask (no advice on this server).
 function Bot:askRescue(report, menu, done)
+  if self.plans_off then return false end
   return self:ask("rescue", {text = report, menu = menu}, 60, function(f)
     if not f then return done(nil) end
     local plan = {priorities = {}, note = f.note}

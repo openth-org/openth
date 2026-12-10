@@ -131,6 +131,10 @@ local rejoin = os.getenv("MP_REJOIN") == "1" or take_seat ~= nil
 -- the room list (which has no Refresh) must show the room by itself.
 local auto_rooms = os.getenv("MP_AUTO_ROOMS") == "1"
 
+-- Patients' waits in queues per hospital index (see Queue.mp_probe_push):
+-- served/left counts, their total days, the longest served wait.
+local probe_queue_times = {}
+
 local function log(msg)
   io.stdout:write("[" .. name .. "] " .. msg .. "\n")
   io.stdout:flush()
@@ -863,6 +867,47 @@ local function run()
       local text = type(speech) == "table" and speech.text or speech
       log("ADVISER: " .. (tostring(text):gsub("^<LocalisedString> Current value:", "")))
       return UIAdviser.mp_probe_say(adviser, speech, ...)
+    end
+  end
+  -- How long patients wait at rooms' doors, per hospital in game days (the
+  -- "hospitals" action reports it): when a patient joins a queue and when it
+  -- leaves it, into the room (pop) or not (remove: sent home, another room,
+  -- gave up). Kept in a weak table of this player's; the game is not touched.
+  if not Queue.mp_probe_push then
+    local joined = setmetatable({}, {__mode = "k"})
+    local function gameDay()
+      local d = TheApp.world:date()
+      local n = (d:year() - 1) * 365 + d:dayOfMonth() - 1 + d:hourOfDay() / Date.hoursPerDay()
+      for m = 1, d:monthOfYear() - 1 do n = n + Date.daysPerMonth(m) end
+      return n
+    end
+    local function done(h, how)
+      local since = h and joined[h]
+      if not since then return end
+      joined[h] = nil
+      local w = TheApp.world
+      local idx = h.hospital and w and w:getHospitalIndex(h.hospital)
+      if not idx then return end
+      local t = probe_queue_times[idx] or {served = 0, served_days = 0, max = 0, left = 0, left_days = 0}
+      probe_queue_times[idx] = t
+      local days = gameDay() - since
+      t[how], t[how .. "_days"] = t[how] + 1, t[how .. "_days"] + days
+      if how == "served" then t.max = math.max(t.max, days) end
+    end
+    Queue.mp_probe_push, Queue.mp_probe_pop, Queue.mp_probe_remove = Queue.push, Queue.pop, Queue.remove
+    Queue.push = function(q, h, ...)
+      if class.is(h, Patient) and not joined[h] then joined[h] = gameDay() end
+      return Queue.mp_probe_push(q, h, ...)
+    end
+    Queue.pop = function(q, ...)
+      local h = Queue.mp_probe_pop(q, ...)
+      done(h, "served")
+      return h
+    end
+    Queue.remove = function(q, ...)
+      local h = Queue.mp_probe_remove(q, ...)
+      done(h, "left")
+      return h
     end
   end
   local world = TheApp.world
@@ -2578,14 +2623,17 @@ local function run()
               total, met = total + 1, met + (ok and 1 or 0)
               progress[#progress + 1] = string.format("%s:%d/%d", crit, math.floor(now), goal.win_value)
             end
+            local qt = probe_queue_times[h] or {served = 0, served_days = 0, max = 0, left = 0, left_days = 0}
             parts[#parts + 1] = string.format("[%d %s opened=%s balance=%d reputation=%d rooms=%s staff=%s corridor_objects=%d"
                 .. " value=%d cured=%d deaths=%d visitors=%d loan=%d goals=%s assistant=%s"
-                .. " patients=%d queued=%d longest_queue=%d goals_met=%d/%d progress=%s]", h,
+                .. " patients=%d queued=%d longest_queue=%d goals_met=%d/%d progress=%s"
+                .. " queue_served=%d queue_served_days=%.1f queue_max_days=%.1f queue_left=%d queue_left_days=%.1f]", h,
                 tostring(hosp.name), tostring(hosp.opened or false), math.floor(hosp.balance), math.floor(hosp.reputation),
                 table.concat(rooms, ","), table.concat(st, ","), objects, math.floor(hosp.value or 0),
                 hosp.num_cured or 0, hosp.num_deaths or 0, hosp.num_visitors or 0, hosp.loan or 0,
                 tostring(world.endconditions and world.endconditions:goalsMet(hosp) or false), table.concat(jobs, ","),
-                #(hosp.patients or {}), queued, longest, met, total, table.concat(progress, ","))
+                #(hosp.patients or {}), queued, longest, met, total, table.concat(progress, ","),
+                qt.served, qt.served_days, qt.max, qt.left, qt.left_days)
           end
           log(string.format("UI: hospitals at step %d (%s, month %d): %s", session.step, d:tostring(),
               d:monthOfGame(), table.concat(parts, " ")))
