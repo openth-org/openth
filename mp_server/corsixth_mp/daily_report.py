@@ -1,6 +1,6 @@
 """The server's daily report to Discord, a short summary of a day: how many
-games, how long in all, how many people and bots played, and what the bots'
-advice cost (from the files the server keeps, stats.py), and which expert
+games, how long in all, how many people and bots played and who the people
+were, and what the bots' advice cost (from the files the server keeps, stats.py), and which expert
 players' saves the bots learnt from that night (learn.py), posted to a
 Discord webhook.
 
@@ -19,6 +19,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import socket
 import sys
 import urllib.error
@@ -27,6 +28,8 @@ import urllib.request
 from . import learn, stats
 
 DISCORD_LIMIT = 2000
+# The most names in the "Who played" line; the rest are counted.
+MAX_NAMES = 40
 
 
 def _duration(seconds: float) -> str:
@@ -62,6 +65,36 @@ def advice_of(day: str, env: dict[str, str] | None = None) -> dict:
     return {"usd": float(entry.get("usd", 0)), "answers": int(entry.get("answers", 0))}
 
 
+def _plain(name: str) -> str:
+    """A player's name as Discord shows it as typed: its formatting
+    characters escaped (a name like *Jan* is not made bold)."""
+    return re.sub(r"([\\*_~`|>\[\]])", r"\\\1", name)
+
+
+def who_played(games: list[dict]) -> list[tuple[str, int]]:
+    """Each person who played in these games, with how many games: most games
+    first, then by name. Jan and jan are one person, named as they were
+    named most often (the first seen on a tie)."""
+    count: dict[str, int] = {}
+    spellings: dict[str, dict[str, int]] = {}
+    for game in games:
+        seen = set()
+        for name in game.get("humans", []):
+            key = str(name).lower()
+            spelled = spellings.setdefault(key, {})
+            spelled[name] = spelled.get(name, 0) + 1
+            if key not in seen:
+                seen.add(key)
+                count[key] = count.get(key, 0) + 1
+    people = []
+    for key, n in count.items():
+        spelled = spellings[key]
+        best = max(spelled, key=lambda s: spelled[s])  # (max keeps the first on a tie)
+        people.append((best, n))
+    people.sort(key=lambda p: (-p[1], p[0].lower()))
+    return people
+
+
 def report(day: str, env: dict[str, str] | None = None) -> str:
     env = os.environ if env is None else env
     server = env.get("CORSIXTH_MP_SERVER_NAME") or socket.gethostname()
@@ -77,6 +110,13 @@ def report(day: str, env: dict[str, str] | None = None) -> str:
         bots = sum(len(g.get("bots", [])) for g in games)
         lines.append(f"Games played: {len(games)}, {_duration(total)} in all")
         lines.append(f"Human players: {len(people)}")
+        # Who they were (Jan, 2026-12-10: "we are starting to get some
+        # traffic and I would like to see who played").
+        named = who_played(games)
+        if named:
+            shown = [f"{_plain(name)} ({n} game{'s' if n != 1 else ''})" for name, n in named[:MAX_NAMES]]
+            more = len(named) - MAX_NAMES
+            lines.append("Who played: " + ", ".join(shown) + (f", and {more} more" if more > 0 else ""))
         lines.append(f"Bots: {bots}")
     lines.append(f"Bot advice (Haiku): ${advice['usd']:.2f}")
     # What the bots learnt that night from expert players' saves (learn.py);
@@ -93,7 +133,9 @@ def report(day: str, env: dict[str, str] | None = None) -> str:
 
 
 def post(url: str, text: str) -> None:
-    body = json.dumps({"username": "OpenTH", "content": text}).encode("utf-8")
+    # (No mentions: a player named "@everyone" must not ping the channel.)
+    body = json.dumps({"username": "OpenTH", "content": text,
+                       "allowed_mentions": {"parse": []}}).encode("utf-8")
     request = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json", "User-Agent": "openth-report/1"})
     with urllib.request.urlopen(request, timeout=20) as response:
