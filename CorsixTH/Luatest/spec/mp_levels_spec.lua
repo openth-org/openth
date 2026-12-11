@@ -137,7 +137,11 @@ describe("Multiplayer levels", function()
     assert.equal("net44", levels.levelId(4, 5))
     assert.equal("net32", levels.levelId(3, 3))
     assert.equal("net42_6", levels.levelId(4, 6))
-    assert.equal("net20_10", levels.levelId(1, 11)) -- (2 to 4 players, levels 1 to 10; 10 on map 0)
+    -- (2 to 4 players; above the list the last level for any number of
+    -- players: 10 on map 0, not 11, SPECIALISTS, for six only)
+    assert.equal("net20_10", levels.levelId(1, 12))
+    assert.equal("net60_11", levels.levelId(6, 11))
+    assert.equal(6, levels.maxHospitals(11))
     assert.equal("net33_7", levels.levelId(3, 7)) -- level 7 on map 3
     -- (with four players on a map of its own, Map:load)
     assert.equal("cutthroat4.map", levels.LEVELS[7].map_files[4])
@@ -786,6 +790,18 @@ describe("Multiplayer levels", function()
       -- The one alone on team 1.
       seats = levels.teamSeats({1, 2, 3}, {[1] = 1, [2] = 2, [3] = 2}, map30)
       assert.same({[1] = 3, [2] = 1, [3] = 2}, seats)
+    end)
+
+    it("seats teams in a level's own hospitals when they fit (SPECIALISTS)", function()
+      -- Everest's six: the north row (1, 5, 3) against the south row (4, 6, 2).
+      local fixed = levels.LEVELS[11].team_hospitals
+      assert.same({{1, 5, 3}, {4, 6, 2}}, fixed)
+      local seats = levels.teamSeats({1, 2, 3, 4, 5, 6},
+          {[1] = 2, [2] = 1, [3] = 2, [4] = 1, [5] = 1, [6] = 2}, nil, fixed)
+      assert.same({[2] = 1, [4] = 5, [5] = 3, [1] = 4, [3] = 6, [6] = 2}, seats)
+      -- Teams that do not fit the sets: seated as on any level.
+      seats = levels.teamSeats({1, 2, 3, 4}, {[1] = 1, [2] = 1, [3] = 2, [4] = 2}, MAP41, fixed)
+      assert.same({[1] = 1, [2] = 3, [3] = 2, [4] = 4}, seats)
     end)
 
     it("seats three teams, each team's members together", function()
