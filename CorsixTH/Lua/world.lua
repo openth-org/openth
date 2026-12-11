@@ -766,13 +766,20 @@ end
 --! room's option of one list for all: mp_coop.staff_shared): the world's.
 function World:staffPool(hospital)
   hospital = hospital or self:getUIHospital()
-  if not self.mp_coop or not hospital or self.mp_coop.staff_shared then return self.available_staff end
+  -- (SPECIALISTS: always a list of its own, without the other roles'
+  -- specialists, mp_specialists.filterProfile.)
+  local specialists = corsixth.require("mp_specialists")
+  local roles = specialists.settings(self)
+  if not self.mp_coop or not hospital or (self.mp_coop.staff_shared and not roles) then return self.available_staff end
   if hospital.available_staff_made ~= self.available_staff_made or not hospital.available_staff then
     local index = self:getHospitalIndex(hospital) or 1
     local pool = {}
     for class, group in pairs(self.available_staff) do
       local copies = {}
-      for i, profile in ipairs(group) do copies[i] = copyProfile(profile, index) end
+      for i, profile in ipairs(group) do
+        copies[i] = copyProfile(profile, index)
+        if roles then specialists.filterProfile(self, index, copies[i]) end
+      end
       pool[class] = copies
     end
     hospital.available_staff = pool

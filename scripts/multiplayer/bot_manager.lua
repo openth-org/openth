@@ -2877,8 +2877,13 @@ function M:monthly(s)
   -- (unless its people switched research off).
   if s.rooms.research and self.bot:mayDo("research") then
     local best, best_v
+    -- (SPECIALISTS: only the rooms of its role; a team mate sends the rest.)
+    local specialists = corsixth.require("mp_specialists")
     for room_id, v in pairs(self.demand) do
-      if not self:available(room_id) and (not best_v or v > best_v) then best, best_v = room_id, v end
+      if not self:available(room_id) and (not best_v or v > best_v) and
+          not specialists.othersRoom(hosp, room_id) then
+        best, best_v = room_id, v
+      end
     end
     -- (Not a room this level does not have at all: canConcentrateResearch
     -- fails on it.)

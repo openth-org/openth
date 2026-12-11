@@ -1096,9 +1096,9 @@ function UIMultiplayer:_updateRoom()
   local mode = s and s.mode or lobby.room.mode
   local level = tonumber(lobby.room.level) or 1
   local level_text = S.level:format(level)
-  local mp_count = corsixth.require("mp_levels").COUNT
-  if MultiplayerLobby.hospitalEach(mode) and level > mp_count then
-    level_text = S.mp_level:format(level_text, mp_count)
+  local mp_levels = corsixth.require("mp_levels")
+  if MultiplayerLobby.hospitalEach(mode) and level > mp_levels.COUNT then
+    level_text = S.mp_level:format(level_text, mp_levels.clamp(level))
   end
   self.mode_panel:setLabel(MultiplayerLobby.modeLabel(mode) .. ", " .. level_text ..
       (lobby.room["continue"] == "1" and (", " .. S.continuing:format((lobby.room.date or ""):gsub("T.*", ""))) or ""))

@@ -112,6 +112,20 @@ levels.LEVELS = {
     -- Map 0's settings have no earthquakes, and campaign level 8's first
     -- comes in month 13: one every half year instead, each stronger.
     quakes = {{7, 9, 2}, {13, 16, 3}, {19, 22, 4}, {26, 30, 5}, {34, 38, 6}}},
+  -- SPECIALISTS (Jan, 2026-12-11; mp_specialists.lua): MOUNT EVEREST's map
+  -- for a race of two teams of three only, every hospital with a role (Mind,
+  -- Body, Lab) that limits its research and the specialists it can hire.
+  -- Only for six hospitals (players: the level browser shows the map for
+  -- six; the lobby starts it with six colours in two teams of three, bots in
+  -- the empty places). The north row is one team, the south row the other
+  -- (team_hospitals: the hospitals of each team, west to east, Mind, Body,
+  -- Lab; each faces its rival of the same role across the square). Level 9's
+  -- rooms and research, the campaign's earthquakes; none of Everest's events.
+  {campaign = 9, map = 0, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
+    name = "EVEREST SPECIALISTS 3V3", players = 6,
+    map_files = {[6] = "everest6.map"},
+    team_hospitals = {{1, 5, 3}, {4, 6, 2}},
+    goals = {reputation = 700, balance = 200000, value = 200000, cured = 600, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
 
@@ -126,7 +140,13 @@ levels.MAX_HOSPITALS = 8
 --! The level (1 .. COUNT) a room's level number stands for.
 function levels.clamp(level)
   level = math.floor(tonumber(level) or 1)
-  return math.max(1, math.min(levels.COUNT, level))
+  if level > levels.COUNT then
+    -- (Above the list: the last level for any number of players, not one
+    -- for six only, SPECIALISTS.)
+    level = levels.COUNT
+    while level > 1 and levels.LEVELS[level].players do level = level - 1 end
+  end
+  return math.max(1, level)
 end
 
 --! How many hospitals a level has room for: 4 (the original maps), or as
@@ -233,8 +253,11 @@ end
 --!param peers (table) the peer (or colour) numbers in start order
 --!param teams (table) peer -> team (1 to 4)
 --!param tiles (table) levels.hospitalTiles, or nil
+--!param fixed (table) a level's own hospitals for its teams (team_hospitals:
+--! {{index, ...}, ...}, the lowest team the first set), or nil; used when
+--! the teams are as many and as big as its sets
 --!return peer -> hospital index
-function levels.teamSeats(peers, teams, tiles)
+function levels.teamSeats(peers, teams, tiles, fixed)
   local n = #peers
   local order, members = {}, {}
   for _, p in ipairs(peers) do
@@ -247,6 +270,17 @@ function levels.teamSeats(peers, teams, tiles)
     list[#list + 1] = p
   end
   table.sort(order)
+  if fixed and #fixed == #order then
+    local fits = true
+    for k, team in ipairs(order) do fits = fits and #fixed[k] == #members[team] end
+    if fits then
+      local seats = {}
+      for k, team in ipairs(order) do
+        for j, p in ipairs(members[team]) do seats[p] = fixed[k][j] end
+      end
+      return seats
+    end
+  end
   local function spread(set)
     local sum = 0
     for i = 1, #set do
@@ -345,7 +379,7 @@ function levels.apply(config, campaign, level, players)
     goal(REPUTATION, 100, 3, 200, 0),
   }
   config.mp_level = levels.clamp(level)
-  if def.scenario then levels.SCENARIOS[def.scenario].apply(config, players or 2) end
+  if def.scenario then levels.SCENARIOS[def.scenario].apply(config, players or 2, def) end
 end
 
 --! The value goal: what the biggest of the players' starting plots is worth
@@ -1139,6 +1173,35 @@ levels.SCENARIOS.everest = {
   end,
 }
 
+-- SPECIALISTS (mp_specialists.lua) ------------------------------------------
+
+--! The hiring list: plenty of specialists (one doctor in three has each
+--! specialty; a hospital sees only its role's, mp_specialists.filterProfile),
+--! some consultants and juniors, about the same all game.
+local function specialistsStaff()
+  local result = {}
+  for i = 0, 40 do
+    result[i] = {
+      Month = i * 3,
+      Doctors = 6 + math.random(0, 2),
+      Nurses = 5 + math.random(0, 3),
+      Handymen = 2 + math.random(0, 2),
+      Receptionists = 2 + math.random(0, 1),
+      ShrkRate = 3, SurgRate = 3, RschRate = 3,
+      ConsRate = 4, JrRate = 4,
+    }
+  end
+  return result
+end
+
+levels.SCENARIOS.specialists = {
+  apply = function(config, _, def)
+    config.mp_events = "specialists"
+    config.staff_levels = specialistsStaff()
+    corsixth.require("mp_specialists").configure(config, def)
+  end,
+}
+
 --! An announcement for every player, shown `longer` times as long.
 local function announce(world, text, longer)
   MultiplayerSession.tellOthers(world, nil, text, longer)
@@ -1204,6 +1267,7 @@ end
 function levels.onEndDay(world)
   if not world.mp_coop then return end
   local events = world.map.level_config.mp_events
+  if events == "specialists" then return corsixth.require("mp_specialists").onEndDay(world) end
   if events ~= "emergency" and events ~= "cutthroat" and events ~= "everest" then return end
   corsixth.require("mp_session")
   if events == "emergency" then emergencyDay(world)

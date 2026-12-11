@@ -88,10 +88,12 @@ end
 --!param colour_of (table) peer -> colour (1-4)
 --!param team_of (table) peer -> team (1-4)
 --!param tiles_for (function) hospital count -> mp_levels.hospitalTiles (or nil)
+--!param level (number) the room's level, or nil: a level's own hospitals for
+--! its teams (mp_levels team_hospitals, SPECIALISTS) come first
 --!return {mode, count, peer_hospital = peer -> index, colours = index ->
 --! colour, teams = index -> team (a race of teams: nil when every player
 --! races alone)}
-function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for)
+function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for, level)
   local seats, colours, colour_team, seen = {}, {}, {}, {}
   for _, p in ipairs(peers) do
     local c, t = colour_of[p] or 1, team_of[p] or 1
@@ -114,7 +116,10 @@ function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for)
   local spread = false
   for _, n in pairs(team_colours) do spread = spread or n > 1 end
   if MultiplayerLobby.isRace(mode) and spread then
-    index_of = corsixth.require("mp_levels").teamSeats(colours, colour_team, tiles_for and tiles_for(#colours))
+    local mp_levels = corsixth.require("mp_levels")
+    local def = level and level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)]
+    index_of = mp_levels.teamSeats(colours, colour_team, tiles_for and tiles_for(#colours),
+        def and def.team_hospitals)
   else
     for i, c in ipairs(colours) do index_of[c] = i end
   end
@@ -753,7 +758,27 @@ function MultiplayerLobby:startGame()
         text = _S.multiplayer_window.too_many_hospitals:format(most)}
     return
   end
+  -- (SPECIALISTS: six hospitals in two teams of three, mp_specialists.)
+  local problem = self:specialistsProblem()
+  if problem then
+    self.error = {code = "specialists_need_teams", text = problem}
+    return
+  end
   self:send("START")
+end
+
+--! Is `level` one with fixed hospitals for its teams (SPECIALISTS)?
+function MultiplayerLobby.fixedTeamsLevel(level)
+  local mp_levels = corsixth.require("mp_levels")
+  return level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)].team_hospitals ~= nil
+end
+
+--! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
+--! players are not six colours in two teams of three: the error text; else nil.
+function MultiplayerLobby:specialistsProblem()
+  if not self.room or not self:isFreeRoom() then return nil end
+  if not MultiplayerLobby.fixedTeamsLevel(tonumber(self.room.level) or 1) then return nil end
+  return corsixth.require("mp_specialists").lobbyProblem(self.players)
 end
 
 --! A new game whose players have more colours than the level has room for
@@ -2227,7 +2252,7 @@ function MultiplayerLobby:_beginGame(f)
     layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
       local mp_levels = corsixth.require("mp_levels")
       return mp_levels.hospitalTiles(app, count, tonumber(f.level) or 1)
-    end)
+    end, tonumber(f.level) or 1)
   end
   local mode = layout and layout.mode or f.mode
   local coop = MultiplayerLobby.hospitalEach(mode)
@@ -2298,7 +2323,9 @@ function MultiplayerLobby:_beginGame(f)
         mode = mode, bot_hospitals = bot_hospitals, bot_levels = bot_levels,
         auctions_off = f.auctions == "0" or nil,
         auctions_all = f.auctions == "2" or nil,
-        tricks_off = f.tricks == "0" or nil, sharing_off = f.sharing == "0" or nil,
+        -- (SPECIALISTS is about sharing: never off there.)
+        tricks_off = f.tricks == "0" or nil,
+        sharing_off = f.sharing == "0" and not MultiplayerLobby.fixedTeamsLevel(tonumber(f.level) or 1) or nil,
         -- (tricks=2: every trick from the start, sabotage.unlockMonth; no
         -- button, for the test rooms.)
         tricks_anytime = f.tricks == "2" or nil,

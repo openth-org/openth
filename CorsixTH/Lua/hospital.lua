@@ -2506,6 +2506,11 @@ end
 ---@param disease (string) the disease to be checked.
 function Hospital:canConcentrateResearch(disease)
   local book = self.disease_casebook
+  -- (Multiplayer SPECIALISTS: not a room another role researches.)
+  local entry = book[disease].disease
+  local target = book[disease].pseudo and entry.id:sub(6) or
+      (entry.treatment_rooms and entry.treatment_rooms[#entry.treatment_rooms])
+  if target and corsixth.require("mp_specialists").othersRoom(self, target) then return false end
   if not book[disease].pseudo and self:roomNotYetResearched(disease) then
     return true
   end
