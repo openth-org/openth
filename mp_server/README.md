@@ -166,13 +166,13 @@ if both are set.)
 | `OPENTH_RELEASE`, `OPENTH_RELEASE_URL` | The release players with another build are told to download, and its page |
 | `OPENTH_DATA` | The Theme Hospital edition players must have (8 hex digits, see above), or `any`. Without a referee, other editions are turned away; with a referee they are let in and get the referee's level files. Default: the referee's edition; no check without a referee |
 | `OPENTH_REFEREE_BINARY`, `_SOURCE`, `_DATA`, `_LUA_CPATH`, `_LUA_PATH`, `_WORKDIR` | The referee (and bots): the game to run, its source, the Theme Hospital files. `setup-referee-host.sh` sets them; details in [`referee.md`](../docs/multiplayer/referee.md) |
-| `ANTHROPIC_API_KEY` | Optional advice for normal and hard bots from a language model (needs the `anthropic` package and the internet). Without it the bots play on their own rules |
+| `ANTHROPIC_API_KEY` | Optional: with it, hard bots get a weekly plan from a language model, and normal and hard bots use it to answer chat addressed to them (needs the `anthropic` package and the internet). Easy and normal bots play on their own rules either way; without the key, hard bots do too |
 | `OPENTH_AI_MODEL`, `OPENTH_AI_DAILY_USD` | The model (default `claude-haiku-5-5`) and the most the advice may cost a day (default 3 dollars) |
 | `DISCORD_WEBHOOK_URL`, `OPENTH_SERVER_NAME` | The daily report to Discord (`python3 -m corsixth_mp.daily_report`), and the server's name in it |
 | `OPENTH_STATS_DIR`, `OPENTH_REPORT_TZ` | Where the games are noted for the report (default `/var/lib/openth` if it exists) and its time zone (default `Europe/Prague`) |
 
-In the test builds (`mp-test-...` releases from the `mp/team-hospitals`
-branch; not in the stable release `mp-stable-a03adfdc` yet) there are also:
+Settings for the bots' learning and for running games (in every release
+since OpenTH 1.0, 20 November 2026):
 
 | Variable | What it does |
 |---|---|

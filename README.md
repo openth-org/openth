@@ -17,7 +17,7 @@ OpenTH is not an official CorsixTH release. Single player plays as in CorsixTH, 
 ## Getting Started ##
 
 1. **Download the game** for your system from the [latest release](https://github.com/openth-org/openth/releases/latest):
-   - **Windows** (64-bit): unzip `...-win64.zip` and start `OpenTH.exe`.
+   - **Windows** (64-bit): unzip `...-win64.zip` and start `OpenTH.exe`. It is signed (OpenTH's Certum code signing certificate). While the signature is new, Windows SmartScreen may still say **Windows protected your PC**: click **More info**, then **Run anyway**.
    - **Linux** (x86_64, Ubuntu 24.04, Linux Mint 22 or newer): unpack `...-linux-x86_64.tar.gz` and start `OpenTH/OpenTH.sh`.
    - **macOS** (Apple Silicon, macOS 26 or newer): unzip `...-macos-arm64.zip` and move `OpenTH.app` to Applications. It is signed and notarized by Apple: the first time, macOS asks whether to open an app downloaded from the internet; click **Open**.
 2. **Theme Hospital's game data** is needed, as for CorsixTH: the original CD, or a download from [GOG.com](https://www.gog.com/game/theme_hospital), [Steam](https://store.steampowered.com/app/2229820/Theme_Hospital/) or [EA](https://www.ea.com/games/theme/theme-hospital). On Windows OpenTH finds GOG's, Steam's and the EA app's folder by itself; otherwise the first start asks for it. Every step from the download to the main menu, with pictures: [openth.org/play](https://openth.org/play).
@@ -84,7 +84,7 @@ The whole single player game of CorsixTH (you can complete the full campaign), a
 ### New Features ###
 ##### In OpenTH #####
 - Network multiplayer for up to 8 players, shared, co-op and races, through a small relay server ([run your own](docs/multiplayer/vps-guide.md))
-- Builds for Windows, Linux and macOS (Apple Silicon) that play together; the macOS app is signed and notarized by Apple
+- Builds for Windows, Linux and macOS (Apple Silicon) that play together; `OpenTH.exe` is signed, and the macOS app is signed and notarized by Apple
 - Bots, dirty tricks, land auctions, teams, trades with prices, chat, a players window, votes on the game speed
 - A headless referee on the server that repairs games and lets players rejoin
 - New versions downloaded in the game from the server, signed by OpenTH
