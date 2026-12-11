@@ -122,7 +122,7 @@ levels.LEVELS = {
   -- Lab; each faces its rival of the same role across the square). Level 9's
   -- rooms and research, the campaign's earthquakes; none of Everest's events.
   {campaign = 9, map = 0, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
-    name = "EVEREST SPECIALISTS 3V3", players = 6,
+    name = "EVEREST SPECIALISTS", players = 6,
     map_files = {[6] = "everest6.map"},
     team_hospitals = {{1, 5, 3}, {4, 6, 2}},
     goals = {reputation = 700, balance = 200000, value = 200000, cured = 600, cure_rate = 55}},
