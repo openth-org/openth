@@ -10,7 +10,11 @@ name: macOS signing
 #
 # - A release is published: waits (up to 4 hours) for its macOS zip, signs it
 #   and puts the signed zip in its place, with the new SHA-256 in the notes.
-#   Only when the variable MACOS_SIGNING is "on".
+#   Only when the variable MACOS_SIGNING is "on". A zip whose app is notarized
+#   already (a stable release made from a signed test build) is left as it is.
+# - GitHub's Macs are sometimes all busy, and GitHub then gives the sign job
+#   up after about 15 minutes ("not acquired by Runner"). The retry job then
+#   starts this workflow again for the same release, up to 8 times.
 # - By hand (Actions > macOS signing > Run workflow, "Use workflow from" the
 #   release's tag): the same for one release; with "publish" off the signed
 #   zip is only kept as this run's artifact.
@@ -36,6 +40,10 @@ on:
         description: replace the release's macOS zip with the signed one
         type: boolean
         default: true
+      retry:
+        description: how often this release's signing was started again because no Mac took it (set by the workflow)
+        type: number
+        default: 0
   push:
     branches:
       - 'mp/team-hospitals'
@@ -58,6 +66,7 @@ jobs:
     outputs:
       tag: ${{ steps.find.outputs.tag }}
       asset: ${{ steps.find.outputs.asset }}
+      needed: ${{ steps.needed.outputs.needed }}
     steps:
       - name: Find the release and its macOS zip
         id: find
@@ -90,6 +99,30 @@ jobs:
           echo "macOS zip: $asset"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
+      - name: Is the app notarized already?
+        id: needed
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.find.outputs.tag }}
+          ASSET: ${{ steps.find.outputs.asset }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir in
+          # stapler puts Apple's ticket into the app as Contents/CodeResources;
+          # an ad hoc signed build has only Contents/_CodeSignature/CodeResources.
+          needed=$(python3 - "in/$ASSET" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          stapled = [n for n in names if n.endswith(".app/Contents/CodeResources")]
+          print("false" if stapled else "true")
+          PY
+          )
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          if [ "$needed" = true ]; then
+            echo "$ASSET on $TAG: not notarized yet" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$ASSET on $TAG: notarized and stapled already, nothing to do" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   test:
     if: github.event_name == 'push'
@@ -139,7 +172,7 @@ jobs:
           cat game.log
 
   sign:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && needs.find.outputs.needed == 'true'
     needs: find
     runs-on: macos-26
     timeout-minutes: 120
@@ -270,3 +303,44 @@ jobs:
       - name: Remove the keychain
         if: always() && steps.setup.outputs.ready == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  retry:
+    # When all of GitHub's macOS arm64 machines are busy, GitHub gives the
+    # sign job up after about 15 minutes: it ends "cancelled" with the
+    # annotation "The job was not acquired by Runner of type hosted even after
+    # multiple attempts". Then this starts the workflow again for the same
+    # release (it waits for this run to end, as both share the concurrency
+    # group), up to 8 times. A run somebody cancelled is not started again.
+    needs: [find, sign]
+    if: always() && github.event_name != 'push' && needs.sign.result == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+    env:
+      TAG: ${{ needs.find.outputs.tag }}
+      TRY: ${{ inputs.retry || 0 }}
+      PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
+      MAX_RETRIES: 8
+    steps:
+      - name: Start again if no Mac took the sign job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "sign") | .id')
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message')
+          if ! printf '%s\n' "$notes" | grep -q "not acquired by Runner"; then
+            echo "The sign job was cancelled for another reason; not starting again"
+            printf '%s\n' "$notes"
+            exit 0
+          fi
+          if [ "$TRY" -ge "$MAX_RETRIES" ]; then
+            echo "::error::No Mac took the sign job of $TAG in $((TRY + 1)) runs; start it by hand (Actions > macOS signing > Run workflow from the tag)"
+            exit 1
+          fi
+          next=$((TRY + 1))
+          gh workflow run sign-macos.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" \
+            -f tag="$TAG" -f publish="$PUBLISH" -f retry="$next"
+          echo "No Mac took the sign job: started the signing of $TAG again (retry $next of $MAX_RETRIES)" | tee -a "$GITHUB_STEP_SUMMARY"
