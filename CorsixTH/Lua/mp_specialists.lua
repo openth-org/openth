@@ -176,12 +176,23 @@ function M.roleName(role)
   return _S.multiplayer_window["specialists_role_" .. role]
 end
 
+--! A translated text as a plain string (they are proxies: tostring adds a
+--! prefix, see build_room.lua).
+local function plain(text)
+  return (tostring(text):gsub("^<LocalisedString> Current value:", ""))
+end
+
 local function join(list)
   local text = ""
   for i, part in ipairs(list) do
-    text = text .. (i > 1 and ", " or "") .. tostring(part)
+    text = text .. (i > 1 and ", " or "") .. plain(part)
   end
   return text
+end
+
+--! The adviser tells `hospital`'s player `text` (three times as long).
+local function tell(hospital, text)
+  hospital:giveAdvice({{text = plain(text), longer = 3}})
 end
 
 --! The names of the rooms a role researches, or "-".
@@ -201,7 +212,7 @@ function M.notYours(hospital, object)
   local spec = M.settings(hospital.world)
   local owner = spec and object and object.thob and spec.items[object.thob]
   if owner then
-    hospital:giveAdvice({_S.multiplayer_window.specialists_not_yours:format(M.roleName(owner))})
+    tell(hospital, plain(_S.multiplayer_window.specialists_not_yours):format(plain(M.roleName(owner))))
   end
 end
 
@@ -226,11 +237,11 @@ function M.onEndDay(world)
       for i = 1, world.mp_coop.players do
         local mate = world.hospitals[i]
         if mate and mate ~= hospital and spec.roles[i] and world:mpTeam(mate) == mine then
-          team[#team + 1] = tostring(mate.name) .. ": " .. tostring(M.roleName(spec.roles[i]))
+          team[#team + 1] = plain(mate.name) .. ": " .. plain(M.roleName(spec.roles[i]))
         end
       end
-      hospital:giveAdvice({S.specialists_your_role:format(M.roleName(role), roomNames(world, role))}, nil, true)
-      if #team > 0 then hospital:giveAdvice({S.specialists_team:format(join(team))}, nil, true) end
+      tell(hospital, plain(S.specialists_your_role):format(plain(M.roleName(role)), roomNames(world, role)))
+      if #team > 0 then tell(hospital, plain(S.specialists_team):format(join(team))) end
     end
   end
 end

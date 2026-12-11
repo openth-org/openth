@@ -118,6 +118,29 @@ describe("Multiplayer SPECIALISTS", function()
     assert.equal(200, d.wage)
   end)
 
+  it("tells every player their role and team once, as the adviser's messages", function()
+    local S = _S.multiplayer_window
+    S.specialists_role_mind, S.specialists_role_body, S.specialists_role_lab = "Mind", "Body", "Lab"
+    S.specialists_your_role, S.specialists_team = "You: %s; rooms: %s", "Team: %s"
+    local said = {}
+    local world = world_with({roles = {[1] = "mind", [2] = "body", [3] = "lab"},
+        items = {}, rooms = {mind = {"scanner"}, body = {}, lab = {"psych"}}})
+    world.mp_coop.players = 3
+    world.available_rooms = {scanner = {name = "Scanner"}, psych = {name = "Psychiatry"}}
+    world.hospitals = {}
+    for i = 1, 3 do
+      world.hospitals[i] = {name = "H" .. i, giveAdvice = function(_, msgs)
+        assert.equal("table", type(msgs[1]))
+        said[#said + 1] = i .. " " .. msgs[1].text
+      end}
+    end
+    world.mpTeam = function(_, h) return h == world.hospitals[3] and 2 or 1 end
+    specialists.onEndDay(world)
+    specialists.onEndDay(world)
+    assert.same({"1 You: Mind; rooms: Scanner", "1 Team: H2: Body", "2 You: Body; rooms: -",
+        "2 Team: H1: Mind", "3 You: Lab; rooms: Psychiatry"}, said)
+  end)
+
   it("wants six hospitals in two teams of three", function()
     _S.multiplayer_window.specialists_need_teams = "need teams"
     local players = {}
