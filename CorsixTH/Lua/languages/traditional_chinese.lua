@@ -4258,6 +4258,7 @@ tooltip.multiplayer_window.server = "多人遊戲伺服器的位址，例如 eu2
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org：最新的穩定版"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org：最新的穩定版"
 tooltip.multiplayer_window.discord = "OpenTH 的 Discord：尋找其他玩家、尋求協助，並第一時間了解新版本。將在瀏覽器中開啟 openth.org/discord。"
+multiplayer_window.discord_hint = "想找人一起玩？加入我們的 Discord！"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org：最新的測試版"
 tooltip.multiplayer_window.share_research = "把您擁有的研究免費或收費提供給另一位玩家的醫院。對方必須接受。"
 tooltip.multiplayer_window.sharing = "房主決定：玩家之間是否可以分享或出售研究（原版遊戲中不可以）"

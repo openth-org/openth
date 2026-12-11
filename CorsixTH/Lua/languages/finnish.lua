@@ -3829,6 +3829,7 @@ tooltip.multiplayer_window.server = "Moninpelipalvelimen osoite, esimerkiksi eu2
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: uusin vakaa julkaisu"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: uusin vakaa julkaisu"
 tooltip.multiplayer_window.discord = "OpenTH:n Discord: löydä muita pelaajia, kysy apua ja kuule uusista versioista ensimmäisenä. Avaa openth.org/discord selaimessa."
+multiplayer_window.discord_hint = "Etsitkö pelikavereita? Liity Discordiimme!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: uusin testiversio"
 tooltip.multiplayer_window.share_research = "Tarjoa omaa tutkimustasi toisen pelaajan sairaalaan, ilmaiseksi tai hintaan. Hänen täytyy hyväksyä."
 tooltip.multiplayer_window.sharing = "Isäntä päättää: pelaajat saavat jakaa tai myydä tutkimusta toisilleen, tai eivät (kuten alkuperäisessä pelissä)"

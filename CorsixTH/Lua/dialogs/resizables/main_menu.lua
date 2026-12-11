@@ -81,7 +81,8 @@ function UIMainMenu:UIMainMenu(ui)
   -- Work out the menu's height, giving extra space for the version information
   local line_height = 15
   local top_padding = 20
-  local release_string = TheApp:getReleaseString()
+  -- OpenTH's number (1.6.0); CorsixTH's release string is in the console and error reports.
+  local release_string = TheApp:getOpenTHVersion()
   local num_lines = computeSize({TheApp:isUpdateCheckDisabledByConfig(), TheApp.config.debug, release_string}) -- see UIMainMenu:draw for how these are used
   local bottom_text_height = (line_height * num_lines)
   self.height = top_padding + ((menu_item_height + menu_item_spacing) * #menu_items) + bottom_text_height

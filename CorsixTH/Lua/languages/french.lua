@@ -2553,6 +2553,7 @@ tooltip.multiplayer_window.server = "Adresse du serveur multijoueur, par exemple
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org : la dernière version stable"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org : la dernière version stable"
 tooltip.multiplayer_window.discord = "Le Discord d'OpenTH : trouvez d'autres joueurs, demandez de l'aide et découvrez les nouvelles versions en premier. Ouvre openth.org/discord dans votre navigateur."
+multiplayer_window.discord_hint = "Vous cherchez des joueurs ? Rejoignez notre Discord !"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org : la dernière version de test"
 tooltip.multiplayer_window.share_research = "Proposez la recherche que vous avez à l'hôpital d'un autre joueur, gratuitement ou contre un prix. Il doit accepter."
 tooltip.multiplayer_window.sharing = "L'hôte décide : les joueurs peuvent se partager ou se vendre la recherche, ou non (comme dans le jeu d'origine)"

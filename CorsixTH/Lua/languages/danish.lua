@@ -3404,6 +3404,7 @@ tooltip.multiplayer_window.server = "Adressen på multiplayer-serveren, for ekse
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: den nyeste stabile udgave"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: den nyeste stabile udgave"
 tooltip.multiplayer_window.discord = "OpenTH's Discord: find andre spillere, få hjælp, og hør først om nye versioner. Åbner openth.org/discord i din browser."
+multiplayer_window.discord_hint = "Søger du medspillere? Kom på vores Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: den nyeste testversion"
 tooltip.multiplayer_window.share_research = "Tilbyd forskning, du har, til en anden spillers hospital, gratis eller til en pris. Vedkommende skal acceptere."
 tooltip.multiplayer_window.sharing = "Værten bestemmer: spillere må dele eller sælge forskning til hinanden, eller ej (som i det originale spil)"

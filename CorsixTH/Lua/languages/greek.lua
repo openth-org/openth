@@ -3990,6 +3990,7 @@ tooltip.multiplayer_window.server = "Διεύθυνση του διακομισ�
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: η νεότερη σταθερή έκδοση"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: η νεότερη σταθερή έκδοση"
 tooltip.multiplayer_window.discord = "Το Discord του OpenTH: βρείτε άλλους παίκτες, ζητήστε βοήθεια και μάθετε πρώτοι για νέες εκδόσεις. Ανοίγει το openth.org/discord στον περιηγητή σας."
+multiplayer_window.discord_hint = "Ψάχνετε συμπαίκτες; Ελάτε στο Discord μας!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: η νεότερη δοκιμαστική έκδοση"
 tooltip.multiplayer_window.share_research = "Προσφέρετε έρευνα που έχετε στο νοσοκομείο άλλου παίκτη, δωρεάν ή με τιμή. Πρέπει να αποδεχτεί."
 tooltip.multiplayer_window.sharing = "Αποφασίζει ο οικοδεσπότης: οι παίκτες μπορούν να μοιράζονται ή να πουλούν έρευνα μεταξύ τους, ή όχι (όπως στο αρχικό παιχνίδι)"

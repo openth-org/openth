@@ -4625,6 +4625,7 @@ tooltip.multiplayer_window.server = "Адрес сервера мультипл�
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: новейший стабильный выпуск"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: новейший стабильный выпуск"
 tooltip.multiplayer_window.discord = "Discord OpenTH: находите других игроков, спрашивайте совета и первыми узнавайте о новых версиях. Открывает openth.org/discord в браузере."
+multiplayer_window.discord_hint = "Ищете, с кем поиграть? Заходите в наш Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: новейшая тестовая сборка"
 tooltip.multiplayer_window.share_research = "Предложить свои исследования больнице другого игрока, бесплатно или за деньги. Он должен согласиться."
 tooltip.multiplayer_window.sharing = "Решает хозяин комнаты: можно ли игрокам делиться исследованиями или продавать их друг другу (в оригинальной игре нельзя)"

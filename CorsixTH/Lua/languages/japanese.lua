@@ -3084,6 +3084,7 @@ tooltip.multiplayer_window.server = "マルチプレイサーバーのアドレ�
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: 最新の安定版"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: 最新の安定版"
 tooltip.multiplayer_window.discord = "OpenTH の Discord：ほかのプレイヤーを見つけたり、質問したり、新しいバージョンの情報をいち早く入手できます。ブラウザーで openth.org/discord を開きます。"
+multiplayer_window.discord_hint = "一緒に遊ぶ仲間をお探しですか？Discord に参加しよう！"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: 最新のテスト版"
 tooltip.multiplayer_window.share_research = "持っている研究を他のプレイヤーの病院に、無料または有料で申し出ます。相手が受け取る必要があります。"
 tooltip.multiplayer_window.sharing = "ホストが決めます: プレイヤー同士で研究を共有・販売できるか (元のゲームではできません)"

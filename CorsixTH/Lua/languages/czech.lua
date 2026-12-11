@@ -4548,6 +4548,7 @@ tooltip.multiplayer_window.server = "Adresa serveru pro hru více hráčů, nap�
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: nejnovější stabilní vydání"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: nejnovější stabilní vydání"
 tooltip.multiplayer_window.discord = "Discord OpenTH: najděte další hráče, zeptejte se na radu a o nových verzích se dozvězte jako první. Otevře openth.org/discord ve webovém prohlížeči."
+multiplayer_window.discord_hint = "Hledáte, s kým hrát? Přidejte se na náš Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: nejnovější testovací verze"
 tooltip.multiplayer_window.share_research = "Nabídněte výzkum, který máte, nemocnici jiného hráče, zdarma nebo za cenu. Musí ho přijmout."
 tooltip.multiplayer_window.sharing = "Rozhoduje hostitel: hráči mohou nebo nemohou mezi sebou sdílet či prodávat výzkum (jako v původní hře)"

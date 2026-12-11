@@ -2601,6 +2601,7 @@ tooltip.multiplayer_window.server = "A többjátékos szerver címe, például e
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: a legújabb stabil kiadás"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: a legújabb stabil kiadás"
 tooltip.multiplayer_window.discord = "Az OpenTH Discordja: találj más játékosokat, kérj segítséget, és értesülj elsőként az új verziókról. Megnyitja az openth.org/discord oldalt a böngészőben."
+multiplayer_window.discord_hint = "Játszótársakat keresel? Gyere el a Discordunkra!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: a legújabb tesztverzió"
 tooltip.multiplayer_window.share_research = "Ajánld fel a meglévő kutatásodat egy másik játékos kórházának, ingyen vagy áron. El kell fogadnia."
 tooltip.multiplayer_window.sharing = "A házigazda dönt: a játékosok megoszthatják vagy eladhatják egymásnak a kutatást, vagy nem (mint az eredeti játékban)"
