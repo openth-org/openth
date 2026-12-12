@@ -51,6 +51,11 @@ local fast = os.getenv("MP_BOT_FAST") == "1"
 if os.getenv("MP_LUA_CPATH") then package.cpath = os.getenv("MP_LUA_CPATH") .. ";" .. package.cpath end
 if os.getenv("MP_LUA_PATH") then package.path = os.getenv("MP_LUA_PATH") .. ";" .. package.path end
 
+-- A turn of the shared game this long is logged (the others wait for it
+-- after 1.5 s, MultiplayerSession:canStep), with each bot whose part took
+-- SLOW_BOT_MS or more.
+local SLOW_TURN_MS, SLOW_BOT_MS = 400, 100
+
 local function log(msg)
   io.stdout:write("[host] " .. msg .. "\n")
   io.stdout:flush()
@@ -653,13 +658,29 @@ local function run()
       if next_tick and now < next_tick then socket.sleep(next_tick - now) end
       next_tick = math.max(now, next_tick or now) + 0.018
     end
+    -- (A slow turn holds every player of the room, "Waiting for Bot ...":
+    -- logged with what took the time, the game's tick and each bot's turn.
+    -- Jan, 2026-12-12: seven bots built their first rooms at once.)
+    local started = socket.gettime()
     TheApp:onTick()
+    local tick_ms = (socket.gettime() - started) * 1000
     share_places()
+    local slow = {}
     for _, m in ipairs(members) do
       if m.bot and not m.gone then
+        local t = socket.gettime()
         local ok, err = as_member(m, function() m.bot:update() end, true)
         if not ok then m.chunk.log("ERROR: " .. tostring(err)) end
+        local ms = (socket.gettime() - t) * 1000
+        if ms >= SLOW_BOT_MS then slow[#slow + 1] = string.format("%s %d ms", tostring(m.name), math.floor(ms)) end
       end
+    end
+    local total_ms = (socket.gettime() - started) * 1000
+    if total_ms >= SLOW_TURN_MS then
+      -- (Whole numbers for %d: Lua 5.3 and newer refuse a fraction there.)
+      log(string.format("slow turn at step %d: %d ms (the game's tick %d ms%s%s)", session.step,
+          math.floor(total_ms), math.floor(tick_ms),
+          #slow > 0 and "; " or "", table.concat(slow, ", ")))
     end
     if fast and session.step == before then socket.sleep(0.002) end
   end

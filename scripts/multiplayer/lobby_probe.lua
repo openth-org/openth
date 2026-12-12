@@ -1732,7 +1732,16 @@ local function run()
             log(string.format("UI: asked %s for %s for $%d at step %d", plain_text(w.hospital.name),
                 st and plain_text(st.profile:getFullName()) or "nobody", w.ask_price, session.step))
             w:askForStaff()
-            w:close()
+            -- (Ask opens a question first: a picture of it, then OK.)
+            local box = world.ui:getWindow(UIConfirmDialog)
+            if box then
+              shot("ask-confirm", true)
+              box:ok()
+            else
+              log("UI: no question before the ask")
+            end
+            w = world.ui:getWindow(team)
+            if w then w:close() end
           else
             log("UI: no team mates' staff screen")
           end

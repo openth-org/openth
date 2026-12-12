@@ -197,6 +197,11 @@ local SHARE_MATE_DAYS = 30
 -- (Asks: the same kind at most once in 3 months, Jan 2026-11-12; an
 -- emergency sooner, it is over in days.)
 local GIVE_DAYS, ASK_DAYS, ASK_DAYS_EMERGENCY = 20, 90, 7
+-- Game days after anybody offered a hospital staff of a kind (its
+-- mp_staff_offered, MultiplayerSession's create_offer) before a bot offers
+-- it another of that kind by itself (Jan, 2026-12-12: several bots offered
+-- him a surgeon in one go). Asked for, it sends one anyway.
+local OFFER_QUIET_DAYS = 30
 -- Game days between faxes asking an ally for a member of staff of one kind
 -- (M:askStaff; an answer comes within MultiplayerSession.OFFER_DAYS = 20),
 -- and before the same one is asked for again (they said no).
@@ -3809,10 +3814,16 @@ function M:shareResearch(s)
       local seen = self.shared[index] or {}
       self.shared[index] = seen
       local items = MultiplayerSession.shareableResearch(mine, h)
+      -- (Not what another hospital's open offer brings them already: every
+      -- ally shared the same with everybody at once, and all but the first
+      -- offer came to nothing. Jan, 2026-12-12.)
+      local offered = M.openResearchOffers(world, index)
       local keys, new = {}, false
       for _, item in ipairs(items) do
-        keys[#keys + 1] = item.key
-        if not seen[item.key] then new = true end
+        if not offered[item.key] then
+          keys[#keys + 1] = item.key
+          if not seen[item.key] then new = true end
+        end
       end
       if new and s.day - (seen.offered or -999) >= every and
           self:issue({kind = "offer_research", to = index, items = table.concat(keys, ";"), price = 0}) then
@@ -3823,6 +3834,27 @@ function M:shareResearch(s)
       end
     end
   end
+end
+
+--! The research keys of the open research offers to hospital `index`, from
+--! any hospital (the offers wait in every game's message queue): key -> true.
+function M.openResearchOffers(world, index)
+  local out = {}
+  local panel = world.ui and world.ui.bottom_panel
+  for _, icon in ipairs(panel and panel.allMessageIcons and panel:allMessageIcons() or {}) do
+    local offer = type(icon.message) == "table" and icon.message.mp_offer
+    if offer and offer.kind == "research" and offer.to == index and offer.items then
+      for key in tostring(offer.items):gmatch("[^;]+") do out[key] = true end
+    end
+  end
+  return out
+end
+
+--! Was hospital `h` offered staff of kind `cat` (by anybody) within
+--! OFFER_QUIET_DAYS of `day`?
+function M.offeredLately(h, cat, day)
+  local at = h and h.mp_staff_offered and h.mp_staff_offered[cat]
+  return at ~= nil and day - at < OFFER_QUIET_DAYS
 end
 
 --! Allied hospitals (not its own, played by somebody, on its side): index ->
@@ -3908,7 +3940,7 @@ function M:helpAllies(s)
       local key = index .. ":" .. sh.cat
       local lacking = self.ally_lack[key] and s.day - self.ally_lack[key] >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS)
       if lends(sh, world, h) and (sh.built or sh.building) and s.day - (self.gave[key] or -999) >= self:knob("lend_days", GIVE_DAYS) and
-          (lacking or not bot:canHire(sh.cat, h)) and
+          not M.offeredLately(h, sh.cat, s.day) and (lacking or not bot:canHire(sh.cat, h)) and
           M.spareStaff(world, mine, sh.cat, s.emergency and s.emergency.rooms) > 0 then
         -- (The least skilled of them: it keeps its best.)
         local pick

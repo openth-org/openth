@@ -704,9 +704,16 @@ function UIStaffManagement:askForStaff()
     elseif (profile.is_psychiatrist or 0) >= 1 then cat = "Psychiatrist"
     elseif (profile.is_researcher or 0) >= 1 then cat = "Researcher" end
   end
-  TheApp.mp_session:issue({kind = "ask_staff", to = world:getHospitalIndex(self.hospital), staff = staff.mp_id,
-      cat = cat, price = self.ask_price})
+  -- (Asked first, in the game's green box: Jan, 2026-12-12.)
+  local S = _S.multiplayer_window
+  local price, to = self.ask_price, world:getHospitalIndex(self.hospital)
+  local name = profile and profile:getFullName() or "?"
+  local text = price > 0 and S.ask_staff_confirm_price:format(self.hospital.name, name, price) or
+      S.ask_staff_confirm_free:format(self.hospital.name, name)
   self.ui:playSound("selectx.wav")
+  self.ui:addWindow(UIConfirmDialog(self.ui, false, text, --[[persistable:staff_ask_confirm]] function()
+    TheApp.mp_session:issue({kind = "ask_staff", to = to, staff = staff.mp_id, cat = cat, price = price})
+  end))
 end
 
 function UIStaffManagement:onMouseDown(code, x, y)

@@ -690,6 +690,8 @@ multiplayer_window = {
   ask_staff_declined_note = "%s keeps %s.",
   ask_staff_button = "Ask for them",
   ask_staff_price_banner = "THEY PAY YOU: $%d, only if you send them",
+  ask_staff_confirm_free = "Ask %s to send you %s, free?",
+  ask_staff_confirm_price = "Ask %s to send you %s for $%d? You pay only if they send them.",
   -- Research sharing
   share_research = "Share research",
   research_caption = "Share research with %s",

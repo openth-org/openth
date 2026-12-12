@@ -3170,6 +3170,17 @@ local function display_name(entity)
   return "?"
 end
 
+--! The game's day, counted from its start (30 a month), as the bots count it.
+function MultiplayerSession.gameDay(world)
+  local d = world.date and world:date()
+  if not d then return 0 end
+  return (d:monthOfGame() - 1) * 30 + d:dayOfMonth()
+end
+
+-- The kinds of staff an offer of a member of staff is recorded under.
+local OFFER_KINDS = {"Surgeon", "Psychiatrist", "Researcher", "Consultant", "Doctor", "Nurse", "Handyman",
+    "Receptionist"}
+
 --! Create an offer of `entity` (staff or patient) from one hospital to
 --! another, for `price` (optional, staff only).
 local function create_offer(world, kind, from, to, entity, price)
@@ -3197,6 +3208,16 @@ local function create_offer(world, kind, from, to, entity, price)
   end
   panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   entity.mp_offer = world.next_message_id
+  -- (When the hospital was last offered staff of each kind, by anybody: a
+  -- bot offers none of that kind for a while after, Manager:helpAllies.
+  -- Jan, 2026-12-12: several bots offered him a surgeon at once.)
+  if kind == "staff" and entity.fulfillsCriterion then
+    to.mp_staff_offered = to.mp_staff_offered or {}
+    local day = MultiplayerSession.gameDay(world)
+    for _, cat in ipairs(OFFER_KINDS) do
+      if entity:fulfillsCriterion(cat) then to.mp_staff_offered[cat] = day end
+    end
+  end
   MultiplayerSession.tellPlayer(world, from, price > 0 and S.offer_sent_price_note:format(name, to.name, price)
       or S.offer_sent_note:format(name, to.name))
   return true
@@ -3495,6 +3516,26 @@ function handlers.offer_research(world, cmd)
   if #items == 0 then return false, "nothing to share" end
   local panel = world.ui and world.ui.bottom_panel
   if not panel then return false, "no message panel" end
+  -- (A free offer leaves out what another open offer to them brings
+  -- already: every ally shared the same research with everybody at once,
+  -- and all but the first offer came to nothing, "already know". Here, in
+  -- the game's order, also for offers made in the same step. A sale stays
+  -- as it is. Jan, 2026-12-12.)
+  if price == 0 then
+    local index, open = world:getHospitalIndex(to), {}
+    for _, icon in ipairs(panel.allMessageIcons and panel:allMessageIcons() or {}) do
+      local offer = type(icon.message) == "table" and icon.message.mp_offer
+      if offer and offer.kind == "research" and offer.to == index and offer.items then
+        for key in tostring(offer.items):gmatch("[^;]+") do open[key] = true end
+      end
+    end
+    local kept = {}
+    for _, item in ipairs(items) do
+      if not open[item.key] then kept[#kept + 1] = item end
+    end
+    if #kept == 0 then return false, "already offered" end
+    items = kept
+  end
   local keys = {}
   for i, item in ipairs(items) do keys[i] = item.key end
   local names = research_names(items)

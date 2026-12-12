@@ -1283,3 +1283,20 @@ do
   M.specialistsMayHire, M.spareStaff, M.shortStaff, M.emergencyRooms = saved[1], saved[2], saved[3], saved[4]
 end
 print("specialists for the team ok")
+
+-- One offer of a kind at a time (Jan, 2026-12-12: several bots offered him
+-- the same surgeon, and every ally sent the same research to everybody).
+do
+  local h = {mp_staff_offered = {Surgeon = 100}}
+  eq(M.offeredLately(h, "Surgeon", 110), true, "a surgeon offered 10 days ago: no other bot offers one")
+  eq(M.offeredLately(h, "Surgeon", 130), false, "30 days later: again")
+  eq(M.offeredLately(h, "Psychiatrist", 110), false, "another kind: not held back")
+  eq(M.offeredLately({}, "Surgeon", 110), false, "never offered")
+  local function icon(kind, to, items) return {message = {mp_offer = {kind = kind, to = to, items = items}}} end
+  local icons = {icon("research", 1, "a;b"), icon("research", 2, "c"), icon("staff", 1, nil), {message = "text"}}
+  local w = {ui = {bottom_panel = {allMessageIcons = function() return icons end}}}
+  local open = M.openResearchOffers(w, 1)
+  eq(open.a and open.b and not open.c and true or false, true, "research offered to hospital 1: a and b")
+  eq(next(M.openResearchOffers({ui = {}}, 1)), nil, "no message panel: nothing")
+end
+print("one offer at a time ok")
