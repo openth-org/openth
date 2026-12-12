@@ -31,13 +31,23 @@ class "UIStaffManagement" (UIFullscreen)
 ---@operator call: UIStaffManagement
 local UIStaffManagement = _G["UIStaffManagement"] ---@type UIStaffManagement
 
-function UIStaffManagement:UIStaffManagement(ui)
+--!param hospital (Hospital) optional: whose staff to show, if not this
+--   player's (multiplayer: a team mate's, UIMultiplayerTeamStaff)
+--!param shade (string) optional: the blues in this shade instead
+--   (Graphics.TEAM_STAFF_SHADES; a team mate's staff)
+function UIStaffManagement:UIStaffManagement(ui, hospital, shade)
   self:UIFullscreen(ui)
   local gfx = ui.app.gfx
+  self.shade = shade
   if not pcall(function()
-    self.background = gfx:loadRaw("Staff01V", 640, 480, "QData", "QData", "Staff01V.pal", true)
     local palette = gfx:getPalette("Staff01V.pal")
-    self.panel_sprites = gfx:loadSpriteTable("QData", "Staff02V", true, palette)
+    if shade then
+      self.background = gfx:loadTeamStaffRaw(shade)
+      self.panel_sprites = gfx:loadTeamStaffSprites(shade)
+    else
+      self.background = gfx:loadRaw("Staff01V", 640, 480, "QData", "QData", "Staff01V.pal", true)
+      self.panel_sprites = gfx:loadSpriteTable("QData", "Staff02V", true, palette)
+    end
     self.title_font = gfx:loadFontAndSpriteTable("QData", "Font01V", false, palette, { apply_ui_scale = true })
     self.blue_font = gfx:loadFontAndSpriteTable("QData", "Font02V", false, palette, { apply_ui_scale = true })
     self.face_parts = gfx:loadRaw("Face01V", 65, 1350, nil, "Data", "MPalette.dat", false, { flags = DrawFlags.Nearest })
@@ -47,9 +57,12 @@ function UIStaffManagement:UIStaffManagement(ui)
     return
   end
 
-  local hosp = ui.hospital
+  local hosp = hospital or ui.hospital
   self.ui = ui
   self.hospital = hosp
+  -- (Multiplayer: a team mate's staff are shown, not this player's own.)
+  self.own_hospital = ui.hospital
+  local mate = hosp ~= ui.hospital
 
   -- Order the staff
   self:updateStaffList()
@@ -64,7 +77,7 @@ function UIStaffManagement:UIStaffManagement(ui)
   self:addPanel(0, 603, 443):makeButton(0, 0, 26, 26, 10, self.close):setTooltip(_S.tooltip.staff_list.close)
   -- Multiplayer co-op: send the selected member of staff to another player
   -- (above the close button; drawn in UIStaffManagement:draw).
-  if TheApp.mp_session and ui.app.world.mp_coop then
+  if TheApp.mp_session and ui.app.world.mp_coop and not mate then
     self.send_button = self:addPanel(0, 603, 410):makeButton(0, 0, 26, 26, nil, self.sendToPlayer)
         :setTooltip(_S.tooltip.multiplayer_window.send_staff)
     self.send_button.panel_for_sprite.custom_draw = --[[persistable:staff_send_button_draw]] function() end
@@ -84,7 +97,7 @@ function UIStaffManagement:UIStaffManagement(ui)
   self:addPanel(0, 12, 86):makeButton(0, 0, 31, 74, 2, self.scrollUp):setTooltip(_S.tooltip.staff_list.prev_person)
   self:addPanel(0, 12, 274):makeButton(0, 0, 31, 74, 3, self.scrollDown):setTooltip(_S.tooltip.staff_list.next_person)
   -- Disable the default sounds on the the following three buttons as their sounds are implemented in the callback.
-  -- (Multiplayer: not for a team mate's staff, UIStaffManagement:showHospital.)
+  -- (Multiplayer: not for a team mate's staff, UIStaffManagement:_showAskControls.)
   self.own_buttons = {
     self:addPanel(0, 319, 372):makeButton(0, 0, 112, 39, 7, self.payBonus):setTooltip(_S.tooltip.staff_list.bonus):setSound(),
     self:addPanel(0, 319, 418):makeButton(0, 0, 112, 39, 8, self.increaseSalary):setTooltip(_S.tooltip.staff_list.pay_rise):setSound(),
@@ -114,10 +127,14 @@ function UIStaffManagement:UIStaffManagement(ui)
   self.qualified_researcher = self:addPanel(22, 268, 408):setTooltip(_S.tooltip.staff_list.researcher)
   self.qualified_researcher.visible = false
 
+  -- (The blues below in the screen's shade, if it has one.)
+  local function blue(r, g, b) return UIStaffManagement.shadeRGB(shade, r, g, b) end
+
   -- Blankers for each row
   local row_blankers = {}
+  local br, bg, bb = blue(60, 174, 203)
   for i = 1, 10 do
-    row_blankers[i] = self:addColourPanel(50, 55 + i*27, 580, 27, 60, 174, 203)
+    row_blankers[i] = self:addColourPanel(50, 55 + i*27, 580, 27, br, bg, bb)
   end
   self.row_blankers = row_blankers
 
@@ -126,8 +143,9 @@ function UIStaffManagement:UIStaffManagement(ui)
   self.portrait_back.visible = false
 
   -- Doctor skill blankers
-  self.title_blanker = self:addColourPanel(225, 365, 90, 39, 57, 166, 198)
-  self.skill_blanker = self:addColourPanel(142, 406, 168, 54, 57, 166, 198)
+  local fr, fg, fb = blue(57, 166, 198)
+  self.title_blanker = self:addColourPanel(225, 365, 90, 39, fr, fg, fb)
+  self.skill_blanker = self:addColourPanel(142, 406, 168, 54, fr, fg, fb)
 
   -- Tooltip regions
   self:makeTooltip(_S.tooltip.staff_list.happiness,  321, 51, 421, 75)
@@ -154,24 +172,44 @@ function UIStaffManagement:UIStaffManagement(ui)
   -- Multiplayer co-op: a team mate's staff, to ask them for someone (Jan,
   -- 2026-12-12: "see what doctors the other allies have and choose which
   -- one I want to request for a transfer, with the option of offering some
-  -- money"). The purple button above Send shows the next team mate's list;
-  -- in its place of bonus, pay rise and sack: their name, the money offered
-  -- and the Ask button.
-  self.own_hospital = hosp
-  if TheApp.mp_session and ui.app.world.mp_coop and #self:teamMates() > 0 then
-    self.allies_button = self:addPanel(0, 603, 377):makeButton(0, 0, 26, 26, nil, self.nextHospital)
+  -- money"): a screen of its own, UIMultiplayerTeamStaff, in another blue,
+  -- from the MULTIPLAYER menu or the purple button above Send here (Argus,
+  -- 2026-12-12). There: the team mate's name at the top, with arrows to the
+  -- others; in place of bonus, pay rise and sack the money offered and Ask.
+  if TheApp.mp_session and ui.app.world.mp_coop and not mate and #self:teamMates() > 0 then
+    self.allies_button = self:addPanel(0, 603, 377):makeButton(0, 0, 26, 26, nil, self.openTeamStaff)
         :setTooltip(_S.tooltip.multiplayer_window.allies_staff)
     self.allies_button.panel_for_sprite.custom_draw = --[[persistable:staff_allies_button_draw]] function() end
+  end
+  if mate then
     self.ask_price = 0
-    self.ask_panels = {self:addColourPanel(318, 366, 168, 94, 57, 166, 198)}
+    -- (A plain box over them: their pictures are in the background.)
+    self.ask_panels = {self:addColourPanel(318, 366, 168, 94, fr, fg, fb)}
     local step = MultiplayerSession.STAFF_PRICE_STEP
-    self.ask_minus = self:addColourPanel(322, 396, 26, 22, 30, 112, 150)
-        :makeRepeatButton(0, 0, 26, 22, nil, function(window) window:setAskPrice(window.ask_price - step) end)
-    self.ask_plus = self:addColourPanel(456, 396, 26, 22, 30, 112, 150)
-        :makeRepeatButton(0, 0, 26, 22, nil, function(window) window:setAskPrice(window.ask_price + step) end)
-    self.ask_button = self:addColourPanel(322, 424, 160, 32, 30, 112, 150)
-        :makeButton(0, 0, 160, 32, nil, self.askForStaff):setTooltip(_S.tooltip.multiplayer_window.ask_staff)
-    self:_showAskControls(false)
+    local kr, kg, kb = blue(30, 112, 150)
+    -- (Named functions: a game is saved with its open windows, and the save
+    -- refuses a function without a persistable name.)
+    self.ask_minus = self:addColourPanel(322, 378, 26, 24, kr, kg, kb)
+        :makeRepeatButton(0, 0, 26, 24, nil, --[[persistable:staff_ask_price_down]] function(window)
+          window:setAskPrice(window.ask_price - step)
+        end)
+    self.ask_plus = self:addColourPanel(456, 378, 26, 24, kr, kg, kb)
+        :makeRepeatButton(0, 0, 26, 24, nil, --[[persistable:staff_ask_price_up]] function(window)
+          window:setAskPrice(window.ask_price + step)
+        end)
+    self.ask_button = self:addColourPanel(322, 412, 160, 42, kr, kg, kb)
+        :makeButton(0, 0, 160, 42, nil, self.askForStaff):setTooltip(_S.tooltip.multiplayer_window.ask_staff)
+    -- The team mate shown, at the top above the column headers, in a box
+    -- like theirs, with arrows to the other team mates (none with only one).
+    self.bar_colours = UIStaffManagement.headerColours(shade)
+    if #self:teamMates() > 1 then
+      self.mate_previous = self:addPanel(0, 321, 2):makeButton(0, 0, 26, 21, nil, self.previousTeamMate)
+      self.mate_previous.panel_for_sprite.custom_draw = --[[persistable:staff_mate_previous_draw]] function() end
+      self.mate_next = self:addPanel(0, 601, 2):makeButton(0, 0, 27, 21, nil, self.nextTeamMate)
+      self.mate_next.panel_for_sprite.custom_draw = --[[persistable:staff_mate_next_draw]] function() end
+    end
+    self:_showAskControls(true)
+    self:_updateMateTooltips()
   end
 
   self:setCategory("Doctor")
@@ -313,8 +351,9 @@ function UIStaffManagement:draw(canvas, x, y)
   if self.allies_button then
     -- (The same icon facing the other way: someone coming to this hospital.)
     _G.UIMultiplayerTrade.drawSendButton(canvas, x + 603 * s, y + 377 * s, s, 26,
-        self.active == self.allies_button or mate, true)
+        self.active == self.allies_button, true)
   end
+  if mate then self:drawTeamBar(canvas, x, y, s) end
 
   -- Titles
   local ty = y + 31 * s
@@ -510,55 +549,129 @@ function UIStaffManagement:draw(canvas, x, y)
 end
 
 --! Multiplayer co-op: the box in place of bonus, pay rise and sack while a
---! team mate's staff show: whose they are, the money offered, Ask.
+--! team mate's staff show: the money offered, Ask.
 function UIStaffManagement:drawAskBox(canvas, x, y, s)
   local titles = self.title_font
-  local name = tostring(self.hospital.name or "")
-  -- (A long name loses letters at its end rather than run out of the box.)
-  while #name > 1 and titles:sizeOf(name) > 160 * s do name = name:sub(1, -2) end
-  titles:draw(canvas, name, x + 322 * s, y + 372 * s, 160 * s, 0)
-  titles:draw(canvas, _S.multiplayer_window.trade_price:format(self.ask_price), x + 350 * s, y + 400 * s, 104 * s, 0)
+  titles:draw(canvas, _S.multiplayer_window.trade_price:format(self.ask_price), x + 350 * s, y + 384 * s, 104 * s, 0)
   -- (Minus and plus drawn: the game's font may have no such signs.)
   local white = canvas:mapRGB(255, 255, 255)
-  canvas:drawRect(white, x + 329 * s, y + 406 * s, 12 * s, 2 * s)
-  canvas:drawRect(white, x + 463 * s, y + 406 * s, 12 * s, 2 * s)
-  canvas:drawRect(white, x + 468 * s, y + 401 * s, 2 * s, 12 * s)
-  local label = _S.multiplayer_window.ask_staff_button
-  titles:draw(canvas, label, x + 322 * s, y + 434 * s, 160 * s, 0)
+  canvas:drawRect(white, x + 329 * s, y + 389 * s, 12 * s, 2 * s)
+  canvas:drawRect(white, x + 463 * s, y + 389 * s, 12 * s, 2 * s)
+  canvas:drawRect(white, x + 468 * s, y + 384 * s, 2 * s, 12 * s)
+  titles:draw(canvas, _S.multiplayer_window.ask_staff_button, x + 322 * s, y + 428 * s, 160 * s, 0)
 end
 
---! Multiplayer co-op: the allied hospitals (on this player's side), in order.
-function UIStaffManagement:teamMates()
-  local world = self.ui.app.world
-  local own = self.own_hospital or self.ui.hospital
+--! The team mate shown, at the top above the column headers: a box like
+--! theirs (palette colours of Staff01V: dark 117 and 115 at the top and
+--! left, face 118, light 122 and 120 at the bottom and right), the name in
+--! the middle, arrows to the other team mates at the ends.
+function UIStaffManagement:drawTeamBar(canvas, x, y, s)
+  local c = self.bar_colours or UIStaffManagement.headerColours(self.shade)
+  local function colour(i) return canvas:mapRGB(c[i][1], c[i][2], c[i][3]) end
+  local function rect(i, rx, ry, rw, rh) canvas:drawRect(colour(i), x + rx * s, y + ry * s, rw * s, rh * s) end
+  local left, top, w, h = 321, 2, 307, 21
+  rect(3, left, top, w, h)                       -- face
+  rect(1, left, top, w, 1) rect(1, left, top, 1, h)                     -- dark, outer
+  rect(2, left + 1, top + 1, w - 2, 1) rect(2, left + 1, top + 1, 1, h - 2) -- dark, inner
+  rect(5, left, top + h - 1, w, 1) rect(5, left + w - 1, top, 1, h)     -- light, outer
+  rect(4, left + 1, top + h - 2, w - 2, 1) rect(4, left + w - 2, top + 1, 1, h - 2) -- light, inner
+  local titles = self.title_font
+  local name = tostring(self.hospital.name or "")
+  -- (A long name loses letters at its end rather than run under the arrows.)
+  while #name > 1 and titles:sizeOf(name) > 240 * s do name = name:sub(1, -2) end
+  titles:draw(canvas, name, x + 350 * s, y + (top + 7) * s, 250 * s, 0)
+  -- The arrows (pressed: one pixel down and right).
+  local white = canvas:mapRGB(255, 255, 255)
+  local function arrow(ax, pointing, button)
+    local d = (button and self.active == button) and 1 or 0
+    for i = 0, 5 do
+      local col = pointing < 0 and (ax + i) or (ax + 5 - i)
+      canvas:drawRect(white, x + (col + d) * s, y + (top + 10 - i + d) * s, s, (2 * i + 1) * s)
+    end
+  end
+  if self.mate_previous then arrow(331, -1, self.mate_previous) end
+  if self.mate_next then arrow(611, 1, self.mate_next) end
+end
+
+--! An RGB colour of the staff list (0 to 255 each) in `shade`, or as it is
+--! without one (Graphics.shadeBlue, which works on the palette's 6 bits).
+function UIStaffManagement.shadeRGB(shade, r, g, b)
+  if not shade then return r, g, b end
+  local r6, g6, b6 = Graphics.shadeBlue(math.floor(r / 4), math.floor(g / 4), math.floor(b / 4), shade)
+  return UIStaffManagement.eightBit(r6), UIStaffManagement.eightBit(g6), UIStaffManagement.eightBit(b6)
+end
+
+--! A palette's 6-bit value as the engine shows it (0 to 255).
+function UIStaffManagement.eightBit(v)
+  return v * 4 + math.floor(v / 16)
+end
+
+--! The five colours of the column headers' boxes (Staff01V.pal 117, 115,
+--! 118, 122, 120) in `shade`, as {r, g, b} (0 to 255).
+function UIStaffManagement.headerColours(shade)
+  local data = TheApp:readDataFile("QData", "Staff01V.pal")
   local out = {}
-  local n = world.mp_coop and world.mp_coop.players or 0
-  for i = 1, n do
-    local h = world.hospitals[i]
-    if h and h ~= own and world:mpMayTrade(own, h) and not world:mpRivals(own, h) then out[#out + 1] = h end
+  for i, index in ipairs({117, 115, 118, 122, 120}) do
+    local o = index * 3 + 1
+    local r, g, b = data:byte(o, o + 2)
+    if shade then r, g, b = Graphics.shadeBlue(r, g, b, shade) end
+    out[i] = {UIStaffManagement.eightBit(r), UIStaffManagement.eightBit(g), UIStaffManagement.eightBit(b)}
   end
   return out
 end
 
---! Show the next team mate's staff (after the last: this player's own).
-function UIStaffManagement:nextHospital()
-  local order = {self.own_hospital}
-  for _, h in ipairs(self:teamMates()) do order[#order + 1] = h end
-  local next_one = order[1]
-  for i, h in ipairs(order) do
-    if h == self.hospital then next_one = order[i % #order + 1] end
-  end
-  self:showHospital(next_one)
+--! Multiplayer co-op: the allied hospitals (on this player's side), in order.
+function UIStaffManagement:teamMates()
+  return _G.UIMultiplayerTeamStaff.teamMatesOf(self.ui)
 end
 
---! Show `hospital`'s staff: this player's own, or a team mate's (to ask for).
+--! The team mates' staff, in their own screen (from the purple button).
+function UIStaffManagement:openTeamStaff()
+  local ui = self.ui
+  self:close()
+  _G.UIMultiplayerTeamStaff.open(ui)
+end
+
+--! The team mate `step` places on from the one shown (wrapping round).
+function UIStaffManagement:_teamMateAt(step)
+  local mates = self:teamMates()
+  if #mates == 0 then return nil end
+  local at = 1
+  for i, h in ipairs(mates) do
+    if h == self.hospital then at = i end
+  end
+  return mates[(at - 1 + step) % #mates + 1]
+end
+
+function UIStaffManagement:previousTeamMate()
+  local h = self:_teamMateAt(-1)
+  if h then self:showHospital(h) end
+end
+
+function UIStaffManagement:nextTeamMate()
+  local h = self:_teamMateAt(1)
+  if h then self:showHospital(h) end
+end
+
+--! Show team mate `hospital`'s staff.
 function UIStaffManagement:showHospital(hospital)
   self.hospital = hospital
-  local mate = hospital ~= self.own_hospital
   self.ask_price = 0
   self:updateStaffList()
   self:setCategory(self.category or "Doctor")
-  self:_showAskControls(mate)
+  self:_updateMateTooltips()
+end
+
+--! The arrows' tooltips: the team mate each one shows.
+function UIStaffManagement:_updateMateTooltips()
+  if self.mate_previous then
+    local h = self:_teamMateAt(-1)
+    self.mate_previous:setTooltip(h and h.name or "")
+  end
+  if self.mate_next then
+    local h = self:_teamMateAt(1)
+    self.mate_next:setTooltip(h and h.name or "")
+  end
 end
 
 function UIStaffManagement:_showAskControls(mate)
@@ -567,7 +680,6 @@ function UIStaffManagement:_showAskControls(mate)
     button:enable(not mate)
     button.panel_for_sprite.visible = not mate
   end
-  if self.send_button then self.send_button:enable(not mate) end
   for _, panel in ipairs(self.ask_panels or {}) do panel.visible = mate end
   for _, button in ipairs({self.ask_minus, self.ask_plus, self.ask_button}) do
     button:enable(mate)

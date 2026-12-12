@@ -1691,30 +1691,49 @@ local function run()
             trade:close()
           end
         elseif a == "askally" then
-          -- askally[:<price>]: the staff list, a team mate's staff (the
-          -- purple button above Send), their first doctor, the money
-          -- offered, Ask (Jan, 2026-12-12). Pictures of both lists and the
-          -- buttons' tooltips.
-          local w = UIStaffManagement(world.ui)
-          world.ui:addWindow(w)
-          if w.allies_button then
-            w:selectIndex(1)
-            shot("own-staff")
-            tip_shot("allies-button-tip", w.x + 616, w.y + 390)
-            w:nextHospital()
+          -- askally[:<price>]: the staff list with its purple button, then
+          -- the team mates' staff as the MULTIPLAYER menu opens it, their
+          -- first doctor, the arrows to the next team mate, the money
+          -- offered, Ask (Jan and Argus, 2026-12-12). A game is saved with
+          -- its open windows: a save must work with each of them open.
+          local function save_check(what)
+            local ok, err = pcall(SaveGame)
+            log(string.format("UI: save with the %s open: %s", what, ok and "ok" or tostring(err)))
+          end
+          local own = UIStaffManagement(world.ui)
+          world.ui:addWindow(own)
+          own:selectIndex(1)
+          shot("own-staff")
+          if own.allies_button then tip_shot("allies-button-tip", own.x + 616, own.y + 390) end
+          save_check("staff list")
+          own:close()
+          local team = rawget(_G, "UIMultiplayerTeamStaff")
+          local w = team and team.open(world.ui)
+          if w then
             w:selectIndex(1)
             local step = MultiplayerSession.STAFF_PRICE_STEP
             for _ = 1, math.floor((tonumber(entry.arg) or 0) / step) do w:setAskPrice(w.ask_price + step) end
-            shot("allies-staff")
-            tip_shot("ask-button-tip", w.x + 400, w.y + 440)
+            shot("team-staff")
+            tip_shot("ask-button-tip", w.x + 400, w.y + 430)
+            if w.mate_next then
+              tip_shot("mate-next-tip", w.x + 614, w.y + 12)
+              w:nextTeamMate()
+              w:selectIndex(1)
+              shot("team-staff-next")
+              -- (Back to the first; another team mate's price starts at 0.)
+              w:previousTeamMate()
+              w:selectIndex(1)
+              for _ = 1, math.floor((tonumber(entry.arg) or 0) / step) do w:setAskPrice(w.ask_price + step) end
+            end
+            save_check("team mates' staff")
             local st = w.selected_staff and w.staff_members[w.category][w.selected_staff]
             log(string.format("UI: asked %s for %s for $%d at step %d", plain_text(w.hospital.name),
                 st and plain_text(st.profile:getFullName()) or "nobody", w.ask_price, session.step))
             w:askForStaff()
+            w:close()
           else
-            log("UI: no team mates in the staff list")
+            log("UI: no team mates' staff screen")
           end
-          w:close()
         elseif a == "staffwhere" then
           local st = sent_desk_doctor
           if st then
@@ -2653,13 +2672,17 @@ local function run()
             bar:onMouseDown("left", (top.x + 10) * s, 8 * s)
             local menu = bar.active_menu
             local index
+            -- (assistantmenu:team: the mouse on TEAM MATES' STAFF instead.)
+            local wanted = entry.arg == "team" and _S.multiplayer_window.menu_team_staff or
+                _S.multiplayer_window.menu_assistant
             for n, it in ipairs(menu and menu.items or {}) do
-              if it.title == _S.multiplayer_window.menu_assistant then index = n end
+              if it.title == wanted then index = n end
             end
             if index then bar:onMouseMove((menu.x + 20) * s, (menu.y + index * 14 - 4) * s) end
-            shot("assistant-menu", true)
+            shot(entry.arg == "team" and "team-menu" or "assistant-menu", true)
             bar.open_menus, bar.active_menu = {}, false
-            log(string.format("UI: assistant menu shown (item %s)", tostring(index)))
+            log(string.format("UI: %s menu shown (item %s)", entry.arg == "team" and "team" or "assistant",
+                tostring(index)))
           else
             log("UI: no MULTIPLAYER menu")
           end

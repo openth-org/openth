@@ -2082,6 +2082,13 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
         UIMultiplayerResearch.open(TheApp.ui)
       end)
     end
+    -- A team mate's staff, to ask them for someone (with the other
+    -- multiplayer screens: Argus, 2026-12-12). Not with only rivals.
+    if #UIMultiplayerTeamStaff.teamMatesOf(ui) > 0 then
+      menu:appendItem(_S.multiplayer_window.menu_team_staff, function()
+        UIMultiplayerTeamStaff.open(TheApp.ui)
+      end)
+    end
   end
   if coop then
     -- Player colours under the patients and staff (MultiplayerSession.drawMarkers):

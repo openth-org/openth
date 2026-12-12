@@ -1261,6 +1261,110 @@ function Graphics:loadPanelGreenSpriteTable(dir, name, complex)
   return self:loadSpriteTable(dir, name, complex, palette)
 end
 
+--- The shades of blue the multiplayer screen of a team mate's staff may be
+--- drawn in (UIMultiplayerTeamStaff; Argus, 2026-12-12: "a different shade
+--- of blue, to make it distinct from the main Staff Management screen"):
+--- the hue its blues turn to, and how much of their saturation and
+--- brightness they keep.
+Graphics.TEAM_STAFF_SHADES = {
+  navy = {hue = 222, saturation = 1.0, value = 0.72},
+  violet = {hue = 250, saturation = 0.62, value = 0.88},
+  slate = {hue = 208, saturation = 0.42, value = 0.85},
+}
+
+--- One colour of the staff list's palette in a shade of TEAM_STAFF_SHADES:
+--- its blues (hue 175 to 215 degrees, not greyish) moved, the rest (the
+--- faces, the green, red and yellow bars, the greys) as they are.
+--- @param r (integer) red, 0 to 63 (a 6-bit palette entry)
+--- @param g (integer) green, 0 to 63
+--- @param b (integer) blue, 0 to 63
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return integer, integer, integer # the colour, 0 to 63 each
+function Graphics.shadeBlue(r, g, b, shade)
+  local to = Graphics.TEAM_STAFF_SHADES[shade]
+  local high, low = math.max(r, g, b), math.min(r, g, b)
+  if not to or high == 0 or high == low then return r, g, b end
+  local s, v = (high - low) / high, high / 63
+  local h
+  if high == r then h = 60 * (((g - b) / (high - low)) % 6)
+  elseif high == g then h = 60 * ((b - r) / (high - low) + 2)
+  else h = 60 * ((r - g) / (high - low) + 4) end
+  if h < 175 or h > 215 or s < 0.3 then return r, g, b end
+  h, s, v = to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value)
+  local c = v * s
+  local x = c * (1 - math.abs((h / 60) % 2 - 1))
+  local m = v - c
+  local r1, g1, b1
+  if h < 60 then r1, g1, b1 = c, x, 0
+  elseif h < 120 then r1, g1, b1 = x, c, 0
+  elseif h < 180 then r1, g1, b1 = 0, c, x
+  elseif h < 240 then r1, g1, b1 = 0, x, c
+  elseif h < 300 then r1, g1, b1 = x, 0, c
+  else r1, g1, b1 = c, 0, x end
+  local function six(value) return math.floor((value + m) * 63 + 0.5) end
+  return six(r1), six(g1), six(b1)
+end
+
+--- The staff list's palette (Staff01V.pal) with its blues in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:_makeTeamStaffPalette(shade)
+  local data = self.app:readDataFile("QData", "Staff01V.pal")
+  if #data ~= 256 * 3 then
+    error("Unexpected Staff01V.pal length: " .. #data)
+  end
+  local entries = {}
+  for i = 0, 255 do
+    local o = i * 3 + 1
+    entries[#entries + 1] = string.char(Graphics.shadeBlue(data:byte(o), data:byte(o + 1), data:byte(o + 2), shade))
+  end
+  local palette = TH.palette(table.concat(entries), false)
+  -- (Staff01V.pal is loaded with a transparent 255th entry: so is this.)
+  palette:setEntry(255, 0xFF, 0x00, 0xFF)
+  self.load_info[palette] = {self._makeTeamStaffPalette, self, shade}
+  return palette
+end
+
+--- The staff list's palette in `shade` (made once).
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:getTeamStaffPalette(shade)
+  self.cache.team_staff_palette = self.cache.team_staff_palette or {}
+  local palette = self.cache.team_staff_palette[shade]
+  if not palette then
+    palette = self:_makeTeamStaffPalette(shade)
+    self.cache.team_staff_palette[shade] = palette
+  end
+  return palette
+end
+
+--- The staff list's picture (Staff01V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (bitmap) # The picture
+function Graphics:loadTeamStaffRaw(shade)
+  local key = "Staff01V:" .. shade
+  if self.cache.raw[key] then return self.cache.raw[key] end
+  local palette = self:getTeamStaffPalette(shade)
+  local bitmap = TH.bitmap()
+  local function bitmap_reloader(bm)
+    bm:setPalette(palette)
+    local data = self.app:readDataFile("QData", "Staff01V.dat"):sub(1, 640 * 480)
+    assert(bm:load(data, 640, self.target))
+  end
+  bitmap_reloader(bitmap)
+  self.reload_functions[bitmap] = bitmap_reloader
+  self.cache.raw[key] = bitmap
+  self.load_info[bitmap] = {self.loadTeamStaffRaw, self, shade}
+  return bitmap
+end
+
+--- The staff list's buttons and bars (Staff02V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (sheet) # The sprite sheet
+function Graphics:loadTeamStaffSprites(shade)
+  return self:loadSpriteTable("QData", "Staff02V", true, self:getTeamStaffPalette(shade))
+end
+
 --- Load a sprite table, optionally with a palette of its own.
 --- @param dir (string) The directory of the sheet relative to the HOSPITAL directory
 --- @param name (string) The name of the sheet file
