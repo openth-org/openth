@@ -197,6 +197,13 @@ local SHARE_MATE_DAYS = 30
 -- (Asks: the same kind at most once in 3 months, Jan 2026-11-12; an
 -- emergency sooner, it is over in days.)
 local GIVE_DAYS, ASK_DAYS, ASK_DAYS_EMERGENCY = 20, 90, 7
+-- Game days between faxes asking an ally for a member of staff of one kind
+-- (M:askStaff; an answer comes within MultiplayerSession.OFFER_DAYS = 20),
+-- and before the same one is asked for again (they said no).
+local ASK_STAFF_DAYS, ASK_SAME_DAYS = 25, 60
+-- Game days it keeps someone it asked for, or the kind a room it waits to
+-- build needs, when an ally asks in turn (M:staffAskAnswer).
+local KEEP_ASKED_DAYS = 120
 -- Game days a specialist must be missing (a room waits for one, or cannot work
 -- without one) before the allies are asked for one (an emergency: sooner), and
 -- before an allied bot lends one although the ally could hire (Jan, 2026-11-07:
@@ -578,6 +585,7 @@ function M.new(bot, ctx)
   self.shared = {}         -- ally hospital index -> {item key -> game day offered}
   self.gave = {}           -- "<ally index>:<category>" -> game day a specialist was sent
   self.asked_for = {}      -- category -> game day the allies were asked for one
+  self.asked_staff = {}    -- mp_id of an ally's staff member -> game day asked for (M:askStaff)
   self.lacking = {}        -- specialist category -> game day it was first missing for a room
   self.ally_lack = {}      -- "<ally index>:<category>" -> game day an ally was first missing one
   self.blocked_spec = {}   -- category -> {day, room}: a room patients need waits for this specialist
@@ -1144,16 +1152,20 @@ function M:projects(s)
   -- free chair of the training room, trained before he works: M:training.)
   -- (An assistant hires only when its people let it, and only staff above
   -- its floor: Bot:mayDo, Bot:hireFloor. No juniors to train for it.)
+  -- (`stands`: a room cannot work for want of this kind; then an assistant
+  -- hires the best on the list, above its floor or not. Jan, 2026-12-12:
+  -- on EVEREST SPECIALISTS no doctor above the floor came for weeks, and
+  -- his assistant hired none, the GP's office and the diagnosis room idle.)
   local may_hire = bot:mayDo("hire")
   local trainee_chair = not bot:hireFloor("Doctor") and self:traineeChair(s)
-  local function hire(cat, score)
-    if not may_hire or not bot:canHire(cat, nil, bot:hireFloor(cat)) then return end
+  local function hire(cat, score, stands)
+    if not may_hire or not bot:canHire(cat, nil, not stands and bot:hireFloor(cat) or nil) then return end
     add("hire:" .. cat, score, function()
       if cat == "Doctor" and trainee_chair and bot:hireStudent(true) then
         self:note(fmt("day %d: a junior for a need, trained first", s.day))
         return true
       end
-      return bot:hireCategory(cat)
+      return bot:hireCategory(cat, stands)
     end, 0)
   end
   -- (Students in the training room are not at work: the hiring rules do not
@@ -1171,7 +1183,7 @@ function M:projects(s)
   -- (A receptionist for a desk there is, not before: staff only for a need.)
   if s.desks > 0 and s.staffed_desks == 0 and (s.staff.Receptionist or 0) == 0 then hire("Receptionist", 100) end
   if not s.rooms.gp then room("gp", 90) end
-  if s.rooms.gp and (s.staff.Doctor or 0) == 0 then hire("Doctor", 95) end
+  if s.rooms.gp and (s.staff.Doctor or 0) == 0 then hire("Doctor", 95, true) end
   -- Then as a person opens a hospital: a pharmacy and a general diagnosis
   -- next, before toilets and a staff room (they come once patients and staff
   -- need them). Jan, 2026-11-12: the bots built a GP's office, then toilets
@@ -1374,7 +1386,7 @@ function M:projects(s)
     if sh.built or s.building[sh.room] or self:available(sh.room) then
       local score = (sh.room == "research" and 15 or 45) + math.min(20, (s.queue[sh.room] or 0) * 2)
       if sh.emergency then score = score + 35 end
-      hire(sh.cat, score)
+      hire(sh.cat, score, sh.built or sh.emergency)
     end
   end
   -- The emergency's rooms it lacks, built at once (room() waits for a
@@ -3933,6 +3945,13 @@ function M:askAllies(s)
       self.cannot_hire_since[sh.cat] = s.day
     end
     local looked_twice = sh.test or (self.cannot_hire_since[sh.cat] and s.day > self.cannot_hire_since[sh.cat])
+    -- (A fax to the ally with the least senior one of that kind, asking for
+    -- them by name: M:askStaff. The chat below asks only when no ally has
+    -- one. Not for the tests' made-up need.)
+    if days >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS) and cannot_hire and looked_twice and
+        not sh.test and self:askStaff(s, sh) then
+      return
+    end
     if days >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS) and cannot_hire and looked_twice and
         s.day - (self.asked_for[sh.cat] or -999) >= wait then
       local bot_spares, spare_peers, spare_names, everybody = false, {}, {}, {}
@@ -3970,6 +3989,100 @@ function M:askAllies(s)
       end
     end
   end
+end
+
+--! How senior a doctor is: 0 a junior, 1 a doctor, 2 a consultant (other
+--! staff 1).
+function M.seniority(profile, flag)
+  if flag(profile, "is_junior") then return 0 end
+  if flag(profile, "is_consultant") then return 2 end
+  return 1
+end
+
+--! Its allies' staff who can work as `cat` (a Surgeon, Psychiatrist,
+--! Researcher, Consultant) and may be asked for (not on the way, not
+--! offered, not asked for in ASK_SAME_DAYS), least senior first, then the
+--! least skilled: {staff, ally}.
+function M:askableStaff(s, cat)
+  local bot = self.bot
+  local out = {}
+  for _, ally in ipairs(self:allies()) do
+    for _, st in ipairs(ally.hosp.staff) do
+      if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+          st.profile and st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+          s.day - (self.asked_staff[st.mp_id] or -999) >= ASK_SAME_DAYS then
+        out[#out + 1] = {staff = st, ally = ally, rank = M.seniority(st.profile, bot.flag),
+            skill = st.profile.skill or 0}
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.skill ~= b.skill then return a.skill < b.skill end
+    return a.staff.mp_id < b.staff.mp_id
+  end)
+  return out
+end
+
+--! A specialist its room lacks (M:askAllies decides when): a fax to the ally
+--! who has the least senior one of that kind, asking for that one by name
+--! (handlers.ask_staff). They send them, or keep them: then the next time
+--! another is asked for. At most one ask of a kind in ASK_STAFF_DAYS. A
+--! person asked gets a line in the chat too. (Jan, 2026-12-12: "my allied
+--! bots never ask their fellow allies for specialties that they are
+--! missing"; the least senior, as he asked.)
+--!return true if it asked
+function M:askStaff(s, sh)
+  local bot = self.bot
+  if not bot:mayDo("hire") then return false end
+  if s.day - (self.asked_staff_for and self.asked_staff_for[sh.cat] or -999) < ASK_STAFF_DAYS then return true end
+  local best = self:askableStaff(s, sh.cat)[1]
+  if not best then return false end
+  local st, ally = best.staff, best.ally
+  if not self:issue({kind = "ask_staff", to = ally.index, staff = st.mp_id, cat = sh.cat, room = sh.room}) then
+    return false
+  end
+  self.asked_staff_for = self.asked_staff_for or {}
+  self.asked_staff_for[sh.cat] = s.day
+  self.asked_staff[st.mp_id] = s.day
+  local who = plain(st.profile:getFullName())
+  self:note(fmt("day %d: asked hospital %d for %s (%s, %s) for its %s", s.day, ally.index, who, sh.cat,
+      ({"junior", "doctor", "consultant"})[best.rank + 1], sh.room))
+  local peers, people = bot:peopleOfHospital(ally.index)
+  if #peers > 0 then
+    local urgent = sh.emergency and self.line_ref(self.pick(self.lines.staff_for_emergency)) or ""
+    local needs = self.ref("count", sh.need .. ":" .. sh.cat, sh.need .. " " .. sh.cat:lower() .. (sh.need > 1 and "s" or ""))
+    local line = self.fill_in(self.pick(self.lines.staff_ask_one), {names = self.names_ref(people, "or"),
+        kind = self.ref("staff", sh.cat, sh.cat:lower()), room = self.ref("room", sh.room, room_name(sh.room)),
+        needs = needs, have = sh.have, urgent = urgent})
+    bot:say(line, self.typing(line), table.concat(peers, ","))
+  end
+  return true
+end
+
+--! A team mate asks for one of its staff (handlers.ask_staff, by fax): sent
+--! if it can do without them: one more of that kind than its rooms need, or
+--! another on its hiring list to take their place.
+--!return (boolean) send them
+function M:staffAskAnswer(offer)
+  local bot, world = self.bot, self.bot.world
+  local mine = world.ui.hospital
+  local st = world:getEntityById(offer.entity)
+  if not st or st.hospital ~= mine or st.fired or st.mp_in_transit then return false end
+  local cat = offer.cat
+  if not (cat and st.fulfillsCriterion and st:fulfillsCriterion(cat)) then cat = st.humanoid_class end
+  -- (Not one it asked for itself, nor one a room it waits to build needs:
+  -- that room is no room yet, and spareStaff would count them spare. In a
+  -- six-bot game a psychiatrist asked for went on to a third hospital the
+  -- week he came.)
+  local day = bot:gameDay()
+  if self.asked_staff and self.asked_staff[st.mp_id] and day - self.asked_staff[st.mp_id] < KEEP_ASKED_DAYS then
+    return false
+  end
+  local blocked = self.blocked_spec and self.blocked_spec[cat]
+  if blocked and day - blocked.day <= KEEP_ASKED_DAYS then return false end
+  if M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine)) > 0 then return true end
+  return mine.balance >= RESERVE and bot:canHire(cat) or false
 end
 
 --------------------------------------------------------------------------------

@@ -98,8 +98,10 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   local from = world.hospitals[self.offer.from]
   local lines = describe(self.entity, self.offer)
   local face = self.offer.kind == "staff" and self.entity and self.entity.profile
-  -- (Staff: a strip with the price, or "free", above the buttons.)
-  local price = self.offer.kind == "staff" and (self.offer.price or 0) or nil
+  -- (Staff: a strip with the price, or "free", above the buttons. Not on a
+  -- request for one of this player's own staff: handlers.ask_staff.)
+  local ask = self.offer.ask
+  local price = self.offer.kind == "staff" and not ask and (self.offer.price or 0) or nil
   local height = 40 + 22 + math.max(#lines * 22, face and 80 or 0) + 60 + (price and 28 or 0)
   self:UIResizable(ui, WIDTH, height, col.bg)
   self.esc_closes = true
@@ -113,10 +115,13 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   end
 
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
-      :setLabel(S.offer_caption:format(from and from.name or "?")).lowered = true
+      :setLabel((ask and S.ask_staff_caption or S.offer_caption):format(from and from.name or "?")).lowered = true
+  -- (A request says what for: "Bot Bertie asks for this member of staff
+  -- for their Operating Theatre:", its first line.)
+  local first = ask and self.message[1] and self.message[1].text
   self:addBevelPanel(20, 36, WIDTH - 40, 20, col.caption)
-      :setLabel((self.offer.kind == "staff" and S.offer_staff_line or S.offer_patient_line)
-      :format(from and from.name or "?")).lowered = true
+      :setLabel(first or (self.offer.kind == "staff" and S.offer_staff_line or S.offer_patient_line)
+      :format(from and from.name or "?")):setAutoClip(true).lowered = true
   local x = face and (20 + FACE_W + 10) or 20
   for i, line in ipairs(lines) do
     self:addBevelPanel(x, 40 + i * 22, WIDTH - 20 - x, 20, col.caption):setLabel(line).lowered = true
@@ -128,10 +133,10 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
         :setLabel(price > 0 and S.offer_price_banner:format(price) or S.offer_free_banner).lowered = true
   end
   local w = math.floor((WIDTH - 40 - 30) / 4)
-  self:addBevelPanel(20, y, w, 30, col.button):setLabel(price and price > 0 and S.offer_accept_pay:format(price)
-      or S.offer_accept)
+  self:addBevelPanel(20, y, w, 30, col.button):setLabel(ask and S.ask_staff_send or
+      price and price > 0 and S.offer_accept_pay:format(price) or S.offer_accept)
       :makeButton(0, 0, w, 30, nil, self.accept)
-  self:addBevelPanel(30 + w, y, w, 30, col.button):setLabel(S.offer_decline)
+  self:addBevelPanel(30 + w, y, w, 30, col.button):setLabel(ask and S.ask_staff_keep or S.offer_decline)
       :makeButton(0, 0, w, 30, nil, self.decline)
   self:addBevelPanel(40 + 2 * w, y, w, 30, col.button):setLabel(S.offer_show)
       :makeButton(0, 0, w, 30, nil, self.show)

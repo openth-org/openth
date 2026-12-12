@@ -2740,6 +2740,13 @@ multiplayer_window.ask_no_money_asker_note = "%s kunne ikke betale dig."
 multiplayer_window.ask_no_money_note = "Du kan ikke betale $%d."
 multiplayer_window.ask_pay = "Betal $%d"
 multiplayer_window.ask_sent_note = "Du bad om $%d fra %s. Venter på svar."
+multiplayer_window.ask_staff_caption = "Anmodning fra %s"
+multiplayer_window.ask_staff_line = "%s beder dig om denne medarbejder:"
+multiplayer_window.ask_staff_for_line = "Til %s, rummet %s:"
+multiplayer_window.ask_staff_send = "Send"
+multiplayer_window.ask_staff_keep = "Behold"
+multiplayer_window.ask_staff_sent_note = "Du bad %s om %s. Venter på svar."
+multiplayer_window.ask_staff_declined_note = "%s beholder %s."
 multiplayer_window.assistant_named = "%s (assistent for %s)"
 multiplayer_window.assistant_starting = "starter..."
 multiplayer_window.assistant_no = "nej"
@@ -3654,6 +3661,16 @@ bot_chat = {
       "Lige hvad jeg manglede, {name}. Tak for personalet!",
       "Godt, jeg kan bruge hjælpen. Tak {name}!",
       "{name}, du er en livredder. Jeg passer godt på den nye.",
+    },
+    asked_send = {
+      "Selvfølgelig, {name}, de er på vej.",
+      "Naturligvis, {name}. Pas godt på dem!",
+      "Glad for at hjælpe, {name}. De kommer over.",
+    },
+    asked_keep = {
+      "Beklager, {name}, jeg har selv brug for dem lige nu.",
+      "Jeg kan ikke undvære dem endnu, {name}. Spørg igen senere!",
+      "Ikke denne, {name}: mine egne rum ville gå i stå.",
     },
     accept_research = {
       "Tak for forskningen, {name}!",

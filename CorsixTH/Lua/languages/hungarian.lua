@@ -1937,6 +1937,13 @@ multiplayer_window.ask_no_money_asker_note = "%s nem tudott neked fizetni."
 multiplayer_window.ask_no_money_note = "Nem tudsz fizetni: $%d."
 multiplayer_window.ask_pay = "Fizetés: $%d"
 multiplayer_window.ask_sent_note = "Kérés: $%d, tőle: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_caption = "Kérés tőle: %s"
+multiplayer_window.ask_staff_line = "%s ezt az alkalmazottat kéri tőled:"
+multiplayer_window.ask_staff_for_line = "Neki: %s, helyiség: %s"
+multiplayer_window.ask_staff_send = "Küldés"
+multiplayer_window.ask_staff_keep = "Megtartás"
+multiplayer_window.ask_staff_sent_note = "Kérted tőle: %s, ezt: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_declined_note = "%s megtartja: %s."
 multiplayer_window.assistant_named = "%s (%s segítője)"
 multiplayer_window.assistant_starting = "indul..."
 multiplayer_window.assistant_no = "nem"
@@ -2851,6 +2858,16 @@ bot_chat = {
       "Pont erre volt szükségem, {name}. Köszönöm a személyzetet!",
       "Remek, jól jön a segítség. Kösz, {name}!",
       "{name}, megmentetted az életemet. Vigyázni fogok rá.",
+    },
+    asked_send = {
+      "Persze, {name}, már úton vannak.",
+      "Természetesen, {name}. Vigyázz rájuk!",
+      "Szívesen segítek, {name}. Már mennek is.",
+    },
+    asked_keep = {
+      "Bocs, {name}, most nekem is kellenek.",
+      "Még nem tudom nélkülözni őket, {name}. Kérdezz később!",
+      "Ezt nem, {name}: a saját szobáim leállnának.",
     },
     accept_research = {
       "Köszi a kutatást, {name}!",

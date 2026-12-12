@@ -622,3 +622,95 @@ describe("Trading with rivals", function()
     end)
   end)
 end)
+
+describe("Asking an ally for one of their staff", function()
+  -- Hospital 1 asks hospital 2 for its surgeon (handlers.ask_staff); the
+  -- message goes to hospital 2, who sends him or keeps him.
+  local function make(rivals)
+    local a, b = {name = "A", staff = {}}, {name = "B", staff = {}}
+    local queued = {}
+    local panel = {queueMessage = function(_, kind, message, _, _, _, _, to)
+      queued[#queued + 1] = {kind = kind, message = message, to = to}
+    end}
+    local world = {hospitals = {a, b}, mp_coop = {}, next_message_id = 9, ui = {bottom_panel = panel}, app = {},
+        mpMayTrade = function(_, x, y) return x ~= y end,
+        mpRivals = function() return rivals end}
+    function world.getHospitalIndex(_, h) return h == a and 1 or 2 end
+    local surgeon = setmetatable({mp_id = 40, hospital = b, humanoid_class = "Doctor",
+        profile = {getFullName = function() return "R. FENSMITH" end}}, {__index = rawget(_G, "Staff")})
+    function world.getEntityById(_, id) return id == 40 and surgeon or nil end
+    return world, a, b, surgeon, queued
+  end
+
+  local function with_app(fn)
+    local old_app, old_staff = rawget(_G, "TheApp"), rawget(_G, "Staff")
+    rawset(_G, "TheApp", {rooms = {{id = "operating_theatre", name = "Operating Theatre"}}})
+    rawset(_G, "Staff", old_staff or {})
+    local ok, err = pcall(with_texts, fn)
+    rawset(_G, "TheApp", old_app)
+    rawset(_G, "Staff", old_staff)
+    if not ok then error(err, 0) end
+  end
+
+  it("asks an ally for one of theirs, one request at a time", function()
+    with_app(function()
+      local world, _, b, surgeon, queued = make(false)
+      local ok = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon",
+          room = "operating_theatre"})
+      assert.is_true(ok)
+      assert.equal(1, #queued)
+      assert.equal(b, queued[1].to)
+      local offer = queued[1].message.mp_offer
+      assert.is_true(offer.ask)
+      assert.equal(1, offer.from)
+      assert.equal(2, offer.to)
+      assert.equal(40, offer.entity)
+      assert.equal("Surgeon", offer.cat)
+      assert.equal(9, surgeon.mp_offer)
+      local why
+      ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("already offered", why)
+    end)
+  end)
+
+  it("asks only a team mate, and only for one of the hospital asked", function()
+    with_app(function()
+      local world = make(true)
+      local ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("not on your team", why)
+      world = make(false)
+      ok, why = handlers.ask_staff(world, {hospital = 2, to = 1, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("no such staff member", why)
+    end)
+  end)
+
+  it("sends him over to the one who asked on 'send', and nothing on 'keep'", function()
+    with_app(function()
+      local moved = {}
+      local old_transfer = MultiplayerSession.transferStaff
+      MultiplayerSession.transferStaff = function(_, from, to, entity)
+        moved[#moved + 1] = {from = from, to = to, entity = entity}
+        return true
+      end
+      local ok, err = pcall(function()
+        local world, a, b, surgeon, queued = make(false)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        local offer = queued[1].message.mp_offer
+        MultiplayerSession.resolveOffer(world, offer, false)
+        assert.equal(0, #moved)
+        assert.is_nil(surgeon.mp_offer)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        MultiplayerSession.resolveOffer(world, queued[2].message.mp_offer, true)
+        assert.equal(1, #moved)
+        assert.equal(b, moved[1].from)
+        assert.equal(a, moved[1].to)
+        assert.equal(surgeon, moved[1].entity)
+      end)
+      MultiplayerSession.transferStaff = old_transfer
+      if not ok then error(err, 0) end
+    end)
+  end)
+end)

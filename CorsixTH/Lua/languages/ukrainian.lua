@@ -3608,6 +3608,13 @@ multiplayer_window.ask_no_money_asker_note = "%s не зміг вам запла
 multiplayer_window.ask_no_money_note = "У вас немає $%d."
 multiplayer_window.ask_pay = "Дати $%d"
 multiplayer_window.ask_sent_note = "Ви попросили $%d у гравця %s. Чекаємо відповіді."
+multiplayer_window.ask_staff_caption = "Прохання від %s"
+multiplayer_window.ask_staff_line = "%s просить у вас цього працівника:"
+multiplayer_window.ask_staff_for_line = "Для %s, кімната %s:"
+multiplayer_window.ask_staff_send = "Надіслати"
+multiplayer_window.ask_staff_keep = "Залишити"
+multiplayer_window.ask_staff_sent_note = "Ви попросили в %s: %s. Чекаємо на відповідь."
+multiplayer_window.ask_staff_declined_note = "%s залишає собі: %s."
 multiplayer_window.assistant_named = "%s (помічник гравця %s)"
 multiplayer_window.assistant_starting = "запускається..."
 multiplayer_window.assistant_no = "ні"
@@ -4522,6 +4529,16 @@ bot_chat = {
       "Саме те, що треба, {name}. Дякую за персонал!",
       "Чудово, допомога мені не завадить. Дякую, {name}!",
       "{name}, ти мене рятуєш. Берегтиму як зіницю ока.",
+    },
+    asked_send = {
+      "Звісно, {name}, вже в дорозі.",
+      "Авжеж, {name}. Бережи їх!",
+      "Радий допомогти, {name}. Вже йдуть до тебе.",
+    },
+    asked_keep = {
+      "Вибач, {name}, зараз вони потрібні мені самому.",
+      "Поки не можу їх відпустити, {name}. Спитай пізніше!",
+      "Тільки не цього, {name}: мої кабінети стануть.",
     },
     accept_research = {
       "Дякую за дослідження, {name}!",

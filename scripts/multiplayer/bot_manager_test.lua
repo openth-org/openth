@@ -1173,3 +1173,72 @@ print("heating ok")
 eq(M.fmt("%s %d/%d", "value", 3, 87.2), "value 3/87", "a fraction for %d")
 eq(M.fmt("%d%%", 40), "40%", "whole numbers as before")
 print("format ok")
+
+-- Asking an ally for a specialist (Jan, 2026-12-12): the least senior one
+-- of that kind among the allies' staff, then the least skilled; one asked
+-- lately is not asked again. An ally asked sends one it can do without.
+do
+  local flag = function(p, f) return p[f] == 1 end
+  eq(M.seniority({is_junior = 1}, flag), 0, "a junior first")
+  eq(M.seniority({}, flag), 1, "then a doctor")
+  eq(M.seniority({is_consultant = 1}, flag), 2, "a consultant last")
+  local function staff(id, profile, surgeon)
+    return {mp_id = id, profile = profile, humanoid_class = "Doctor",
+        fulfillsCriterion = function(_, cat) return cat == "Surgeon" and surgeon end}
+  end
+  local cons = staff(1, {is_consultant = 1, skill = 0.1}, true)
+  local doc_hi = staff(2, {skill = 0.9}, true)
+  local doc_lo = staff(3, {skill = 0.5}, true)
+  local junior = staff(4, {is_junior = 1, skill = 0.3}, true)
+  local psych = staff(5, {is_junior = 1, skill = 0.1}, false)
+  local away = staff(6, {is_junior = 1, skill = 0.1}, true)
+  away.mp_in_transit = {to = 1}
+  local h2 = {staff = {cons, doc_hi, psych}}
+  local h3 = {staff = {doc_lo, away, junior}}
+  local m = setmetatable({bot = {flag = flag}, asked_staff = {}}, {__index = M})
+  function m.allies() return {{index = 2, hosp = h2}, {index = 3, hosp = h3}} end
+  local list = m:askableStaff({day = 100}, "Surgeon")
+  eq(#list, 4, "surgeons only, none on the way")
+  eq(list[1].staff, junior, "the junior first")
+  eq(list[1].ally.index, 3, "of hospital 3")
+  eq(list[2].staff, doc_lo, "then the less skilled doctor")
+  eq(list[3].staff, doc_hi, "then the other doctor")
+  eq(list[4].staff, cons, "the consultant last")
+  m.asked_staff[4] = 80
+  eq(m:askableStaff({day = 100}, "Surgeon")[1].staff, doc_lo, "the junior asked 20 days ago: not again yet")
+  eq(m:askableStaff({day = 200}, "Surgeon")[1].staff, junior, "two months later: again")
+
+  -- The answer: one of two surgeons with one theatre (two needed): kept,
+  -- unless another surgeon is on its hiring list (and it has the money).
+  local saved = rawget(_G, "TheApp")
+  TheApp = {rooms = {{id = "operating_theatre", required_staff = {Surgeon = 2}}}}
+  local mine = {balance = 50000}
+  local s1 = staff(11, {skill = 0.4}, true)
+  s1.hospital = mine
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 2 or 0 end
+  local w = {ui = {hospital = mine}, rooms = {{hospital = mine, room_info = {id = "operating_theatre"}}}}
+  function w.getEntityById(_, id) return id == 11 and s1 or nil end
+  local on_list = false
+  local b = {world = w, canHire = function(_, cat) return cat == "Surgeon" and on_list end,
+      gameDay = function() return 100 end}
+  local a = setmetatable({bot = b, asked_staff = {}, blocked_spec = {}}, {__index = M})
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "its last two surgeons for its theatre: kept")
+  on_list = true
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "another on its list: sent")
+  mine.balance = 1000
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "no money for another: kept")
+  mine.balance = 50000
+  on_list = false
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 3 or 0 end
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "a third surgeon: spare, sent")
+  a.asked_staff[11] = 60
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "one it asked for itself 40 days ago: kept")
+  a.asked_staff[11] = nil
+  a.blocked_spec.Surgeon = {day = 90, room = "operating_theatre"}
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "a theatre waits to be built for one: kept")
+  a.blocked_spec.Surgeon = nil
+  s1.hospital = {}
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "not its own any more")
+  TheApp = saved
+end
+print("asking for staff ok")

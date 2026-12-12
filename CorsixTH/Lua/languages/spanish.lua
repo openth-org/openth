@@ -1999,6 +1999,13 @@ multiplayer_window.ask_no_money_asker_note = "%s no pudo pagarte."
 multiplayer_window.ask_no_money_note = "No puedes pagar $%d."
 multiplayer_window.ask_pay = "Pagar $%d"
 multiplayer_window.ask_sent_note = "Has pedido $%d a %s. Esperando su respuesta."
+multiplayer_window.ask_staff_caption = "Petición de %s"
+multiplayer_window.ask_staff_line = "%s te pide este miembro del personal:"
+multiplayer_window.ask_staff_for_line = "Para %s, sala %s:"
+multiplayer_window.ask_staff_send = "Enviar"
+multiplayer_window.ask_staff_keep = "Quedármelo"
+multiplayer_window.ask_staff_sent_note = "Le has pedido a %s: %s. Esperando su respuesta."
+multiplayer_window.ask_staff_declined_note = "%s se queda con %s."
 multiplayer_window.assistant_named = "%s (ayudante de %s)"
 multiplayer_window.assistant_starting = "iniciando..."
 multiplayer_window.assistant_no = "no"
@@ -2914,6 +2921,16 @@ bot_chat = {
       "Justo lo que necesitaba, {name}. ¡Gracias por el personal!",
       "Genial, me venía bien la ayuda. ¡Gracias, {name}!",
       "{name}, me salvas la vida. Estará en buenas manos.",
+    },
+    asked_send = {
+      "Claro, {name}, ya va de camino.",
+      "Por supuesto, {name}. ¡Cuídalo bien!",
+      "Encantado de ayudar, {name}. Ya va para allá.",
+    },
+    asked_keep = {
+      "Lo siento, {name}, ahora lo necesito yo.",
+      "Todavía no puedo prescindir de él, {name}. ¡Pídemelo más tarde!",
+      "Este no, {name}: mis propias salas se pararían.",
     },
     accept_research = {
       "¡Gracias por la investigación, {name}!",

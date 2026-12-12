@@ -319,6 +319,15 @@ function Panel:setLabel(label, font, align)
   return self
 end
 
+--! Draw the label bold: twice, the second time a pixel to the right (any
+--! font; the menu fonts have no bold face). A message that must be seen
+--! (Jan, 2026-12-12: an error on the lobby's hint line looked like the hint).
+--!param bold (boolean)
+function Panel:setLabelBold(bold)
+  self.label_bold = bold or nil
+  return self
+end
+
 --! Specifies whether auto clip (clipping text at the end so it fits) is enabled for this panel
 --!param mode (boolean or "start") true to activate, false to deactivate;
 --! "start" clips at the front instead, so the end shows (an address box).
@@ -389,6 +398,15 @@ function Panel:drawLabel(canvas, x, y, limit)
       next_y, last_x = self.label_font:drawWrapped(canvas, line, x + self.x * s + 2 * s, old_y, self.w * s - 4 * s, self.align)
     else
       next_y, last_x = self.label_font:draw(canvas, line, x + self.x * s + 2 * s, old_y, (self.w * s - 4 * s), (center_y and self.h * s or 0), self.align)
+    end
+    -- Bold (Panel:setLabelBold): the text once more, a pixel to the right.
+    if self.label_bold and canvas then
+      if wrapped then
+        self.label_font:drawWrapped(canvas, line, x + self.x * s + 2 * s + 1, old_y, self.w * s - 4 * s, self.align)
+      else
+        self.label_font:draw(canvas, line, x + self.x * s + 2 * s + 1, old_y, (self.w * s - 4 * s),
+            (center_y and self.h * s or 0), self.align)
+      end
     end
     if not line:find("%S") then
       -- Special handling for empty lines or lines with only space

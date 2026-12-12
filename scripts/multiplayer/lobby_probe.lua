@@ -226,6 +226,8 @@ local function seats_text(lobby)
 end
 
 local shots_taken = {}
+-- The doctor "senddeskdoctor" sent (for "staffwhere").
+local sent_desk_doctor
 local report_seen, hold_box_logged, hold_time_shown -- (the annual report; the box while the game waits, its time line)
 local filming -- see the "film" action
 local held_room -- see the "holdroom" action
@@ -675,6 +677,14 @@ local function run_lobby()
     end
     log("UI: room seats " .. seats_text(lobby) .. " (" .. tostring(lobby.summary.mode) .. ")")
     shot("lobby-room-host")
+    -- (MP_SHOT_STATUS=1: the room's message line with an error on it, as
+    -- after Start game when the places do not fit the level: "room-status".)
+    if os.getenv("MP_SHOT_STATUS") then
+      local win = lobby_window()
+      win:setStatus(_S.multiplayer_window.specialists_need_teams)
+      shot("room-status")
+      win:setStatus(nil)
+    end
     if os.getenv("MP_SHOT_COLOUR_MENU") then
       local win = lobby_window()
       win:clickColour(1)
@@ -1634,6 +1644,48 @@ local function run()
             log("UI: no " .. entry.arg .. " to send")
           end
           trade:close()
+        elseif a == "senddeskdoctor" then
+          -- A doctor at a desk in a room with a patient there, sent through
+          -- the trade window (once; later tries do nothing). The transfer
+          -- must take him out of that room (a surgeon sent from a GP's desk
+          -- stayed at it, Jan 2026-12-12). Where he is: "staffwhere".
+          if not sent_desk_doctor then
+            local trade = UIMultiplayerTrade(world.ui)
+            world.ui:addWindow(trade)
+            local found
+            for j, e in ipairs(trade.staff_list) do
+              local st, in_room = e.staff, e.staff:getRoom()
+              if not found and st.humanoid_class == "Doctor" and st.user_of and in_room then
+                for h in pairs(in_room.humanoids) do
+                  if class.is(h, Patient) then found = j end
+                end
+              end
+            end
+            if found then
+              local st = trade.staff_list[found].staff
+              sent_desk_doctor = st
+              trade.page = math.ceil(found / trade.staff_rows)
+              trade:selectStaff(found - (trade.page - 1) * trade.staff_rows, true)
+              log(string.format("UI: sent desk doctor %s (at the %s in the %s) to %s at step %d",
+                  tostring(st.profile:getFullName()), st.user_of.object_type.id, st:getRoom().room_info.id,
+                  trade.target.name, session.step))
+              trade:sendStaff()
+            else
+              log("UI: no doctor at a desk with a patient at step " .. session.step)
+            end
+            trade:close()
+          end
+        elseif a == "staffwhere" then
+          local st = sent_desk_doctor
+          if st then
+            local in_room = st:getRoom()
+            local action = st:getCurrentAction()
+            log(string.format("UI: desk doctor at step %d: hospital %s, room %s of hospital %s, using %s, doing %s, in transit %s",
+                session.step, tostring(st.hospital and world:getHospitalIndex(st.hospital)),
+                in_room and in_room.room_info.id or "-", in_room and tostring(world:getHospitalIndex(in_room.hospital)) or "-",
+                st.user_of and st.user_of.object_type.id or "-", tostring(action and action.name),
+                tostring(st.mp_in_transit ~= nil)))
+          end
         elseif a == "loan" or a == "priceup" or a == "research" or a == "heatup" then
           -- Hospital settings through their real windows.
           local w

@@ -3209,6 +3209,45 @@ function handlers.offer_staff(world, cmd)
   return create_offer(world, "staff", from, to, staff, price)
 end
 
+--! Ask a team mate for one of their staff: {to (the hospital asked), staff
+--! (entity id, theirs), cat (the kind wanted: Surgeon, Psychiatrist,
+--! Researcher, Consultant), room (optional: the room type id they are
+--! for)}. The other way round from an offer: the message goes to the
+--! hospital asked, and on "send" the member of staff goes over for free
+--! (MultiplayerSession.resolveOffer). A bot asks for the least senior one
+--! who can do the job (Jan, 2026-12-12: allied bots never asked for the
+--! specialists they were missing).
+function handlers.ask_staff(world, cmd)
+  local S = _S.multiplayer_window
+  local from, to = world.hospitals[cmd.hospital or 1], world.hospitals[cmd.to or 0]
+  if not from or not to or from == to then return false, "no such hospital" end
+  if not world:mpMayTrade(from, to) or world:mpRivals(from, to) then return false, "not on your team" end
+  local staff = find_staff(world, to, {staff = cmd.staff})
+  if not staff or staff.mp_in_transit then return false, "no such staff member" end
+  if staff.mp_offer then return false, "already offered" end
+  local panel = world.ui and world.ui.bottom_panel
+  if not panel then return false, "no message panel" end
+  local name = display_name(staff)
+  local room -- (the room type's name in this player's language)
+  for _, rt in ipairs(TheApp and TheApp.rooms or {}) do
+    if cmd.room and rt.id == cmd.room then room = rt.name end
+  end
+  local message = {
+    {text = room and S.ask_staff_for_line:format(from.name, room) or S.ask_staff_line:format(from.name)},
+    {text = name},
+    choices = {
+      {text = S.ask_staff_send, choice = "mp_offer_accept"},
+      {text = S.ask_staff_keep, choice = "mp_offer_decline"},
+    },
+    mp_offer = {kind = "staff", ask = true, from = world:getHospitalIndex(from), to = world:getHospitalIndex(to),
+        entity = staff.mp_id, name = name, cat = cmd.cat, room = cmd.room},
+  }
+  panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
+  staff.mp_offer = world.next_message_id
+  MultiplayerSession.tellPlayer(world, from, S.ask_staff_sent_note:format(to.name, name))
+  return true
+end
+
 --! Can this patient be referred to another hospital? (They must be free to
 --! leave: not in a room, not leaving, not an infected patient. Emergency
 --! patients may go: they keep counting for their own hospital's emergency,
@@ -3581,6 +3620,30 @@ function MultiplayerSession.resolveOffer(world, offer, accept)
   local entity = world:getEntityById(offer.entity)
   if entity and entity.mp_offer then entity.mp_offer = nil end
   if not (from and to) then return end
+  -- (Staff asked for, handlers.ask_staff: `to` was asked and sends them to
+  -- `from`, free.)
+  if offer.ask then
+    local ok, why = false, "declined"
+    if not accept then
+      MultiplayerSession.tellPlayer(world, from, S.ask_staff_declined_note:format(to.name, offer.name))
+    elseif entity and class.is(entity, Staff) and entity.hospital == to and not entity.fired and
+        not entity.mp_in_transit then
+      ok, why = MultiplayerSession.transferStaff(world, to, from, entity)
+      if not ok then
+        MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      end
+    else
+      why = "gone"
+      MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_gone_note:format(offer.name))
+    end
+    local session = world.app.mp_session
+    if session then
+      session.log(string.format("hospital %d asked hospital %d for staff #%s: %s", offer.from, offer.to,
+          tostring(offer.entity), ok and "on the way" or tostring(why)))
+    end
+    return
+  end
   if not accept then
     MultiplayerSession.tellPlayer(world, from, S.offer_declined_note:format(to.name, offer.name))
     return

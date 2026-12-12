@@ -1037,6 +1037,13 @@ multiplayer_window.ask_no_money_asker_note = "%s non ha potuto pagarti."
 multiplayer_window.ask_no_money_note = "Non puoi pagare $%d."
 multiplayer_window.ask_pay = "Paga $%d"
 multiplayer_window.ask_sent_note = "Hai chiesto $%d a %s. In attesa della risposta."
+multiplayer_window.ask_staff_caption = "Richiesta da %s"
+multiplayer_window.ask_staff_line = "%s ti chiede questo membro del personale:"
+multiplayer_window.ask_staff_for_line = "Per %s, stanza %s:"
+multiplayer_window.ask_staff_send = "Manda"
+multiplayer_window.ask_staff_keep = "Tieni"
+multiplayer_window.ask_staff_sent_note = "Hai chiesto a %s: %s. In attesa della risposta."
+multiplayer_window.ask_staff_declined_note = "%s tiene %s."
 multiplayer_window.assistant_named = "%s (assistente di %s)"
 multiplayer_window.assistant_starting = "avvio..."
 multiplayer_window.assistant_no = "no"
@@ -1604,7 +1611,7 @@ multiplayer_window.team_won[1] = "Complimenti!"
 multiplayer_window.team_won[2] = "Ogni ospedale ha raggiunto gli obiettivi di questo livello: la squadra ha vinto il livello."
 multiplayer_window.team_won[3] = "Tornare alla lobby o continuare a giocare?"
 multiplayer_window.too_many_hospitals = "Il livello ospita %d ospedali: condividete i colori"
-multiplayer_window.specialists_need_teams = "Servono 6 ospedali in due squadre da 3: aggiungete bot"
+multiplayer_window.specialists_need_teams = "Servono 6 ospedali in 2 squadre da 3: aggiungete bot"
 multiplayer_window.trade_alone = "Non c'è nessuno con cui scambiare."
 multiplayer_window.trade_caption = "Scambia con %s"
 multiplayer_window.trade_close = "Chiudi"
@@ -1951,6 +1958,16 @@ bot_chat = {
       "Proprio quello che mi serviva, {name}. Grazie per il personale!",
       "Ottimo, un aiuto mi fa comodo. Grazie {name}!",
       "{name}, mi salvi la vita. Me ne prenderò cura.",
+    },
+    asked_send = {
+      "Certo, {name}, è già in viaggio.",
+      "Ma certo, {name}. Trattalo bene!",
+      "Felice di aiutarti, {name}. Sta arrivando.",
+    },
+    asked_keep = {
+      "Mi dispiace, {name}, ora mi serve.",
+      "Non posso ancora farne a meno, {name}. Richiedimelo più tardi!",
+      "Non questo, {name}: le mie stanze si fermerebbero.",
     },
     accept_research = {
       "Grazie per la ricerca, {name}!",

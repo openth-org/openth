@@ -3884,6 +3884,13 @@ multiplayer_window.ask_no_money_asker_note = "Hráč %s vám nemohl zaplatit."
 multiplayer_window.ask_no_money_note = "Nemůžete zaplatit $%d."
 multiplayer_window.ask_pay = "Zaplatit $%d"
 multiplayer_window.ask_sent_note = "Požádali jste o $%d hráče %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_caption = "Žádost od hráče %s"
+multiplayer_window.ask_staff_line = "Hráč %s vás žádá o tohoto zaměstnance:"
+multiplayer_window.ask_staff_for_line = "Pro hráče %s, místnost %s:"
+multiplayer_window.ask_staff_send = "Poslat"
+multiplayer_window.ask_staff_keep = "Nechat si"
+multiplayer_window.ask_staff_sent_note = "Požádali jste hráče %s o: %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_declined_note = "Hráč %s si nechává: %s."
 multiplayer_window.assistant_named = "%s (pomocník hráče %s)"
 multiplayer_window.assistant_starting = "spouští se..."
 multiplayer_window.assistant_no = "ne"
@@ -4801,6 +4808,16 @@ bot_chat = {
       "Přesně to mi chybělo, {name}. Díky za personál!",
       "Super, pomoc se hodí. Díky, {name}!",
       "{name}, zachraňuješ mi krk. Budu se o nováčka dobře starat.",
+    },
+    asked_send = {
+      "Jasně, {name}, už jsou na cestě.",
+      "Samozřejmě, {name}. Dobře se o ně starej!",
+      "Rád pomůžu, {name}. Už k tobě jdou.",
+    },
+    asked_keep = {
+      "Promiň, {name}, teď je potřebuju sám.",
+      "Zatím je nemůžu postrádat, {name}. Zeptej se později!",
+      "Tohohle ne, {name}: moje místnosti by stály.",
     },
     accept_research = {
       "Díky za výzkum, {name}!",

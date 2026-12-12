@@ -463,7 +463,7 @@ multiplayer_window = {
   staff_shared = "One list",
   staff_shared_short = "one staff list",
   too_many_hospitals = "This level fits %d hospitals: share colours",
-  specialists_need_teams = "This level needs 6 hospitals in two teams of 3: add bots",
+  specialists_need_teams = "This level needs 6 hospitals in 2 teams of 3: add bots",
   team_button = "Team %d",
   room_hint = "Same colour: one hospital. Same team: you win together.",
   room_map = "Map",
@@ -680,6 +680,14 @@ multiplayer_window = {
   ask_declined_note = "%s declined to send you $%d.",
   ask_no_money_note = "You cannot pay $%d.",
   ask_no_money_asker_note = "%s could not pay you.",
+  -- Staff asked for (handlers.ask_staff): the request in the purple offer window
+  ask_staff_caption = "Request from %s",
+  ask_staff_line = "%s asks you for this member of staff:",
+  ask_staff_for_line = "For %s's %s:",
+  ask_staff_send = "Send",
+  ask_staff_keep = "Keep",
+  ask_staff_sent_note = "You asked %s for %s. Waiting for their answer.",
+  ask_staff_declined_note = "%s keeps %s.",
   -- Research sharing
   share_research = "Share research",
   research_caption = "Share research with %s",
@@ -2479,6 +2487,17 @@ bot_chat = {
       "Just what I needed, {name}. Thank you for the staff!",
       "Great, I could use the help. Thanks {name}!",
       "{name}, you're a lifesaver. I'll look after them.",
+    },
+    -- Asked by a team mate for one of its staff (Bot:answerOffers): sent, or kept.
+    asked_send = {
+      "Sure, {name}, they're on their way.",
+      "Of course, {name}. Take good care of them!",
+      "Happy to help, {name}. They're coming over.",
+    },
+    asked_keep = {
+      "Sorry, {name}, I need them myself right now.",
+      "I can't spare them yet, {name}. Ask me again later!",
+      "Not this one, {name}: my own rooms would stand still.",
     },
     accept_research = {
       "Thanks for the research, {name}!",

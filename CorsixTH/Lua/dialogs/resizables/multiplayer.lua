@@ -1116,9 +1116,11 @@ function UIMultiplayer:_updateRoom()
     end
     if short then changed = changed and (changed .. ", " .. S[short]) or S[short] end
   end
-  -- (A message, as an error, comes first.)
+  -- (A message, as an error, comes first, in bold: Jan missed "This level
+  -- needs 6 hospitals" in the hint's own letters, 2026-12-12.)
   local status = self.status_text ~= "" and self.status_text or nil
   self.hint_panel:setLabel(status or (changed and S.options_off_line:format(changed)) or S.room_hint)
+  self.hint_panel:setLabelBold(status ~= nil)
   local owner = lobby:isOwner()
   local options = self.options_window
   if options and options.lobby == lobby then options:update() end

@@ -81,6 +81,12 @@ local list = {
   -- The main menu's last row: Discord (64 wide) and Exit (88).
   {"main_menu.discord", _S.main_menu.discord, 60},
   {"main_menu.exit", _S.main_menu.exit, 84},
+  -- The offer window (multiplayer_offer.lua, WIDTH 380): a team mate asking
+  -- for one of the staff (its lines 340, four buttons of 77).
+  {"ask_staff_caption", S.ask_staff_caption:format("Bot Florence"), 334},
+  {"ask_staff_for_line", S.ask_staff_for_line:format("Bot Florence", _S.rooms_long.operating_theatre), 334},
+  {"ask_staff_send", S.ask_staff_send, 73},
+  {"ask_staff_keep", S.ask_staff_keep, 73},
   -- The Customise window's labels are 165 wide: the professor menu switch.
   {"customise_window.professor_menu", _S.customise_window.professor_menu, 160},
 }

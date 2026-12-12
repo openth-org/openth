@@ -1109,6 +1109,13 @@ multiplayer_window.ask_no_money_asker_note = "%s konnte nicht zahlen."
 multiplayer_window.ask_no_money_note = "Sie können $%d nicht bezahlen."
 multiplayer_window.ask_pay = "$%d zahlen"
 multiplayer_window.ask_sent_note = "Sie haben $%d von %s erbeten. Warte auf die Antwort."
+multiplayer_window.ask_staff_caption = "Anfrage von %s"
+multiplayer_window.ask_staff_line = "%s bittet Sie um diesen Mitarbeiter:"
+multiplayer_window.ask_staff_for_line = "Für %s, Raum %s:"
+multiplayer_window.ask_staff_send = "Schicken"
+multiplayer_window.ask_staff_keep = "Behalten"
+multiplayer_window.ask_staff_sent_note = "Sie haben %s um %s gebeten. Warten auf Antwort."
+multiplayer_window.ask_staff_declined_note = "%s behält %s."
 multiplayer_window.assistant_named = "%s (Helfer von %s)"
 multiplayer_window.assistant_starting = "startet..."
 multiplayer_window.assistant_no = "nein"
@@ -1676,7 +1683,7 @@ multiplayer_window.team_won[1] = "Glückwunsch!"
 multiplayer_window.team_won[2] = "Jedes Krankenhaus hat die Ziele dieses Levels erreicht: Das Team hat das Level gewonnen."
 multiplayer_window.team_won[3] = "Zurück zur Lobby oder weiterspielen?"
 multiplayer_window.too_many_hospitals = "Dieses Level fasst %d Krankenhäuser: Farben teilen"
-multiplayer_window.specialists_need_teams = "Level braucht 6 Krankenhäuser, 2 Teams zu 3: Bots hinzufügen"
+multiplayer_window.specialists_need_teams = "6 Krankenhäuser in 2 Dreierteams: Bots hinzufügen"
 multiplayer_window.trade_alone = "Es gibt niemanden, mit dem man handeln kann."
 multiplayer_window.trade_caption = "Handel mit %s"
 multiplayer_window.trade_close = "Schließen"
@@ -2023,6 +2030,16 @@ bot_chat = {
       "Genau, was ich brauchte, {name}. Danke für das Personal!",
       "Super, Hilfe kann ich gebrauchen. Danke {name}!",
       "{name}, du rettest mir den Tag. Ich kümmere mich gut um meinen Neuzugang.",
+    },
+    asked_send = {
+      "Klar, {name}, schon unterwegs.",
+      "Natürlich, {name}. Pass gut auf sie auf!",
+      "Gern geholfen, {name}. Sie kommen rüber.",
+    },
+    asked_keep = {
+      "Tut mir leid, {name}, ich brauche sie gerade selbst.",
+      "Ich kann sie noch nicht entbehren, {name}. Frag später noch mal!",
+      "Diesen nicht, {name}: sonst stehen meine eigenen Räume still.",
     },
     accept_research = {
       "Danke für die Forschung, {name}!",
