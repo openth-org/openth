@@ -79,7 +79,7 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
     self.level_buttons[kind] = {}
     for level in ipairs(prices) do
       self.level_buttons[kind][level] = self:addBevelPanel(x0 + (level - 1) * (w + 6), y, w, 26, col.button)
-          :makeButton(0, 0, w, 26, nil, function() self:choose(kind, level) end)
+          :makeButton(0, 0, w, 26, nil, --[[persistable:mp_sabotage_choose]] function() self:choose(kind, level) end)
     end
     y = y + ROW
   end
@@ -278,15 +278,15 @@ function UIMultiplayerSpy:UIMultiplayerSpy(ui, tricks, level)
     local panel = self:addBevelPanel(20, y, SPY_WIDTH - 40, SPY_ROW_H, Colours.Setting, nil, nil, nil,
         Colours.SettingActive)
     self.rows[row] = panel:makeToggleButton(0, 0, SPY_WIDTH - 40, SPY_ROW_H, nil,
-        function(window, state) window:toggleRow(row, state) end)
+        --[[persistable:mp_sabotage_toggle_row]] function(window, state) window:toggleRow(row, state) end)
   end
   local y = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 5
   self.page_panel = self:addBevelPanel(20, y, 230, 28, col.caption)
   self.page_panel.lowered = true
   self:addBevelPanel(260, y, 65, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(335, y, 65, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_page_more]] function(window) window:turnPage(1) end)
   self.status_panel = self:addBevelPanel(20, height - 72, SPY_WIDTH - 40, 22, col.bg)
   self.status_panel.lowered = true
   self.status_panel:setLabel(S.sabotage_spy_pick)
@@ -418,15 +418,15 @@ function UIMultiplayerHeadhunt:UIMultiplayerHeadhunt(ui, tricks, level)
         Colours.SettingActive)
     panel:setLabel("") -- (its font, to measure the lines: _showPage)
     self.rows[row] = panel:makeToggleButton(0, 0, HUNT_WIDTH - 40, SPY_ROW_H, nil,
-        function(window, state) window:pickRow(row, state) end)
+        --[[persistable:mp_sabotage_pick_row]] function(window, state) window:pickRow(row, state) end)
   end
   local y = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 5
   self.page_panel = self:addBevelPanel(20, y, HUNT_WIDTH - 190, 28, col.caption)
   self.page_panel.lowered = true
   self:addBevelPanel(HUNT_WIDTH - 160, y, 65, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_pick_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(HUNT_WIDTH - 85, y, 65, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_pick_more]] function(window) window:turnPage(1) end)
   self.status_panel = self:addBevelPanel(20, height - 72, HUNT_WIDTH - 40, 22, col.bg)
   self.status_panel.lowered = true
   self.status_panel:setLabel(S.sabotage_headhunt_pick)

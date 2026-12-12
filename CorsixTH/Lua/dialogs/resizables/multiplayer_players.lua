@@ -86,7 +86,7 @@ function UIMultiplayerPlayers:UIMultiplayerPlayers(ui)
       self.cells[row][c[1]] = panel
       if row > 0 and (c[1] == "name" or c[1] == "hospital") then
         -- A click on a player or their hospital: the view goes there.
-        panel:makeButton(0, 0, c[2], 23, nil, function() self:lookAt(row) end)
+        panel:makeButton(0, 0, c[2], 23, nil, --[[persistable:mp_players_look_at]] function() self:lookAt(row) end)
             :setTooltip(_S.tooltip.multiplayer_window.player_row)
       end
       x = x + c[2] + 4

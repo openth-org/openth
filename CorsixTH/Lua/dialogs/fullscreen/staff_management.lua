@@ -34,7 +34,7 @@ local UIStaffManagement = _G["UIStaffManagement"] ---@type UIStaffManagement
 --!param hospital (Hospital) optional: whose staff to show, if not this
 --   player's (multiplayer: a team mate's, UIMultiplayerTeamStaff)
 --!param shade (string) optional: the blues in this shade instead
---   (Graphics.TEAM_STAFF_SHADES; a team mate's staff)
+--   (a key of Graphics.TEAM_STAFF_SHADES: a team mate's colour)
 function UIStaffManagement:UIStaffManagement(ui, hospital, shade)
   self:UIFullscreen(ui)
   local gfx = ui.app.gfx
@@ -643,6 +643,8 @@ function UIStaffManagement:_teamMateAt(step)
   return mates[(at - 1 + step) % #mates + 1]
 end
 
+--! (The arrows: UIMultiplayerTeamStaff:showHospital opens the screen again
+--! on that team mate, in their colour.)
 function UIStaffManagement:previousTeamMate()
   local h = self:_teamMateAt(-1)
   if h then self:showHospital(h) end
@@ -651,15 +653,6 @@ end
 function UIStaffManagement:nextTeamMate()
   local h = self:_teamMateAt(1)
   if h then self:showHospital(h) end
-end
-
---! Show team mate `hospital`'s staff.
-function UIStaffManagement:showHospital(hospital)
-  self.hospital = hospital
-  self.ask_price = 0
-  self:updateStaffList()
-  self:setCategory(self.category or "Doctor")
-  self:_updateMateTooltips()
 end
 
 --! The arrows' tooltips: the team mate each one shows.

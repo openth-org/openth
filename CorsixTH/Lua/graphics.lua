@@ -1261,18 +1261,62 @@ function Graphics:loadPanelGreenSpriteTable(dir, name, complex)
   return self:loadSpriteTable(dir, name, complex, palette)
 end
 
---- The shades of blue the multiplayer screen of a team mate's staff may be
---- drawn in (UIMultiplayerTeamStaff; Argus, 2026-12-12: "a different shade
---- of blue, to make it distinct from the main Staff Management screen"):
---- the hue its blues turn to, and how much of their saturation and
---- brightness they keep.
-Graphics.TEAM_STAFF_SHADES = {
-  navy = {hue = 222, saturation = 1.0, value = 0.72},
-  violet = {hue = 250, saturation = 0.62, value = 0.88},
-  slate = {hue = 208, saturation = 0.42, value = 0.85},
-}
+--- Hue (0 to 360), saturation and value (0 to 1) of a colour of 0 to 1 each.
+local function rgb_to_hsv(r, g, b)
+  local high, low = math.max(r, g, b), math.min(r, g, b)
+  if high == 0 or high == low then return 0, 0, high end
+  local h
+  if high == r then h = 60 * (((g - b) / (high - low)) % 6)
+  elseif high == g then h = 60 * ((b - r) / (high - low) + 2)
+  else h = 60 * ((r - g) / (high - low) + 4) end
+  return h, (high - low) / high, high
+end
 
---- One colour of the staff list's palette in a shade of TEAM_STAFF_SHADES:
+--- The colours of the multiplayer screen of a team mate's staff
+--- (UIMultiplayerTeamStaff): that player's colour (Jan, 2026-12-12: "it
+--- would then be easier to remember who is whom"; Argus: another colour
+--- than the staff list's own). Keyed "colour1" to "colour8", the lobby's
+--- colours (MultiplayerSession.colourRGB); made when first asked for.
+--- Each is the hue the staff list's blues turn to, and the factors for their
+--- saturation and brightness.
+Graphics.TEAM_STAFF_SHADES = {}
+
+--- The staff list's own background blue (palette entry 119): its
+--- saturation and brightness.
+local STAFF_BLUE_S, STAFF_BLUE_V = 0.70, 0.78
+
+--- The shade for player colour `rgb` ({r, g, b}, 0 to 255): the list's
+--- background comes out about that colour, no brighter than the list's own
+--- (white text stays readable on it); white and black as light and dark
+--- grey; teal darker, not to be taken for the player's own list.
+--- @param rgb (table) the colour
+--- @return (table) # {hue, saturation, value}
+function Graphics.shadeOfColour(rgb)
+  local h, s, v = rgb_to_hsv(rgb[1] / 255, rgb[2] / 255, rgb[3] / 255)
+  if s < 0.15 then
+    return {hue = 0, saturation = 0.03, value = (v > 0.5 and 0.68 or 0.32) / STAFF_BLUE_V}
+  end
+  local value = math.min(v, 0.80)
+  if math.abs(h - 192) < 20 then value = 0.58 end
+  return {hue = h, saturation = s / STAFF_BLUE_S, value = value / STAFF_BLUE_V}
+end
+
+--- The shade of a key of Graphics.TEAM_STAFF_SHADES ("colour1" to
+--- "colour8"), or nil.
+--- @param key (string) the shade's key
+--- @return (table) # {hue, saturation, value}, or nil
+function Graphics.teamStaffShade(key)
+  local shade = Graphics.TEAM_STAFF_SHADES[key]
+  if shade then return shade end
+  local colour = tonumber(tostring(key):match("^colour(%d+)$"))
+  local session = rawget(_G, "MultiplayerSession")
+  if not (colour and session and session.colourRGB) then return nil end
+  shade = Graphics.shadeOfColour(session.colourRGB(colour))
+  Graphics.TEAM_STAFF_SHADES[key] = shade
+  return shade
+end
+
+--- One colour of the staff list's palette in a shade (Graphics.teamStaffShade):
 --- its blues (hue 175 to 215 degrees, not greyish) moved, the rest (the
 --- faces, the green, red and yellow bars, the greys) as they are.
 --- @param r (integer) red, 0 to 63 (a 6-bit palette entry)
@@ -1281,14 +1325,9 @@ Graphics.TEAM_STAFF_SHADES = {
 --- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
 --- @return integer, integer, integer # the colour, 0 to 63 each
 function Graphics.shadeBlue(r, g, b, shade)
-  local to = Graphics.TEAM_STAFF_SHADES[shade]
-  local high, low = math.max(r, g, b), math.min(r, g, b)
-  if not to or high == 0 or high == low then return r, g, b end
-  local s, v = (high - low) / high, high / 63
-  local h
-  if high == r then h = 60 * (((g - b) / (high - low)) % 6)
-  elseif high == g then h = 60 * ((b - r) / (high - low) + 2)
-  else h = 60 * ((r - g) / (high - low) + 4) end
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return r, g, b end
+  local h, s, v = rgb_to_hsv(r / 63, g / 63, b / 63)
   if h < 175 or h > 215 or s < 0.3 then return r, g, b end
   h, s, v = to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value)
   local c = v * s

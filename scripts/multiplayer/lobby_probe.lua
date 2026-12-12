@@ -1716,12 +1716,14 @@ local function run()
             shot("team-staff")
             tip_shot("ask-button-tip", w.x + 400, w.y + 430)
             if w.mate_next then
+              -- (The arrows open the screen again, in that team mate's colour.)
               tip_shot("mate-next-tip", w.x + 614, w.y + 12)
               w:nextTeamMate()
+              w = world.ui:getWindow(team)
               w:selectIndex(1)
               shot("team-staff-next")
-              -- (Back to the first; another team mate's price starts at 0.)
               w:previousTeamMate()
+              w = world.ui:getWindow(team)
               w:selectIndex(1)
               for _ = 1, math.floor((tonumber(entry.arg) or 0) / step) do w:setAskPrice(w.ask_price + step) end
             end
@@ -1733,6 +1735,43 @@ local function run()
             w:close()
           else
             log("UI: no team mates' staff screen")
+          end
+        elseif a == "savewindows" then
+          -- A game is saved with its open windows: save with each of the
+          -- multiplayer windows open in turn (a function of theirs without a
+          -- persistable name made the save fail, 2026-12-12).
+          local makers = {
+            trade = function() return UIMultiplayerTrade(world.ui) end,
+            research = function() return UIMultiplayerResearch(world.ui) end,
+            players = function() return UIMultiplayerPlayers(world.ui) end,
+          }
+          for _, what in ipairs({"trade", "research", "players"}) do
+            local ok_open, win = pcall(makers[what])
+            if ok_open and win then
+              world.ui:addWindow(win)
+              local ok, err = pcall(SaveGame)
+              log(string.format("UI: save with the %s window open: %s", what, ok and "ok" or tostring(err)))
+              win:close()
+            else
+              log(string.format("UI: could not open the %s window: %s", what, tostring(win)))
+            end
+          end
+        elseif a == "teamcolours" then
+          -- The team mates' staff in each of the 8 player colours (pictures
+          -- team-colour-1 to 8; the game's own colours are not changed).
+          local team = rawget(_G, "UIMultiplayerTeamStaff")
+          local mates = team and team.teamMatesOf(world.ui) or {}
+          if mates[1] then
+            for colour = 1, 8 do
+              local w = team(world.ui, mates[1], colour)
+              world.ui:addWindow(w)
+              w:selectIndex(1)
+              shot("team-colour-" .. colour)
+              w:close()
+            end
+            log("UI: team staff shown in 8 colours at step " .. session.step)
+          else
+            log("UI: no team mates for the colour pictures")
           end
         elseif a == "staffwhere" then
           local st = sent_desk_doctor

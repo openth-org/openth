@@ -57,9 +57,9 @@ function UIMultiplayerAskMoney:UIMultiplayerAskMoney(ui, target)
   self.amount_panel.lowered = true
   local y = BAR_Y + 34
   self:addBevelPanel(BAR_X, y, 125, 26, Colours.PanelDefault):setLabel("-$500")
-      :makeRepeatButton(0, 0, 125, 26, nil, function(window) window:setAmount(window.amount - 500) end)
+      :makeRepeatButton(0, 0, 125, 26, nil, --[[persistable:mp_money_less]] function(window) window:setAmount(window.amount - 500) end)
   self:addBevelPanel(BAR_X + BAR_W - 125, y, 125, 26, Colours.PanelDefault):setLabel("+$500")
-      :makeRepeatButton(0, 0, 125, 26, nil, function(window) window:setAmount(window.amount + 500) end)
+      :makeRepeatButton(0, 0, 125, 26, nil, --[[persistable:mp_money_more]] function(window) window:setAmount(window.amount + 500) end)
   self.status_panel = self:addBevelPanel(20, y + 34, WIDTH - 40, 22, Colours.PanelDefault)
   self.status_panel.lowered = true
   self.status_panel:setVisible(false) -- (shown with a message)

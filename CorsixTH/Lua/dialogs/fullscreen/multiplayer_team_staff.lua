@@ -20,11 +20,11 @@ SOFTWARE. --]]
 
 --! Multiplayer co-op: a team mate's staff, to ask them for someone, free or
 --! for a price (Jan, 2026-12-12). The staff list (UIStaffManagement) with
---! another hospital's staff, in another shade of blue so it is not taken for
---! this player's own (Argus, 2026-12-12), opened from the MULTIPLAYER menu
---! or the purple button of the staff list. The team mate's name is at the
---! top, with arrows to the others; the money offered and Ask in place of
---! bonus, pay rise and sack.
+--! another hospital's staff, in another colour so it is not taken for this
+--! player's own (Argus, 2026-12-12): the team mate's player colour (Jan,
+--! 2026-12-12). Opened from the MULTIPLAYER menu or the purple button of the
+--! staff list. The team mate's name is at the top, with arrows to the
+--! others; the money offered and Ask in place of bonus, pay rise and sack.
 local UIStaffManagement = cth_require("dialogs.fullscreen.staff_management")
 
 class "UIMultiplayerTeamStaff" (UIStaffManagement)
@@ -33,20 +33,22 @@ class "UIMultiplayerTeamStaff" (UIStaffManagement)
 ---@operator call: UIMultiplayerTeamStaff
 local UIMultiplayerTeamStaff = _G["UIMultiplayerTeamStaff"] ---@type UIMultiplayerTeamStaff
 
---! The screen's shade of blue (a key of Graphics.TEAM_STAFF_SHADES).
-UIMultiplayerTeamStaff.SHADE = "navy"
-
 --!param hospital (Hospital) the team mate whose staff to show
-function UIMultiplayerTeamStaff:UIMultiplayerTeamStaff(ui, hospital)
-  self:UIStaffManagement(ui, hospital, UIMultiplayerTeamStaff.shade())
+--!param colour (integer) optional: draw it in this player colour (1 to 8)
+--   instead of the team mate's own (the probe's pictures of each colour)
+function UIMultiplayerTeamStaff:UIMultiplayerTeamStaff(ui, hospital, colour)
+  colour = colour or MultiplayerSession.hospitalColour(ui.app.world, hospital) or 1
+  self:UIStaffManagement(ui, hospital, "colour" .. colour)
 end
 
---! The shade in use (MP_TEAM_SHADE may name another, for the pictures that
---! compare them).
-function UIMultiplayerTeamStaff.shade()
-  local wanted = os.getenv("MP_TEAM_SHADE")
-  if wanted and Graphics.TEAM_STAFF_SHADES[wanted] then return wanted end
-  return UIMultiplayerTeamStaff.SHADE
+--! Show team mate `hospital`'s staff: the screen again, in their colour,
+--! on the same kind of staff.
+function UIMultiplayerTeamStaff:showHospital(hospital)
+  local ui, category = self.ui, self.category
+  self:close()
+  local window = UIMultiplayerTeamStaff(ui, hospital)
+  ui:addWindow(window)
+  if category then window:setCategory(category) end
 end
 
 --! The allied hospitals of this player (on their side), in order.

@@ -181,16 +181,16 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   for row = 1, rows do
     self.rows[row] = self:addBevelPanel(20, top + 80 + (row - 1) * 25, WIDTH - 40, 23,
         col.setting, nil, nil, nil, col.setting_active)
-        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, function(window, state) window:selectStaff(row, state) end)
+        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, --[[persistable:mp_trade_select_staff]] function(window, state) window:selectStaff(row, state) end)
   end
   local y = top + 85 + rows * 25
   -- (The game's font has no arrows or slashes: words instead.)
   self.page_panel = self:addBevelPanel(20, y, WIDTH - 180, 28, col.caption)
   self.page_panel.lowered = true
   self:addBevelPanel(WIDTH - 150, y, 60, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 60, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(WIDTH - 80, y, 60, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 60, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_page_more]] function(window) window:turnPage(1) end)
   self:_showPage()
 
   -- The price the other player pays for the member of staff (free by
@@ -200,9 +200,9 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   self.price_panel.lowered = true
   local step = MultiplayerSession.STAFF_PRICE_STEP
   self:addBevelPanel(WIDTH - 150, y, 60, 28, col.button):setLabel("-$" .. step)
-      :makeRepeatButton(0, 0, 60, 28, nil, function(window) window:setPrice(window.price - step) end)
+      :makeRepeatButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_price_down]] function(window) window:setPrice(window.price - step) end)
   self:addBevelPanel(WIDTH - 80, y, 60, 28, col.button):setLabel("+$" .. step)
-      :makeRepeatButton(0, 0, 60, 28, nil, function(window) window:setPrice(window.price + step) end)
+      :makeRepeatButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_price_up]] function(window) window:setPrice(window.price + step) end)
   self:setPrice(vouch and 0 or MultiplayerSession.RIVAL_MIN_PRICE)
 
   y = y + 34
@@ -221,7 +221,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
     for i, points in ipairs({-10, -1, 1, 10}) do
       self:addBevelPanel(150 + (i - 1) * 52, ry, 46, 28, col.button)
           :setLabel((points > 0 and "+" or "") .. points)
-          :makeRepeatButton(0, 0, 46, 28, nil, function(window) window:setReputation(window.reputation + points) end)
+          :makeRepeatButton(0, 0, 46, 28, nil, --[[persistable:mp_trade_reputation_step]] function(window) window:setReputation(window.reputation + points) end)
     end
     self.rep_button = self:addBevelPanel(20, ry + 34, WIDTH - 40, 30, col.button)
     self.rep_button:makeButton(0, 0, WIDTH - 40, 30, nil, self.sendReputation)
