@@ -758,7 +758,7 @@ function MultiplayerLobby:startGame()
         text = _S.multiplayer_window.too_many_hospitals:format(most)}
     return
   end
-  -- (SPECIALISTS: six hospitals in two teams of three, mp_specialists.)
+  -- (SPECIALISTS: three hospitals in co-op, mp_specialists.)
   local problem = self:specialistsProblem()
   if problem then
     self.error = {code = "specialists_need_teams", text = problem}
@@ -774,7 +774,7 @@ function MultiplayerLobby.fixedTeamsLevel(level)
 end
 
 --! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
---! players are not six colours in two teams of three: the error text; else nil.
+--! players are not three colours on one side (co-op): the error text; else nil.
 function MultiplayerLobby:specialistsProblem()
   if not self.room or not self:isFreeRoom() then return nil end
   if not MultiplayerLobby.fixedTeamsLevel(tonumber(self.room.level) or 1) then return nil end

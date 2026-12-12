@@ -71,6 +71,10 @@ describe("Multiplayer SPECIALISTS", function()
 
   it("gives each team's hospitals the roles in order", function()
     local config = {objects = CONFIG.objects, expertise = {}}
+    specialists.configure(config, {team_hospitals = {{1, 2, 3}}})
+    assert.same({[1] = "mind", [2] = "body", [3] = "lab"}, config.mp_specialists.roles)
+    -- (Several teams, as the level was at first: each team's in order.)
+    config = {objects = CONFIG.objects, expertise = {}}
     specialists.configure(config, {team_hospitals = {{1, 5, 3}, {4, 6, 2}}})
     assert.same({[1] = "mind", [5] = "body", [3] = "lab", [4] = "mind", [6] = "body", [2] = "lab"},
         config.mp_specialists.roles)
@@ -141,20 +145,22 @@ describe("Multiplayer SPECIALISTS", function()
         "2 Team: H1: Mind", "3 You: Lab; rooms: Psychiatry"}, said)
   end)
 
-  it("wants six hospitals in two teams of three", function()
-    _S.multiplayer_window.specialists_need_teams = "need teams"
+  it("wants three hospitals, all on one side (co-op)", function()
+    _S.multiplayer_window.specialists_need_teams = "need co-op"
     local players = {}
-    for peer = 1, 6 do players[peer] = {colour = tostring(peer), team = peer <= 3 and "1" or "2"} end
+    for peer = 1, 3 do players[peer] = {colour = tostring(peer), team = "1"} end
     assert.is_nil(specialists.lobbyProblem(players))
-    -- Four against two.
+    -- A bot's place, an assistant (same colour): still three hospitals.
+    players[4] = {colour = "2", team = "1"}
+    assert.is_nil(specialists.lobbyProblem(players))
+    -- A race: one on another team.
     players[3].team = "2"
-    players[4].team = "1"
-    players[5].team = "1"
-    assert.equal("need teams", specialists.lobbyProblem(players))
-    -- Five hospitals (two players share a colour).
-    players[4].team, players[5].team = "2", "2"
+    assert.equal("need co-op", specialists.lobbyProblem(players))
     players[3].team = "1"
-    players[6].colour = "5"
-    assert.equal("need teams", specialists.lobbyProblem(players))
+    -- Two hospitals, or four.
+    players[3].colour = "1"
+    assert.equal("need co-op", specialists.lobbyProblem(players))
+    players[3].colour, players[4].colour = "3", "4"
+    assert.equal("need co-op", specialists.lobbyProblem(players))
   end)
 end)

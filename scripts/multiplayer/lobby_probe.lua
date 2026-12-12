@@ -85,6 +85,8 @@
 --   MP_SHOW_LEVELS    host: before creating the room, the level browser: level 7 on the
 --                     map for 4 players, the shared hospital's level 3, then level 6 chosen
 --   MP_SHOT_LEVEL     with MP_SHOW_LEVELS: also a picture of that level's page
+--   MP_SHOT_MAPS      with MP_SHOW_LEVELS: "<players>:<level>,<level>,...": a picture of
+--                     each level's map for that many players ("map-<players>-<level>")
 --   MP_UI_COMMANDS    optional file; every line added to it while the game
 --                     runs is done at once, as "action[:arg]" (the actions above),
 --                     to direct a scripted player during a game with a person
@@ -495,6 +497,19 @@ local function run_lobby()
         shot("levels-" .. extra .. "-more")
         lv:select(7)
         lv:scroll(3)
+      end
+      -- (MP_SHOT_MAPS="3:1,2,3": the map of each of those levels for that
+      -- many players, "map-<players>-<level>": to compare maps.)
+      local maps_players, maps_levels = (os.getenv("MP_SHOT_MAPS") or ""):match("^(%d+):([%d,]+)$")
+      if maps_players then
+        lv.wanted_players = tonumber(maps_players)
+        for level in maps_levels:gmatch("%d+") do
+          lv:select(tonumber(level))
+          tick()
+          shot("map-" .. maps_players .. "-" .. level)
+        end
+        lv.wanted_players = 4
+        lv:select(7)
       end
       if os.getenv("MP_SHOT_MORE_LEVELS") then
         lv.wanted_players = 8

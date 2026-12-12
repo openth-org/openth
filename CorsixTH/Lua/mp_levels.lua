@@ -112,19 +112,21 @@ levels.LEVELS = {
     -- Map 0's settings have no earthquakes, and campaign level 8's first
     -- comes in month 13: one every half year instead, each stronger.
     quakes = {{7, 9, 2}, {13, 16, 3}, {19, 22, 4}, {26, 30, 5}, {34, 38, 6}}},
-  -- SPECIALISTS (Jan, 2026-12-11; mp_specialists.lua): MOUNT EVEREST's map
-  -- for a race of two teams of three only, every hospital with a role (Mind,
-  -- Body, Lab) that limits its research and the specialists it can hire.
-  -- Only for six hospitals (players: the level browser shows the map for
-  -- six; the lobby starts it with six colours in two teams of three, bots in
-  -- the empty places). The north row is one team, the south row the other
-  -- (team_hospitals: the hospitals of each team, west to east, Mind, Body,
-  -- Lab; each faces its rival of the same role across the square). Level 9's
-  -- rooms and research, the campaign's earthquakes; none of Everest's events.
-  {campaign = 9, map = 0, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
-    name = "EVEREST SPECIALISTS", players = 6,
-    map_files = {[6] = "everest6.map"},
-    team_hospitals = {{1, 5, 3}, {4, 6, 2}},
+  -- SPECIALISTS (Jan, 2026-12-11; mp_specialists.lua): three hospitals in
+  -- co-op, every one with a role (Mind, Body, Lab) that limits its research
+  -- and the specialists it can hire, so they must share. Only for three
+  -- (players: the level browser shows the map for three; the lobby starts it
+  -- with three colours on one side, bots in the empty places). Argus,
+  -- 2026-12-12: co-op only, not a race of two teams of three on MOUNT
+  -- EVEREST's map as at first. The original map 2 for three (LEVEL.L32,
+  -- EMERGENCY!'s): its three start hospitals, the biggest of the original
+  -- maps for three (520 to 552 tiles), stand wall to wall in a row, 20 tiles
+  -- apart, so staff and patients sent over have a short walk; 8 plots for
+  -- sale. Hospitals 1, 2, 3 from west to east (team_hospitals: Mind, Body,
+  -- Lab). Level 9's rooms and research, the campaign's earthquakes.
+  {campaign = 9, map = 2, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
+    name = "SPECIALISTS", players = 3,
+    team_hospitals = {{1, 2, 3}},
     goals = {reputation = 700, balance = 200000, value = 200000, cured = 600, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
@@ -142,7 +144,7 @@ function levels.clamp(level)
   level = math.floor(tonumber(level) or 1)
   if level > levels.COUNT then
     -- (Above the list: the last level for any number of players, not one
-    -- for six only, SPECIALISTS.)
+    -- for three only, SPECIALISTS.)
     level = levels.COUNT
     while level > 1 and levels.LEVELS[level].players do level = level - 1 end
   end
@@ -150,8 +152,11 @@ function levels.clamp(level)
 end
 
 --! How many hospitals a level has room for: 4 (the original maps), or as
---! many as its biggest map of our own.
+--! many as its biggest map of our own; a level for a fixed number of players
+--! (players, SPECIALISTS) that many.
 function levels.maxHospitals(level)
+  local def = levels.LEVELS[levels.clamp(level)]
+  if def.players then return def.players end
   local most = 4
   for players in pairs(levels.LEVELS[levels.clamp(level)].map_files or {}) do
     most = math.max(most, players)

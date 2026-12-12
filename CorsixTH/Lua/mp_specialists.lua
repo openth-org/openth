@@ -18,9 +18,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
---! SPECIALISTS, a race of two teams of three on MOUNT EVEREST's map (Jan's
---! idea, 2026-12-11; the level is in mp_levels.lua, scenario "specialists").
---! Every hospital has a role, the same in both teams:
+--! SPECIALISTS, three hospitals in co-op (Jan's idea, 2026-12-11; the level
+--! is in mp_levels.lua, scenario "specialists"; a race of two teams of three
+--! on MOUNT EVEREST's map until Argus asked for co-op only, 2026-12-12).
+--! Every hospital has a role:
 --!  * Mind: hires psychiatrists (no surgeons, no researchers);
 --!  * Body: hires surgeons;
 --!  * Lab: hires researchers.
@@ -29,8 +30,10 @@ SOFTWARE. --]]
 --! (cheapest first: 1, 4, 7, ... to Mind, 2, 5, 8, ... to Body, the rest to
 --! Lab); a hospital researches only its own and gets the others from its team
 --! mates (research gifts, MultiplayerSession.shareableResearch). Improving
---! what it has is allowed, given or not. So the players of a team must trade
+--! what it has is allowed, given or not. So the three players must trade
 --! staff and research and refer patients, which multiplayer already offers.
+--! (The roles come from the level's team_hospitals, one set of three per
+--! team: the code still takes several teams.)
 --!
 --! All of this module's rules hang off the level's config (map.level_config
 --! .mp_specialists, made by M.configure when the level loads): every other
@@ -246,8 +249,8 @@ function M.onEndDay(world)
   end
 end
 
---! A room's players for SPECIALISTS: six hospitals (colours) in two teams of
---! three? The error text for the lobby if not, else nil.
+--! A room's players for SPECIALISTS: three hospitals (colours), all on one
+--! side (co-op)? The error text for the lobby if not, else nil.
 --!param players (table) the lobby's players: peer -> {colour, team}
 function M.lobbyProblem(players)
   local colour_team, teams, count = {}, {}, 0
@@ -261,7 +264,7 @@ function M.lobbyProblem(players)
   end
   local sizes = {}
   for _, n in pairs(teams) do sizes[#sizes + 1] = n end
-  if count == 6 and #sizes == 2 and sizes[1] == 3 and sizes[2] == 3 then return nil end
+  if count == 3 and #sizes == 1 then return nil end
   return _S.multiplayer_window.specialists_need_teams
 end
 

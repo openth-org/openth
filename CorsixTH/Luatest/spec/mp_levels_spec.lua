@@ -138,10 +138,11 @@ describe("Multiplayer levels", function()
     assert.equal("net32", levels.levelId(3, 3))
     assert.equal("net42_6", levels.levelId(4, 6))
     -- (2 to 4 players; above the list the last level for any number of
-    -- players: 10 on map 0, not 11, SPECIALISTS, for six only)
+    -- players: 10 on map 0, not 11, SPECIALISTS, for three only, on map 2)
     assert.equal("net20_10", levels.levelId(1, 12))
-    assert.equal("net60_11", levels.levelId(6, 11))
-    assert.equal(6, levels.maxHospitals(11))
+    assert.equal("net32_11", levels.levelId(3, 11))
+    assert.equal(3, levels.maxHospitals(11))
+    assert.is_nil(levels.ownMap(levels.LEVELS[11], 3))
     assert.equal("net33_7", levels.levelId(3, 7)) -- level 7 on map 3
     -- (with four players on a map of its own, Map:load)
     assert.equal("cutthroat4.map", levels.LEVELS[7].map_files[4])
@@ -792,10 +793,12 @@ describe("Multiplayer levels", function()
       assert.same({[1] = 3, [2] = 1, [3] = 2}, seats)
     end)
 
-    it("seats teams in a level's own hospitals when they fit (SPECIALISTS)", function()
-      -- Everest's six: the north row (1, 5, 3) against the south row (4, 6, 2).
-      local fixed = levels.LEVELS[11].team_hospitals
-      assert.same({{1, 5, 3}, {4, 6, 2}}, fixed)
+    it("seats teams in a level's own hospitals when they fit", function()
+      -- (SPECIALISTS was a race of two teams of three on Everest's six, the
+      -- north row (1, 5, 3) against the south row (4, 6, 2); it is co-op on
+      -- one set now, {1, 2, 3}, but the seats still take a level's sets.)
+      assert.same({{1, 2, 3}}, levels.LEVELS[11].team_hospitals)
+      local fixed = {{1, 5, 3}, {4, 6, 2}}
       local seats = levels.teamSeats({1, 2, 3, 4, 5, 6},
           {[1] = 2, [2] = 1, [3] = 2, [4] = 1, [5] = 1, [6] = 2}, nil, fixed)
       assert.same({[2] = 1, [4] = 5, [5] = 3, [1] = 4, [3] = 6, [6] = 2}, seats)
