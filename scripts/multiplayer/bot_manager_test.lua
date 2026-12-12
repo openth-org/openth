@@ -1237,6 +1237,14 @@ do
   a.blocked_spec.Surgeon = {day = 90, room = "operating_theatre"}
   eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "a theatre waits to be built for one: kept")
   a.blocked_spec.Surgeon = nil
+  -- (Money offered, the staff window's ask: one of two goes for six months'
+  -- pay, not for less, and never its last one.)
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 2 or 0 end
+  s1.profile.wage = 200
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 1000}), false, "five months' pay: kept")
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 1200}), true, "six months' pay: sent")
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 1 or 0 end
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 5000}), false, "its only surgeon: kept")
   s1.hospital = {}
   eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "not its own any more")
   TheApp = saved

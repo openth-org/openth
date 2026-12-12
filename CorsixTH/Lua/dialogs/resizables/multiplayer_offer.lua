@@ -98,10 +98,12 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   local from = world.hospitals[self.offer.from]
   local lines = describe(self.entity, self.offer)
   local face = self.offer.kind == "staff" and self.entity and self.entity.profile
-  -- (Staff: a strip with the price, or "free", above the buttons. Not on a
-  -- request for one of this player's own staff: handlers.ask_staff.)
+  -- (Staff: a strip with the price, or "free", above the buttons. On a
+  -- request for one of this player's own staff, handlers.ask_staff, only
+  -- the money the asker offers, if any.)
   local ask = self.offer.ask
-  local price = self.offer.kind == "staff" and not ask and (self.offer.price or 0) or nil
+  local price = self.offer.kind == "staff" and (self.offer.price or 0) or nil
+  if ask and price == 0 then price = nil end
   local height = 40 + 22 + math.max(#lines * 22, face and 80 or 0) + 60 + (price and 28 or 0)
   self:UIResizable(ui, WIDTH, height, col.bg)
   self.esc_closes = true
@@ -130,7 +132,8 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   local y = height - 45
   if price then
     self:addBevelPanel(20, y - 30, WIDTH - 40, 24, price > 0 and col.price or col.caption)
-        :setLabel(price > 0 and S.offer_price_banner:format(price) or S.offer_free_banner).lowered = true
+        :setLabel(ask and S.ask_staff_price_banner:format(price) or
+            price > 0 and S.offer_price_banner:format(price) or S.offer_free_banner).lowered = true
   end
   local w = math.floor((WIDTH - 40 - 30) / 4)
   self:addBevelPanel(20, y, w, 30, col.button):setLabel(ask and S.ask_staff_send or

@@ -204,6 +204,8 @@ local ASK_STAFF_DAYS, ASK_SAME_DAYS = 25, 60
 -- Game days it keeps someone it asked for, or the kind a room it waits to
 -- build needs, when an ally asks in turn (M:staffAskAnswer).
 local KEEP_ASKED_DAYS = 120
+-- An ask with money for one it would keep: sent for this many months of their pay.
+local ASK_PRICE_MONTHS = 6
 -- Game days a specialist must be missing (a room waits for one, or cannot work
 -- without one) before the allies are asked for one (an emergency: sooner), and
 -- before an allied bot lends one although the ally could hire (Jan, 2026-11-07:
@@ -4164,6 +4166,14 @@ function M:staffAskAnswer(offer)
   if not (cat and st.fulfillsCriterion and st:fulfillsCriterion(cat)) then cat = st.humanoid_class end
   if self:keepsOwn(st, cat, bot:gameDay()) then return false end
   if M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine)) > 0 then return true end
+  -- (Money offered for them, a person's ask from the staff window: one of
+  -- two or more of the kind goes for ASK_PRICE_MONTHS of their pay. Jan,
+  -- 2026-12-12.)
+  local price = offer.price or 0
+  if price > 0 and price >= (st.profile and st.profile.wage or 0) * ASK_PRICE_MONTHS and
+      mine:countStaffOfCategory(cat) >= 2 then
+    return true
+  end
   return mine.balance >= RESERVE and bot:canHire(cat) or false
 end
 

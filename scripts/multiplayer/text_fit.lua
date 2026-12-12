@@ -87,6 +87,8 @@ local list = {
   {"ask_staff_for_line", S.ask_staff_for_line:format("Bot Florence", _S.rooms_long.operating_theatre), 334},
   {"ask_staff_send", S.ask_staff_send, 73},
   {"ask_staff_keep", S.ask_staff_keep, 73},
+  -- (Its gold strip when they offer money: the staff list's ask, 340.)
+  {"ask_staff_price_banner", S.ask_staff_price_banner:format(25000), 334},
   -- The Customise window's labels are 165 wide: the professor menu switch.
   {"customise_window.professor_menu", _S.customise_window.professor_menu, 160},
 }

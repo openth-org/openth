@@ -1690,6 +1690,31 @@ local function run()
             end
             trade:close()
           end
+        elseif a == "askally" then
+          -- askally[:<price>]: the staff list, a team mate's staff (the
+          -- purple button above Send), their first doctor, the money
+          -- offered, Ask (Jan, 2026-12-12). Pictures of both lists and the
+          -- buttons' tooltips.
+          local w = UIStaffManagement(world.ui)
+          world.ui:addWindow(w)
+          if w.allies_button then
+            w:selectIndex(1)
+            shot("own-staff")
+            tip_shot("allies-button-tip", w.x + 616, w.y + 390)
+            w:nextHospital()
+            w:selectIndex(1)
+            local step = MultiplayerSession.STAFF_PRICE_STEP
+            for _ = 1, math.floor((tonumber(entry.arg) or 0) / step) do w:setAskPrice(w.ask_price + step) end
+            shot("allies-staff")
+            tip_shot("ask-button-tip", w.x + 400, w.y + 440)
+            local st = w.selected_staff and w.staff_members[w.category][w.selected_staff]
+            log(string.format("UI: asked %s for %s for $%d at step %d", plain_text(w.hospital.name),
+                st and plain_text(st.profile:getFullName()) or "nobody", w.ask_price, session.step))
+            w:askForStaff()
+          else
+            log("UI: no team mates in the staff list")
+          end
+          w:close()
         elseif a == "staffwhere" then
           local st = sent_desk_doctor
           if st then

@@ -431,10 +431,12 @@ end
 --! Draw the purple "send to another player" button (MATROFTT's 24 x 24
 --! pixel art, at ix, iy, UI scale s; centred in size x size: 26 in the staff
 --! list, 24 in the patient window like its Close button), red while held.
-function UIMultiplayerTrade.drawSendButton(canvas, ix, iy, s, size, pressed)
+--! `coming`: the picture the other way round, someone coming to this
+--! hospital (the staff list's button for a team mate's staff).
+function UIMultiplayerTrade.drawSendButton(canvas, ix, iy, s, size, pressed, coming)
   local d = math.floor(((size or 24) - 24) / 2)
-  MultiplayerSession.drawIcon(canvas, pressed and "transferstuff_pressed" or "transferstuff",
-      ix + d * s, iy + d * s, s)
+  local name = coming and "transferstuff_in" or "transferstuff"
+  MultiplayerSession.drawIcon(canvas, pressed and name .. "_pressed" or name, ix + d * s, iy + d * s, s)
 end
 
 --! Open the window (co-op only), optionally with a member of staff selected.

@@ -1495,6 +1495,12 @@ local function load_icons()
     loaded.fax_speed_slow = mirror_icon(loaded.fax_speed, 9, 20)
     loaded.fax_speed_slow_pressed = mirror_icon(loaded.fax_speed_pressed, 9, 20)
   end
+  -- (Someone coming to this hospital: the send picture mirrored, inside its
+  -- frame. The staff list's button for a team mate's staff.)
+  if loaded.transferstuff and not loaded.transferstuff_in then
+    loaded.transferstuff_in = mirror_icon(loaded.transferstuff, 2, loaded.transferstuff.w - 3)
+    loaded.transferstuff_in_pressed = mirror_icon(loaded.transferstuff_pressed, 2, loaded.transferstuff.w - 3)
+  end
   return loaded
 end
 MultiplayerSession.mirrorIcon = mirror_icon
@@ -3147,6 +3153,8 @@ end
 
 -- Like the VIP fax: 20 game days (its default is yes; an offer's is no).
 MultiplayerSession.OFFER_DAYS = 20
+-- The most a player may offer for a member of staff they ask for.
+MultiplayerSession.ASK_STAFF_MAX_PRICE = 100000
 
 -- A member of staff may be offered for a price, in steps of $500.
 MultiplayerSession.STAFF_MAX_PRICE = 10000
@@ -3225,6 +3233,11 @@ function handlers.ask_staff(world, cmd)
   local staff = find_staff(world, to, {staff = cmd.staff})
   if not staff or staff.mp_in_transit then return false, "no such staff member" end
   if staff.mp_offer then return false, "already offered" end
+  -- (Money the asker offers for them, paid only when they are sent: the
+  -- staff window's ask, UIStaffManagement:askForStaff. Bots ask for free.)
+  local price = math.floor(tonumber(cmd.price) or 0)
+  if price < 0 or price > MultiplayerSession.ASK_STAFF_MAX_PRICE then return false, "no such price" end
+  if price > 0 and from.balance < price then return false, "not enough money" end
   local panel = world.ui and world.ui.bottom_panel
   if not panel then return false, "no message panel" end
   local name = display_name(staff)
@@ -3240,7 +3253,7 @@ function handlers.ask_staff(world, cmd)
       {text = S.ask_staff_keep, choice = "mp_offer_decline"},
     },
     mp_offer = {kind = "staff", ask = true, from = world:getHospitalIndex(from), to = world:getHospitalIndex(to),
-        entity = staff.mp_id, name = name, cat = cmd.cat, room = cmd.room},
+        entity = staff.mp_id, name = name, cat = cmd.cat, room = cmd.room, price = price > 0 and price or nil},
   }
   panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   staff.mp_offer = world.next_message_id
@@ -3621,16 +3634,26 @@ function MultiplayerSession.resolveOffer(world, offer, accept)
   if entity and entity.mp_offer then entity.mp_offer = nil end
   if not (from and to) then return end
   -- (Staff asked for, handlers.ask_staff: `to` was asked and sends them to
-  -- `from`, free.)
+  -- `from`, free or for the price `from` offered.)
   if offer.ask then
     local ok, why = false, "declined"
+    local price = offer.price or 0
     if not accept then
       MultiplayerSession.tellPlayer(world, from, S.ask_staff_declined_note:format(to.name, offer.name))
+    elseif price > 0 and from.balance < price then
+      why = "no money"
+      MultiplayerSession.tellPlayer(world, from, S.offer_no_money_note:format(price, offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_no_money_sender_note:format(from.name, offer.name))
     elseif entity and class.is(entity, Staff) and entity.hospital == to and not entity.fired and
         not entity.mp_in_transit then
       ok, why = MultiplayerSession.transferStaff(world, to, from, entity)
       if not ok then
         MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      elseif price > 0 then
+        from:spendMoney(price, S.staff_bought_transaction:format(to.name))
+        to:receiveMoney(price, S.staff_sold_transaction:format(from.name))
+        MultiplayerSession.tellPlayer(world, from, S.offer_accepted_price_note:format(to.name, offer.name, price))
+        why = "paid $" .. price
       end
     else
       why = "gone"
@@ -3640,7 +3663,7 @@ function MultiplayerSession.resolveOffer(world, offer, accept)
     local session = world.app.mp_session
     if session then
       session.log(string.format("hospital %d asked hospital %d for staff #%s: %s", offer.from, offer.to,
-          tostring(offer.entity), ok and "on the way" or tostring(why)))
+          tostring(offer.entity), ok and ("on the way" .. (price > 0 and (", " .. why) or "")) or tostring(why)))
     end
     return
   end

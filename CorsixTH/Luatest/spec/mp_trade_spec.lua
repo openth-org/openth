@@ -713,4 +713,56 @@ describe("Asking an ally for one of their staff", function()
       if not ok then error(err, 0) end
     end)
   end)
+
+  -- The staff window's ask (Jan, 2026-12-12): with money offered, paid by
+  -- the one who asked when the member of staff is sent, not before.
+  it("pays the price offered when they are sent, and only then", function()
+    with_app(function()
+      local moved = {}
+      local old_transfer = MultiplayerSession.transferStaff
+      MultiplayerSession.transferStaff = function(_, from, to, entity)
+        moved[#moved + 1] = {from = from, to = to, entity = entity}
+        return true
+      end
+      local ok, err = pcall(function()
+        local world, a, b, _, queued = make(false)
+        local spent, got = {}, {}
+        a.balance, b.balance = 1000, 500
+        function a.spendMoney(h, amount) h.balance = h.balance - amount; spent[#spent + 1] = amount end
+        function b.receiveMoney(h, amount) h.balance = h.balance + amount; got[#got + 1] = amount end
+        local asked, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 1500})
+        assert.is_false(asked)
+        assert.equal("not enough money", why)
+        asked, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = -5})
+        assert.is_false(asked)
+        assert.equal("no such price", why)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        local offer = queued[1].message.mp_offer
+        assert.equal(500, offer.price)
+        assert.equal(1000, a.balance) -- (nothing paid yet)
+        -- Kept: nothing paid.
+        MultiplayerSession.resolveOffer(world, offer, false)
+        assert.equal(0, #spent)
+        -- Sent, but the asker spent the money meanwhile: not sent.
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        a.balance = 100
+        MultiplayerSession.resolveOffer(world, queued[2].message.mp_offer, true)
+        assert.equal(0, #moved)
+        -- Sent and paid.
+        a.balance = 1000
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        MultiplayerSession.resolveOffer(world, queued[3].message.mp_offer, true)
+        assert.equal(1, #moved)
+        assert.same({500}, spent)
+        assert.same({500}, got)
+        assert.equal(500, a.balance)
+        assert.equal(1000, b.balance)
+        -- (A free ask has no price.)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        assert.is_nil(queued[4].message.mp_offer.price)
+      end)
+      MultiplayerSession.transferStaff = old_transfer
+      if not ok then error(err, 0) end
+    end)
+  end)
 end)

@@ -688,6 +688,8 @@ multiplayer_window = {
   ask_staff_keep = "Keep",
   ask_staff_sent_note = "You asked %s for %s. Waiting for their answer.",
   ask_staff_declined_note = "%s keeps %s.",
+  ask_staff_button = "Ask for them",
+  ask_staff_price_banner = "THEY PAY YOU: $%d, only if you send them",
   -- Research sharing
   share_research = "Share research",
   research_caption = "Share research with %s",
@@ -1170,6 +1172,8 @@ tooltip.multiplayer_window = {
   share_research = "Offer research you have to another player's hospital, free or for a price. They must accept.",
   ask_money = "Ask another player for money. They decide whether to pay.",
   send_staff = "Send this member of staff to another player's hospital. They must accept.",
+  allies_staff = "Your team mates' staff: see the next hospital's list, and ask them for someone (again: the next one, then yours)",
+  ask_staff = "Ask this hospital for the member of staff you selected. The price is paid only if they send them.",
   server = "Address of the multiplayer server, for example eu2.openth.org:47800",
   server_eu1 = "eu1.openth.org: the newest stable release",
   server_us1 = "us1.openth.org: the newest stable release",
