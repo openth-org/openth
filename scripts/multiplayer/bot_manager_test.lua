@@ -1242,3 +1242,36 @@ do
   TheApp = saved
 end
 print("asking for staff ok")
+
+-- SPECIALISTS (Jan, 2026-12-12): a Mind or Body hospital's research room
+-- gets its researcher from the Lab (asked for like any specialist), and the
+-- hospital whose role hires a kind the team lacks hires one for them.
+do
+  local saved = {M.specialistsMayHire, M.spareStaff, M.shortStaff, M.emergencyRooms}
+  local mind, body, lab = {}, {}, {}
+  local roles = {[mind] = "Psychiatrist", [body] = "Surgeon", [lab] = "Researcher"}
+  M.specialistsMayHire = function(_, h, cat)
+    if not roles[h] then return nil end
+    return roles[h] == cat
+  end
+  local shorts = {[mind] = {{room = "research", cat = "Researcher", need = 1, have = 0, built = true,
+      building = false, emergency = false}}}
+  M.shortStaff = function(_, h) return shorts[h] or {} end
+  M.emergencyRooms = function() return {} end
+  local spare = 0
+  M.spareStaff = function() return spare end
+  local m = setmetatable({bot = {world = {}}}, {__index = M})
+  function m.allies() return {{index = 1, hosp = mind}, {index = 2, hosp = body}} end
+  eq(table.concat(m:hireForAllies({hosp = lab}), ","), "Researcher", "the Lab hires one for Mind's research room")
+  spare = 1
+  eq(#m:hireForAllies({hosp = lab}), 0, "one to spare: offered, none hired")
+  spare = 0
+  eq(#m:hireForAllies({hosp = body}), 0, "Body hires no researchers")
+  local asker = setmetatable({bot = {world = {}}, blocked_spec = {}}, {__index = M})
+  eq(#asker:lackedStaff({short = shorts[mind], hosp = mind, day = 10}), 1, "Mind asks the team for a researcher")
+  roles[mind] = nil
+  eq(#asker:lackedStaff({short = shorts[mind], hosp = mind, day = 10}), 0, "elsewhere a research room just waits")
+  eq(#m:hireForAllies({hosp = lab}), 0, "and nobody hires for it")
+  M.specialistsMayHire, M.spareStaff, M.shortStaff, M.emergencyRooms = saved[1], saved[2], saved[3], saved[4]
+end
+print("specialists for the team ok")

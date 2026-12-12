@@ -122,6 +122,30 @@ describe("Multiplayer SPECIALISTS", function()
     assert.equal(200, d.wage)
   end)
 
+  it("knows who may hire which specialist, and which team mate hires one", function()
+    local world = world_with({roles = {[1] = "mind", [2] = "body", [3] = "lab"}, items = {}})
+    world.hospitals = {{player_index = 1}, {player_index = 2}, {player_index = 3}, {player_index = 4}}
+    for i, h in ipairs(world.hospitals) do h.world = world; h.index = i end
+    world.mpTeam = function(_, h) return h.index == 4 and 2 or 1 end
+    local mind, body, lab = world.hospitals[1], world.hospitals[2], world.hospitals[3]
+    assert.is_true(specialists.mayHire(world, mind, "Psychiatrist"))
+    assert.is_false(specialists.mayHire(world, mind, "Researcher"))
+    assert.is_false(specialists.mayHire(world, body, "Researcher"))
+    assert.is_true(specialists.mayHire(world, lab, "Researcher"))
+    -- (Other staff, and a hospital with no role: no rule.)
+    assert.is_nil(specialists.mayHire(world, mind, "Nurse"))
+    assert.is_nil(specialists.mayHire(world, world.hospitals[4], "Surgeon"))
+    assert.equal(3, specialists.hirerOf(world, mind, "Researcher"))
+    assert.equal(2, specialists.hirerOf(world, lab, "Surgeon"))
+    assert.equal(1, specialists.hirerOf(world, body, "Psychiatrist"))
+    -- (Not itself, nobody of another team, nothing outside SPECIALISTS.)
+    assert.is_nil(specialists.hirerOf(world, lab, "Researcher"))
+    assert.is_nil(specialists.hirerOf(world, world.hospitals[4], "Surgeon"))
+    assert.is_nil(specialists.hirerOf(world, mind, "Nurse"))
+    local plain = {mp_coop = {}, map = {level_config = {}}}
+    assert.is_nil(specialists.hirerOf(plain, mind, "Researcher"))
+  end)
+
   it("tells every player their role and team once, as the adviser's messages", function()
     local S = _S.multiplayer_window
     S.specialists_role_mind, S.specialists_role_body, S.specialists_role_lab = "Mind", "Body", "Lab"

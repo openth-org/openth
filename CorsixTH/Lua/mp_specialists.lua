@@ -133,6 +133,34 @@ function M.role(world, hospital)
   return spec.roles[index]
 end
 
+--! The doctor's specialty field (StaffProfile) of a staff category.
+M.CATEGORY_FIELD = {Psychiatrist = "is_psychiatrist", Surgeon = "is_surgeon", Researcher = "is_researcher"}
+
+--! May `hospital` hire doctors of `category` (Psychiatrist, Surgeon,
+--! Researcher)? nil outside SPECIALISTS or for any other category.
+function M.mayHire(world, hospital, category)
+  local field = M.CATEGORY_FIELD[category]
+  local role = field and M.role(world, hospital)
+  if not role then return nil end
+  return M.SPECIALTY[role] == field
+end
+
+--! The index of the hospital on `hospital`'s team whose role hires
+--! `category`, or nil (outside SPECIALISTS, another category, or none).
+function M.hirerOf(world, hospital, category)
+  local spec = M.settings(world)
+  local field = M.CATEGORY_FIELD[category]
+  if not spec or not field then return nil end
+  local mine = world:mpTeam(hospital)
+  for index, role in pairs(spec.roles) do
+    local other = world.hospitals[index]
+    if other and other ~= hospital and M.SPECIALTY[role] == field and world:mpTeam(other) == mine then
+      return index
+    end
+  end
+  return nil
+end
+
 --! May `hospital` research (discover) `object` itself? Everything but the
 --! objects dealt to the other roles; improving is always allowed.
 function M.mayDiscover(hospital, object)

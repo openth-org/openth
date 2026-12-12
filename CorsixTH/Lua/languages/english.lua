@@ -2298,6 +2298,11 @@ bot_chat = {
         "Friends, my {room} needs {needs} and I only have {have}. Would anyone have a {kind} to spare?{urgent}",
         "I'm stuck without a {kind} for my {room} ({needs} needed, {have} here). Could one of you help me out?{urgent}",
         "Would anybody have a {kind} they could send me? My {room} needs {needs} and I have {have}. Much appreciated!{urgent}"},
+    -- (SPECIALISTS: nobody on the team has one; only the hospital named
+    -- can hire them. Same fields as staff_ask_one.)
+    staff_ask_hire = {"{names}, only your hospital can hire a {kind}, and nobody on our team has one. Could you hire one for my {room}? It needs {needs} and I have {have}.{urgent}",
+        "{names}, my {room} needs {needs} and I have {have}. You're the only one who can hire a {kind}: could you take one on and send them over?{urgent}",
+        "Could you hire a {kind} for me, {names}? Nobody else can, and my {room} needs {needs} (I have {have}).{urgent}"},
     -- Asks of Manager:askForNeeds, once a month at most: research its patients
     -- need, from an ally (free) or a rival (for a price); a specialist from a
     -- rival. Another bot reads them back (Manager.readAsk): {item}, {price}
