@@ -28,11 +28,15 @@ class "UIMultiplayerSabotage" (UIResizable)
 ---@operator call: UIMultiplayerSabotage
 local UIMultiplayerSabotage = _G["UIMultiplayerSabotage"] ---@type UIMultiplayerSabotage
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg      = Colours.PanelDefault,
   button  = Colours.PanelDefault,
   title   = Colours.Title,
   caption = Colours.Caption,
+  setting = Colours.Setting,
+  setting_active = Colours.SettingActive,
 }
 
 local WIDTH = 500
@@ -44,7 +48,7 @@ local INFO_H = 56 -- the box saying what the chosen level does
 function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   local sabotage = MultiplayerSession.sabotage
   local height = 40 + #sabotage.KINDS * ROW + INFO_H + 52
-  self:UIResizable(ui, WIDTH, height, col.bg)
+  self:UIResizable(ui, WIDTH, height, GREEN.bg)
   self.esc_closes = true
   self.resizable = false
   self.on_top = true
@@ -54,6 +58,8 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self.world = ui.app.world
   self.hospital = ui.hospital
   self.target = target or self:_nextTarget(nil)
+  local col = MultiplayerSession.windowColours(GREEN, self.world, self.target)
+  self:setColour(col.bg)
   self.white_font = ui.app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   self.info = S.sabotage_pick
 
@@ -258,6 +264,7 @@ function UIMultiplayerSpy:UIMultiplayerSpy(ui, tricks, level)
   local S = _S.multiplayer_window
   local sabotage = MultiplayerSession.sabotage
   local height = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 35 + 75
+  local col = MultiplayerSession.windowColours(GREEN, tricks.world, tricks.target)
   self:UIResizable(ui, SPY_WIDTH, height, col.bg)
   self.esc_closes = true
   self.resizable = false
@@ -275,8 +282,8 @@ function UIMultiplayerSpy:UIMultiplayerSpy(ui, tricks, level)
   self.rows = {}
   for row = 1, SPY_ROWS do
     local y = 40 + (row - 1) * (SPY_ROW_H + 2)
-    local panel = self:addBevelPanel(20, y, SPY_WIDTH - 40, SPY_ROW_H, Colours.Setting, nil, nil, nil,
-        Colours.SettingActive)
+    local panel = self:addBevelPanel(20, y, SPY_WIDTH - 40, SPY_ROW_H, col.setting, nil, nil, nil,
+        col.setting_active)
     self.rows[row] = panel:makeToggleButton(0, 0, SPY_WIDTH - 40, SPY_ROW_H, nil,
         --[[persistable:mp_sabotage_toggle_row]] function(window, state) window:toggleRow(row, state) end)
   end
@@ -398,6 +405,7 @@ function UIMultiplayerHeadhunt:UIMultiplayerHeadhunt(ui, tricks, level)
   local S = _S.multiplayer_window
   local sabotage = MultiplayerSession.sabotage
   local height = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 35 + 75
+  local col = MultiplayerSession.windowColours(GREEN, tricks.world, tricks.target)
   self:UIResizable(ui, HUNT_WIDTH, height, col.bg)
   self.esc_closes = true
   self.resizable = false
@@ -414,8 +422,8 @@ function UIMultiplayerHeadhunt:UIMultiplayerHeadhunt(ui, tricks, level)
   self.rows = {}
   for row = 1, SPY_ROWS do
     local y = 40 + (row - 1) * (SPY_ROW_H + 2)
-    local panel = self:addBevelPanel(20, y, HUNT_WIDTH - 40, SPY_ROW_H, Colours.Setting, nil, nil, nil,
-        Colours.SettingActive)
+    local panel = self:addBevelPanel(20, y, HUNT_WIDTH - 40, SPY_ROW_H, col.setting, nil, nil, nil,
+        col.setting_active)
     panel:setLabel("") -- (its font, to measure the lines: _showPage)
     self.rows[row] = panel:makeToggleButton(0, 0, HUNT_WIDTH - 40, SPY_ROW_H, nil,
         --[[persistable:mp_sabotage_pick_row]] function(window, state) window:pickRow(row, state) end)
@@ -550,6 +558,7 @@ local FLAG_ALTPAL = 16
 --! hospital holds, to throw on.
 function UIMultiplayerLitterBomb:UIMultiplayerLitterBomb(ui, opts)
   local S = _S.multiplayer_window
+  local col = GREEN -- (a bar while placing: the view shows whose hospital)
   self:UIResizable(ui, BOMB_W, BOMB_H, col.bg)
   self.resizable = false
   self.on_top = true

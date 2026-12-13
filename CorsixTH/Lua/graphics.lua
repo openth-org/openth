@@ -1272,6 +1272,21 @@ local function rgb_to_hsv(r, g, b)
   return h, (high - low) / high, high
 end
 
+-- (Hue in degrees, saturation and value 0 to 1: red, green, blue 0 to 1.)
+local function hsv_to_rgb(h, s, v)
+  local c = v * s
+  local x = c * (1 - math.abs((h / 60) % 2 - 1))
+  local m = v - c
+  local r, g, b
+  if h < 60 then r, g, b = c, x, 0
+  elseif h < 120 then r, g, b = x, c, 0
+  elseif h < 180 then r, g, b = 0, c, x
+  elseif h < 240 then r, g, b = 0, x, c
+  elseif h < 300 then r, g, b = x, 0, c
+  else r, g, b = c, 0, x end
+  return r + m, g + m, b + m
+end
+
 --- The colours of the multiplayer screen of a team mate's staff
 --- (UIMultiplayerTeamStaff): that player's colour (Jan, 2026-12-12: "it
 --- would then be easier to remember who is whom"; Argus: another colour
@@ -1329,19 +1344,26 @@ function Graphics.shadeBlue(r, g, b, shade)
   if not to then return r, g, b end
   local h, s, v = rgb_to_hsv(r / 63, g / 63, b / 63)
   if h < 175 or h > 215 or s < 0.3 then return r, g, b end
-  h, s, v = to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value)
-  local c = v * s
-  local x = c * (1 - math.abs((h / 60) % 2 - 1))
-  local m = v - c
-  local r1, g1, b1
-  if h < 60 then r1, g1, b1 = c, x, 0
-  elseif h < 120 then r1, g1, b1 = x, c, 0
-  elseif h < 180 then r1, g1, b1 = 0, c, x
-  elseif h < 240 then r1, g1, b1 = 0, x, c
-  elseif h < 300 then r1, g1, b1 = x, 0, c
-  else r1, g1, b1 = c, 0, x end
-  local function six(value) return math.floor((value + m) * 63 + 0.5) end
+  local r1, g1, b1 = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function six(value) return math.floor(value * 63 + 0.5) end
   return six(r1), six(g1), six(b1)
+end
+
+--- One of the windows' panel colours ({red, green, blue}, 0 to 255) in a
+--- shade (Graphics.teamStaffShade): the windows that deal with one other
+--- player (trade, research, money, dirty tricks) in that player's colour, as
+--- the team mates' staff screen (Jan, 2026-12-13). Its hue the shade's, its
+--- saturation and brightness moved as the staff list's blues are.
+--- @param colour (table) {red, green, blue}
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (table) # {red, green, blue}: `colour` itself without the shade
+function Graphics.shadePanel(colour, shade)
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return colour end
+  local _, s, v = rgb_to_hsv(colour.red / 255, colour.green / 255, colour.blue / 255)
+  local r, g, b = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function byte(value) return math.floor(value * 255 + 0.5) end
+  return {red = byte(r), green = byte(g), blue = byte(b)}
 end
 
 --- The staff list's palette (Staff01V.pal) with its blues in `shade`.

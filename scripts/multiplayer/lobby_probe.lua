@@ -1782,6 +1782,47 @@ local function run()
           else
             log("UI: no team mates for the colour pictures")
           end
+        elseif a == "sharecolours" then
+          -- The windows that deal with the other player (trade, research,
+          -- money, dirty tricks) with that player in each of the 8 colours
+          -- (pictures share-<window>-1 to 8, and their places in the log;
+          -- the game's own colours are put back at once).
+          local other
+          for _, h in ipairs(world.hospitals) do
+            if h ~= world.ui.hospital then other = h; break end
+          end
+          local index = other and world:getHospitalIndex(other)
+          if index and world.mp_coop then
+            local mpc = world.mp_coop
+            local saved = mpc.colours
+            local makers = {
+              {"trade", function() return UIMultiplayerTrade(world.ui, other) end},
+              {"research", function() return UIMultiplayerResearch(world.ui, other) end},
+              {"money", function() return UIMultiplayerAskMoney(world.ui, other) end},
+              {"tricks", function() return UIMultiplayerSabotage(world.ui, other) end},
+            }
+            for colour = 1, 8 do
+              local colours = {}
+              for k, c in pairs(saved or {}) do colours[k] = c end
+              colours[index] = colour
+              mpc.colours = colours
+              for _, m in ipairs(makers) do
+                local ok, w = pcall(m[2])
+                if ok and w then
+                  world.ui:addWindow(w)
+                  shot("share-" .. m[1] .. "-" .. colour)
+                  log(string.format("UI: share window %s %d at %d,%d size %dx%d", m[1], colour, w.x, w.y, w.width, w.height))
+                  w:close()
+                else
+                  log("UI: share window " .. m[1] .. " failed: " .. tostring(w))
+                end
+              end
+            end
+            mpc.colours = saved
+            log("UI: share windows shown in 8 colours at step " .. session.step)
+          else
+            log("UI: no other player for the share window pictures")
+          end
         elseif a == "staffwhere" then
           local st = sent_desk_doctor
           if st then

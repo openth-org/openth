@@ -1383,6 +1383,20 @@ function MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, wx, 
   canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + s, y + s, (w - 2) * s, (h - 2) * s)
 end
 
+--! The colours of a window that deals with `hospital`: `base` ({key =
+--! {red, green, blue}}, the window's greens) in that hospital's colour in a
+--! game with a hospital each (Jan, 2026-12-13: the trade, research, money
+--! and dirty tricks windows as the team mates' staff screen, to tell who is
+--! whom); `base` itself in other games or without the graphics.
+function MultiplayerSession.windowColours(base, world, hospital)
+  local colour = hospital and world and world.mp_coop and MultiplayerSession.hospitalColour(world, hospital)
+  local graphics = rawget(_G, "Graphics")
+  if not (colour and graphics and graphics.shadePanel) then return base end
+  local out = {}
+  for key, c in pairs(base) do out[key] = graphics.shadePanel(c, "colour" .. colour) end
+  return out
+end
+
 --! Colour tabs on both sides of a window's title (at 20, 10, 20 high).
 function MultiplayerSession.drawTitleTabs(canvas, window, x_, y_, hospital)
   MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, 6, 10, 10, 20)
@@ -1423,7 +1437,8 @@ function MultiplayerSession.addTargetHeader(window, target, previous, forward)
   local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
   local relation = world:mpRivals(window.hospital, target) and S.trade_rival or S.trade_ally
   if bots[world:getHospitalIndex(target)] then relation = relation .. ", " .. S.trade_is_bot end
-  window:addBevelPanel(20, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_previous_player)
+  local button = MultiplayerSession.windowColours({button = Colours.PanelDefault}, world, target).button
+  window:addBevelPanel(20, 8, 76, 26, button):setLabel(S.trade_previous_player)
       :makeButton(0, 0, 76, 26, nil, previous)
   local who = window:addBevelPanel(102, 8, width - 204, 26, band)
   -- (On a light colour the name is black: in the white menu font it could
@@ -1433,7 +1448,7 @@ function MultiplayerSession.addTargetHeader(window, target, previous, forward)
     who:setLabel("", ui.tooltip_font)
   end
   MultiplayerSession.fitLabel(who, S.trade_who:format(target.name, relation), target.name)
-  window:addBevelPanel(width - 96, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_next_player_short)
+  window:addBevelPanel(width - 96, 8, 76, 26, button):setLabel(S.trade_next_player_short)
       :makeButton(0, 0, 76, 26, nil, forward)
   return who
 end

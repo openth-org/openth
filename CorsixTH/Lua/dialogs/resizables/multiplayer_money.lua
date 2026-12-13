@@ -30,10 +30,19 @@ local UIMultiplayerAskMoney = _G["UIMultiplayerAskMoney"] ---@type UIMultiplayer
 local WIDTH = 420
 local BAR_X, BAR_W, BAR_Y = 20, 260, 40
 
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
+  bg      = Colours.PanelDefault,
+  button  = Colours.PanelDefault,
+  title   = Colours.Title,
+  caption = Colours.Caption,
+}
+
 function UIMultiplayerAskMoney:UIMultiplayerAskMoney(ui, target)
   local S = _S.multiplayer_window
   local height = 40 + 34 + 34 + 30 + 45
-  self:UIResizable(ui, WIDTH, height, Colours.PanelDefault)
+  self:UIResizable(ui, WIDTH, height, GREEN.bg)
   self.esc_closes = true
   self.resizable = false
   self.on_top = true
@@ -42,35 +51,37 @@ function UIMultiplayerAskMoney:UIMultiplayerAskMoney(ui, target)
   self.world = ui.app.world
   self.hospital = ui.hospital
   self.target = target or self:_nextTarget(nil)
+  local col = MultiplayerSession.windowColours(GREEN, self.world, self.target)
+  self:setColour(col.bg)
   self.amount = 5000
 
   local title = self.target and S.ask_caption:format(self.target.name) or S.trade_alone
-  self:addBevelPanel(20, 10, WIDTH - 40, 20, Colours.Title):setLabel(title).lowered = true
+  self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(title).lowered = true
   if not self.target then
-    self:addBevelPanel(WIDTH - 140, height - 45, 120, 30, Colours.PanelDefault):setLabel(S.trade_close)
+    self:addBevelPanel(WIDTH - 140, height - 45, 120, 30, col.button):setLabel(S.trade_close)
         :makeButton(0, 0, 120, 30, nil, self.close)
     return
   end
-  self.bar = self:addBevelPanel(BAR_X, BAR_Y, BAR_W, 28, Colours.Caption)
+  self.bar = self:addBevelPanel(BAR_X, BAR_Y, BAR_W, 28, col.caption)
   self.bar.lowered = true
-  self.amount_panel = self:addBevelPanel(BAR_X + BAR_W + 10, BAR_Y, WIDTH - 40 - BAR_W - 10, 28, Colours.Caption)
+  self.amount_panel = self:addBevelPanel(BAR_X + BAR_W + 10, BAR_Y, WIDTH - 40 - BAR_W - 10, 28, col.caption)
   self.amount_panel.lowered = true
   local y = BAR_Y + 34
-  self:addBevelPanel(BAR_X, y, 125, 26, Colours.PanelDefault):setLabel("-$500")
+  self:addBevelPanel(BAR_X, y, 125, 26, col.button):setLabel("-$500")
       :makeRepeatButton(0, 0, 125, 26, nil, --[[persistable:mp_money_less]] function(window) window:setAmount(window.amount - 500) end)
-  self:addBevelPanel(BAR_X + BAR_W - 125, y, 125, 26, Colours.PanelDefault):setLabel("+$500")
+  self:addBevelPanel(BAR_X + BAR_W - 125, y, 125, 26, col.button):setLabel("+$500")
       :makeRepeatButton(0, 0, 125, 26, nil, --[[persistable:mp_money_more]] function(window) window:setAmount(window.amount + 500) end)
-  self.status_panel = self:addBevelPanel(20, y + 34, WIDTH - 40, 22, Colours.PanelDefault)
+  self.status_panel = self:addBevelPanel(20, y + 34, WIDTH - 40, 22, col.button)
   self.status_panel.lowered = true
   self.status_panel:setVisible(false) -- (shown with a message)
   y = height - 45
-  self:addBevelPanel(20, y, 120, 30, Colours.PanelDefault):setLabel(S.ask_button)
+  self:addBevelPanel(20, y, 120, 30, col.button):setLabel(S.ask_button)
       :makeButton(0, 0, 120, 30, nil, self.ask)
   if (self.world.mp_coop and self.world.mp_coop.players or 1) > 2 then
-    self:addBevelPanel(150, y, 120, 30, Colours.PanelDefault):setLabel(S.trade_next_player)
+    self:addBevelPanel(150, y, 120, 30, col.button):setLabel(S.trade_next_player)
         :makeButton(0, 0, 120, 30, nil, self.nextPlayer)
   end
-  self:addBevelPanel(WIDTH - 140, y, 120, 30, Colours.PanelDefault):setLabel(S.trade_close)
+  self:addBevelPanel(WIDTH - 140, y, 120, 30, col.button):setLabel(S.trade_close)
       :makeButton(0, 0, 120, 30, nil, self.close)
   self:setAmount(self.amount)
 end

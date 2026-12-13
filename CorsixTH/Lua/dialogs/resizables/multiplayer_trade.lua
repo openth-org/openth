@@ -28,7 +28,9 @@ class "UIMultiplayerTrade" (UIResizable)
 ---@operator call: UIMultiplayerTrade
 local UIMultiplayerTrade = _G["UIMultiplayerTrade"] ---@type UIMultiplayerTrade
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg             = Colours.PanelDefault,
   button         = Colours.PanelDefault,
   setting        = Colours.Setting,
@@ -85,6 +87,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   self.target = target or self:_nextTarget(nil)
   -- (Reputation only between allies: not between rivals in a race.)
   local vouch = self.target and not world:mpRivals(self.hospital, self.target)
+  local col = MultiplayerSession.windowColours(GREEN, world, self.target)
   local rows = staff_rows(vouch)
   self.staff_rows = rows
   local height = FIXED_HEIGHT + rows * 25 + (vouch and REP_HEIGHT + REQUEST_HEIGHT or 0)
