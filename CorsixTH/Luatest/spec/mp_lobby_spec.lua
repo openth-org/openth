@@ -168,6 +168,13 @@ describe("MultiplayerLobby", function()
     assert.is_false(MultiplayerLobby.chatShown("useful", hello, bot))
     assert.is_true(MultiplayerLobby.chatShown("useful", answer, bot))
     assert.is_false(MultiplayerLobby.chatShown("off", answer, bot))
+    -- A bot's answer to this player (re=, or a private line) shows even
+    -- with BOT CHAT off; an answer to somebody else and small talk do not.
+    assert.is_true(MultiplayerLobby.chatShown("off", {text = "yes", re = "2"}, bot, 1, 2))
+    assert.is_true(MultiplayerLobby.chatShown("off", {text = "psst", to = "2"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "yes", re = "3"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "team", to = "2,3", team = "1"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "hi", re = "2", banter = "1"}, bot, 1, 2))
     -- The default ("auto", or "all" from before it): no small talk once the
     -- game has three bots or more; "every" shows it anyway.
     for _, setting in ipairs({"auto", "all"}) do

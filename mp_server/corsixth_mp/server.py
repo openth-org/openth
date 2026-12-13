@@ -1630,6 +1630,12 @@ class Server:
         # values (v_*, w_*), so that each game shows it in its own language;
         # the text stays English for older games and for other bots.
         extra.update(_chat_line_fields(f))
+        # A bot's answer names the player it answers (re=<peer>): that
+        # player's game shows it even with its BOT CHAT off (Jan, eu2
+        # 2026-12-13: he never saw Agnes's answers). Only from bots.
+        re_peer = f.get("re", "")
+        if player.is_bot and re_peer.isdigit() and int(re_peer) in room.players:
+            extra["re"] = int(re_peer)
         if f.get("team") == "1":
             # A team line (a race of teams; in co-op the allies): the sender's
             # team mates, as the sender's game knows them (to=<peer>,<peer>...),

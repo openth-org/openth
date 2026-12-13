@@ -1118,8 +1118,14 @@ MultiplayerLobby.QUIET_BOTS = 3
 --!param f (table) the CHAT message
 --!param sender (table) the sender in the player list, or nil
 --!param bots (number) optional; how many bots the game has
-function MultiplayerLobby.chatShown(setting, f, sender, bots)
+--!param me (number) optional; this player's peer: a bot's answer to them
+--! (re=<peer>, or a private line to them) shows whatever the setting (Jan,
+--! eu2 2026-12-13: with BOT CHAT off he never saw Agnes's answers)
+function MultiplayerLobby.chatShown(setting, f, sender, bots, me)
   if not (sender and sender.bot == "1") then return true end
+  if me and f.banter ~= "1" and (tonumber(f.re) == me or (f.team ~= "1" and tonumber(f.to) == me)) then
+    return true
+  end
   if setting == "off" then return false end
   if setting == "every" then return true end
   if setting == "useful" or (bots or 0) >= MultiplayerLobby.QUIET_BOTS then return f.banter ~= "1" end
@@ -1306,7 +1312,7 @@ function MultiplayerLobby:_onCHAT(f)
     if text then f.text = text end
   end
   if not MultiplayerLobby.chatShown(config and config.multiplayer_bot_chat, f, self.players[tonumber(f.peer)],
-      self:botCount()) then
+      self:botCount(), tonumber(self.room and self.room.peer)) then
     return
   end
   self.chat[#self.chat + 1] = f
@@ -1990,12 +1996,12 @@ function MultiplayerLobby:_assistantMenu()
     local function now()
       local world, ui = TheApp.world, TheApp.ui
       if not (world and ui and ui.hospital) then return job.default end
-      if name == "build" and build_off() then return false end
+      if (name == "build" or name == "corridor") and build_off() then return false end
       return MultiplayerSession.assistantMay(world, ui.hospital, name)
     end
     jobs:appendCheckItem(_S.multiplayer_window["menu_assistant_" .. name], now(), function(item)
       local ui, session = TheApp.ui, TheApp.mp_session
-      if name == "build" and build_off() then
+      if (name == "build" or name == "corridor") and build_off() then
         item.checked = false
         ui:playSound("wrong2.wav")
         if ui.adviser then

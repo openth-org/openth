@@ -951,6 +951,25 @@ def test_banter_mark_goes_along(run):
     run(body)
 
 
+def test_a_bots_answer_names_whom_it_answers(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        # A person cannot mark a line as an answer to somebody.
+        a.send(encode("CHAT", text="not an answer", re=2))
+        assert "re" not in await b.expect("CHAT", text="not an answer")
+        # A bot can (each game shows the answer to its player even with
+        # BOT CHAT off), but only to a player of the room.
+        alice = server.rooms["r1"].players[1]
+        alice.is_bot = True
+        a.send(encode("CHAT", text="Of course, Bob!", re=2))
+        assert (await b.expect("CHAT", text="Of course, Bob!"))["re"] == "2"
+        a.send(encode("CHAT", text="psst", to=2, re=2))
+        assert (await b.expect("CHAT", text="psst"))["re"] == "2"
+        a.send(encode("CHAT", text="nobody", re=9))
+        assert "re" not in await b.expect("CHAT", text="nobody")
+    run(body)
+
+
 def test_bot_line_place_and_values_go_along(run):
     async def body(server, port):
         a, b = await two_players_in_room(port)

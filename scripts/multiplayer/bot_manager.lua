@@ -298,6 +298,8 @@ local EARNERS = {operating_theatre = 25, scanner = 10, x_ray = 8, cardiogram = 8
 -- The score a team mate's wish adds: before the bot's own ideas, after the
 -- basics of an opening hospital (90 and more).
 local WISH = 50
+-- At least this score for a wished project: before everything else.
+local WISH_FIRST = 100
 -- The size a bot gives a room (square). A room for one doctor or one machine
 -- gets the game's smallest (Jan, 2026-11-11: bots' rooms were too large and
 -- the land was gone early; a GP's office of 4x4 instead of 5x5 is a third
@@ -1080,6 +1082,13 @@ function M:projects(s)
     self.said_hands_off = true
     self:note(fmt("day %d: leaves the rooms and corridors to the person (game option)", s.day))
   end
+  -- (The corridors' things have their own switch: Argus let his bot build
+  -- rooms and put the benches and plants down himself, 2026-12-13.)
+  local corridors = builds and bot:mayDo("corridor")
+  if builds and not corridors and not self.said_corridors_off then
+    self.said_corridors_off = true
+    self:note(fmt("day %d: leaves the corridors to the person (assistant switch)", s.day))
+  end
   local function add(key, score, run, cost)
     -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
     if key == "buy:land" and not bot:mayDo("plots") then return end
@@ -1088,6 +1097,10 @@ function M:projects(s)
     if not builds and not self.wishes[key] and key ~= "buy:land" and
         not (key:find("^buy:radiator") and bot:mayDo("heating")) and
         (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then
+      return
+    end
+    if builds and not corridors and not self.wishes[key] and key ~= "buy:land" and key:find("^buy:") and
+        not (key:find("^buy:radiator") and bot:mayDo("heating")) then
       return
     end
     -- (Not what a team mate said they would do themselves.)
@@ -1103,6 +1116,10 @@ function M:projects(s)
     -- for them; not what a plan or a wish lifted that high.)
     local basic = score >= 90
     score = score + (self.boost[key] or 0) + (self.wishes[key] and WISH or 0) + self:goalBonus(key, s)
+    -- (Asked for by a person: comes first, also before hiring for an
+    -- opening hospital. Jan, eu2 2026-12-13: a ward he asked Agnes for on
+    -- day 8 waited behind a doctor's hire until day 12.)
+    if self.wishes[key] then score = math.max(score, WISH_FIRST) end
     -- (What its character likes more or less: bot_personality.lua.)
     score = score + (self:knob("scores", {})[key:match("^[^@]+")] or 0)
     listed[key] = true
@@ -2041,7 +2058,7 @@ function M:juniors(s)
   end
   if not bot:canHireSenior(category) or s.balance < RESERVE + 5000 then return end
   if not bot:hireCategory(category) then return end
-  local name = tostring(pick.profile:getFullName())
+  local name = (tostring(pick.profile:getFullName()):gsub("^<LocalisedString> Current value:", ""))
   if t and t.teacher and #t.students < t.chairs and bot:moveStaffInto(pick, t.room) then
     self:note(fmt("day %d: hired a %s for junior %s%s, who goes to the training room", s.day,
         category:lower(), name, at_gp and " (in a GP's office)" or ""))
@@ -2298,7 +2315,8 @@ function M:skilledStaff(s)
         bot:hireCategory(category) then
       self:issue({kind = "fire_staff", staff = worst.mp_id})
       self:note(fmt("day %d: hired a better %s for %s (skill %d%%), who is let go", s.day,
-          category:lower(), tostring(worst.profile:getFullName()), math.floor(worst.profile.skill * 100 + 0.5)))
+          category:lower(), (tostring(worst.profile:getFullName()):gsub("^<LocalisedString> Current value:", "")),
+          math.floor(worst.profile.skill * 100 + 0.5)))
     end
   end
 end
@@ -2623,7 +2641,18 @@ function M:doProject(s)
         if self.no_space_tries then self.no_space_tries[p.key] = nil end
         self.boost[p.key] = nil
         self.boost[(p.key:gsub("@.*$", ""))] = nil -- (buy:bench@desk... was the plan's buy:bench)
-        if self.wishes[p.key] then self:tellWisher(self.wishes[p.key], "wish_done", p.key) end
+        local furnished_later = bot.furnishing and p.key == "room:" .. tostring(bot.furnishing.room_id)
+        if self.wishes[p.key] and furnished_later then
+          -- (Told once its furniture is in, M:roomFurnished: Agnes said
+          -- "Your Ward room is done" of a ward she then took down for want
+          -- of a place for its desk, eu2 2026-12-13.)
+          self.wish_rooms = self.wish_rooms or {}
+          self.wish_rooms[p.key] = self.wishes[p.key]
+        elseif self.wishes[p.key] and not (self.hire_for and self.hire_for[p.key:match("^hire:(.+)$") or ""]) then
+          -- (A hire for an ally: the offer of that person is the answer,
+          -- M:sendAskedStaff.)
+          self:tellWisher(self.wishes[p.key], "wish_done", p.key)
+        end
         self.wishes[p.key] = nil
         -- Rooms take a few days to build; staff and objects less.
         self.next_project = later(p.key:find("^room:") and self.rand(2, 4) or self.rand(1, 2))
@@ -3700,6 +3729,24 @@ function M:wish(key, peer)
     for _, rt in ipairs(TheApp.rooms) do known = known or rt.id == place end
     if not known or not key:find("^room:") then place = nil end
   end
+  -- A specialist for an ally in another hospital ("Clive, a surgeon for
+  -- me"): the bot sends one it can spare, or hires one and sends that
+  -- (M:sendAskedStaff). Jan, eu2 2026-12-13: Clive hired six surgeons for
+  -- Jan's asks, said "ready" and kept every one.
+  local cat = key:match("^hire:(.+)$")
+  local bot = self.bot
+  local world = bot.world
+  local theirs = cat and peer and bot.lobby and bot.lobby.peer_hospital and bot.lobby.peer_hospital[peer]
+  local mine = world and world.ui and world.ui.hospital
+  if theirs and mine and world.hospitals[theirs] and world.hospitals[theirs] ~= mine then
+    self.hire_for = self.hire_for or {}
+    self.hire_for[cat] = {index = theirs, peer = peer, until_day = bot:gameDay() + 60}
+    self:note(fmt("wish: a %s for hospital %d", cat, theirs))
+    if M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine)) > 0 then
+      self.next_project = math.min(self.next_project, bot:gameDay())
+      return true -- (one it can spare goes; nobody hired for it)
+    end
+  end
   for _, k in ipairs(self:wishMenu()) do
     if k == key then
       self.wishes[key] = {until_day = self.bot:gameDay() + 60, had = self:howMany(key), peer = peer, near = place}
@@ -3732,7 +3779,8 @@ local function wish_words(key)
   elseif kind == "remove" then
     return room_name(what)
   elseif kind == "hire" then
-    return "a " .. what:lower()
+    -- ("your surgeon is ready": "your a surgeon" before, eu2 2026-12-13.)
+    return what:lower()
   elseif key == "buy:land" then
     return "more land"
   end
@@ -3762,6 +3810,22 @@ function M:tellWisher(w, kind, key)
           near = w.near_missed and self.ref("near", w.near_missed, near_words(w.near_missed)) or ""})
       bot:say(line, self.typing(line), peer)
     end
+  end
+end
+
+--! A room drawn for a team mate's wish is furnished (`ok`) or was given up
+--! (Bot:furnishTick): they hear it now. Given up, the wish stands: the room
+--! is tried again once M:failed lets it.
+function M:roomFurnished(room_id, ok)
+  local key = "room:" .. tostring(room_id)
+  local w = self.wish_rooms and self.wish_rooms[key]
+  if not w then return end
+  self.wish_rooms[key] = nil
+  if ok then
+    self:tellWisher(w, "wish_done", key)
+  else
+    self.wishes[key] = w
+    self:tellWisher(w, "wish_room_failed", key)
   end
 end
 
@@ -3917,9 +3981,52 @@ end
 --! as any offer of staff; a bot accepts an ally's), at most once in
 --! GIVE_DAYS per ally and kind. (A bot sharing a person's hospital leaves
 --! its staff to the person.)
+--! The room a specialist of kind `cat` works in, for the line that offers one.
+local SPECIALIST_ROOM = {Surgeon = "operating_theatre", Psychiatrist = "psych", Researcher = "research"}
+
+--! A specialist an ally asked this bot for (M:wish): offered to them as
+--! soon as it has one beyond what its own rooms need (the one it hired for
+--! them, if it had none to spare). True if it offered one.
+function M:sendAskedStaff(s)
+  local bot, world = self.bot, self.bot.world
+  local mine = s.hosp
+  for cat, h in pairs(self.hire_for or {}) do
+    local target = world.hospitals[h.index]
+    if s.day > h.until_day or not target then
+      self.hire_for[cat] = nil
+    elseif M.spareStaff(world, mine, cat, s.emergency and s.emergency.rooms) > 0 then
+      local pick
+      for _, st in ipairs(mine.staff) do
+        if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+            st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+            (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
+          pick = st
+        end
+      end
+      if pick and self:issue({kind = "offer_staff", to = h.index, staff = pick.mp_id}) then
+        self.hire_for[cat] = nil
+        self.gave[h.index .. ":" .. cat] = s.day
+        local who = plain(pick.profile:getFullName())
+        self:note(fmt("day %d: offered %s (%s) to hospital %d, as asked", s.day, who, cat, h.index))
+        local peers, people = bot:peopleOfHospital(h.index)
+        if #peers > 0 then
+          local room = SPECIALIST_ROOM[cat] or "gp"
+          local line = self.fill_in(self.pick(self.lines.staff_sent), {names = self.names_ref(people),
+              who = who, kind = self.ref("staff", cat, cat:lower()), room = self.ref("room", room, room_name(room)),
+              urgent = ""})
+          bot:say(line, self.typing(line), table.concat(peers, ","))
+        end
+        return true
+      end
+    end
+  end
+  return false
+end
+
 function M:helpAllies(s)
   local bot, world = self.bot, self.bot.world
   local mine = s.hosp
+  if self:sendAskedStaff(s) then return end
   if bot:sharesWithPerson() then return end
   for _, ally in ipairs(self:allies()) do
     local h, index = ally.hosp, ally.index
@@ -4116,18 +4223,29 @@ end
 --! least skilled: {staff, ally}.
 function M:askableStaff(s, cat)
   local bot = self.bot
+  local world = bot.world
   local out = {}
+  -- (SPECIALISTS: the ally whose role hires this kind is asked first, and
+  -- an ally who cannot hire them is only asked for one beyond what its
+  -- rooms need. Jan, eu2 2026-12-13: Agnes asked Argus, the Lab, for
+  -- surgeons, and Bertie asked Jan for the one his theatre needed.)
+  local hirer = M.specialistsHirer(world, s.hosp, cat)
   for _, ally in ipairs(self:allies()) do
-    for _, st in ipairs(ally.hosp.staff) do
-      if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
-          st.profile and st.fulfillsCriterion and st:fulfillsCriterion(cat) and
-          s.day - (self.asked_staff[st.mp_id] or -999) >= ASK_SAME_DAYS then
-        out[#out + 1] = {staff = st, ally = ally, rank = M.seniority(st.profile, bot.flag),
-            skill = st.profile.skill or 0}
+    local spare = M.spareStaff(world, ally.hosp, cat, M.emergencyRooms(world, ally.hosp))
+    if spare > 0 or not hirer or hirer == ally.index then
+      for _, st in ipairs(ally.hosp.staff) do
+        if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+            st.profile and st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+            s.day - (self.asked_staff[st.mp_id] or -999) >= ASK_SAME_DAYS then
+          out[#out + 1] = {staff = st, ally = ally, rank = M.seniority(st.profile, bot.flag),
+              skill = st.profile.skill or 0, spare = spare > 0, hirer = hirer == ally.index}
+        end
       end
     end
   end
   table.sort(out, function(a, b)
+    if a.spare ~= b.spare then return a.spare end
+    if a.hirer ~= b.hirer then return a.hirer end
     if a.rank ~= b.rank then return a.rank < b.rank end
     if a.skill ~= b.skill then return a.skill < b.skill end
     return a.staff.mp_id < b.staff.mp_id
@@ -4181,8 +4299,14 @@ function M:keepsOwn(st, cat, day)
   if self.asked_staff and self.asked_staff[st.mp_id] and day - self.asked_staff[st.mp_id] < KEEP_ASKED_DAYS then
     return true
   end
+  -- (After a room of its own waited for one of these, it keeps what its
+  -- rooms need, not every one it has: Clive kept seven surgeons for 120
+  -- days after his theatre once waited, while Jan's and Argus's theatres
+  -- had queues. eu2 2026-12-13.)
   local blocked = self.blocked_spec and self.blocked_spec[cat]
-  return blocked and day - blocked.day <= KEEP_ASKED_DAYS or false
+  if not (blocked and day - blocked.day <= KEEP_ASKED_DAYS) then return false end
+  local world = self.bot.world
+  return M.spareStaff(world, st.hospital, cat, M.emergencyRooms(world, st.hospital)) <= 0
 end
 
 --! A team mate asks for one of its staff (handlers.ask_staff, by fax): sent
@@ -4196,17 +4320,27 @@ function M:staffAskAnswer(offer)
   if not st or st.hospital ~= mine or st.fired or st.mp_in_transit then return false end
   local cat = offer.cat
   if not (cat and st.fulfillsCriterion and st:fulfillsCriterion(cat)) then cat = st.humanoid_class end
-  if self:keepsOwn(st, cat, bot:gameDay()) then return false end
-  if M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine)) > 0 then return true end
+  -- (Each answer with its reason in the log: Clive's refusals of surgeons
+  -- left no trace of why. eu2 2026-12-13.)
+  local who = plain(st.profile and st.profile:getFullName() or "?")
+  local function answer(yes, why)
+    self:note(fmt("asked for %s (%s) by hospital %s: %s (%s)", who, tostring(cat), tostring(offer.from),
+        yes and "sent" or "kept", why))
+    return yes
+  end
+  if self:keepsOwn(st, cat, bot:gameDay()) then return answer(false, "my rooms need them") end
+  local spare = M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine))
+  if spare > 0 then return answer(true, fmt("%d beyond what my rooms need", spare)) end
   -- (Money offered for them, a person's ask from the staff window: one of
   -- two or more of the kind goes for ASK_PRICE_MONTHS of their pay. Jan,
   -- 2026-12-12.)
   local price = offer.price or 0
   if price > 0 and price >= (st.profile and st.profile.wage or 0) * ASK_PRICE_MONTHS and
       mine:countStaffOfCategory(cat) >= 2 then
-    return true
+    return answer(true, "paid for")
   end
-  return mine.balance >= RESERVE and bot:canHire(cat) or false
+  if mine.balance >= RESERVE and bot:canHire(cat) then return answer(true, "I can hire another") end
+  return answer(false, mine.balance < RESERVE and "no money to hire another" or "nobody to hire in their place")
 end
 
 --------------------------------------------------------------------------------

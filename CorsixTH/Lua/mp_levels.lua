@@ -124,10 +124,13 @@ levels.LEVELS = {
   -- apart, so staff and patients sent over have a short walk; 8 plots for
   -- sale. Hospitals 1, 2, 3 from west to east (team_hospitals: Mind, Body,
   -- Lab). Level 9's rooms and research, the campaign's earthquakes.
+  -- Goals (Jan, 2026-12-13, after the first game with Argus: value $200,000
+  -- and 600 cured were too far; 6 or 7 cured a month each by month 10):
+  -- value $150,000, 300 cured.
   {campaign = 9, map = 2, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
     name = "SPECIALISTS", players = 3,
     team_hospitals = {{1, 2, 3}},
-    goals = {reputation = 700, balance = 200000, value = 200000, cured = 600, cure_rate = 55}},
+    goals = {reputation = 700, balance = 200000, value = 150000, cured = 300, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
 

@@ -586,10 +586,12 @@ function Bot:now() return socket.gettime() end
 --! or to = "team": to its team mates only in a race of teams, its allies in
 --! co-op (to everybody when it has none). `banter`: small talk (greetings, taunts, remarks
 --! nobody asked for), which players can hide (MULTIPLAYER > BOT CHAT), unlike
---! what a bot answers or tells its team mates.
-function Bot:say(text, delay, to, fn, banter)
+--! what a bot answers or tells its team mates. `re`: the peer it answers,
+--! whose game shows the line even with its BOT CHAT off (Jan, eu2
+--! 2026-12-13: he never saw Agnes's answers, his bot chat was off).
+function Bot:say(text, delay, to, fn, banter, re)
   self.outbox[#self.outbox + 1] = {at = self:now() + (fast and 0 or (delay or 2)), text = text, to = to, fn = fn,
-      banter = banter and 1 or nil, fields = text and chat_fields(text) or nil}
+      banter = banter and 1 or nil, fields = text and chat_fields(text) or nil, re = re}
 end
 
 --! A CHAT message: `base` and the fields that let each game show the line in
@@ -617,13 +619,14 @@ function Bot:flushOutbox()
         local mates = self.lobby:teamMates(self.world, TheApp.mp_session.peer_id)
         if #mates > 0 then
           self.lobby:send("CHAT", chat_message({text = entry.text, to = table.concat(mates, ","), team = 1,
-              banter = entry.banter}, entry))
+              banter = entry.banter, re = entry.re}, entry))
         else
-          self.lobby:send("CHAT", chat_message({text = entry.text, banter = entry.banter}, entry))
+          self.lobby:send("CHAT", chat_message({text = entry.text, banter = entry.banter, re = entry.re}, entry))
         end
         log("CHAT" .. (#mates > 0 and " (team): " or ": ") .. entry.text)
       elseif entry.text then
-        self.lobby:send("CHAT", chat_message({text = entry.text, to = entry.to, banter = entry.banter}, entry))
+        self.lobby:send("CHAT", chat_message({text = entry.text, to = entry.to, banter = entry.banter, re = entry.re},
+            entry))
         log("CHAT: " .. entry.text)
       end
     end
@@ -714,7 +717,11 @@ end
 -- A person sharing the hospital counts as away after this long without a
 -- command (both: real seconds and game days); the bot then runs everything
 -- until they give a command again.
-local AWAY_SECONDS, AWAY_DAYS = tonumber(os.getenv("MP_BOT_AWAY_SECONDS") or "") or 30, 7
+-- (3 minutes and 14 game days, and a line in the chat counts as being
+-- here: Agnes said "You seem to be away" to Jan six times while he played
+-- slowly and talked to the bots, eu2 2026-12-13; 30 s and 7 days before.)
+local AWAY_SECONDS = tonumber(os.getenv("MP_BOT_AWAY_SECONDS") or "") or 180
+local AWAY_DAYS = tonumber(os.getenv("MP_BOT_AWAY_DAYS") or "") or 14
 
 --! Is the player of `peer` in the game now (the server's list of the
 --! running game says connected)? Without that list: as if they were.
@@ -766,6 +773,7 @@ end
 --! hiring as before, the rest while the person is away.)
 function Bot:mayDo(job)
   if job == "build" then return not self:leavesBuilding() end
+  if job == "corridor" and self:leavesBuilding() then return false end
   if #self:hospitalMates() == 0 then return true end
   local may = MultiplayerSession.assistantMay
   if may then return may(self.world, self.world.ui.hospital, job) end
@@ -1025,6 +1033,11 @@ function Bot:onChat(f)
   local session = TheApp.mp_session
   if not session or not peer or peer == 0 or peer == session.peer_id then return end
   local name, is_bot = self:playerName(peer)
+  -- (A person who talks is here: Bot:sharesWithPerson.)
+  if name and not is_bot and self.world then
+    self.last_command = self.last_command or {}
+    self.last_command[peer] = {time = self:now(), day = self:gameDay()}
+  end
   -- Bots do not chat with each other; another bot's ask to it alone (help,
   -- Manager:askForNeeds) gets an answer and an offer (Manager:botRequest).
   if is_bot and name and f.to and self.manager then self.manager:botRequest(peer, name, f.text or "") end
@@ -1050,8 +1063,14 @@ function Bot:onChat(f)
   for _, p in pairs(self.lobby.players or {}) do
     if p.bot == "1" then bots = bots + 1 end
   end
+  -- (What people say to it, in its log: Clive's "Just ask me plainly"
+  -- could not be matched to the ask, eu2 2026-12-13.)
+  if private or named then log(fmt("heard %s: %s", name, text:sub(1, 200))) end
+  local asked_at = self:now()
   if private or named then
-    if self:now() - self.last_reply < (fast and 0.2 or 10) then return end
+    -- (A second ask soon after: answered too, not dropped. Jan asked Agnes
+    -- three times for a ward and two answers came, eu2 2026-12-13.)
+    if self:now() - self.last_reply < (fast and 0.2 or 3) then return end
   else
     if self:now() - self.last_reply < 180 or rand() > 0.15 / math.max(1, bots) then return end
   end
@@ -1075,7 +1094,7 @@ function Bot:onChat(f)
     local refusal = tone == "fiery" and kind == "money" and REPLIES.money.fiery or REPLIES.no_orders[tone]
     local reply = fill_in(pick(refusal), {name = name})
     log(fmt("refused a request from %s (not an ally)", name))
-    self:say(reply, typing(reply), to)
+    self:say(reply, typing(reply), to, nil, nil, peer)
     return
   end
   -- An ally asks for one of its plots, with or without a number: its land
@@ -1133,11 +1152,14 @@ function Bot:onChat(f)
         if money_turn() then self:answerMoneyRequest(peer, name, amount, to) end
         return
       end
-      self:say(reply, typing(reply), to)
+      -- (The model's few seconds count as typing: the answer comes at
+      -- most about four seconds after the question, Jan 2026-12-13.)
+      local wait = math.max(0.5, math.min(typing(reply), 4) - (self:now() - asked_at))
+      self:say(reply, wait, to, nil, nil, peer)
     end)
     if asked then return end
   end
-  self:say(line, typing(line), to, nil, not (private or named))
+  self:say(line, typing(line), to, nil, not (private or named), (private or named) and peer or nil)
 end
 
 --------------------------------------------------------------------------------
@@ -1444,7 +1466,7 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
       line = spent(fill_in(pick(LINES.gift_none), vars))
     end
   end
-  self:say(line, typing(line), to)
+  self:say(line, typing(line), to, nil, nil, peer)
 end
 
 -- A plot promised while somebody was on it is offered once nobody is, for at
@@ -1516,7 +1538,7 @@ function Bot:answerPlotRequest(peer, name, plot, to)
       self:offerPlot(v.plot, index, v.price)
     end
   end
-  self:say(line, typing(line), to)
+  self:say(line, typing(line), to, nil, nil, peer)
 end
 
 --! A plot promised while somebody was on it (Bot:answerPlotRequest): offered
@@ -3358,6 +3380,7 @@ function Bot:furnishTick()
     if step > job.since + 600 then
       log("furnishing: the " .. job.room_id .. " was not built")
       self.furnishing = nil
+      if self.manager then self.manager:roomFurnished(job.room_id, false) end
     end
     return true
   end
@@ -3417,16 +3440,38 @@ function Bot:furnishTick()
           job.spots and fmt(" (%d of its %d objects at the expert's places)", job.learned_placed or 0,
               job.total or 0) or ""))
       dlg:confirm()
+      if self.manager then self.manager:roomFurnished(job.room_id, true) end
     else
       log("furnishing: " .. job.room_id .. " cannot be finished; cancelled")
       dlg:cancel()
+      if self.manager then self.manager:roomFurnished(job.room_id, false) end
     end
     self.furnishing = nil
     return false
   end
   job.tried = job.tried or {}
-  job.total = job.total or count()
   local rm = dlg.room
+  if not job.total then
+    job.total = count()
+    job.first_qty = {}
+    for _, ob in ipairs(dlg.objects) do
+      job.first_qty[ob.object.id] = (job.first_qty[ob.object.id] or 0) + ob.qty
+    end
+  end
+  -- What the room needs goes down first, as many as it needs, then the
+  -- extras: the editor lists a ward's five beds before its desk, and four
+  -- beds left no place for the desk (three wards taken down again, eu2
+  -- 2026-12-13).
+  local idx = 1
+  local needs = rm and rm.room_info.objects_needed or {}
+  for i, ob in ipairs(dlg.objects) do
+    local id = ob.object.id
+    if needs[id] and (job.first_qty[id] or ob.qty) - ob.qty < needs[id] then
+      idx = i
+      break
+    end
+  end
+  o = dlg.objects[idx]
   -- The expert's layout (bot_learned.lua): each object where theirs stood,
   -- seen from the door; mirrored when this door is at the other end.
   if job.layout and job.spots == nil then
@@ -3463,7 +3508,7 @@ function Bot:furnishTick()
       job.tried[key] = true
       local ox, oy = Learned.origin(o.object, spot.dir, spot.tiles)
       if ox and o.object.orientations[spot.dir] then
-        dlg:setActiveIndex(1)
+        dlg:setActiveIndex(idx)
         dlg:setOrientation(spot.dir)
         dlg:setBlueprintCell(ox, oy)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(ox, oy) then
@@ -3497,7 +3542,7 @@ function Bot:furnishTick()
     for _, dir in ipairs({"north", "east", "south", "west"}) do
       local key = fmt("%s:%d,%d:%s", o.object.id, tx, ty, dir)
       if o.object.orientations[dir] and not job.tried[key] then
-        dlg:setActiveIndex(1)
+        dlg:setActiveIndex(idx)
         dlg:setOrientation(dir)
         dlg:setBlueprintCell(tx, ty)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(tx, ty) then
@@ -3523,8 +3568,19 @@ function Bot:furnishTick()
     job.wait = step + session.delay + 3
     return true
   end
+  -- (Somebody walking through the new room takes the tiles for a while:
+  -- tried again a few times before giving up. Clive's X-ray room, eu2
+  -- 2026-12-13, was given up at once.)
+  job.blocked = (job.blocked or 0) + 1
+  if job.blocked <= 5 then
+    log(fmt("furnishing: no place for the %s now; trying again (%d)", o.object.id, job.blocked))
+    job.tried = {}
+    job.wait = step + 100
+    return true
+  end
   log("furnishing: no place for a needed " .. o.object.id .. "; cancelled")
   dlg:cancel()
+  if self.manager then self.manager:roomFurnished(job.room_id, false) end
   -- (Not this room type again for a while.)
   if self.manager then self.manager.failed["room:" .. job.room_id] = self:gameDay() + 20 end
   self.furnishing = nil
@@ -4447,7 +4503,8 @@ function Bot:moveStaffInto(staff, target)
     end
   end
   if not best then return false end
-  log(fmt("sending %s into the %s at %d,%d", tostring(staff.profile and staff.profile:getFullName()),
+  log(fmt("sending %s into the %s at %d,%d",
+      (tostring(staff.profile and staff.profile:getFullName()):gsub("^<LocalisedString> Current value:", "")),
       target.room_info.id, best[1], best[2]))
   return session:issue({kind = "move_staff", staff = staff.mp_id, x = best[1], y = best[2]}) ~= false
 end
@@ -4690,10 +4747,11 @@ function Bot:attach(world)
       staff = day,
       extras = 1,
       extra_day = day,
-      -- The greeting some time in the second to fourth month of the game (or
-      -- of its time in a continued game), each bot at least 6 days after
-      -- the one before it (Bot:botRank).
-      greet = (month - 1) * 30 + 31 + (self:botRank() - 1) * 12 + rand(0, 6),
+      -- The greeting in its first days in the game, each bot a few days
+      -- after the one before it (Bot:botRank). (In the second to fourth
+      -- month before: "Hi all!" on day 37, 43 and 57 read odd, eu2
+      -- 2026-12-13.)
+      greet = day + 2 + (self:botRank() - 1) * 3 + rand(0, 2),
       -- The first dirty trick: in months 7 to 12 (easy 10 to 12, hard 4 to 6).
       -- (Its character may start sooner or later: bot_personality.lua.)
       trick = (month - 1) * 30 + math.floor(rand(unpack_args(TRICK_FIRST_DAYS[self.skill] or TRICK_FIRST_DAYS.normal)) *

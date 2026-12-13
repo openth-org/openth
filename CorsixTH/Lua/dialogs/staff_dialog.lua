@@ -142,6 +142,24 @@ function UIStaff:UIStaff(ui, staff)
     icon:makeButton(0, 0, iw, ih, nil, self.sendToPlayer)
         :setTooltip(_S.tooltip.multiplayer_window.send_staff)
   end
+  -- A team mate's staff: the same icon asks for them (as "Ask for them" in
+  -- the team mates' staff screen; Jan, eu2 2026-12-13: he saw Clive's idle
+  -- surgeon and had to open that screen to ask for him).
+  local ask_icon = false
+  if TheApp.mp_session and world and world.mp_coop and staff.hospital and staff.hospital ~= ui.hospital and
+      ui.hospital and world:mpMayTrade(ui.hospital, staff.hospital) and
+      not world:mpRivals(ui.hospital, staff.hospital) then
+    local ix, iy, iw, ih = 90, 191, 33, 21
+    if class.is(staff, Handyman) then iy = 218 end
+    local icon = self:addColourPanel(ix, iy, iw, ih, 48, 16, 74)
+    icon.custom_draw = --[[persistable:staff_ask_icon_draw]] function(panel, canvas, x, y)
+      local s = TheApp.gfx:getUIScale()
+      _G.UIMultiplayerTrade.drawSendIcon(canvas, x + panel.x * s, y + panel.y * s, s, panel.w, panel.h)
+    end
+    icon:makeButton(0, 0, iw, ih, nil, self.askForStaff)
+        :setTooltip(_S.tooltip.multiplayer_window.ask_staff)
+    ask_icon = true
+  end
 
   self:makeTooltip(_S.tooltip.staff_window.name, 33, 19, 172, 42)
   self:makeTooltip(_S.tooltip.staff_window.happiness, 113,  49, 204,  74)
@@ -181,8 +199,38 @@ function UIStaff:UIStaff(ui, staff)
     end
   end, 17, 211 + offset, 92, 286 + offset)
 
-  -- Co-op: another player's staff can be looked at, not directed.
-  MultiplayerSession.viewOnly(self, staff.hospital)
+  -- Co-op: another player's staff can be looked at, not directed (but a
+  -- team mate's asked for).
+  MultiplayerSession.viewOnly(self, staff.hospital, ask_icon and {self.askForStaff} or nil)
+end
+
+--! Multiplayer co-op: ask the team mate whose staff this is to send them
+--! over, for free (their answer comes as with the team mates' staff
+--! screen's ask, UIStaffManagement:askForStaff).
+function UIStaff:askForStaff()
+  local staff, ui = self.staff, self.ui
+  local world = ui.app.world
+  local from = ui.hospital
+  if not (staff.hospital and from) or staff.hospital == from or staff.mp_offer or staff.mp_in_transit or
+      staff.fired or not MultiplayerSession.actionsAreCommands() then
+    ui:playSound("wrong2.wav")
+    return
+  end
+  local cat = staff.humanoid_class
+  local profile = staff.profile
+  if cat == "Doctor" and profile then
+    if (profile.is_surgeon or 0) >= 1 then cat = "Surgeon"
+    elseif (profile.is_psychiatrist or 0) >= 1 then cat = "Psychiatrist"
+    elseif (profile.is_researcher or 0) >= 1 then cat = "Researcher" end
+  end
+  local S = _S.multiplayer_window
+  local to = world:getHospitalIndex(staff.hospital)
+  local name = profile and profile:getFullName() or "?"
+  ui:playSound("selectx.wav")
+  ui:addWindow(UIConfirmDialog(ui, false, S.ask_staff_confirm_free:format(staff.hospital.name, name),
+      --[[persistable:staff_window_ask_confirm]] function()
+    TheApp.mp_session:issue({kind = "ask_staff", to = to, staff = staff.mp_id, cat = cat, price = 0})
+  end))
 end
 
 function UIStaff:getStaffPosition(dx, dy)
