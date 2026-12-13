@@ -1383,6 +1383,20 @@ function MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, wx, 
   canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + s, y + s, (w - 2) * s, (h - 2) * s)
 end
 
+--! The colours of a window that deals with `hospital`: `base` ({key =
+--! {red, green, blue}}, the window's greens) in that hospital's colour in a
+--! game with a hospital each (Jan, 2026-12-13: the trade, research, money
+--! and dirty tricks windows as the team mates' staff screen, to tell who is
+--! whom); `base` itself in other games or without the graphics.
+function MultiplayerSession.windowColours(base, world, hospital)
+  local colour = hospital and world and world.mp_coop and MultiplayerSession.hospitalColour(world, hospital)
+  local graphics = rawget(_G, "Graphics")
+  if not (colour and graphics and graphics.shadePanel) then return base end
+  local out = {}
+  for key, c in pairs(base) do out[key] = graphics.shadePanel(c, "colour" .. colour) end
+  return out
+end
+
 --! Colour tabs on both sides of a window's title (at 20, 10, 20 high).
 function MultiplayerSession.drawTitleTabs(canvas, window, x_, y_, hospital)
   MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, 6, 10, 10, 20)
@@ -1423,7 +1437,8 @@ function MultiplayerSession.addTargetHeader(window, target, previous, forward)
   local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
   local relation = world:mpRivals(window.hospital, target) and S.trade_rival or S.trade_ally
   if bots[world:getHospitalIndex(target)] then relation = relation .. ", " .. S.trade_is_bot end
-  window:addBevelPanel(20, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_previous_player)
+  local button = MultiplayerSession.windowColours({button = Colours.PanelDefault}, world, target).button
+  window:addBevelPanel(20, 8, 76, 26, button):setLabel(S.trade_previous_player)
       :makeButton(0, 0, 76, 26, nil, previous)
   local who = window:addBevelPanel(102, 8, width - 204, 26, band)
   -- (On a light colour the name is black: in the white menu font it could
@@ -1433,7 +1448,7 @@ function MultiplayerSession.addTargetHeader(window, target, previous, forward)
     who:setLabel("", ui.tooltip_font)
   end
   MultiplayerSession.fitLabel(who, S.trade_who:format(target.name, relation), target.name)
-  window:addBevelPanel(width - 96, 8, 76, 26, Colours.PanelDefault):setLabel(S.trade_next_player_short)
+  window:addBevelPanel(width - 96, 8, 76, 26, button):setLabel(S.trade_next_player_short)
       :makeButton(0, 0, 76, 26, nil, forward)
   return who
 end
@@ -1494,6 +1509,12 @@ local function load_icons()
   if loaded.fax_speed and not loaded.fax_speed_slow then
     loaded.fax_speed_slow = mirror_icon(loaded.fax_speed, 9, 20)
     loaded.fax_speed_slow_pressed = mirror_icon(loaded.fax_speed_pressed, 9, 20)
+  end
+  -- (Someone coming to this hospital: the send picture mirrored, inside its
+  -- frame. The staff list's button for a team mate's staff.)
+  if loaded.transferstuff and not loaded.transferstuff_in then
+    loaded.transferstuff_in = mirror_icon(loaded.transferstuff, 2, loaded.transferstuff.w - 3)
+    loaded.transferstuff_in_pressed = mirror_icon(loaded.transferstuff_pressed, 2, loaded.transferstuff.w - 3)
   end
   return loaded
 end
@@ -3147,6 +3168,8 @@ end
 
 -- Like the VIP fax: 20 game days (its default is yes; an offer's is no).
 MultiplayerSession.OFFER_DAYS = 20
+-- The most a player may offer for a member of staff they ask for.
+MultiplayerSession.ASK_STAFF_MAX_PRICE = 100000
 
 -- A member of staff may be offered for a price, in steps of $500.
 MultiplayerSession.STAFF_MAX_PRICE = 10000
@@ -3161,6 +3184,17 @@ local function display_name(entity)
   end
   return "?"
 end
+
+--! The game's day, counted from its start (30 a month), as the bots count it.
+function MultiplayerSession.gameDay(world)
+  local d = world.date and world:date()
+  if not d then return 0 end
+  return (d:monthOfGame() - 1) * 30 + d:dayOfMonth()
+end
+
+-- The kinds of staff an offer of a member of staff is recorded under.
+local OFFER_KINDS = {"Surgeon", "Psychiatrist", "Researcher", "Consultant", "Doctor", "Nurse", "Handyman",
+    "Receptionist"}
 
 --! Create an offer of `entity` (staff or patient) from one hospital to
 --! another, for `price` (optional, staff only).
@@ -3189,6 +3223,16 @@ local function create_offer(world, kind, from, to, entity, price)
   end
   panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   entity.mp_offer = world.next_message_id
+  -- (When the hospital was last offered staff of each kind, by anybody: a
+  -- bot offers none of that kind for a while after, Manager:helpAllies.
+  -- Jan, 2026-12-12: several bots offered him a surgeon at once.)
+  if kind == "staff" and entity.fulfillsCriterion then
+    to.mp_staff_offered = to.mp_staff_offered or {}
+    local day = MultiplayerSession.gameDay(world)
+    for _, cat in ipairs(OFFER_KINDS) do
+      if entity:fulfillsCriterion(cat) then to.mp_staff_offered[cat] = day end
+    end
+  end
   MultiplayerSession.tellPlayer(world, from, price > 0 and S.offer_sent_price_note:format(name, to.name, price)
       or S.offer_sent_note:format(name, to.name))
   return true
@@ -3207,6 +3251,50 @@ function handlers.offer_staff(world, cmd)
   if not staff or staff.mp_in_transit then return false, "no such staff member" end
   if staff.mp_offer then return false, "already offered" end
   return create_offer(world, "staff", from, to, staff, price)
+end
+
+--! Ask a team mate for one of their staff: {to (the hospital asked), staff
+--! (entity id, theirs), cat (the kind wanted: Surgeon, Psychiatrist,
+--! Researcher, Consultant), room (optional: the room type id they are
+--! for)}. The other way round from an offer: the message goes to the
+--! hospital asked, and on "send" the member of staff goes over for free
+--! (MultiplayerSession.resolveOffer). A bot asks for the least senior one
+--! who can do the job (Jan, 2026-12-12: allied bots never asked for the
+--! specialists they were missing).
+function handlers.ask_staff(world, cmd)
+  local S = _S.multiplayer_window
+  local from, to = world.hospitals[cmd.hospital or 1], world.hospitals[cmd.to or 0]
+  if not from or not to or from == to then return false, "no such hospital" end
+  if not world:mpMayTrade(from, to) or world:mpRivals(from, to) then return false, "not on your team" end
+  local staff = find_staff(world, to, {staff = cmd.staff})
+  if not staff or staff.mp_in_transit then return false, "no such staff member" end
+  if staff.mp_offer then return false, "already offered" end
+  -- (Money the asker offers for them, paid only when they are sent: the
+  -- staff window's ask, UIStaffManagement:askForStaff. Bots ask for free.)
+  local price = math.floor(tonumber(cmd.price) or 0)
+  if price < 0 or price > MultiplayerSession.ASK_STAFF_MAX_PRICE then return false, "no such price" end
+  if price > 0 and from.balance < price then return false, "not enough money" end
+  local panel = world.ui and world.ui.bottom_panel
+  if not panel then return false, "no message panel" end
+  local name = display_name(staff)
+  local room -- (the room type's name in this player's language)
+  for _, rt in ipairs(TheApp and TheApp.rooms or {}) do
+    if cmd.room and rt.id == cmd.room then room = rt.name end
+  end
+  local message = {
+    {text = room and S.ask_staff_for_line:format(from.name, room) or S.ask_staff_line:format(from.name)},
+    {text = name},
+    choices = {
+      {text = S.ask_staff_send, choice = "mp_offer_accept"},
+      {text = S.ask_staff_keep, choice = "mp_offer_decline"},
+    },
+    mp_offer = {kind = "staff", ask = true, from = world:getHospitalIndex(from), to = world:getHospitalIndex(to),
+        entity = staff.mp_id, name = name, cat = cmd.cat, room = cmd.room, price = price > 0 and price or nil},
+  }
+  panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
+  staff.mp_offer = world.next_message_id
+  MultiplayerSession.tellPlayer(world, from, S.ask_staff_sent_note:format(to.name, name))
+  return true
 end
 
 --! Can this patient be referred to another hospital? (They must be free to
@@ -3443,6 +3531,26 @@ function handlers.offer_research(world, cmd)
   if #items == 0 then return false, "nothing to share" end
   local panel = world.ui and world.ui.bottom_panel
   if not panel then return false, "no message panel" end
+  -- (A free offer leaves out what another open offer to them brings
+  -- already: every ally shared the same research with everybody at once,
+  -- and all but the first offer came to nothing, "already know". Here, in
+  -- the game's order, also for offers made in the same step. A sale stays
+  -- as it is. Jan, 2026-12-12.)
+  if price == 0 then
+    local index, open = world:getHospitalIndex(to), {}
+    for _, icon in ipairs(panel.allMessageIcons and panel:allMessageIcons() or {}) do
+      local offer = type(icon.message) == "table" and icon.message.mp_offer
+      if offer and offer.kind == "research" and offer.to == index and offer.items then
+        for key in tostring(offer.items):gmatch("[^;]+") do open[key] = true end
+      end
+    end
+    local kept = {}
+    for _, item in ipairs(items) do
+      if not open[item.key] then kept[#kept + 1] = item end
+    end
+    if #kept == 0 then return false, "already offered" end
+    items = kept
+  end
   local keys = {}
   for i, item in ipairs(items) do keys[i] = item.key end
   local names = research_names(items)
@@ -3581,6 +3689,40 @@ function MultiplayerSession.resolveOffer(world, offer, accept)
   local entity = world:getEntityById(offer.entity)
   if entity and entity.mp_offer then entity.mp_offer = nil end
   if not (from and to) then return end
+  -- (Staff asked for, handlers.ask_staff: `to` was asked and sends them to
+  -- `from`, free or for the price `from` offered.)
+  if offer.ask then
+    local ok, why = false, "declined"
+    local price = offer.price or 0
+    if not accept then
+      MultiplayerSession.tellPlayer(world, from, S.ask_staff_declined_note:format(to.name, offer.name))
+    elseif price > 0 and from.balance < price then
+      why = "no money"
+      MultiplayerSession.tellPlayer(world, from, S.offer_no_money_note:format(price, offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_no_money_sender_note:format(from.name, offer.name))
+    elseif entity and class.is(entity, Staff) and entity.hospital == to and not entity.fired and
+        not entity.mp_in_transit then
+      ok, why = MultiplayerSession.transferStaff(world, to, from, entity)
+      if not ok then
+        MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      elseif price > 0 then
+        from:spendMoney(price, S.staff_bought_transaction:format(to.name))
+        to:receiveMoney(price, S.staff_sold_transaction:format(from.name))
+        MultiplayerSession.tellPlayer(world, from, S.offer_accepted_price_note:format(to.name, offer.name, price))
+        why = "paid $" .. price
+      end
+    else
+      why = "gone"
+      MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_gone_note:format(offer.name))
+    end
+    local session = world.app.mp_session
+    if session then
+      session.log(string.format("hospital %d asked hospital %d for staff #%s: %s", offer.from, offer.to,
+          tostring(offer.entity), ok and ("on the way" .. (price > 0 and (", " .. why) or "")) or tostring(why)))
+    end
+    return
+  end
   if not accept then
     MultiplayerSession.tellPlayer(world, from, S.offer_declined_note:format(to.name, offer.name))
     return

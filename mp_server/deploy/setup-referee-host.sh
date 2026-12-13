@@ -46,6 +46,9 @@
 # the bots learn from the new saves (hard bots build that way), and the
 # daily report says whose.
 #
+# Game logs (each room's folder in /var/lib/openth/referee-work) older than
+# 14 days are removed every night at 5:00 Prague time (openth-cleanup.timer).
+#
 # The game pack of the release (openth-pack-<build>.bin and .sig, made and
 # signed by the release maker; corsixth_mp/packs.py), if it has one: players
 # of another build download it in the game instead of the release's page.
@@ -380,9 +383,40 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+# Old game logs go: each room's referee and bot logs (a folder per game in
+# /var/lib/openth/referee-work) after 14 days, every night (Jan, 2026-12-12).
+# The bots' learning (/var/lib/openth/learn) and games.jsonl stay.
+cat > /etc/systemd/system/openth-cleanup.service <<EOF
+[Unit]
+Description=OpenTH: game logs older than 14 days removed
+
+[Service]
+Type=oneshot
+User=openth
+Group=openth
+ExecStart=/usr/bin/find /var/lib/openth/referee-work -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/openth/referee-work
+PrivateTmp=yes
+EOF
+cat > /etc/systemd/system/openth-cleanup.timer <<EOF
+[Unit]
+Description=OpenTH: old game logs removed at 05:00 Prague time
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Europe/Prague
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
 systemctl enable --now openth-report.timer >/dev/null 2>&1
 systemctl enable --now openth-learn.timer >/dev/null 2>&1
+systemctl enable --now openth-cleanup.timer >/dev/null 2>&1
 systemctl enable openth.service >/dev/null 2>&1
 systemctl restart openth.service
 sleep 2

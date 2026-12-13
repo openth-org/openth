@@ -2740,6 +2740,17 @@ multiplayer_window.ask_no_money_asker_note = "%s kunne ikke betale dig."
 multiplayer_window.ask_no_money_note = "Du kan ikke betale $%d."
 multiplayer_window.ask_pay = "Betal $%d"
 multiplayer_window.ask_sent_note = "Du bad om $%d fra %s. Venter på svar."
+multiplayer_window.ask_staff_caption = "Anmodning fra %s"
+multiplayer_window.ask_staff_line = "%s beder dig om denne medarbejder:"
+multiplayer_window.ask_staff_for_line = "Til %s, rummet %s:"
+multiplayer_window.ask_staff_send = "Send"
+multiplayer_window.ask_staff_keep = "Behold"
+multiplayer_window.ask_staff_sent_note = "Du bad %s om %s. Venter på svar."
+multiplayer_window.ask_staff_declined_note = "%s beholder %s."
+multiplayer_window.ask_staff_button = "Anmod om"
+multiplayer_window.ask_staff_price_banner = "DE BETALER DIG: $%d, kun hvis du sender"
+multiplayer_window.ask_staff_confirm_free = "Bede %s om at sende dig %s, gratis?"
+multiplayer_window.ask_staff_confirm_price = "Bede %s om at sende dig %s for $%d? Du betaler kun, hvis vedkommende bliver sendt."
 multiplayer_window.assistant_named = "%s (assistent for %s)"
 multiplayer_window.assistant_starting = "starter..."
 multiplayer_window.assistant_no = "nej"
@@ -2871,6 +2882,13 @@ multiplayer_window.level_intro_7 = "Cutthroat. Alle hospitaler i denne by vil v�
 multiplayer_window.level_intro_8 = "Team Town, Matroftts kort, er lavet til to mod to: de fire hospitaler ligger parvis midt i byen, holdkammerater side om side, med masser af jord til salg på alle sider. Sæt venner på samme hold og dyst mod det andet par. For at vinde skal hvert hospital have et omdömme på 650, $100,000 i banken, 200 helbredte patienter, en helbredelsesprocent på 50 og den hospitalsværdi, der vises i statusvinduet. Med to eller tre spillere spilles der på en anden bys kort."
 multiplayer_window.level_intro_9 = "Korsvejen, Matroftts kort, har plads til otte: byen er inddelt i tre rækker af tre, med otte hospitaler, der allerede har mure, omkring fire små grunde til salg i midten, hvor stierne krydser hinanden. De fire hjørnehospitaler er lidt større. Med fire spillere eller færre bliver kun hjørnerne taget, og de andre hospitaler er også til salg. Patienterne kommer ind fra alle byens kanter. For at vinde skal hvert hospital have et omdømme på 650, $150.000 i banken, 300 helbredte patienter, en helbredelsesrate på 55 procent og den hospitalsværdi, der vises i statusrapporten."
 multiplayer_window.level_intro_everest = "Mount Everest. Seks bydele ligger ved foden af verdens höjeste bjerg, tre nord for det gamle torv og tre syd for det, alle anlagt ens. Hver spiller begynder med et hospital i et bydel; de fem mindre bygninger omkring det er til salg, og det er fire store bygninger ved torvet og de fire huse på det også, så regn med at byde mod naboerne om grunde på auktion. Bjerget er uroligt: et jordskælv ryster dalen hver fjerde måned de første fire år, lidt kraftigere hvert år, så hold dine viceværter i gang. Hvert jordskælv udlöser laviner på skråningerne: i ti dage efter hovedskælvet kommer tilskadekomne bjergbestigere ned til hvert hospital, flere efter et kraftigere skælv, så gör plads i venteområderne. Når jordskælvene er forbi, bringer klatresæsonen omkring hundrede ekstra patienter hver april og oktober. Ansæt konsulenter, mens du kan. Dalens medicinske universitet holder ikke det förste år, og fra andet år til slutningen af det tredje söger kun praktikanter arbejde; et undervisningslokale gör forskellen. Rum og forskning går til kampagnens niveau 9: alt undtagen DNA-reparatören og geléformeren. For at vinde skal hvert hospital have et omdömme på 800, $400.000 i banken, 1.000 helbredte patienter, en helbredelsesrate på 60 procent og den hospitalsværdi, der vises i statusrapporten. Med to til fire spillere tages hjörnebydelene, og de andre start-hospitaler er også til salg."
+multiplayer_window.level_intro_specialists = "Specialists er et spil for tre hospitaler, der arbejder sammen side om side i samme gade. Hvert hospital har en rolle. Sind ansætter psykiatere, Krop ansætter kirurger og Lab ansætter forskere; læger uden speciale og alt andet personale er for alle. De rum, der kræver forskning, er fordelt mellem rollerne, så hvert hospital forsker kun i sine egne og får de andre fra sine holdkammerater. Send hinanden forskning og specialister, og henvis de patienter, I ikke kan behandle, til hinanden. Det er altid tilladt at forbedre det, I allerede har. Fra vest mod öst er hospitalerne Sind, Krop og Lab, i rækkefölgen af spillernes farver; alle får deres rolle at vide den förste dag. Spillet skal bruge alle tre hospitaler i samarbejde: fyld de tomme pladser med bots. I vinder sammen, når alle tre hospitaler har et omdömme på 700, $200.000 i banken, 600 helbredte patienter, en helbredelsesrate på 55 procent og den hospitalsværdi, der vises i statusrapporten."
+multiplayer_window.specialists_role_mind = "Sind (psykiatere)"
+multiplayer_window.specialists_role_body = "Krop (kirurger)"
+multiplayer_window.specialists_role_lab = "Lab (forskere)"
+multiplayer_window.specialists_your_role = "Dit hospital har rollen %s på dit hold. Kun du kan forske i disse rum: %s. Du kan ikke ansætte de andre specialister: bed dine holdkammerater om dem, og send dem det, de har brug for."
+multiplayer_window.specialists_team = "Dit hold: %s. Byt forskning og personale med dem, og henvis de patienter, du ikke kan behandle, til dem."
+multiplayer_window.specialists_not_yours = "Kun hospitalet med rollen %s på dit hold kan forske i dette. Bed din holdkammerat om det."
 multiplayer_window.level_everest_season = "Klatresæsonen er begyndt! Omkring %d bjergbestigere kommer ned ad bjerget til hvert hospital denne måned, oven i de sædvanlige patienter."
 multiplayer_window.level_everest_avalanche = "Jordskælvet har udlöst laviner på bjerget! Omkring %d tilskadekomne bjergbestigere kommer ned til hvert hospital i löbet af de næste ti dage, oven i de sædvanlige patienter."
 multiplayer_window.level_everest_university_warning = "Frygtelige nyheder: dalens medicinske universitet er styrtet sammen. Der bliver ikke uddannet læger i lang tid, og fra nytår söger kun praktikanter arbejde på alle hospitaler. Ansæt de konsulenter og specialister, du har brug for, nu, og byg et undervisningslokale."
@@ -2933,6 +2951,7 @@ multiplayer_window.plot_handover_sold_note = "Grund %d: %d rum og %d genstande s
 multiplayer_window.menu_colours_others = "  DE ANDRES FOLK  "
 multiplayer_window.menu_players = "  SPILLERE  "
 multiplayer_window.menu_research = "  DEL FORSKNING  "
+multiplayer_window.menu_team_staff = "  HOLDKAMMERATERNES PERSONALE  "
 multiplayer_window.menu_sabotage = "  BESKIDTE TRICKS  "
 multiplayer_window.menu_trade = "  HANDEL MED ANDRE SPILLERE  "
 multiplayer_window.mode_competitive = "Löb: hver mand for sig"
@@ -3300,6 +3319,7 @@ multiplayer_window.team_won[1] = "Tillykke!"
 multiplayer_window.team_won[2] = "Alle hospitaler har nået denne banes mål: holdet har vundet banen."
 multiplayer_window.team_won[3] = "Tilbage til lobbyen, eller spil videre?"
 multiplayer_window.too_many_hospitals = "Banen har plads til %d hospitaler: del farver"
+multiplayer_window.specialists_need_teams = "Banen kræver 3 hospitaler i samarbejde: tilföj bots"
 multiplayer_window.trade_alone = "Der er ingen at handle med."
 multiplayer_window.trade_caption = "Handel med %s"
 multiplayer_window.trade_close = "Luk"
@@ -3400,6 +3420,8 @@ tooltip.multiplayer_window.room_chat = "Skriv her, og tryk Enter for at tale med
 tooltip.multiplayer_window.room_map = "Banens kort, som spillet ville starte nu: hvert hospital i sin farve, og hvem der spiller det"
 tooltip.multiplayer_window.save_name = "Navnet på det gemte spil. Dit navn og datoen i spillet bliver tilföjet."
 tooltip.multiplayer_window.send_staff = "Send dette medlem af personalet til en anden spillers hospital. Vedkommende skal acceptere."
+tooltip.multiplayer_window.allies_staff = "Dine holdkammeraters personale, så du kan bede om nogen (også i Multiplayer-menuen)"
+tooltip.multiplayer_window.ask_staff = "Bed dette hospital om den valgte medarbejder. Prisen betales kun, hvis de sender vedkommende."
 tooltip.multiplayer_window.server = "Adressen på multiplayer-serveren, for eksempel eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: den nyeste stabile udgave"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: den nyeste stabile udgave"
@@ -3482,6 +3504,9 @@ bot_chat = {
         "Venner, mit {room}-rum skal bruge {needs}, og jeg har kun {have}. Har nogen en {kind} til overs?{urgent}",
         "Jeg sidder fast uden en {kind} til mit {room}-rum ({needs} kræves, {have} her). Kan en af jer hjælpe mig?{urgent}",
         "Har nogen en {kind}, de kan sende mig? Mit {room}-rum skal bruge {needs}, og jeg har {have}. På forhånd tak!{urgent}"},
+    staff_ask_hire = {"{names}, kun dit hospital kan ansætte en {kind}, og ingen på holdet har en. Kan du ansætte en til mit {room}-rum? Det skal bruge {needs}, og jeg har {have}.{urgent}",
+        "{names}, mit {room}-rum skal bruge {needs}, og jeg har {have}. Kun du kan ansætte en {kind}: vil du ansætte en og sende vedkommende over?{urgent}",
+        "Kan du ansætte en {kind} til mig, {names}? Ingen andre kan, og mit {room}-rum skal bruge {needs} (jeg har {have}).{urgent}"},
     research_please = {"{name}, vil du dele din forskning i {item} med mig? Mine patienter har brug for et {room}-rum.",
         "{name}, mine patienter bliver ved med at spörge efter et {room}-rum. Vil du sende mig din forskning i {item}? Tak!",
         "Må jeg få din forskning i {item}, {name}? Mine patienter har brug for et {room}-rum, og jeg kan ikke bygge et endnu."},
@@ -3646,6 +3671,16 @@ bot_chat = {
       "Lige hvad jeg manglede, {name}. Tak for personalet!",
       "Godt, jeg kan bruge hjælpen. Tak {name}!",
       "{name}, du er en livredder. Jeg passer godt på den nye.",
+    },
+    asked_send = {
+      "Selvfølgelig, {name}, de er på vej.",
+      "Naturligvis, {name}. Pas godt på dem!",
+      "Glad for at hjælpe, {name}. De kommer over.",
+    },
+    asked_keep = {
+      "Beklager, {name}, jeg har selv brug for dem lige nu.",
+      "Jeg kan ikke undvære dem endnu, {name}. Spørg igen senere!",
+      "Ikke denne, {name}: mine egne rum ville gå i stå.",
     },
     accept_research = {
       "Tak for forskningen, {name}!",

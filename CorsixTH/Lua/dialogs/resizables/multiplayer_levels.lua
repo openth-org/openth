@@ -89,7 +89,7 @@ function UIMultiplayerLevels.roomMap(lobby)
   local mp_levels = corsixth.require("mp_levels")
   local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
     return mp_levels.hospitalTiles(TheApp, count, level)
-  end)
+  end, level)
   local mode = lobby.summary and lobby.summary.mode or layout.mode
   local shared = not MultiplayerLobby.hospitalEach(mode)
   local map = {level = level, count = shared and 1 or math.max(2, layout.count), shared = shared,
@@ -241,6 +241,9 @@ function UIMultiplayerLevels:select(i)
   self.level = i
   self.skip = 0
   self.players = math.min(self.wanted_players, self.levels.maxHospitals(i))
+  -- (A level for a fixed number of hospitals, SPECIALISTS: only that map.)
+  local fixed = not self.shared and self.levels.LEVELS[i] and self.levels.LEVELS[i].players
+  if fixed then self.players = fixed end
   -- The scrollbar: one step a row of the briefing.
   local s = TheApp.gfx:getUIScale()
   local _, text = self:details()
@@ -256,6 +259,7 @@ end
 --! the next one (`step` -1: the one before).
 function UIMultiplayerLevels:buttonPlayers(step)
   local most = self.levels.maxHospitals(self.level)
+  if not self.shared and self.levels.LEVELS[self.level].players then return end
   -- (2 .. most, round.)
   self.players = (self.players - 2 + (step == -1 and -1 or 1)) % (most - 1) + 2
   self.wanted_players = self.players

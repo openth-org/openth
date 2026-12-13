@@ -81,6 +81,14 @@ local list = {
   -- The main menu's last row: Discord (64 wide) and Exit (88).
   {"main_menu.discord", _S.main_menu.discord, 60},
   {"main_menu.exit", _S.main_menu.exit, 84},
+  -- The offer window (multiplayer_offer.lua, WIDTH 380): a team mate asking
+  -- for one of the staff (its lines 340, four buttons of 77).
+  {"ask_staff_caption", S.ask_staff_caption:format("Bot Florence"), 334},
+  {"ask_staff_for_line", S.ask_staff_for_line:format("Bot Florence", _S.rooms_long.operating_theatre), 334},
+  {"ask_staff_send", S.ask_staff_send, 73},
+  {"ask_staff_keep", S.ask_staff_keep, 73},
+  -- (Its gold strip when they offer money: the staff list's ask, 340.)
+  {"ask_staff_price_banner", S.ask_staff_price_banner:format(25000), 334},
   -- The Customise window's labels are 165 wide: the professor menu switch.
   {"customise_window.professor_menu", _S.customise_window.professor_menu, 160},
 }
@@ -98,6 +106,7 @@ do
   room_list("player_line", S.player_line:format("MATROFTT", "", "307", S.not_ready), 264)
   room_list("bot_named", S.bot_named:format("Bot Florence", S.bot_kind_normal), 264)
   room_list("room_hint", S.room_hint, 374)
+  room_list("specialists_need_teams", S.specialists_need_teams, 374)
   room_list("measuring", S.measuring, 374)
   for _, speed in ipairs({"Slowest", "Slower", "Normal", "Max speed", "And then some more"}) do
     room_list("recommendation " .. speed, S.recommendation:format(MultiplayerLobby.speedName(speed), "270"), 374)

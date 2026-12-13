@@ -1999,6 +1999,17 @@ multiplayer_window.ask_no_money_asker_note = "%s no pudo pagarte."
 multiplayer_window.ask_no_money_note = "No puedes pagar $%d."
 multiplayer_window.ask_pay = "Pagar $%d"
 multiplayer_window.ask_sent_note = "Has pedido $%d a %s. Esperando su respuesta."
+multiplayer_window.ask_staff_caption = "Petición de %s"
+multiplayer_window.ask_staff_line = "%s te pide este miembro del personal:"
+multiplayer_window.ask_staff_for_line = "Para %s, sala %s:"
+multiplayer_window.ask_staff_send = "Enviar"
+multiplayer_window.ask_staff_keep = "Quedármelo"
+multiplayer_window.ask_staff_sent_note = "Le has pedido a %s: %s. Esperando su respuesta."
+multiplayer_window.ask_staff_declined_note = "%s se queda con %s."
+multiplayer_window.ask_staff_button = "Pedir"
+multiplayer_window.ask_staff_price_banner = "TE PAGAN: $%d, solo si lo envías"
+multiplayer_window.ask_staff_confirm_free = "¿Pedir a %s que te envíe a %s, gratis?"
+multiplayer_window.ask_staff_confirm_price = "¿Pedir a %s que te envíe a %s por $%d? Solo pagas si lo envía."
 multiplayer_window.assistant_named = "%s (ayudante de %s)"
 multiplayer_window.assistant_starting = "iniciando..."
 multiplayer_window.assistant_no = "no"
@@ -2130,6 +2141,13 @@ multiplayer_window.level_intro_7 = "Sin piedad. Todos los hospitales de esta ciu
 multiplayer_window.level_intro_8 = "Team Town, el mapa de Matroftt, está hecho para dos contra dos: los cuatro hospitales están por parejas en el centro de la ciudad, los compañeros de equipo uno al lado del otro, con mucho terreno en venta por todos los lados. Pon a tus amigos en el mismo equipo y compite contra la otra pareja. Para ganar, cada hospital necesita una reputación de 650, $100,000 en el banco, 200 pacientes curados, una tasa de curación del 50 por ciento y el valor de hospital que indica el Informe de progreso. Con dos o tres jugadores se juega en el mapa de otra ciudad."
 multiplayer_window.level_intro_9 = "Encrucijada, el mapa de Matroftt, tiene sitio para ocho: la ciudad está dividida en tres filas de tres, con ocho hospitales ya amurallados alrededor de cuatro pequeñas parcelas en venta en el centro, donde se cruzan los caminos. Los cuatro hospitales de las esquinas son algo más grandes. Con cuatro jugadores o menos solo se ocupan las esquinas y los demás hospitales también están en venta. Los pacientes llegan por todos los bordes de la ciudad. Para ganar, cada hospital necesita una reputación de 650, $150.000 en el banco, 300 pacientes curados, un índice de curación del 55 por ciento y el valor del hospital que muestra el Informe de progreso."
 multiplayer_window.level_intro_everest = "Monte Everest. Seis barrios se extienden al pie de la montaña más alta del mundo, tres al norte de la vieja plaza del pueblo y tres al sur, todos con el mismo trazado. Cada jugador empieza con un hospital en un barrio; los cinco edificios más pequeños que lo rodean están en venta, igual que cuatro edificios grandes junto a la plaza y las cuatro casas que hay en ella, así que prepárate para pujar contra tus vecinos por terreno en las subastas. La montaña está inquieta: durante los primeros cuatro años un terremoto sacude el valle cada cuatro meses, un poco más fuerte cada año, así que mantén ocupados a tus bedeles. Cada terremoto provoca aludes en las laderas: durante diez días después de la sacudida principal bajan escaladores heridos a cada hospital, más tras un terremoto más fuerte, así que haz sitio en tus salas de espera. Cuando acaben los terremotos, la temporada de escalada traerá unos cien pacientes más cada abril y octubre. Contrata consultores mientras puedas. La Universidad de Medicina del valle no aguantará el primer año, y desde el segundo año hasta el final del tercero solo buscan trabajo médicos residentes; una sala de formación marca la diferencia. Las salas y la investigación llegan hasta el nivel 9 de la campaña: todo menos el reparador de ADN y la cubeta de gelatina. Para ganar, cada hospital necesita una reputación de 800, $400.000 en el banco, 1000 pacientes curados, un índice de curación del 60 por ciento y el valor del hospital que muestra el Informe de progreso. Con dos a cuatro jugadores se ocupan los barrios de las esquinas y los demás hospitales iniciales también están en venta."
+multiplayer_window.level_intro_specialists = "Specialists es una partida para tres hospitales que trabajan juntos, uno al lado del otro en la misma calle. Cada hospital tiene un papel. Mente contrata psiquiatras, Cuerpo contrata cirujanos y Laboratorio contrata investigadores; los médicos sin especialidad y todo el resto del personal son para todos. Las salas que necesitan investigación se reparten entre los papeles, así que cada hospital investiga solo las suyas y recibe las demás de sus compañeros de equipo. Enviaos investigación y especialistas, y derivad entre vosotros los pacientes que no podáis tratar. Mejorar lo que ya tenéis está siempre permitido. De oeste a este los hospitales son Mente, Cuerpo y Laboratorio, en el orden de los colores de los jugadores; cada uno conoce su papel el primer día. La partida necesita los tres hospitales en cooperativo: llenad los puestos vacíos con bots. Ganáis juntos cuando los tres hospitales tienen una reputación de 700, $200.000 en el banco, 600 pacientes curados, un índice de curación del 55 por ciento y el valor del hospital que muestra el Informe de progreso."
+multiplayer_window.specialists_role_mind = "Mente (psiquiatras)"
+multiplayer_window.specialists_role_body = "Cuerpo (cirujanos)"
+multiplayer_window.specialists_role_lab = "Laboratorio (investigadores)"
+multiplayer_window.specialists_your_role = "Tu hospital tiene el papel %s en tu equipo. Solo tú puedes investigar estas salas: %s. No puedes contratar a los otros especialistas: pídeselos a tus compañeros de equipo y envíales lo que necesiten."
+multiplayer_window.specialists_team = "Tu equipo: %s. Intercambia investigación y personal con ellos y derívales los pacientes que no puedas tratar."
+multiplayer_window.specialists_not_yours = "Solo el hospital de tu equipo con el papel %s puede investigar esto. Pídeselo a tu compañero de equipo."
 multiplayer_window.level_everest_season = "¡Ha empezado la temporada de escalada! Este mes unos %d alpinistas bajan de la montaña a cada hospital, además de los pacientes de siempre."
 multiplayer_window.level_everest_avalanche = "¡El terremoto ha provocado aludes en la montaña! En los próximos diez días bajarán unos %d escaladores heridos a cada hospital, además de los pacientes de siempre."
 multiplayer_window.level_everest_university_warning = "Noticias terribles: la Universidad de Medicina del valle se ha derrumbado. Durante mucho tiempo no se licenciará ningún médico, y desde el año nuevo solo buscarán trabajo médicos residentes en todos los hospitales. Contrata ya los consultores y especialistas que necesites y construye una sala de formación."
@@ -2192,6 +2210,7 @@ multiplayer_window.plot_handover_sold_note = "Parcela %d: %d salas y %d objetos 
 multiplayer_window.menu_colours_others = "  GENTE DE LOS DEMAS  "
 multiplayer_window.menu_players = "  JUGADORES  "
 multiplayer_window.menu_research = "  COMPARTIR INVESTIGACION  "
+multiplayer_window.menu_team_staff = "  PERSONAL DE TUS ALIADOS  "
 multiplayer_window.menu_sabotage = "  GOLPES BAJOS  "
 multiplayer_window.menu_trade = "  COMERCIAR CON OTROS JUGADORES  "
 multiplayer_window.mode_competitive = "Carrera: cada uno a lo suyo"
@@ -2559,6 +2578,7 @@ multiplayer_window.team_won[1] = "¡Enhorabuena!"
 multiplayer_window.team_won[2] = "Todos los hospitales han logrado los objetivos de este nivel: el equipo ha ganado el nivel."
 multiplayer_window.team_won[3] = "¿Volver a la sala de espera o seguir jugando?"
 multiplayer_window.too_many_hospitals = "Este nivel admite %d hospitales: compartid colores"
+multiplayer_window.specialists_need_teams = "Hacen falta 3 hospitales en cooperativo: añadid bots"
 multiplayer_window.trade_alone = "No hay nadie con quien comerciar."
 multiplayer_window.trade_caption = "Comerciar con %s"
 multiplayer_window.trade_close = "Cerrar"
@@ -2659,6 +2679,8 @@ tooltip.multiplayer_window.room_chat = "Escribe aquí y pulsa Enter para hablar 
 tooltip.multiplayer_window.room_map = "El mapa del nivel tal como empezaría la partida ahora: cada hospital en su color y quién lo juega"
 tooltip.multiplayer_window.save_name = "El nombre de la partida guardada. Se le añaden tu nombre y la fecha del juego."
 tooltip.multiplayer_window.send_staff = "Envía este miembro del personal al hospital de otro jugador. Tiene que aceptar."
+tooltip.multiplayer_window.allies_staff = "Personal de tus aliados, para pedir a alguien (también en el menú Multijugador)"
+tooltip.multiplayer_window.ask_staff = "Pide a este hospital el empleado elegido. El precio solo se paga si lo envían."
 tooltip.multiplayer_window.server = "Dirección del servidor multijugador, por ejemplo eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: la versión estable más reciente"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: la versión estable más reciente"
@@ -2742,6 +2764,9 @@ bot_chat = {
         "Amigos, mi {room} necesita {needs} y solo tengo {have}. ¿A alguien le sobra {kind}?{urgent}",
         "Me he quedado sin {kind} para mi {room}: hacen falta {needs} y aquí hay {have}. ¿Alguien me echa una mano?{urgent}",
         "Busco {kind}, ¿alguien me ayuda? Mi {room} necesita {needs} y tengo {have}. ¡Mil gracias!{urgent}"},
+    staff_ask_hire = {"{names}, solo tu hospital puede contratar {kind} y nadie del equipo tiene. ¿Podrías contratar uno para mi {room}? Necesita {needs} y tengo {have}.{urgent}",
+        "{names}, mi {room} necesita {needs} y tengo {have}. Solo tú puedes contratar {kind}: ¿contratas uno y me lo mandas?{urgent}",
+        "¿Me contratarías {kind}, {names}? Nadie más puede, y mi {room} necesita {needs} (tengo {have}).{urgent}"},
     research_please = {"{name}, ¿compartes conmigo tu investigación de {item}? Mis pacientes necesitan una sala nueva: {room}.",
         "{name}, mis pacientes no paran de pedirme una sala nueva ({room}). ¿Me mandas tu investigación de {item}? ¡Gracias!",
         "¿Me das tu investigación de {item}, {name}? Mis pacientes necesitan una sala nueva ({room}) y aún no puedo construirla."},
@@ -2906,6 +2931,16 @@ bot_chat = {
       "Justo lo que necesitaba, {name}. ¡Gracias por el personal!",
       "Genial, me venía bien la ayuda. ¡Gracias, {name}!",
       "{name}, me salvas la vida. Estará en buenas manos.",
+    },
+    asked_send = {
+      "Claro, {name}, ya va de camino.",
+      "Por supuesto, {name}. ¡Cuídalo bien!",
+      "Encantado de ayudar, {name}. Ya va para allá.",
+    },
+    asked_keep = {
+      "Lo siento, {name}, ahora lo necesito yo.",
+      "Todavía no puedo prescindir de él, {name}. ¡Pídemelo más tarde!",
+      "Este no, {name}: mis propias salas se pararían.",
     },
     accept_research = {
       "¡Gracias por la investigación, {name}!",

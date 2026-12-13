@@ -28,7 +28,9 @@ class "UIMultiplayerTrade" (UIResizable)
 ---@operator call: UIMultiplayerTrade
 local UIMultiplayerTrade = _G["UIMultiplayerTrade"] ---@type UIMultiplayerTrade
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg             = Colours.PanelDefault,
   button         = Colours.PanelDefault,
   setting        = Colours.Setting,
@@ -85,6 +87,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   self.target = target or self:_nextTarget(nil)
   -- (Reputation only between allies: not between rivals in a race.)
   local vouch = self.target and not world:mpRivals(self.hospital, self.target)
+  local col = MultiplayerSession.windowColours(GREEN, world, self.target)
   local rows = staff_rows(vouch)
   self.staff_rows = rows
   local height = FIXED_HEIGHT + rows * 25 + (vouch and REP_HEIGHT + REQUEST_HEIGHT or 0)
@@ -181,16 +184,16 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   for row = 1, rows do
     self.rows[row] = self:addBevelPanel(20, top + 80 + (row - 1) * 25, WIDTH - 40, 23,
         col.setting, nil, nil, nil, col.setting_active)
-        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, function(window, state) window:selectStaff(row, state) end)
+        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, --[[persistable:mp_trade_select_staff]] function(window, state) window:selectStaff(row, state) end)
   end
   local y = top + 85 + rows * 25
   -- (The game's font has no arrows or slashes: words instead.)
   self.page_panel = self:addBevelPanel(20, y, WIDTH - 180, 28, col.caption)
   self.page_panel.lowered = true
   self:addBevelPanel(WIDTH - 150, y, 60, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 60, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(WIDTH - 80, y, 60, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 60, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_page_more]] function(window) window:turnPage(1) end)
   self:_showPage()
 
   -- The price the other player pays for the member of staff (free by
@@ -200,9 +203,9 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
   self.price_panel.lowered = true
   local step = MultiplayerSession.STAFF_PRICE_STEP
   self:addBevelPanel(WIDTH - 150, y, 60, 28, col.button):setLabel("-$" .. step)
-      :makeRepeatButton(0, 0, 60, 28, nil, function(window) window:setPrice(window.price - step) end)
+      :makeRepeatButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_price_down]] function(window) window:setPrice(window.price - step) end)
   self:addBevelPanel(WIDTH - 80, y, 60, 28, col.button):setLabel("+$" .. step)
-      :makeRepeatButton(0, 0, 60, 28, nil, function(window) window:setPrice(window.price + step) end)
+      :makeRepeatButton(0, 0, 60, 28, nil, --[[persistable:mp_trade_price_up]] function(window) window:setPrice(window.price + step) end)
   self:setPrice(vouch and 0 or MultiplayerSession.RIVAL_MIN_PRICE)
 
   y = y + 34
@@ -221,7 +224,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
     for i, points in ipairs({-10, -1, 1, 10}) do
       self:addBevelPanel(150 + (i - 1) * 52, ry, 46, 28, col.button)
           :setLabel((points > 0 and "+" or "") .. points)
-          :makeRepeatButton(0, 0, 46, 28, nil, function(window) window:setReputation(window.reputation + points) end)
+          :makeRepeatButton(0, 0, 46, 28, nil, --[[persistable:mp_trade_reputation_step]] function(window) window:setReputation(window.reputation + points) end)
     end
     self.rep_button = self:addBevelPanel(20, ry + 34, WIDTH - 40, 30, col.button)
     self.rep_button:makeButton(0, 0, WIDTH - 40, 30, nil, self.sendReputation)
@@ -431,10 +434,12 @@ end
 --! Draw the purple "send to another player" button (MATROFTT's 24 x 24
 --! pixel art, at ix, iy, UI scale s; centred in size x size: 26 in the staff
 --! list, 24 in the patient window like its Close button), red while held.
-function UIMultiplayerTrade.drawSendButton(canvas, ix, iy, s, size, pressed)
+--! `coming`: the picture the other way round, someone coming to this
+--! hospital (the staff list's button for a team mate's staff).
+function UIMultiplayerTrade.drawSendButton(canvas, ix, iy, s, size, pressed, coming)
   local d = math.floor(((size or 24) - 24) / 2)
-  MultiplayerSession.drawIcon(canvas, pressed and "transferstuff_pressed" or "transferstuff",
-      ix + d * s, iy + d * s, s)
+  local name = coming and "transferstuff_in" or "transferstuff"
+  MultiplayerSession.drawIcon(canvas, pressed and name .. "_pressed" or name, ix + d * s, iy + d * s, s)
 end
 
 --! Open the window (co-op only), optionally with a member of staff selected.

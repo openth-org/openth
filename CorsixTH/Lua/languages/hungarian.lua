@@ -1937,6 +1937,17 @@ multiplayer_window.ask_no_money_asker_note = "%s nem tudott neked fizetni."
 multiplayer_window.ask_no_money_note = "Nem tudsz fizetni: $%d."
 multiplayer_window.ask_pay = "Fizetés: $%d"
 multiplayer_window.ask_sent_note = "Kérés: $%d, tőle: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_caption = "Kérés tőle: %s"
+multiplayer_window.ask_staff_line = "%s ezt az alkalmazottat kéri tőled:"
+multiplayer_window.ask_staff_for_line = "Neki: %s, helyiség: %s"
+multiplayer_window.ask_staff_send = "Küldés"
+multiplayer_window.ask_staff_keep = "Megtartás"
+multiplayer_window.ask_staff_sent_note = "Kérted tőle: %s, ezt: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_declined_note = "%s megtartja: %s."
+multiplayer_window.ask_staff_button = "Elkérés"
+multiplayer_window.ask_staff_price_banner = "NEKED FIZETNEK: $%d, csak ha átküldöd"
+multiplayer_window.ask_staff_confirm_free = "Megkéred %s játékost, hogy küldje át %s dolgozót, ingyen?"
+multiplayer_window.ask_staff_confirm_price = "Megkéred %s játékost, hogy küldje át %s dolgozót $%d összegért? Csak akkor fizetsz, ha átküldi."
 multiplayer_window.assistant_named = "%s (%s segítője)"
 multiplayer_window.assistant_starting = "indul..."
 multiplayer_window.assistant_no = "nem"
@@ -2068,6 +2079,13 @@ multiplayer_window.level_intro_7 = "Könyörtelen. A város minden kórháza a l
 multiplayer_window.level_intro_8 = "A Team Town, Matroftt térképe, két-a-kettő ellen való: a négy kórház párokban áll a város közepén, a csapattársak egymás mellett, és minden oldalon rengeteg eladó föld van. Tedd a barátaidat ugyanabba a csapatba, és versenyezz a másik párral. A győzelemhez minden kórháznak 650 hírnév, $100,000 a bankban, 200 meggyógyított beteg, 50 százalékos gyógyítási arány és a Haladási jelentésben látható kórházérték kell. Két vagy három játékossal egy másik város térképén játszható."
 multiplayer_window.level_intro_9 = "A Kereszteződés, Matroftt térképe, nyolc kórháznak ad helyet: a város három sorban háromszor három részre oszlik, nyolc már körülfalazott kórházzal négy kis eladó telek körül középen, ahol az utak keresztezik egymást. A négy sarki kórház valamivel nagyobb. Négy vagy kevesebb játékosnál csak a sarkok kelnek el, és a többi kórház is eladó. A betegek a város minden széléről érkeznek. A győzelemhez minden kórháznak 650-es hírnév, 150 000 $ a bankban, 300 meggyógyított beteg, 55 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték kell."
 multiplayer_window.level_intro_everest = "Mount Everest. Hat városnegyed fekszik a világ legmagasabb hegyének lábánál, három a régi főtértől északra és három attól délre, mind egyforma elrendezésű. Minden játékos egy kórházzal kezd egy negyedben; a körülötte álló öt kisebb épület eladó, ahogy a tér melletti négy nagy épület és a téren álló négy ház is, úgyhogy számíts rá, hogy árveréseken licitálsz a szomszédaid ellen a telkekért. A hegy nyugtalan: az első négy évben négyhavonta földrengés rázza meg a völgyet, évről évre kicsit erősebb, úgyhogy tartsd munkában a karbantartóidat. Minden földrengés lavinákat indít a lejtőkön: a főrengés után tíz napig sérült hegymászók érkeznek minden kórházba, erősebb rengés után több, úgyhogy csinálj helyet a várótermekben. Amikor a földrengések véget érnek, a hegymászószezon minden áprilisban és októberben nagyjából száz extra beteget hoz. Szerződtess konzulánsokat, amíg lehet. A völgy orvosi egyeteme nem éli túl az első évet, és a második évtől a harmadik év végéig csak rezidensek keresnek munkát; egy oktatóterem sokat számít. A szobák és a kutatás a kampány 9. szintjéig érnek: minden, kivéve a DNS-javítót és a zselékádat. A győzelemhez minden kórháznak 800-as hírnév, 400 000 $ a bankban, 1000 meggyógyított beteg, 60 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték kell. Két-négy játékosnál a sarkokban lévő negyedeket foglalják el, és a többi kezdőkórház is eladó."
+multiplayer_window.level_intro_specialists = "A Specialists három kórház közös játéka: egymás mellett állnak ugyanabban az utcában. Minden kórháznak szerepe van. Az Elme pszichiátereket, a Test sebészeket, a Labor kutatókat vesz fel; a szakterület nélküli orvosok és minden más személyzet mindenkié. A kutatást igénylő szobák el vannak osztva a szerepek között, így minden kórház csak a sajátjait kutatja, a többit a csapattársaitól kapja. Küldjetek egymásnak kutatásokat és szakorvosokat, és küldjétek át egymásnak azokat a betegeket, akiket nem tudtok kezelni. Ami már megvan, azt mindig szabad fejleszteni. Nyugatról keletre a kórházak sorrendje Elme, Test, Labor, a játékosok színeinek sorrendjében; mindenki az első napon tudja meg a szerepét. A játékhoz mind a három kórház kell, együttműködésben: töltsétek fel az üres helyeket botokkal. Együtt nyertek, ha mindhárom kórháznak megvan a 700-as hírnév, a 200 000 $ a bankban, a 600 meggyógyított beteg, az 55 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték."
+multiplayer_window.specialists_role_mind = "Elme (pszichiáterek)"
+multiplayer_window.specialists_role_body = "Test (sebészek)"
+multiplayer_window.specialists_role_lab = "Labor (kutatók)"
+multiplayer_window.specialists_your_role = "Kórházad szerepe a csapatban: %s. Csak te kutathatod ezeket a szobákat: %s. A többi szakorvost nem veheted fel: kérd őket a csapattársaidtól, és küldd el nekik, amire szükségük van."
+multiplayer_window.specialists_team = "A csapatod: %s. Cserélj velük kutatást és személyzetet, és küldd át nekik azokat a betegeket, akiket nem tudsz kezelni."
+multiplayer_window.specialists_not_yours = "Ezt a csapatodban csak az a kórház kutathatja, amelynek a szerepe: %s. Kérd el a csapattársadtól."
 multiplayer_window.level_everest_season = "Elkezdődött a hegymászószezon! Ebben a hónapban körülbelül %d hegymászó jön le a hegyről minden kórházba a szokásos betegeken felül."
 multiplayer_window.level_everest_avalanche = "A földrengés lavinákat indított a hegyen! A következő tíz napban nagyjából %d sérült hegymászó érkezik minden kórházba a szokásos betegeken felül."
 multiplayer_window.level_everest_university_warning = "Szörnyű hír: összeomlott a völgy orvosi egyeteme. Sokáig nem végez új orvos, és az új évtől minden kórházban csak rezidensek keresnek majd munkát. Szerződtesd most a szükséges konzulánsokat és szakorvosokat, és építs oktatótermet."
@@ -2130,6 +2148,7 @@ multiplayer_window.plot_handover_sold_note = "%d. telek: %d helyiség és %d tá
 multiplayer_window.menu_colours_others = "  MÁSOK EMBEREI  "
 multiplayer_window.menu_players = "  JÁTÉKOSOK  "
 multiplayer_window.menu_research = "  KUTATÁS MEGOSZTÁSA  "
+multiplayer_window.menu_team_staff = "  CSAPATTÁRSAK SZEMÉLYZETE  "
 multiplayer_window.menu_sabotage = "  PISZKOS TRÜKKÖK  "
 multiplayer_window.menu_trade = "  KERESKEDÉS JÁTÉKOSOKKAL  "
 multiplayer_window.mode_competitive = "Verseny: mindenki magáért"
@@ -2497,6 +2516,7 @@ multiplayer_window.team_won[1] = "Gratulálunk!"
 multiplayer_window.team_won[2] = "Minden kórház teljesítette a szint céljait: a csapat megnyerte a szintet."
 multiplayer_window.team_won[3] = "Visszamész a lobbiba, vagy folytatod a játékot?"
 multiplayer_window.too_many_hospitals = "A pályára %d kórház fér: osszatok meg színeket"
+multiplayer_window.specialists_need_teams = "3 kórház kell, együttműködésben: adjatok hozzá botokat"
 multiplayer_window.trade_alone = "Nincs kivel kereskedni."
 multiplayer_window.trade_caption = "Kereskedés vele: %s"
 multiplayer_window.trade_close = "Bezár"
@@ -2597,6 +2617,8 @@ tooltip.multiplayer_window.room_chat = "Írj ide, és nyomj Entert, hogy a szob�
 tooltip.multiplayer_window.room_map = "A pálya térképe, ahogy a játék most indulna: minden kórház a saját színében, és hogy ki vezeti"
 tooltip.multiplayer_window.save_name = "A mentés neve. A játék hozzáteszi a nevedet és a játékbeli dátumot."
 tooltip.multiplayer_window.send_staff = "Elküldöd ezt az alkalmazottat egy másik játékos kórházába. El kell fogadnia."
+tooltip.multiplayer_window.allies_staff = "Csapattársaid személyzete, elkérhetsz valakit (a Többjátékos menüben is)"
+tooltip.multiplayer_window.ask_staff = "A kiválasztott dolgozó elkérése ettől a kórháztól. Az árat csak akkor fizeted, ha átküldik."
 tooltip.multiplayer_window.server = "A többjátékos szerver címe, például eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: a legújabb stabil kiadás"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: a legújabb stabil kiadás"
@@ -2679,6 +2701,9 @@ bot_chat = {
         "Barátaim, a szobámba ({room}) {needs} kell, és csak {have} van. Akad valakinél egy nélkülözhető {kind}?{urgent}",
         "Bajban vagyok, nincs {kind} a szobámba ({room}): kell {needs}, itt van {have}. Kisegítene valamelyikőtök?{urgent}",
         "Nem maradt valakinél egy szabad {kind}, aki átjöhetne hozzám? A szobámba ({room}) {needs} kell, és {have} van. Nagyon köszönöm!{urgent}"},
+    staff_ask_hire = {"{names}, {kind} csak a te kórházadba vehető fel, és a csapatban senkinek sincs. Felvennél egyet nekem? A szobámba ({room}) {needs} kell, {have} van.{urgent}",
+        "{names}, a szobámba ({room}) {needs} kell, és {have} van. Egy {kind} csak nálad vehető fel: felvennél egyet, és átküldenéd?{urgent}",
+        "Segítenél, {names}? Egy {kind} kellene, de csak te tudsz felvenni. A szobámba ({room}) {needs} kell, {have} van.{urgent}"},
     research_please = {"{name}, megosztanád velem a kutatásodat? Ez kellene: {item}. A betegeimnek kell egy {room}.",
         "{name}, a betegeim folyton egy {room} után kérdeznek. Elküldenéd a kutatásodat ({item})? Köszönöm!",
         "Megkaphatnám a kutatásodat ({item}), {name}? A betegeimnek kell egy {room}, de még nem tudok ilyet építeni."},
@@ -2843,6 +2868,16 @@ bot_chat = {
       "Pont erre volt szükségem, {name}. Köszönöm a személyzetet!",
       "Remek, jól jön a segítség. Kösz, {name}!",
       "{name}, megmentetted az életemet. Vigyázni fogok rá.",
+    },
+    asked_send = {
+      "Persze, {name}, már úton vannak.",
+      "Természetesen, {name}. Vigyázz rájuk!",
+      "Szívesen segítek, {name}. Már mennek is.",
+    },
+    asked_keep = {
+      "Bocs, {name}, most nekem is kellenek.",
+      "Még nem tudom nélkülözni őket, {name}. Kérdezz később!",
+      "Ezt nem, {name}: a saját szobáim leállnának.",
     },
     accept_research = {
       "Köszi a kutatást, {name}!",

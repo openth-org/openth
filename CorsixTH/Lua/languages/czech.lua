@@ -3884,6 +3884,17 @@ multiplayer_window.ask_no_money_asker_note = "Hráč %s vám nemohl zaplatit."
 multiplayer_window.ask_no_money_note = "Nemůžete zaplatit $%d."
 multiplayer_window.ask_pay = "Zaplatit $%d"
 multiplayer_window.ask_sent_note = "Požádali jste o $%d hráče %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_caption = "Žádost od hráče %s"
+multiplayer_window.ask_staff_line = "Hráč %s vás žádá o tohoto zaměstnance:"
+multiplayer_window.ask_staff_for_line = "Pro hráče %s, místnost %s:"
+multiplayer_window.ask_staff_send = "Poslat"
+multiplayer_window.ask_staff_keep = "Nechat si"
+multiplayer_window.ask_staff_sent_note = "Požádali jste hráče %s o: %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_declined_note = "Hráč %s si nechává: %s."
+multiplayer_window.ask_staff_button = "Vyžádat si"
+multiplayer_window.ask_staff_price_banner = "ZAPLATÍ VÁM: $%d, jen pokud ho pošlete"
+multiplayer_window.ask_staff_confirm_free = "Požádat hráče %s, ať vám pošle zaměstnance %s, zdarma?"
+multiplayer_window.ask_staff_confirm_price = "Požádat hráče %s, ať vám pošle zaměstnance %s za $%d? Zaplatíte, jen pokud ho pošle."
 multiplayer_window.assistant_named = "%s (pomocník hráče %s)"
 multiplayer_window.assistant_starting = "spouští se..."
 multiplayer_window.assistant_no = "ne"
@@ -4015,6 +4026,13 @@ multiplayer_window.level_intro_7 = "Bez slitování. Každá nemocnice v tomto m
 multiplayer_window.level_intro_8 = "Team Town, mapa od Matrofttu, je určena pro hru dva proti dvěma: čtyři nemocnice stojí uprostřed města po dvojicích, spoluhráči vedle sebe, a na všech stranách je spousta pozemků na prodej. Dejte kamarády do stejného týmu a závoďte proti druhé dvojici. K výhře potřebuje každá nemocnice reputaci 650, $100,000 v bance, 200 vyléčených pacientů, úspěšnost léčby 50 procent a hodnotu nemocnice uvedenou ve Zprávě o postupu. Pro dva nebo tři hráče se hraje na mapě jiného města."
 multiplayer_window.level_intro_9 = "Křižovatka, mapa od Matrofttu, má místo pro osm: město je rozdělené do tří řad po třech, s osmi nemocnicemi, které už mají zdi, kolem čtyř malých pozemků na prodej uprostřed, kde se cesty kříží. Čtyři rohové nemocnice jsou o něco větší. Se čtyřmi hráči nebo méně se obsadí jen rohy a ostatní nemocnice jsou také na prodej. Pacienti přicházejí ze všech okrajů města. K vítězství potřebuje každá nemocnice reputaci 650, 150 000 $ v bance, 300 vyléčených pacientů, úspěšnost léčby 55 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku."
 multiplayer_window.level_intro_everest = "Mount Everest. Šest čtvrtí leží na úpatí nejvyšší hory světa, tři severně od starého městského náměstí a tři jižně od něj, všechny uspořádané stejně. Každý hráč začíná s nemocnicí v jedné čtvrti; pět menších budov kolem ní je na prodej, stejně jako čtyři velké budovy u náměstí a čtyři domy na něm, takže počítejte s tím, že se budete o pozemky přetahovat se sousedy v dražbách. Hora je neklidná: první čtyři roky otřese údolím každé čtyři měsíce zemětřesení, každý rok o něco silnější, takže ať mají údržbáři pořád co dělat. Každé zemětřesení strhne na svazích laviny: deset dní po hlavním otřesu přicházejí do každé nemocnice zranění horolezci, po silnějším zemětřesení víc, takže udělejte místo v čekárnách. Až zemětřesení skončí, přivede horolezecká sezóna každý duben a říjen zhruba sto pacientů navíc. Najímejte primáře, dokud to jde. Lékařská univerzita v údolí nepřežije první rok a od druhého roku do konce třetího hledají práci jen rezidenti; školicí místnost rozhodne. Místnosti a výzkum sahají do 9. úrovně kampaně: vše kromě opravny DNA a želatinové kádě. K vítězství potřebuje každá nemocnice reputaci 800, 400 000 $ v bance, 1 000 vyléčených pacientů, úspěšnost léčby 60 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku. Se dvěma až čtyřmi hráči se obsadí rohové čtvrti a ostatní počáteční nemocnice jsou také na prodej."
+multiplayer_window.level_intro_specialists = "Specialists je hra pro tři nemocnice, které spolupracují vedle sebe v jedné ulici. Každá nemocnice má svou roli. Mysl najímá psychiatry, Tělo najímá chirurgy a Laboratoř najímá výzkumníky; lékaři bez specializace a veškerý ostatní personál jsou pro všechny. Místnosti, které je třeba vyzkoumat, jsou rozdělené mezi role, takže každá nemocnice zkoumá jen své a ostatní dostává od spoluhráčů. Posílejte si navzájem výzkum a specialisty a posílejte si pacienty, které nedokážete léčit. Vylepšovat to, co už máte, můžete vždycky. Od západu na východ jsou nemocnice Mysl, Tělo a Laboratoř, v pořadí barev hráčů; každý se svou roli dozví první den. Hra potřebuje všechny tři nemocnice v kooperaci: zaplňte prázdná místa boty. Vyhráváte společně, když všechny tři nemocnice mají reputaci 700, 200 000 $ v bance, 600 vyléčených pacientů, úspěšnost léčby 55 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku."
+multiplayer_window.specialists_role_mind = "Mysl (psychiatři)"
+multiplayer_window.specialists_role_body = "Tělo (chirurgové)"
+multiplayer_window.specialists_role_lab = "Laboratoř (výzkumníci)"
+multiplayer_window.specialists_your_role = "Role vaší nemocnice v týmu: %s. Jen vy můžete zkoumat tyto místnosti: %s. Ostatní specialisty najmout nemůžete: požádejte o ně spoluhráče a posílejte jim, co potřebují."
+multiplayer_window.specialists_team = "Váš tým: %s. Vyměňujte si s nimi výzkum a personál a posílejte jim pacienty, které nedokážete léčit."
+multiplayer_window.specialists_not_yours = "Tohle může vyzkoumat jen nemocnice vašeho týmu s rolí %s. Požádejte o to spoluhráče."
 multiplayer_window.level_everest_season = "Horolezecká sezóna začala! Tento měsíc sestoupí z hory do každé nemocnice asi %d horolezců, navíc k obvyklým pacientům."
 multiplayer_window.level_everest_avalanche = "Zemětřesení strhlo na hoře laviny! Během příštích deseti dnů sestoupí do každé nemocnice asi %d zraněných horolezců, navíc k obvyklým pacientům."
 multiplayer_window.level_everest_university_warning = "Hrozná zpráva: Lékařská univerzita v údolí se zřítila. Dlouho nebude promovat žádný lékař a od nového roku budou ve všech nemocnicích hledat práci jen rezidenti. Najměte teď primáře a specialisty, které potřebujete, a postavte školicí místnost."
@@ -4077,6 +4095,7 @@ multiplayer_window.plot_handover_sold_note = "Pozemek %d: prodáno místností %
 multiplayer_window.menu_colours_others = "  LIDÉ OSTATNÍCH HRÁČŮ  "
 multiplayer_window.menu_players = "  HRÁČI  "
 multiplayer_window.menu_research = "  SDÍLET VÝZKUM  "
+multiplayer_window.menu_team_staff = "  ZAMĚSTNANCI SPOLUHRÁČŮ  "
 multiplayer_window.menu_sabotage = "  ŠPINAVÉ TRIKY  "
 multiplayer_window.menu_trade = "  OBCHOD S OSTATNÍMI HRÁČI  "
 multiplayer_window.mode_competitive = "Závod: každý sám za sebe"
@@ -4444,6 +4463,7 @@ multiplayer_window.team_won[1] = "Gratulujeme!"
 multiplayer_window.team_won[2] = "Každá nemocnice splnila cíle této úrovně: tým vyhrál úroveň."
 multiplayer_window.team_won[3] = "Vrátit se do lobby, nebo hrát dál?"
 multiplayer_window.too_many_hospitals = "Úroveň pojme %d nemocnice: sdílejte barvy"
+multiplayer_window.specialists_need_teams = "Úroveň chce 3 nemocnice v kooperaci: přidejte boty"
 multiplayer_window.trade_alone = "Není s kým obchodovat."
 multiplayer_window.trade_caption = "Obchod s hráčem %s"
 multiplayer_window.trade_close = "Zavřít"
@@ -4544,6 +4564,8 @@ tooltip.multiplayer_window.room_chat = "Napište sem zprávu a stiskem Enteru ji
 tooltip.multiplayer_window.room_map = "Mapa úrovně, jak by hra začala teď: každá nemocnice ve své barvě a kdo ji hraje"
 tooltip.multiplayer_window.save_name = "Název uložené hry. Přidá se k němu vaše jméno a datum ve hře."
 tooltip.multiplayer_window.send_staff = "Poslat tohoto zaměstnance do nemocnice jiného hráče. Musí ho přijmout."
+tooltip.multiplayer_window.allies_staff = "Zaměstnanci spoluhráčů, můžete si o někoho požádat (také v nabídce Multiplayer)"
+tooltip.multiplayer_window.ask_staff = "Požádat tuto nemocnici o vybraného zaměstnance. Cena se platí, jen pokud ho pošlou."
 tooltip.multiplayer_window.server = "Adresa serveru pro hru více hráčů, například eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: nejnovější stabilní vydání"
 tooltip.multiplayer_window.server_us1 = "us1.openth.org: nejnovější stabilní vydání"
@@ -4627,6 +4649,9 @@ bot_chat = {
         "Přátelé, {room} potřebuje {needs} a já mám jen {have}. Nezbývá někomu {kind} navíc?{urgent}",
         "{room} stojí, chybí mi {kind} (potřeba: {needs}, tady: {have}). Pomůže mi někdo z vás?{urgent}",
         "Hledá se {kind}! Můžete mi pomoct? {room} potřebuje {needs} a mám {have}. Moc díky!{urgent}"},
+    staff_ask_hire = {"{names}, chybí mi {kind} a najmout ho může jen tvoje nemocnice. Najmeš jednoho a pošleš mi ho? {room} potřebuje {needs}, mám {have}.{urgent}",
+        "{names}, {room} potřebuje {needs} a já mám {have}. Hledá se {kind} a najmout ho můžeš jen ty. Pomůžeš?{urgent}",
+        "Pomoz mi, {names}: chybí mi {kind}, nikdo jiný ho najmout nemůže a {room} potřebuje {needs} (mám {have}).{urgent}"},
     research_please = {"{name}, podělíš se se mnou o výzkum {item}? Moji pacienti potřebují místnost {room}.",
         "{name}, moji pacienti se pořád ptají po místnosti {room}. Pošleš mi svůj výzkum {item}? Díky!",
         "Dáš mi svůj výzkum {item}, {name}? Moji pacienti potřebují místnost {room} a tu zatím postavit nemůžu."},
@@ -4793,6 +4818,16 @@ bot_chat = {
       "Přesně to mi chybělo, {name}. Díky za personál!",
       "Super, pomoc se hodí. Díky, {name}!",
       "{name}, zachraňuješ mi krk. Budu se o nováčka dobře starat.",
+    },
+    asked_send = {
+      "Jasně, {name}, už jsou na cestě.",
+      "Samozřejmě, {name}. Dobře se o ně starej!",
+      "Rád pomůžu, {name}. Už k tobě jdou.",
+    },
+    asked_keep = {
+      "Promiň, {name}, teď je potřebuju sám.",
+      "Zatím je nemůžu postrádat, {name}. Zeptej se později!",
+      "Tohohle ne, {name}: moje místnosti by stály.",
     },
     accept_research = {
       "Díky za výzkum, {name}!",

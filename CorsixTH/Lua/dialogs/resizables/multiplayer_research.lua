@@ -28,7 +28,9 @@ class "UIMultiplayerResearch" (UIResizable)
 ---@operator call: UIMultiplayerResearch
 local UIMultiplayerResearch = _G["UIMultiplayerResearch"] ---@type UIMultiplayerResearch
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg             = Colours.PanelDefault,
   button         = Colours.PanelDefault,
   setting        = Colours.Setting,
@@ -46,7 +48,7 @@ local BAR_X, BAR_W = 20, 260 -- the price slider, in window coordinates
 function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   local S = _S.multiplayer_window
   local height = 40 + ROWS * (ROW_H + 2) + 5 + 38 + 30 + 75
-  self:UIResizable(ui, WIDTH, height, col.bg)
+  self:UIResizable(ui, WIDTH, height, GREEN.bg)
   self.esc_closes = true
   self.resizable = false
   self.on_top = true
@@ -55,6 +57,8 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   self.world = ui.app.world
   self.hospital = ui.hospital
   self.target = target or self:_nextTarget(nil)
+  local col = MultiplayerSession.windowColours(GREEN, self.world, self.target)
+  self:setColour(col.bg)
   self.selected = {}
   self.page = 1
   self.price = 0
@@ -79,7 +83,7 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
     local y = 40 + (row - 1) * (ROW_H + 2)
     local panel = self:addBevelPanel(20, y, WIDTH - 40, ROW_H, col.setting, nil, nil, nil, col.setting_active)
     self.rows[row] = panel:makeToggleButton(0, 0, WIDTH - 40, ROW_H, nil,
-        function(window, state) window:toggleRow(row, state) end)
+        --[[persistable:mp_research_toggle_row]] function(window, state) window:toggleRow(row, state) end)
   end
   local y = 40 + ROWS * (ROW_H + 2) + 5
   self.all_button = self:addBevelPanel(20, y, 100, 28, col.setting, nil, nil, nil, col.setting_active)
@@ -88,9 +92,9 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   self.page_panel.lowered = true
   -- (The game's font has no arrows or slashes: words instead.)
   self:addBevelPanel(280, y, 55, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 55, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 55, 28, nil, --[[persistable:mp_research_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(345, y, 55, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 55, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 55, 28, nil, --[[persistable:mp_research_page_more]] function(window) window:turnPage(1) end)
 
   -- The price: a slider over the prices (the trade window's money slider;
   -- Argus, 2026-11-28), the price beside it.

@@ -1261,6 +1261,171 @@ function Graphics:loadPanelGreenSpriteTable(dir, name, complex)
   return self:loadSpriteTable(dir, name, complex, palette)
 end
 
+--- Hue (0 to 360), saturation and value (0 to 1) of a colour of 0 to 1 each.
+local function rgb_to_hsv(r, g, b)
+  local high, low = math.max(r, g, b), math.min(r, g, b)
+  if high == 0 or high == low then return 0, 0, high end
+  local h
+  if high == r then h = 60 * (((g - b) / (high - low)) % 6)
+  elseif high == g then h = 60 * ((b - r) / (high - low) + 2)
+  else h = 60 * ((r - g) / (high - low) + 4) end
+  return h, (high - low) / high, high
+end
+
+-- (Hue in degrees, saturation and value 0 to 1: red, green, blue 0 to 1.)
+local function hsv_to_rgb(h, s, v)
+  local c = v * s
+  local x = c * (1 - math.abs((h / 60) % 2 - 1))
+  local m = v - c
+  local r, g, b
+  if h < 60 then r, g, b = c, x, 0
+  elseif h < 120 then r, g, b = x, c, 0
+  elseif h < 180 then r, g, b = 0, c, x
+  elseif h < 240 then r, g, b = 0, x, c
+  elseif h < 300 then r, g, b = x, 0, c
+  else r, g, b = c, 0, x end
+  return r + m, g + m, b + m
+end
+
+--- The colours of the multiplayer screen of a team mate's staff
+--- (UIMultiplayerTeamStaff): that player's colour (Jan, 2026-12-12: "it
+--- would then be easier to remember who is whom"; Argus: another colour
+--- than the staff list's own). Keyed "colour1" to "colour8", the lobby's
+--- colours (MultiplayerSession.colourRGB); made when first asked for.
+--- Each is the hue the staff list's blues turn to, and the factors for their
+--- saturation and brightness.
+Graphics.TEAM_STAFF_SHADES = {}
+
+--- The staff list's own background blue (palette entry 119): its
+--- saturation and brightness.
+local STAFF_BLUE_S, STAFF_BLUE_V = 0.70, 0.78
+
+--- The shade for player colour `rgb` ({r, g, b}, 0 to 255): the list's
+--- background comes out about that colour, no brighter than the list's own
+--- (white text stays readable on it); white and black as light and dark
+--- grey; teal darker, not to be taken for the player's own list.
+--- @param rgb (table) the colour
+--- @return (table) # {hue, saturation, value}
+function Graphics.shadeOfColour(rgb)
+  local h, s, v = rgb_to_hsv(rgb[1] / 255, rgb[2] / 255, rgb[3] / 255)
+  if s < 0.15 then
+    return {hue = 0, saturation = 0.03, value = (v > 0.5 and 0.68 or 0.32) / STAFF_BLUE_V}
+  end
+  local value = math.min(v, 0.80)
+  if math.abs(h - 192) < 20 then value = 0.58 end
+  return {hue = h, saturation = s / STAFF_BLUE_S, value = value / STAFF_BLUE_V}
+end
+
+--- The shade of a key of Graphics.TEAM_STAFF_SHADES ("colour1" to
+--- "colour8"), or nil.
+--- @param key (string) the shade's key
+--- @return (table) # {hue, saturation, value}, or nil
+function Graphics.teamStaffShade(key)
+  local shade = Graphics.TEAM_STAFF_SHADES[key]
+  if shade then return shade end
+  local colour = tonumber(tostring(key):match("^colour(%d+)$"))
+  local session = rawget(_G, "MultiplayerSession")
+  if not (colour and session and session.colourRGB) then return nil end
+  shade = Graphics.shadeOfColour(session.colourRGB(colour))
+  Graphics.TEAM_STAFF_SHADES[key] = shade
+  return shade
+end
+
+--- One colour of the staff list's palette in a shade (Graphics.teamStaffShade):
+--- its blues (hue 175 to 215 degrees, not greyish) moved, the rest (the
+--- faces, the green, red and yellow bars, the greys) as they are.
+--- @param r (integer) red, 0 to 63 (a 6-bit palette entry)
+--- @param g (integer) green, 0 to 63
+--- @param b (integer) blue, 0 to 63
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return integer, integer, integer # the colour, 0 to 63 each
+function Graphics.shadeBlue(r, g, b, shade)
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return r, g, b end
+  local h, s, v = rgb_to_hsv(r / 63, g / 63, b / 63)
+  if h < 175 or h > 215 or s < 0.3 then return r, g, b end
+  local r1, g1, b1 = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function six(value) return math.floor(value * 63 + 0.5) end
+  return six(r1), six(g1), six(b1)
+end
+
+--- One of the windows' panel colours ({red, green, blue}, 0 to 255) in a
+--- shade (Graphics.teamStaffShade): the windows that deal with one other
+--- player (trade, research, money, dirty tricks) in that player's colour, as
+--- the team mates' staff screen (Jan, 2026-12-13). Its hue the shade's, its
+--- saturation and brightness moved as the staff list's blues are.
+--- @param colour (table) {red, green, blue}
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (table) # {red, green, blue}: `colour` itself without the shade
+function Graphics.shadePanel(colour, shade)
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return colour end
+  local _, s, v = rgb_to_hsv(colour.red / 255, colour.green / 255, colour.blue / 255)
+  local r, g, b = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function byte(value) return math.floor(value * 255 + 0.5) end
+  return {red = byte(r), green = byte(g), blue = byte(b)}
+end
+
+--- The staff list's palette (Staff01V.pal) with its blues in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:_makeTeamStaffPalette(shade)
+  local data = self.app:readDataFile("QData", "Staff01V.pal")
+  if #data ~= 256 * 3 then
+    error("Unexpected Staff01V.pal length: " .. #data)
+  end
+  local entries = {}
+  for i = 0, 255 do
+    local o = i * 3 + 1
+    entries[#entries + 1] = string.char(Graphics.shadeBlue(data:byte(o), data:byte(o + 1), data:byte(o + 2), shade))
+  end
+  local palette = TH.palette(table.concat(entries), false)
+  -- (Staff01V.pal is loaded with a transparent 255th entry: so is this.)
+  palette:setEntry(255, 0xFF, 0x00, 0xFF)
+  self.load_info[palette] = {self._makeTeamStaffPalette, self, shade}
+  return palette
+end
+
+--- The staff list's palette in `shade` (made once).
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:getTeamStaffPalette(shade)
+  self.cache.team_staff_palette = self.cache.team_staff_palette or {}
+  local palette = self.cache.team_staff_palette[shade]
+  if not palette then
+    palette = self:_makeTeamStaffPalette(shade)
+    self.cache.team_staff_palette[shade] = palette
+  end
+  return palette
+end
+
+--- The staff list's picture (Staff01V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (bitmap) # The picture
+function Graphics:loadTeamStaffRaw(shade)
+  local key = "Staff01V:" .. shade
+  if self.cache.raw[key] then return self.cache.raw[key] end
+  local palette = self:getTeamStaffPalette(shade)
+  local bitmap = TH.bitmap()
+  local function bitmap_reloader(bm)
+    bm:setPalette(palette)
+    local data = self.app:readDataFile("QData", "Staff01V.dat"):sub(1, 640 * 480)
+    assert(bm:load(data, 640, self.target))
+  end
+  bitmap_reloader(bitmap)
+  self.reload_functions[bitmap] = bitmap_reloader
+  self.cache.raw[key] = bitmap
+  self.load_info[bitmap] = {self.loadTeamStaffRaw, self, shade}
+  return bitmap
+end
+
+--- The staff list's buttons and bars (Staff02V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (sheet) # The sprite sheet
+function Graphics:loadTeamStaffSprites(shade)
+  return self:loadSpriteTable("QData", "Staff02V", true, self:getTeamStaffPalette(shade))
+end
+
 --- Load a sprite table, optionally with a palette of its own.
 --- @param dir (string) The directory of the sheet relative to the HOSPITAL directory
 --- @param name (string) The name of the sheet file

@@ -463,6 +463,7 @@ multiplayer_window = {
   staff_shared = "One list",
   staff_shared_short = "one staff list",
   too_many_hospitals = "This level fits %d hospitals: share colours",
+  specialists_need_teams = "This level needs 3 hospitals in co-op: add bots",
   team_button = "Team %d",
   room_hint = "Same colour: one hospital. Same team: you win together.",
   room_map = "Map",
@@ -679,6 +680,18 @@ multiplayer_window = {
   ask_declined_note = "%s declined to send you $%d.",
   ask_no_money_note = "You cannot pay $%d.",
   ask_no_money_asker_note = "%s could not pay you.",
+  -- Staff asked for (handlers.ask_staff): the request in the purple offer window
+  ask_staff_caption = "Request from %s",
+  ask_staff_line = "%s asks you for this member of staff:",
+  ask_staff_for_line = "For %s's %s:",
+  ask_staff_send = "Send",
+  ask_staff_keep = "Keep",
+  ask_staff_sent_note = "You asked %s for %s. Waiting for their answer.",
+  ask_staff_declined_note = "%s keeps %s.",
+  ask_staff_button = "Ask for them",
+  ask_staff_price_banner = "THEY PAY YOU: $%d, only if you send them",
+  ask_staff_confirm_free = "Ask %s to send you %s, free?",
+  ask_staff_confirm_price = "Ask %s to send you %s for $%d? You pay only if they send them.",
   -- Research sharing
   share_research = "Share research",
   research_caption = "Share research with %s",
@@ -976,6 +989,13 @@ multiplayer_window = {
   level_intro_8 = "Team Town, Matroftt's map, is made for two against two: the four hospitals stand in pairs in the middle of town, team mates side by side, with plenty of land for sale on every side. Put friends on the same team and race the other pair. To win, each hospital needs a reputation of 650, $100,000 in the bank, 200 patients cured, a cure rate of 50 per cent and the hospital value shown in the Progress Report. With two or three players it is played on another town's map.",
   level_intro_9 = "Crossroads, Matroftt's map, has room for eight: the town is laid out in three rows of three, with eight hospitals already walled in around four small plots for sale in the middle, where the paths cross. The four corner hospitals are a little bigger. With four players or fewer only the corners are taken and the other hospitals are for sale too. Patients walk in from every edge of town. To win, each hospital needs a reputation of 650, $150,000 in the bank, 300 patients cured, a cure rate of 55 per cent and the hospital value shown in the Progress Report.",
   level_intro_everest = "Mount Everest. Six districts lie at the foot of the highest mountain in the world, three north of the old town square and three south of it, all laid out alike. Each player starts with a hospital in a district; the five smaller buildings round it are for sale, and so are four big buildings beside the square and the four houses on it, so expect to bid against your neighbours for land. The mountain is restless: an earthquake shakes the valley every four months for the first four years, a little harder each year, so keep your handymen busy. Each one sets off avalanches on the slopes: for ten days after the main shock injured climbers come down to every hospital, more after a stronger quake, so make room in your waiting areas. When the earthquakes are over, the climbing season brings about a hundred extra patients each April and October. Hire consultants while you can. The valley's Medical University will not last the first year, and from the second year to the end of the third only junior doctors look for work; a training room makes the difference. Rooms and research go as far as level 9 of the campaign: everything but the DNA fixer and the jelly vat. To win, each hospital needs a reputation of 800, $400,000 in the bank, 1,000 patients cured, a cure rate of 60 per cent and the hospital value shown in the Progress Report. With two to four players the corner districts are taken and the other start hospitals are for sale too.",
+  level_intro_specialists = "Specialists is a game for three hospitals that work together, side by side in one street. Every hospital has a role. Mind hires psychiatrists, Body hires surgeons and Lab hires researchers; doctors without a specialty and all other staff are for everybody. The rooms that need research are dealt out over the roles, so each hospital researches only its own and gets the others from its team mates. Send each other research and specialists, and refer the patients you cannot treat. Improving what you already have is always allowed. From west to east the hospitals are Mind, Body and Lab, in the order of the players' colours; everybody hears their role on the first day. The game needs all three hospitals in co-op: fill the empty places with bots. You win together when all three hospitals have a reputation of 700, $200,000 in the bank, 600 patients cured, a cure rate of 55 per cent and the hospital value shown in the Progress Report.",
+  specialists_role_mind = "Mind (psychiatrists)",
+  specialists_role_body = "Body (surgeons)",
+  specialists_role_lab = "Lab (researchers)",
+  specialists_your_role = "You are the %s hospital of your team. Only you can research these rooms: %s. You cannot hire the other specialists: ask your team mates for them, and send them what they need.",
+  specialists_team = "Your team: %s. Trade research and staff with them, and refer the patients you cannot treat.",
+  specialists_not_yours = "Only the %s hospital of your team can research this. Ask your team mate for it.",
   level_everest_season = "The climbing season has begun! About %d climbers are coming down the mountain to every hospital this month, on top of the usual patients.",
   level_everest_avalanche = "The earthquake has set off avalanches on the mountain! About %d injured climbers are coming down to every hospital over the next ten days, on top of the usual patients.",
   level_everest_university_warning = "Terrible news: the valley's Medical University has collapsed. No more doctors will graduate for a long time, and from the new year only junior doctors will be looking for work in every hospital. Hire the consultants and specialists you need now, and build a training room.",
@@ -1056,6 +1076,7 @@ multiplayer_window = {
   menu_caption = "  MULTIPLAYER  ",
   menu_trade = "  TRADE WITH OTHER PLAYERS  ",
   menu_research = "  SHARE RESEARCH  ",
+  menu_team_staff = "  TEAM MATES' STAFF  ",
   player_away_note = "%s has left: their hospital does not count for the team's goals until they rejoin (same room, same name).",
   player_back_note = "%s is back: their hospital counts for the team's goals again.",
   player_away_bots_note = "%s has left: their assistant runs their hospital until they rejoin (same room, same name).",
@@ -1154,6 +1175,8 @@ tooltip.multiplayer_window = {
   share_research = "Offer research you have to another player's hospital, free or for a price. They must accept.",
   ask_money = "Ask another player for money. They decide whether to pay.",
   send_staff = "Send this member of staff to another player's hospital. They must accept.",
+  allies_staff = "Your team mates' staff, to ask them for someone (also in the Multiplayer menu)",
+  ask_staff = "Ask this hospital for the member of staff you selected. The price is paid only if they send them.",
   server = "Address of the multiplayer server, for example eu2.openth.org:47800",
   server_eu1 = "eu1.openth.org: the newest stable release",
   server_us1 = "us1.openth.org: the newest stable release",
@@ -2282,6 +2305,11 @@ bot_chat = {
         "Friends, my {room} needs {needs} and I only have {have}. Would anyone have a {kind} to spare?{urgent}",
         "I'm stuck without a {kind} for my {room} ({needs} needed, {have} here). Could one of you help me out?{urgent}",
         "Would anybody have a {kind} they could send me? My {room} needs {needs} and I have {have}. Much appreciated!{urgent}"},
+    -- (SPECIALISTS: nobody on the team has one; only the hospital named
+    -- can hire them. Same fields as staff_ask_one.)
+    staff_ask_hire = {"{names}, only your hospital can hire a {kind}, and nobody on our team has one. Could you hire one for my {room}? It needs {needs} and I have {have}.{urgent}",
+        "{names}, my {room} needs {needs} and I have {have}. You're the only one who can hire a {kind}: could you take one on and send them over?{urgent}",
+        "Could you hire a {kind} for me, {names}? Nobody else can, and my {room} needs {needs} (I have {have}).{urgent}"},
     -- Asks of Manager:askForNeeds, once a month at most: research its patients
     -- need, from an ally (free) or a rival (for a price); a specialist from a
     -- rival. Another bot reads them back (Manager.readAsk): {item}, {price}
@@ -2471,6 +2499,17 @@ bot_chat = {
       "Just what I needed, {name}. Thank you for the staff!",
       "Great, I could use the help. Thanks {name}!",
       "{name}, you're a lifesaver. I'll look after them.",
+    },
+    -- Asked by a team mate for one of its staff (Bot:answerOffers): sent, or kept.
+    asked_send = {
+      "Sure, {name}, they're on their way.",
+      "Of course, {name}. Take good care of them!",
+      "Happy to help, {name}. They're coming over.",
+    },
+    asked_keep = {
+      "Sorry, {name}, I need them myself right now.",
+      "I can't spare them yet, {name}. Ask me again later!",
+      "Not this one, {name}: my own rooms would stand still.",
     },
     accept_research = {
       "Thanks for the research, {name}!",

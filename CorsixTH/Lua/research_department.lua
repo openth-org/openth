@@ -69,6 +69,12 @@ local function research_pairs(t)
 end
 ResearchDepartment.orderedPairs = research_pairs
 
+--! May this hospital discover `object` by its own research? (Multiplayer
+--! SPECIALISTS: only its role's, mp_specialists; elsewhere always.)
+local function may_discover(hospital, object)
+  return corsixth.require("mp_specialists").mayDiscover(hospital, object)
+end
+
 function ResearchDepartment:ResearchDepartment(hospital)
   self.hospital = hospital
   self.world = hospital.world
@@ -97,7 +103,7 @@ function ResearchDepartment:initResearch()
         strength_imp = 0,
         cost_imp = 0,
       }
-      if cfg_objects[object.thob].StartAvail == 0 then
+      if cfg_objects[object.thob].StartAvail == 0 and may_discover(hospital, object) then
         if object.research_category == "cure" then
           cure = object
         elseif object.research_category == "diagnosis" then
@@ -292,7 +298,8 @@ function ResearchDepartment:nextResearch(category)
     end
   else
     for object, progress in research_pairs(self.research_progress) do
-      if object.research_category == category and not progress.discovered then
+      if object.research_category == category and not progress.discovered and
+          may_discover(hospital, object) then
         self.research_policy[category].current = object
       end
     end
@@ -372,7 +379,7 @@ function ResearchDepartment:addResearchPointsForAutopsy(target_room_id)
   -- Find an object within this room that needs research points.
   for object, _ in research_pairs(room_discovery.room.objects_needed) do
     local research = self.research_progress[TheApp.objects[object]]
-    if research and not research.discovered then
+    if research and not research.discovered and may_discover(self.hospital, TheApp.objects[object]) then
       local required = self:getResearchRequired(TheApp.objects[object])
       -- Research points are added as according to the level config.
       local advance = required * level_config.gbv.AutopsyRschPercent / 100
@@ -727,6 +734,13 @@ function ResearchDepartment:concentrateResearch(disease_id)
     end
     assert(object, "An object that was about to be improved or discovered"..
     "could not be found")
+    -- (SPECIALISTS: another role's object is not this hospital's to discover.)
+    if not self.research_progress[object].discovered and not may_discover(self.hospital, object) then
+      book_entry.concentrate_research = nil
+      self.research_policy.specialisation.current = self.drain
+      corsixth.require("mp_specialists").notYours(self.hospital, object)
+      return
+    end
     if book_entry.drug and self.research_progress[object].discovered then
       -- A drug should be improved
       self.research_policy.specialisation.current = book_entry

@@ -91,7 +91,7 @@ function UIMultiplayerGivePlot:UIMultiplayerGivePlot(ui, plot)
     self.rows[i] = self:addBevelPanel(20, y + (i - 1) * 25, WIDTH - 40, 23, col.setting, nil, nil, nil,
         col.setting_active)
         :setLabel(ally.name)
-        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, function(window, state) window:selectAlly(i, state) end)
+        :makeToggleButton(0, 0, WIDTH - 40, 23, nil, --[[persistable:mp_plot_select_ally]] function(window, state) window:selectAlly(i, state) end)
     self.rows[i]:setToggleState(ally == self.target)
   end
   y = y + rows * 25 + 10
@@ -108,7 +108,7 @@ function UIMultiplayerGivePlot:UIMultiplayerGivePlot(ui, plot)
     local bw = math.floor((WIDTH - 20 - 130 - 6 * (#steps - 1)) / #steps)
     self:addBevelPanel(130 + (i - 1) * (bw + 6), y, bw, 28, col.button)
         :setLabel((amount > 0 and "+$" or "-$") .. math.abs(amount))
-        :makeRepeatButton(0, 0, bw, 28, nil, function(window) window:setPrice(window.price + amount) end)
+        :makeRepeatButton(0, 0, bw, 28, nil, --[[persistable:mp_plot_price_step]] function(window) window:setPrice(window.price + amount) end)
   end
   y = height - 45
   self:addBevelPanel(20, y, 160, 30, col.button):setLabel(S.plot_give_button)

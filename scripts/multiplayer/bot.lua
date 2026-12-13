@@ -774,7 +774,8 @@ end
 
 -- What an assistant hires (Argus, 2026-11-21: staff below 75% are not worth
 -- it; the person hires them if they want): doctors (specialists too),
--- nurses and handymen above this skill, else nobody.
+-- nurses and handymen above this skill, else nobody. (But for a room that
+-- cannot work for want of one: then the best on the list, Manager's hire.)
 local ASSISTANT_MIN_SKILL = 0.75
 local ASSISTANT_SKILLED = {Doctor = true, Nurse = true, Handyman = true}
 
@@ -1154,14 +1155,22 @@ function Bot:answerOffers()
   local mine = self.world.ui.hospital
   for _, icon in ipairs(panel:allMessageIcons()) do
     local offer = type(icon.message) == "table" and icon.message.mp_offer
-    if offer and icon.hospital == mine and icon.mp_id and not self.offers_seen[icon.mp_id] then
+    -- (A team mate asking for one of the staff, handlers.ask_staff, while a
+    -- person of this hospital is here: theirs to answer.)
+    if offer and icon.hospital == mine and icon.mp_id and not self.offers_seen[icon.mp_id] and
+        not (offer.ask and self:sharesWithPerson()) then
       self.offers_seen[icon.mp_id] = true
       local _, name = self:playerOfHospital(offer.from)
       name = name or "friend"
       -- (From a team mate in a race of two teams: welcome.)
       local accept = not self.world:mpRivals(self.world.hospitals[offer.from], mine)
       local line, filled
-      if accept and offer.kind == "plot" then
+      if accept and offer.ask then
+        -- (A team mate asks for one of its staff, handlers.ask_staff: sent
+        -- if it can do without them, Manager:staffAskAnswer.)
+        accept = self.manager and self.manager:staffAskAnswer(offer) or false
+        line = pick(accept and (LINES.asked_send or LINES.accept) or (LINES.asked_keep or LINES.refuse))
+      elseif accept and offer.kind == "plot" then
         -- (A plot from an ally: its manager decides, a loan for it is fine.)
         if self.manager then
           accept, line = self.manager:plotAnswer(offer)
@@ -4340,8 +4349,10 @@ end
 
 --! Hire one member of staff of this category (see Bot:canHire). An
 --! assistant hires only above its floor (Bot:hireFloor), else nobody.
-function Bot:hireCategory(category)
-  local floor = self:hireFloor(category)
+--!param any_skill (boolean) optional; the best on the list, above the floor
+--! or not (a room cannot work for want of one: Manager's hire)
+function Bot:hireCategory(category, any_skill)
+  local floor = not any_skill and self:hireFloor(category) or nil
   if self.world.ui.hospital.balance < RESERVE or not self:canHire(category, nil, floor) then return false end
   local class, skill = category, SPECIALISTS[category]
   if skill then class = "Doctor" end

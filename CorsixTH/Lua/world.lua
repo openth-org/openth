@@ -766,13 +766,20 @@ end
 --! room's option of one list for all: mp_coop.staff_shared): the world's.
 function World:staffPool(hospital)
   hospital = hospital or self:getUIHospital()
-  if not self.mp_coop or not hospital or self.mp_coop.staff_shared then return self.available_staff end
+  -- (SPECIALISTS: always a list of its own, without the other roles'
+  -- specialists, mp_specialists.filterProfile.)
+  local specialists = corsixth.require("mp_specialists")
+  local roles = specialists.settings(self)
+  if not self.mp_coop or not hospital or (self.mp_coop.staff_shared and not roles) then return self.available_staff end
   if hospital.available_staff_made ~= self.available_staff_made or not hospital.available_staff then
     local index = self:getHospitalIndex(hospital) or 1
     local pool = {}
     for class, group in pairs(self.available_staff) do
       local copies = {}
-      for i, profile in ipairs(group) do copies[i] = copyProfile(profile, index) end
+      for i, profile in ipairs(group) do
+        copies[i] = copyProfile(profile, index)
+        if roles then specialists.filterProfile(self, index, copies[i]) end
+      end
       pool[class] = copies
     end
     hospital.available_staff = pool
@@ -1523,16 +1530,33 @@ function World:_tickCoopTransfers()
       staff.mp_transfer_walk = nil
       MultiplayerSession.sabotage.arrived(self, staff)
     elseif t then
-      if staff.tile_x ~= t.x or staff.tile_y ~= t.y then staff:setTile(t.x, t.y) end
+      -- (Still in a room of the old hospital, or at an object there: the
+      -- walk was cut short, by an order of that room once the work that
+      -- must happen was done. Taken out of the room and put down at the
+      -- new hospital as move_staff does, PickupAction; a tile changed
+      -- under him left a surgeon sent from a GP's desk at that desk, the
+      -- room's doctor still. Jan, 2026-12-12.)
+      local stuck = staff:getRoom() or staff.user_of
+      if not stuck and (staff.tile_x ~= t.x or staff.tile_y ~= t.y) then staff:setTile(t.x, t.y) end
       local to = self.hospitals[t.to]
       staff.mp_in_transit = nil
       staff.mp_transfer_walk = nil
       local session = self.app.mp_session
-      if session then session.log("transferred staff #" .. staff.mp_id .. " arrived at hospital " .. t.to) end
+      if session then
+        session.log("transferred staff #" .. staff.mp_id .. " arrived at hospital " .. t.to ..
+            (stuck and " (taken out of a room of the old hospital)" or ""))
+      end
       to.staff[#to.staff + 1] = staff
       staff:setHospital(to)
       to:notifyOfStaffChange(staff)
-      staff:onPlaceInCorridor()
+      if stuck then
+        staff.pickup = true
+        local pickup = PickupAction(self.ui)
+        pickup.mp_place = {t.x, t.y}
+        staff:setNextAction(pickup, true)
+      else
+        staff:onPlaceInCorridor()
+      end
       MultiplayerSession.tellPlayer(self, to,
           _S.multiplayer_window.staff_arrived_note:format(staff.profile:getFullName()))
     end

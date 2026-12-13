@@ -543,7 +543,9 @@ describe("world.lua co-op staff transfers: ", function()
     function staff:getCurrentAction() return self.action_queue[1] end
     function staff:setTile(x, y) self.tile_x, self.tile_y = x, y end
     function staff:setHospital(h) self.hospital = h end
-    function staff:onPlaceInCorridor() end
+    function staff:onPlaceInCorridor() self.placed = true end
+    function staff:getRoom() return self.in_room end
+    function staff:setNextAction(action, high) self.next_action, self.next_high = action, high end
     local world = setmetatable({mp_transfers = {staff}, hospitals = {{}, new_hospital}, app = {}},
         {__index = World})
     return world, staff, new_hospital, walk, idle
@@ -578,6 +580,31 @@ describe("world.lua co-op staff transfers: ", function()
     assert.are.same({staff}, new_hospital.staff)
     assert.are.equal(new_hospital, staff.hospital)
     assert.are.equal(5, staff.tile_x)
+    assert.is_true(staff.placed)
+  end)
+
+  it("one whose walk an order of the old room cut short is taken out of it", function()
+    -- (Jan, 2026-12-12: a surgeon sent from a GP's desk went back to the
+    -- desk; he was moved to the new hospital's tile while still the room's
+    -- doctor, and stayed there.)
+    local saved_pickup = _G.PickupAction
+    _G.PickupAction = function() return {name = "pickup"} end
+    local world, staff, new_hospital = makeTransfer()
+    local desk = {name = "use_object"}
+    staff.action_queue = {desk} -- the room's next order replaced the walk
+    staff.in_room, staff.user_of = {}, {}
+    world:_tickCoopTransfers()
+    _G.PickupAction = saved_pickup
+    assert.is_nil(staff.mp_in_transit)
+    assert.are.same({staff}, new_hospital.staff)
+    assert.are.equal(new_hospital, staff.hospital)
+    -- Not moved under the room's feet: picked up and put down there.
+    assert.are.equal(1, staff.tile_x)
+    assert.is_nil(staff.placed)
+    assert.is_true(staff.pickup)
+    assert.are.equal("pickup", staff.next_action.name)
+    assert.are.same({5, 6}, staff.next_action.mp_place)
+    assert.is_true(staff.next_high)
   end)
 end)
 
