@@ -792,11 +792,21 @@ function MultiplayerSession:_tellRejected(cmd, why)
   if not text and why == "not on your team" then
     text = "Only your team mates can trade with you."
   end
+  -- (Offered once already: Jan offered a patient twice, eu2 2026-12-13.)
+  if not text and why == "already offered" then
+    text = "That is on offer already: wait for the answer."
+  end
   if not text and (why == "not enough money" or why == "loan limit") then
     text = "Not enough money for that."
   end
   if not text and cmd.kind == "sabotage" then
     text = _S.multiplayer_window.sabotage_refused:format(tostring(why))
+  end
+  -- (A script error: the long text with file names went into the player's
+  -- message list and ran out of its window, Argus 2026-12-13. The log has it.)
+  if not text and tostring(why):find("^error") then
+    self.log("rejected " .. tostring(cmd.kind) .. ": " .. tostring(why))
+    text = "That could not be done because of a game error (it is in the game's log)."
   end
   if not text and cmd.kind == "build_room" then
     text = "The room could not be built: " .. tostring(why) .. "."
@@ -3348,7 +3358,13 @@ function MultiplayerSession.transferPatient(world, from, to, patient)
   patient.mp_in_transit = {to = world:getHospitalIndex(to), from = world:getHospitalIndex(from), x = x, y = y}
   patient:setDynamicInfoText(_S.multiplayer_window.patient_on_the_way:format(to.name))
   patient.speed = "transit" -- a long way (normal again on arrival)
-  patient:setNextAction(WalkAction(x, y):setMustHappen(true))
+  -- (World:_tickCoopTransfers waits for this walk, as for staff: a patient
+  -- on a bench is still getting up on the next tick, and without it was
+  -- taken as arrived there and then, the other hospital's patient on this
+  -- one's bench for good. Jan, eu2 2026-12-13.)
+  local walk = WalkAction(x, y):setMustHappen(true)
+  patient.mp_transfer_walk = walk
+  patient:setNextAction(walk)
   patient:queueAction(IdleAction())
   world.mp_transfers = world.mp_transfers or {}
   world.mp_transfers[#world.mp_transfers + 1] = patient
@@ -3823,7 +3839,10 @@ end
 
 --! The jobs, in the menu's order, and whether each is on in a new game.
 MultiplayerSession.ASSISTANT_JOBS = {
-  {name = "build", default = true}, -- builds departments, furnishes the corridors
+  {name = "build", default = true}, -- builds departments
+  -- (Its own switch since 2026-12-13: Argus let his bot build rooms and
+  -- wanted to put the corridors' things down himself.)
+  {name = "corridor", default = true}, -- puts benches, plants, drinks machines and bins in the corridors
   {name = "hire", default = true}, -- hires doctors, nurses and handymen above 75% skill
   {name = "replace", default = false}, -- replaces staff with better ones from the list
   {name = "faxes", default = false}, -- answers faxes (emergencies, questions, offers)
@@ -3843,7 +3862,7 @@ end
 
 --! May the bots in `hospital` do `job` (a name in ASSISTANT_JOBS)?
 function MultiplayerSession.assistantMay(world, hospital, job)
-  if job == "build" and MultiplayerSession.assistantsBuildOff(world) then return false end
+  if (job == "build" or job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then return false end
   local set = hospital and hospital.mp_assistant
   if set and set[job] ~= nil then return set[job] end
   for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do
@@ -3860,7 +3879,7 @@ function handlers.assistant_job(world, cmd)
   for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do known = known or j.name == cmd.job end
   if not known then return false, "no such job" end
   local on = tonumber(cmd.on) == 1
-  if on and cmd.job == "build" and MultiplayerSession.assistantsBuildOff(world) then
+  if on and (cmd.job == "build" or cmd.job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then
     return false, "bots do not build in this game"
   end
   hospital.mp_assistant = hospital.mp_assistant or {}

@@ -1510,6 +1510,7 @@ function World:_tickCoopTransfers()
       if patient.tile_x ~= t.x or patient.tile_y ~= t.y then patient:setTile(t.x, t.y) end
       local to = self.hospitals[t.to]
       patient.mp_in_transit = nil
+      patient.mp_transfer_walk = nil
       patient.speed = "normal"
       -- (Who referred them: reputation for both once they are cured,
       -- MultiplayerSession.referralCured.)

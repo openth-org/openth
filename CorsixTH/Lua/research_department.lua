@@ -260,6 +260,10 @@ end
 --- @param category ("cure" | "diagnosis" | "drugs" | "improvements" | "specialisation") The research area.
 function ResearchDepartment:nextResearch(category)
   local current = self.research_policy[category].current
+  -- Nothing researched in this area (all of it done): nothing to move on
+  -- from. (A discovery from outside the research department, a multiplayer
+  -- ally's shared machine, came here with no current target.)
+  if not current then return end
   -- First make sure that the current research target actually has been discovered.
   -- Otherwise don't do anything.
   if not (current.drug or self.research_progress[current].discovered) then
