@@ -2055,6 +2055,16 @@ function MultiplayerSession:_paintOutlines()
   end
 end
 
+--! The outlines shown, painted again: a room's try to build where somebody
+--! stands (build_room, room_rebuild) draws its editor's blue floor on the same
+--! tiles and clears it when it gives up for now, which wiped the waiting
+--! room's outline on every screen until that person had moved away (Argus,
+--! eu2 2026-12-13: "the blueprint disappears until that person moves away").
+function MultiplayerSession.repaintOutlines()
+  local session = TheApp and TheApp.mp_session
+  if session and session.world and session.remote_blueprints then session:_paintOutlines() end
+end
+
 --! Run fn() with the outlines of showRemoteBlueprint off the map: they are
 --! no part of the game, and a save would keep them there for good. The blue
 --! floors come back afterwards; the own outline's walls and waiting editor
@@ -2591,6 +2601,7 @@ function handlers.build_room(world, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry" -- the reserved outline stays visible meanwhile
   end
   local session = TheApp.mp_session
@@ -2719,6 +2730,7 @@ function handlers.room_rebuild(world, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry"
   end
   local session = TheApp.mp_session
