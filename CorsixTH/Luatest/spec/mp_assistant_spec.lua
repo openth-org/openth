@@ -220,6 +220,7 @@ describe("The briefing hold", function()
     local world = {hospitals = {{name = "A"}, {name = "B"}, {name = "Bot"}}, ui = ui,
         mp_coop = {players = 3, bot_hospitals = {[3] = true}}, mp_hours = hours or 0,
         atStartDate = function() return at_start end,
+        updateScreenBlueFilter = function(self) self.tints = (self.tints or 0) + 1 end,
         getHospitalIndex = function(self, h)
           for i, x in ipairs(self.hospitals) do if x == h then return i end end
         end,
@@ -238,9 +239,14 @@ describe("The briefing hold", function()
     assert.equal("brief", world.mp_hold.kind)
     assert.same({[1] = true, [2] = true}, world.mp_hold.waiting)
     assert.is_true(world.mp_briefed)
+    -- The screen looks paused meanwhile: tinted once, and once more when it is over.
+    assert.equal(1, world.tints)
+    s:tickHold()
+    assert.equal(1, world.tints)
     world.mp_hold = nil
     s:tickHold()
     assert.is_nil(world.mp_hold)
+    assert.equal(2, world.tints)
   end)
 
   it("does not stop a game continued from a save", function()

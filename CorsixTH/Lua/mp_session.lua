@@ -5236,6 +5236,12 @@ end
 function MultiplayerSession:syncHold(world)
   local ui = world and world.ui
   local class_ = rawget(_G, "UIMultiplayerHoldWait")
+  -- The screen looks paused while the game stands still (World:updateScreenBlueFilter).
+  local held = world ~= nil and world.mp_hold ~= nil
+  if world and held ~= (self.hold_tinted or false) then
+    self.hold_tinted = held
+    if world.updateScreenBlueFilter then world:updateScreenBlueFilter() end
+  end
   if self.observer or self.abstains or not ui or not class_ then return end -- (not for bots)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
