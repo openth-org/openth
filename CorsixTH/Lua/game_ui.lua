@@ -291,6 +291,7 @@ function GameUI:draw(canvas)
   if app.mp_session and not markers_by_engine then
     MultiplayerSession.drawMarkers(self, canvas, dx, dy, zoom)
   end
+  if app.mp_session then MultiplayerSession.drawHoldTint(self, canvas, scr_w, scr_h) end
   Window.draw(self, canvas, 0, 0) -- NB: not calling UI.draw on purpose
   self:drawTooltip(canvas)
   -- Multiplayer: the map is there, the first step not yet (MultiplayerLobby.isStarting):

@@ -5195,6 +5195,23 @@ function MultiplayerSession.briefingShown(ui)
   return false
 end
 
+--! The colour of the hold tint: the pause filter's blue (51, 51, 255) at a
+--! quarter instead of a half (packed like canvas:mapRGB: alpha, blue, green,
+--! red from the top byte down).
+MultiplayerSession.HOLD_TINT = 64 * 0x1000000 + 255 * 0x10000 + 51 * 0x100 + 51
+
+--! While the game stands still for a hold (the briefing, the annual report, a
+--! win fax), the map gets a light blue tint, so it is clear that the game is
+--! not running (Jan, 2026-12-14). Drawn by GameUI:draw over the map and under
+--! the windows, so the briefing and the boxes stay easy to read. Not when the
+--! game is paused anyway: the engine's pause filter is on then.
+function MultiplayerSession.drawHoldTint(ui, canvas, width, height)
+  local world = ui and ui.app and ui.app.world
+  if world and world.mp_hold and world.user_actions_allowed then
+    canvas:drawRect(MultiplayerSession.HOLD_TINT, 0, 0, width, height)
+  end
+end
+
 --! This player closed their briefing or annual report: {hold}.
 function handlers.hold_done(world, cmd)
   local hold, hospital = world.mp_hold, hospital_of(world, cmd)
@@ -5236,12 +5253,6 @@ end
 function MultiplayerSession:syncHold(world)
   local ui = world and world.ui
   local class_ = rawget(_G, "UIMultiplayerHoldWait")
-  -- The screen looks paused while the game stands still (World:updateScreenBlueFilter).
-  local held = world ~= nil and world.mp_hold ~= nil
-  if world and held ~= (self.hold_tinted or false) then
-    self.hold_tinted = held
-    if world.updateScreenBlueFilter then world:updateScreenBlueFilter() end
-  end
   if self.observer or self.abstains or not ui or not class_ then return end -- (not for bots)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")

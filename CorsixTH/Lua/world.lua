@@ -1147,11 +1147,8 @@ end
 
 --- Set the blue filter according to whether the user can build or not.
 function World:updateScreenBlueFilter()
-  -- Multiplayer: also while the game stands still for everybody (a hold:
-  -- the briefing, the annual report, a win fax), so it is clear that the
-  -- game is not running (Jan, 2026-12-14). MultiplayerSession:syncHold.
-  local held = self.app.mp_session ~= nil and self.mp_hold ~= nil
-  self.app.video:setBlueFilterActive((not self.user_actions_allowed or held) and not self:isMustPauseActive())
+  -- (Multiplayer holds have a lighter tint of their own: MultiplayerSession.drawHoldTint.)
+  self.app.video:setBlueFilterActive(not self.user_actions_allowed and not self:isMustPauseActive())
 end
 
 --- Dedicated function to allow unpausing by pressing 'p' again
