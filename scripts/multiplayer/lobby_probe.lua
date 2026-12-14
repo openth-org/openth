@@ -3513,8 +3513,13 @@ local function run()
             builder.mouse_click(world.ui, st.tile_x, st.tile_y, "right")
             local win = world.ui:getWindow(UIPlaceStaff)
             if not win then
-              -- (A walking sprite is not always on its tile: click them directly.)
-              log("UI: the right click missed the " .. entry.arg .. "; clicking them directly")
+              -- (A walking sprite is not always on its tile: click them directly.
+              -- A right click on an object there picks it up: put it back, as
+              -- undo does; closed otherwise, it is sold.)
+              local picked = world.ui:getWindow(UIPlaceObjects)
+              if picked then picked:close(true) end
+              log("UI: the right click missed the " .. entry.arg .. "; clicking them directly" ..
+                  (picked and " (an object picked up instead was put back)" or ""))
               st:onClick(world.ui, "right")
               win = world.ui:getWindow(UIPlaceStaff)
             end
