@@ -231,6 +231,7 @@ local shots_taken = {}
 -- The doctor "senddeskdoctor" sent (for "staffwhere").
 local sent_desk_doctor
 local report_seen, hold_box_logged, hold_time_shown -- (the annual report; the box while the game waits, its time line)
+local briefing_seen -- (the step the level's briefing was first seen)
 local filming -- see the "film" action
 local held_room -- see the "holdroom" action
 local moved_from -- where the last object moved by "moveobject" stood
@@ -246,10 +247,12 @@ local function shot(what, keep_info)
   shots_taken[what] = true
   -- Close information popups so the map (or the main menu, under a test
   -- machine's warning about missing movies) is visible.
+  -- (Not the level's briefing a test keeps open: MP_KEEP_BRIEFING.)
+  local keep_briefing = (tonumber(os.getenv("MP_KEEP_BRIEFING") or "") or 0) > 0
   if not keep_info then
     for i = #TheApp.ui.windows, 1, -1 do
       local win = TheApp.ui.windows[i]
-      if class.is(win, UIInformation) then win:close() end
+      if class.is(win, UIInformation) and not (keep_briefing and win.mp_briefing) then win:close() end
     end
   end
   -- (Twice: a screenshot shows the frame before the last one drawn.)
@@ -1203,6 +1206,23 @@ local function run()
       quit = true
     end
     if draw_every > 0 and ticks % draw_every == 0 then TheApp:drawFrame() end
+    -- The level's briefing of a new game (it stands still until everybody
+    -- has closed it): closed at once (MP_KEEP_BRIEFING: after that many
+    -- steps), as a person who knows the level would.
+    for i = #TheApp.ui.windows, 1, -1 do
+      local win = TheApp.ui.windows[i]
+      if win.mp_briefing then
+        briefing_seen = briefing_seen or session.step
+        local keep = tonumber(os.getenv("MP_KEEP_BRIEFING") or "") or 0
+        if keep > 0 and session.step - briefing_seen >= 5 then shot("briefing", true) end
+        if session.step - briefing_seen >= keep then
+          log(string.format("UI: closed the briefing at step %d (game hours %d)", session.step,
+              world.mp_hours or 0))
+          win:close()
+          briefing_seen = nil
+        end
+      end
+    end
     -- The annual report: closed at once (MP_KEEP_REPORT: after that many
     -- steps), and the box of a game that waits for the others, logged.
     local report = TheApp.ui:getWindow(UIAnnualReport)
@@ -1934,6 +1954,31 @@ local function run()
             win:close()
           else
             log("UI: no " .. entry.arg .. " for the staff window")
+          end
+        elseif a == "matestaff" then
+          -- A team mate's first doctor's staff window, with its ask icon (a
+          -- screenshot), and what a click on the icon opens.
+          local member
+          for _, h in ipairs(world.hospitals) do
+            if h ~= world.ui.hospital and not member then
+              for _, st in ipairs(h.staff) do
+                if not member and st.humanoid_class == "Doctor" then member = st end
+              end
+            end
+          end
+          if member then
+            local win = UIStaff(world.ui, member)
+            world.ui:addWindow(win)
+            shot("matestaff")
+            win:askForStaff()
+            local confirm = world.ui:getWindow(UIConfirmDialog)
+            if confirm then shot("matestaff-ask") end
+            log(string.format("UI: a team mate's staff window at step %d: ask asks first: %s", session.step,
+                tostring(confirm ~= nil)))
+            if confirm then confirm:close() end
+            win:close()
+          else
+            log("UI: no team mate's doctor for the staff window")
           end
         elseif a == "lookroom" then
           -- Centre the view on this hospital's newest room.

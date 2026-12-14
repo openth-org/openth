@@ -201,3 +201,72 @@ describe("The year-end hold after a repair", function()
     assert.same({}, issued)
   end)
 end)
+
+-- A new game stands still until the people have read the level's briefing
+-- (Argus, 2026-12-14: in the first minutes nobody reads it).
+describe("The briefing hold", function()
+  local old_wait
+  before_each(function()
+    old_wait = rawget(_G, "UIMultiplayerHoldWait")
+    _G.UIMultiplayerHoldWait = setmetatable({}, {__call = function() return {close = function() end} end})
+  end)
+  after_each(function() _G.UIMultiplayerHoldWait = old_wait end)
+
+  local function setup(at_start, hours)
+    local windows, shown = {}, {}
+    local ui = {hospital = nil, windows = shown,
+        getWindow = function(_, class_) return windows[class_] end,
+        addWindow = function(_, w) windows[_G.UIMultiplayerHoldWait] = w end}
+    local world = {hospitals = {{name = "A"}, {name = "B"}, {name = "Bot"}}, ui = ui,
+        mp_coop = {players = 3, bot_hospitals = {[3] = true}}, mp_hours = hours or 0,
+        atStartDate = function() return at_start end,
+        getHospitalIndex = function(self, h)
+          for i, x in ipairs(self.hospitals) do if x == h then return i end end
+        end,
+        _mpStepFrames = function() return 1 end}
+    ui.hospital = world.hospitals[1]
+    local issued = {}
+    local s = setmetatable({world = world, log = function() end,
+        issue = function(_, cmd) issued[#issued + 1] = cmd end}, {__index = MultiplayerSession})
+    return s, world, issued, shown
+  end
+
+  it("starts at a new game's first step, for the people's hospitals, once", function()
+    local s, world, _, shown = setup(true)
+    shown[1] = {mp_briefing = true}
+    s:tickHold()
+    assert.equal("brief", world.mp_hold.kind)
+    assert.same({[1] = true, [2] = true}, world.mp_hold.waiting)
+    assert.is_true(world.mp_briefed)
+    world.mp_hold = nil
+    s:tickHold()
+    assert.is_nil(world.mp_hold)
+  end)
+
+  it("does not stop a game continued from a save", function()
+    local s, world = setup(false, 0)
+    s:tickHold()
+    assert.is_nil(world.mp_hold)
+    s, world = setup(true, 120)
+    s:tickHold()
+    assert.is_nil(world.mp_hold)
+  end)
+
+  it("says this player is done once their briefing is closed", function()
+    local s, world, issued, shown = setup(true)
+    shown[1] = {mp_briefing = true}
+    s:tickHold()
+    assert.same({}, issued)
+    shown[1] = nil
+    s:tickHold()
+    assert.equal(1, #issued)
+    assert.equal("hold_done", issued[1].kind)
+    assert.equal(world.mp_hold.id, issued[1].hold)
+    -- The other player has closed theirs too: the game goes on.
+    assert.is_true(handlers.hold_done(world, {hold = world.mp_hold.id, hospital = 1}))
+    assert.is_true(handlers.hold_done(world, {hold = world.mp_hold.id, hospital = 2}))
+    s.hold_done_sent = world.mp_hold.id
+    s:tickHold()
+    assert.is_nil(world.mp_hold)
+  end)
+end)

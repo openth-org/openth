@@ -546,6 +546,7 @@ multiplayer_window = {
   add_assistant_short = "+ Add assistant",
   assistant_starting = "starting...",
   hold_year = "Waiting on %s to close the annual report...",
+  hold_brief = "Waiting on %s to close the briefing...",
   hold_win = "Waiting on %s to answer the fax...",
   hold_left = "The game goes on in %s at the latest.",
   game_options = "Game options",

@@ -1553,7 +1553,12 @@ function GameUI:showBriefing()
   elseif self.app.world.map.level_intro then
     text = {self.app.world.map.level_intro}
   end
-  self:addWindow(UIInformation(self, text))
+  local window = UIInformation(self, text)
+  -- (Multiplayer: a new game stands still until it is closed,
+  -- MultiplayerSession:startBriefingHold.)
+  window.mp_briefing = true
+  self:addWindow(window)
+  return window
 end
 
 --! Offers a confirmation window to quit the game and return to main menu

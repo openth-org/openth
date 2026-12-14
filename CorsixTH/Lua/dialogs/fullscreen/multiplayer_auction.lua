@@ -646,7 +646,7 @@ end
 --------------------------------------------------------------------------------
 
 --! While the game stands still for the others (MultiplayerSession.startHold):
---! the annual report or a win fax still open somewhere. It goes when the
+--! the briefing, the annual report or a win fax still open somewhere. It goes when the
 --! hold is over (MultiplayerSession:syncHold).
 class "UIMultiplayerHoldWait" (UIResizable)
 
@@ -689,7 +689,7 @@ function UIMultiplayerHoldWait:onTick()
       if hold.waiting[i] and world.hospitals[i] ~= mine then names[#names + 1] = world.hospitals[i].name end
     end
     local S = _S.multiplayer_window
-    local text = hold.kind == "year" and S.hold_year or S.hold_win
+    local text = hold.kind == "year" and S.hold_year or hold.kind == "brief" and S.hold_brief or S.hold_win
     local panel = self.text_panel
     panel:setLabel(text:format(table.concat(names, ", ")), nil, "center")
     -- One line: drawn in the middle of the panel; longer (several names)

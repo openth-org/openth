@@ -1193,17 +1193,30 @@ local outside_temperatures = {
 
 local start_date = Date()
 
+--! Is it still the first hour of the game?
+function World:atStartDate()
+  return self.game_date == start_date
+end
+
 --- World ticks (every 18ms) are translated to game ticks (or hours) depending
 --- on the current speed of the game. There are 50 hours in a TH day.
 function World:onTick()
   if self.map.level_number == "MAP EDITOR" then return end
 
+  local session = self.app.mp_session
+  if session and session.start_shown ~= self then
+    -- Multiplayer: the date stands still while the people read the briefing
+    -- (MultiplayerSession:startBriefingHold), so once for this world, and
+    -- at once (a reload: before its next step).
+    session.start_shown = self
+    self:_mpShowStart(session)
+  end
   if self.tick_timer == 0 then
     if self.autosave_next_tick then
       self:_executeAutosave()
       self.autosave_next_tick = false
     end
-    if self.game_date == start_date then
+    if self.game_date == start_date and not session then
       if not self.ui.start_tutorial then
         local UIWatch = _G["UIWatch"] ---@type UIWatch
         self.ui:addWindow(UIWatch(self.ui, "initial_opening"))
@@ -1219,7 +1232,6 @@ function World:onTick()
     end
   end
   -- The session lives on the App, not the World, so it is never saved.
-  local session = self.app.mp_session
   if session and self:_mpTick(session) then return end
   if self.hours_per_tick > 0 and self.floating_dollars then
     for obj in pairs(self.floating_dollars) do
@@ -1247,6 +1259,26 @@ local MP_STEP_FRAMES = 3
 function World:_mpStepFrames(speed)
   local rate = (tick_rates[speed] or tick_rates.Normal)[2]
   return math.min(rate, MP_STEP_FRAMES)
+end
+
+--! Multiplayer: the opening countdown and the level's briefing of a new
+--! game, as in single player. After a reload in the first hour (a repair,
+--! a player joining) only the briefing, if the game still waits for this
+--! player to read it (the countdowns: MultiplayerLobby.showOwnWatches).
+function World:_mpShowStart(session)
+  if not self:atStartDate() or session.observer then return end
+  local hold = self.mp_hold
+  if not self.mp_briefed then
+    if not self.ui.start_tutorial then
+      local UIWatch = _G["UIWatch"] ---@type UIWatch
+      self.ui:addWindow(UIWatch(self.ui, "initial_opening"))
+    end
+    self.ui:showBriefing()
+  elseif hold and hold.kind == "brief" and session.hold_done_sent ~= hold.id and
+      hold.waiting[self:getHospitalIndex(self.ui.hospital)] and
+      not MultiplayerSession.briefingShown(self.ui) then
+    self.ui:showBriefing()
+  end
 end
 
 --! Game hours the coming step advances (part of the simulation: the same

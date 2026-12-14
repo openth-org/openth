@@ -5123,18 +5123,19 @@ end
 
 --------------------------------------------------------------------------------
 -- Holds: the game stands still for everybody (no game hours, as during an
--- auction) while the people read the annual report, or until a win fax is
--- answered. Every peer keeps stepping (World:_mpHoursForStep gives 0 hours),
+-- auction) while the people read the level's briefing at the start of a new
+-- game or the annual report, or until a win fax is answered. Every peer
+-- keeps stepping (World:_mpHoursForStep gives 0 hours),
 -- so nobody falls behind. A hold waits for every hospital a person plays
 -- (one of its players is enough), not for bots or players who left (also
 -- where their assistant bots play on), and ends after HOLD_SECONDS at the
 -- latest.
 --------------------------------------------------------------------------------
 
-MultiplayerSession.HOLD_SECONDS = {year = 180, win = 300}
+MultiplayerSession.HOLD_SECONDS = {brief = 180, year = 180, win = 300}
 
---! Start (or widen) a hold. kind "year" (it ends when each waiting
---! hospital's player closed the report: hold_done) or "win" (it ends when
+--! Start (or widen) a hold. kind "brief" or "year" (it ends when each waiting
+--! hospital's player closed the briefing or the report: hold_done) or "win" (it ends when
 --! the fax message msg_id is answered: a fax_choice command, so at the same
 --! step everywhere); only: just that hospital's player.
 function MultiplayerSession.startHold(world, kind, msg_id, only)
@@ -5170,7 +5171,31 @@ function MultiplayerSession.holdSecondsLeft(hold)
   return math.max(0, math.ceil((hold.limit - hold.frames) * 18 / 1000))
 end
 
---! This player closed their annual report: {hold}.
+--! A new game stands still from its first step until the people have read
+--! the level's briefing (or for HOLD_SECONDS.brief), as at the year end: in
+--! the first minutes everything is urgent, so nobody read it, and Argus
+--! learnt what SPECIALISTS was about only later (2026-12-14). Once per game
+--! (world.mp_briefed, the same on every peer); not in a game continued from
+--! a save (its game hours are on).
+function MultiplayerSession:startBriefingHold(world)
+  if world.mp_briefed then return end
+  world.mp_briefed = true
+  self.applied_this_step = true -- (the state changed: a fingerprint)
+  if not world.mp_hold and (world.mp_hours or 0) == 0 and world:atStartDate() then
+    local hold = MultiplayerSession.startHold(world, "brief")
+    if hold then self.log(string.format("hold %d (brief) for the level's briefing", hold.id)) end
+  end
+end
+
+--! Is this player's briefing on the screen (GameUI:showBriefing)?
+function MultiplayerSession.briefingShown(ui)
+  for _, window in ipairs(ui and ui.windows or {}) do
+    if window.mp_briefing then return true end
+  end
+  return false
+end
+
+--! This player closed their briefing or annual report: {hold}.
 function handlers.hold_done(world, cmd)
   local hold, hospital = world.mp_hold, hospital_of(world, cmd)
   if not hold or hold.id ~= tonumber(cmd.hold) or not hospital then return false, "nothing to wait for" end
@@ -5182,6 +5207,7 @@ end
 --! commands, on every peer).
 function MultiplayerSession:tickHold()
   local world = self.world
+  if world and not world.mp_briefed and world.atStartDate then self:startBriefingHold(world) end
   local hold = world and world.mp_hold
   if hold then
     -- (Nobody to wait for in a hospital whose player is away, or that only
@@ -5214,6 +5240,7 @@ function MultiplayerSession:syncHold(world)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
   local function reading()
+    if hold and hold.kind == "brief" then return MultiplayerSession.briefingShown(ui) end
     return (report_class and ui:getWindow(report_class)) or (fax_class and ui:getWindow(fax_class))
   end
   -- (Not for oneself only: this player's "done" is on its way. A fax the
@@ -5232,7 +5259,8 @@ function MultiplayerSession:syncHold(world)
         -- closes it (World:_annualReports opens it in the step the hold
         -- starts). Nobody can close it any more, so done, as closing it
         -- would say; else everybody waited out the countdown for "Waiting
-        -- on  to close the annual report" (tested 2026-11-29).
+        -- on  to close the annual report" (tested 2026-11-29). The
+        -- briefing: closed, so read (there is no other "done" for it).
         self:issue({kind = "hold_done", hold = hold.id})
         self.hold_done_sent = hold.id
       elseif self.hold_done_sent ~= hold.id then
