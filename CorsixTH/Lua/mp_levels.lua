@@ -42,7 +42,8 @@ local REPUTATION, BALANCE, PERCENTAGE_CURED, NUM_CURED, PERCENTAGE_KILLED, VALUE
 --! a map of our own (in CorsixTH's Levels folder) by number of players,
 --! instead of the original one (a map for 8 also serves 5 to 7: the plots
 --! of the missing players are for sale; levels.ownMap); map_author: who
---! made those maps (shown in the lobby's level browser).
+--! made those maps (shown in the lobby's level browser); map_patch: changes
+--! to the original map, made as it loads (levels.MAP_PATCHES).
 levels.LEVELS = {
   {campaign = 1, cash = 40000,
     goals = {reputation = 550, balance = 20000, value = 40000, cured = 40, cure_rate = 40}},
@@ -122,13 +123,15 @@ levels.LEVELS = {
   -- EMERGENCY!'s): its three start hospitals, the biggest of the original
   -- maps for three (520 to 552 tiles), stand wall to wall in a row, 20 tiles
   -- apart, so staff and patients sent over have a short walk; 8 plots for
-  -- sale. Hospitals 1, 2, 3 from west to east (team_hospitals: Mind, Body,
-  -- Lab). Level 9's rooms and research, the campaign's earthquakes.
+  -- sale, and a ninth for Body (Jan, 2026-12-16: map_patch, see
+  -- MAP_PATCHES.specialists_body_plot). Hospitals 1, 2, 3 from west to east
+  -- (team_hospitals: Mind, Body, Lab). Level 9's rooms and research, the
+  -- campaign's earthquakes.
   -- Goals (Jan, 2026-12-13, after the first game with Argus: value $200,000
   -- and 600 cured were too far; 6 or 7 cured a month each by month 10):
   -- value $150,000, 300 cured.
   {campaign = 9, map = 2, cash = 70000, scenario = "specialists", intro = "level_intro_specialists",
-    name = "SPECIALISTS", players = 3,
+    name = "SPECIALISTS", players = 3, map_patch = "specialists_body_plot",
     team_hospitals = {{1, 2, 3}},
     goals = {reputation = 700, balance = 200000, value = 150000, cured = 300, cure_rate = 55}},
 }
@@ -208,6 +211,145 @@ function levels.mapFile(app, players, level)
   local def = levels.LEVELS[levels.clamp(mp_level)]
   local own_map = levels.ownMap(def, tonumber(digits:sub(1, 1)))
   return own_map and (app.level_dir .. own_map) or ("LEVEL.L" .. digits)
+end
+
+--! Changes to an original map (def.map_patch, a name in levels.MAP_PATCHES),
+--! made in memory as Map:load reads it: the original game's map files are
+--! not ours to ship changed. A patch gets an editor of the map's bytes
+--! (Theme Hospital's 128 x 128 layout, th_map.cpp: 34 bytes first, then 8
+--! bytes a tile, then the plot numbers, 2 bytes a tile; x and y from 0) and
+--! returns false when the map is not the one it was made for (then nothing
+--! changes).
+levels.MAP_PATCHES = {}
+
+--! A map's bytes, to read and change tile by tile; result() gives the map
+--! with the changes, edits() how many tiles changed.
+local function mapEditor(data)
+  local W = 128
+  local plots_at = 34 + W * W * 8
+  local tiles, plots, count = {}, {}, 0
+  local editor = {}
+  function editor.size() return #data end
+  --! The tile's 8 bytes (a new table).
+  function editor.tile(x, y)
+    local at = 34 + (y * W + x) * 8
+    local t = tiles[at] or {data:byte(at + 1, at + 8)}
+    return {t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]}
+  end
+  function editor.plot(x, y)
+    local at = plots_at + 2 * (y * W + x)
+    local p = plots[at]
+    if p then return p end
+    local lo, hi = data:byte(at + 1, at + 2)
+    return lo + 256 * hi
+  end
+  --! Set the tile's bytes (a table of 8) and, if given, its plot.
+  function editor.set(x, y, bytes, plot)
+    local at = 34 + (y * W + x) * 8
+    if not tiles[at] then count = count + 1 end
+    tiles[at] = {bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8]}
+    if plot then plots[plots_at + 2 * (y * W + x)] = plot end
+  end
+  function editor.edits() return count end
+  function editor.result()
+    local offsets = {}
+    for at in pairs(tiles) do offsets[#offsets + 1] = at end
+    for at in pairs(plots) do offsets[#offsets + 1] = at end
+    table.sort(offsets)
+    local parts, from = {}, 1
+    for _, at in ipairs(offsets) do
+      parts[#parts + 1] = data:sub(from, at)
+      local t = tiles[at]
+      if t then
+        parts[#parts + 1] = string.char(t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
+        from = at + 9
+      else
+        local p = plots[at]
+        parts[#parts + 1] = string.char(p % 256, math.floor(p / 256))
+        from = at + 3
+      end
+    end
+    parts[#parts + 1] = data:sub(from)
+    return table.concat(parts)
+  end
+  return editor
+end
+
+-- SPECIALISTS (Jan, 2026-12-16, after a game: "there just was not enough
+-- space to build" for Body): a new plot for Body, the middle hospital, which
+-- had the least land (one plot on its side, 216 tiles; Mind three, Lab
+-- four). The garden between Body's north wing and Lab's becomes a building
+-- of 13 x 15 floor tiles joined to Body's wing: Body's east wall there is
+-- only a dividing wall, which the game takes down when Body buys the plot
+-- (the wing grows to the east), and the plot touches no other land, so only
+-- Body can buy it, no auction. The garden's dead-end road goes (the main
+-- road's kerb runs on). Plot 12: 0 to 11 are the map's own.
+levels.MAP_PATCHES.specialists_body_plot = function(map)
+  local PLOT, BODY = 12, 2
+  local x0, x1, y0, y1 = 70, 82, 72, 86 -- the new floor
+  -- (Only LEVEL.L32 as the original has it: 12 plot numbers, Body's wing
+  -- with its east wall at x 70, the road through the garden.)
+  if map.size() ~= 163948 or map.plot(69, 80) ~= BODY or map.plot(70, 80) ~= BODY or
+      map.tile(70, 80)[5] ~= 113 or map.tile(77, 71)[3] ~= 4 or map.plot(76, 80) ~= 0 then
+    return false
+  end
+  for y = 0, 127 do
+    for x = 0, 127 do
+      if map.plot(x, y) >= PLOT then return false end
+    end
+  end
+  -- Wall pieces as on the hospitals (a plain piece, then window pairs).
+  local function pattern(plain, a, b, n)
+    local list = {plain}
+    while #list + 2 <= n - 1 do
+      list[#list + 1], list[#list + 2] = a, b
+    end
+    while #list < n do list[#list + 1] = plain end
+    return list
+  end
+  local north = pattern(120, 122, 124, x1 - x0 + 1)
+  local east = pattern(113, 115, 117, y1 - y0 + 1)
+  local south = pattern(112, 114, 116, x1 - x0 + 1)
+  local west = {121, 123, 125} -- (the 3 rows north of Body's wing)
+  -- The floor: hospital, buildable (byte 5: 16 next to the east wall, as
+  -- in Body's wing).
+  for y = y0, y1 do
+    for x = x0, x1 do
+      local n = y == y0 and north[x - x0 + 1] or 0
+      local w = x == x0 and y < 75 and west[y - y0 + 1] or 0
+      map.set(x, y, {0, 0, 17, n, w, x == x1 and 16 or 0, w ~= 0 and 48 or 0, 0}, PLOT)
+    end
+  end
+  -- Body's tiles by the old wall: nothing stops building next to it now.
+  for y = 75, 86 do
+    local t = map.tile(69, y)
+    t[6] = 0
+    map.set(69, y, t)
+  end
+  -- The outside of the walls (the plot's: grass while nobody owns it): east,
+  -- south, the paved strip along the north.
+  for y = y0, y1 do
+    map.set(x1 + 1, y, {0, 0, 8, 0, east[y - y0 + 1], y == y1 and 17 or 1, y == y1 and 24 or 48, 16}, PLOT)
+  end
+  for x = x0, x1 do
+    map.set(x, y1 + 1, {0, 0, 10, south[x - x0 + 1], 0, x == x1 and 17 or 1, 0, 16}, PLOT)
+    map.set(x, y0 - 1, {0, 0, 6, 0, 0, 17, 0, 16}, PLOT)
+  end
+  map.set(x1 + 1, y1 + 1, {0, 0, 9, 0, 0, 1, 0, 16}, PLOT)
+  map.set(x1 + 1, y0 - 1, {0, 0, 7, 0, 0, 17, 32, 16}, PLOT)
+  -- The dead-end road's mouth: kerb like the rest of the main road's.
+  for x = 76, 79 do map.set(x, 70, {0, 0, 10, 0, 0, 17, 0, 16}) end
+  return true
+end
+
+--! The map data `data` of level `def` with its patch (if any), and whether
+--! it was patched.
+function levels.patchMap(def, data)
+  local patch = def.map_patch and levels.MAP_PATCHES[def.map_patch]
+  if not patch or type(data) ~= "string" then return data, false end
+  local map = mapEditor(data)
+  if not patch(map) then return data, false end
+  return map.result(), true
 end
 
 --! A level's name for `players`: its own, or its original map's (the

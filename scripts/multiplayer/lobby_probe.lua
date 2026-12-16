@@ -3441,6 +3441,27 @@ local function run()
               log(string.format("UI: frozen %s #%s at %d,%d", st.humanoid_class, tostring(st.mp_id), st.tile_x or -1, st.tile_y or -1))
             end
           end
+        elseif a == "buyplot" and entry.arg:match("^%d+$") then
+          -- buyplot:<n>: ask for plot n (logs who may buy it, and its side).
+          local th, hospital = world.map.th, world.ui.hospital
+          local plot = tonumber(entry.arg)
+          local may = {}
+          for index, h in ipairs(world.hospitals) do
+            if th:isParcelPurchasable(plot, h:getPlayerIndex()) then may[#may + 1] = index end
+          end
+          log(string.format("UI: buying plot %d for hospital %d at step %d: $%d, %d tiles, side %s, may buy: %s",
+              plot, world:getHospitalIndex(hospital), session.step, world.map:getParcelPrice(plot),
+              th:getParcelTileCount(plot), tostring(world.mp_coop and MultiplayerSession.plotSide(world, plot)),
+              table.concat(may, ",")))
+          TheApp.mp_session:issue({kind = "buy_plot", plot = plot})
+        elseif a == "plotowner" and entry.arg:match("^%d+,%d+,%d+$") then
+          -- plotowner:<plot>,<x>,<y>: log the plot's owner and the walls on tile x, y.
+          local plot, x, y = entry.arg:match("^(%d+),(%d+),(%d+)$")
+          local th = world.map.th
+          local floor, north, west = th:getCell(tonumber(x), tonumber(y))
+          log(string.format("UI: plot %s owner %d at step %d; tile %s,%s: floor %s, north wall %s, west wall %s, %s",
+              plot, th:getPlotOwner(tonumber(plot)), session.step, x, y, tostring(floor), tostring(north),
+              tostring(west), th:getCellFlags(tonumber(x), tonumber(y)).passable and "walkable" or "not walkable"))
         elseif a == "buyplot" then
           -- Town map: buy the plot this hospital can buy that has the most
           -- objects waiting on it (entrance doors), as a click there does.
