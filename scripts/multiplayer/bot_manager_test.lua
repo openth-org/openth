@@ -1134,7 +1134,8 @@ print("more staff rooms ok")
 do
   local issued, notes = {}, {}
   local warm = 0.45
-  local bot = {temperatureAround = function() return warm end}
+  local off = {}
+  local bot = {temperatureAround = function() return warm end, mayDo = function(_, job) return not off[job] end}
   local m = setmetatable({bot = bot, issue = function(_, cmd) issued[#issued + 1] = cmd return true end,
       note = function(_, line) notes[#notes + 1] = line end}, M)
   local st = {hosp = {opened = true, heating = {}}, heat = 8, day = 100, hot_spots = {}, radiators = {}}
@@ -1147,6 +1148,10 @@ do
   st.heat = M.HEAT_LEVEL
   st.radiators = {{e = {mp_id = 41}, x = 50, y = 50}, {e = {mp_id = 42}, x = 80, y = 80}}
   st.hot_spots = {{51, 50}, {52, 51}, {50, 53}, {81, 80}}
+  off.corridor = true
+  m:heating(st)
+  eq(#issued, 2, "corridor things left to its people: the radiator kept")
+  off.corridor = nil
   m:heating(st)
   eq(issued[3] and issued[3].kind, "sell_object", "hot patients by a radiator: sold")
   eq(issued[3] and issued[3].object, 41, "the one most of them stand by")
@@ -1167,6 +1172,30 @@ do
   eq(m:radiatorWaiting(15, 12, 220), false, "two weeks later: no wait")
 end
 print("heating ok")
+
+-- What an assistant may take on (M:mayTake): Argus, 2026-12-16, "The
+-- assistant still buys heaters, even when the purchase of hallway items is
+-- disabled": a corridor radiator needs both switches, corridor and heating.
+do
+  local off = {}
+  local m = setmetatable({bot = {mayDo = function(_, job) return not off[job] end}, wishes = {}}, M)
+  eq(m:mayTake("buy:radiator@12,40", true, true), true, "all on: a radiator")
+  eq(m:mayTake("buy:radiator@12,40", true, false), false, "corridor things off: no radiator")
+  eq(m:mayTake("buy:bench@12,40", true, false), false, "corridor things off: no bench")
+  eq(m:mayTake("room:gp", true, false), true, "corridor things off: rooms still")
+  off.heating = true
+  eq(m:mayTake("buy:radiator@12,40", true, true), false, "heating off: no radiator")
+  eq(m:mayTake("buy:plant@12,40", true, true), true, "heating off: plants still")
+  off.heating = nil
+  eq(m:mayTake("buy:radiator@12,40", false, false), false, "building left to the person: no radiator")
+  eq(m:mayTake("room:gp", false, false), false, "building left to the person: no rooms")
+  eq(m:mayTake("buy:land", false, false), true, "land still")
+  off.plots = true
+  eq(m:mayTake("buy:land", true, true), false, "plots off: no land")
+  m.wishes["buy:radiator@12,40"] = true
+  eq(m:mayTake("buy:radiator@12,40", true, false), true, "a team mate's wish: done all the same")
+end
+print("assistant switches ok")
 
 -- A level goal that is not a whole number (Jan, 2026-11-29: on Lua 5.5 the
 -- day's routine stopped at "%d" for it, so his assistant hired nobody).

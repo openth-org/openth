@@ -1067,6 +1067,25 @@ function M.moreStaffRooms(s)
   return 6 + 4 * (wanted - have) + (s.fatigue or 0) * 10
 end
 
+--! May it take on the project `key` (M:projects), as its people let it
+--! (Bot:mayDo)? builds: it may build rooms (not left to the person by the
+--! game option or the switch); corridors: it may furnish the corridors too.
+--! What a team mate asked for (self.wishes) is done all the same.
+function M:mayTake(key, builds, corridors)
+  local bot = self.bot
+  -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
+  if key == "buy:land" then return bot:mayDo("plots") end
+  if self.wishes[key] then return true end
+  -- (A radiator in the corridors is heating and a corridor thing: only when
+  -- its people let it do both. Argus, 2026-11-28, heating; 2026-12-16: "The
+  -- assistant still buys heaters, even when the purchase of hallway items
+  -- is disabled.")
+  if key:find("^buy:radiator") and not bot:mayDo("heating") then return false end
+  if not builds and (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then return false end
+  if not corridors and key:find("^buy:") then return false end
+  return true
+end
+
 --! Every project worth doing now with its score (higher is more urgent).
 function M:projects(s)
   local bot, hosp = self.bot, s.hosp
@@ -1090,19 +1109,7 @@ function M:projects(s)
     self:note(fmt("day %d: leaves the corridors to the person (assistant switch)", s.day))
   end
   local function add(key, score, run, cost)
-    -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
-    if key == "buy:land" and not bot:mayDo("plots") then return end
-    -- (Radiators are heating: put down when its people let it heat, Argus,
-    -- 2026-11-28.)
-    if not builds and not self.wishes[key] and key ~= "buy:land" and
-        not (key:find("^buy:radiator") and bot:mayDo("heating")) and
-        (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then
-      return
-    end
-    if builds and not corridors and not self.wishes[key] and key ~= "buy:land" and key:find("^buy:") and
-        not (key:find("^buy:radiator") and bot:mayDo("heating")) then
-      return
-    end
+    if not self:mayTake(key, builds, corridors) then return end
     -- (Not what a team mate said they would do themselves.)
     if self.hands_off[key] and s.day <= self.hands_off[key] then return end
     -- (Not a room just taken down for standing empty, unless patients ask
@@ -2838,6 +2845,9 @@ function M:heating(s)
     self:issue({kind = "set_heat", level = s.heat + (s.heat > HEAT_LEVEL and -1 or 1)})
     return
   end
+  -- (Selling a hot corridor radiator: only when its people let it furnish
+  -- the corridors, Argus, 2026-12-16.)
+  if not bot:mayDo("corridor") then return end
   if s.day < (self.cool_check or 0) or #s.hot_spots < HOT_PATIENTS then return end
   self.cool_check = s.day + 7
   local best, best_n

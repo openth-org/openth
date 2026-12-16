@@ -328,13 +328,18 @@ end
 function UIMultiplayerLevels:preview()
   local file, players = self:mapFile()
   local room = self.room
+  -- (An original map the level changes as it loads, as the game will have
+  -- it: SPECIALISTS' ninth plot showed as eight, Jan, 2026-12-16.)
+  local def = not self.shared and self.levels.LEVELS[self.level]
+  local patch = def and def.map_patch and file:find("^LEVEL%.L") and def
   -- (A room's: the colours as its players chose them.)
-  local key = file .. "/" .. players
+  local key = file .. "/" .. players .. (patch and ("/" .. patch.map_patch) or "")
   if room then
     for i = 1, players do key = key .. "/" .. tostring(room.colours[i]) end
   end
   if self.previews[key] ~= nil then return self.previews[key] end
   local ok, data = pcall(TheApp.readDataFile, TheApp, "Levels", file)
+  if ok and patch then data = self.levels.patchMap(patch, data) end
   local th = ok and type(data) == "string" and require("TH").map()
   if not (th and th:load(data)) then
     self.previews[key] = false

@@ -49,14 +49,20 @@ levels.LEVELS = {
     goals = {reputation = 550, balance = 20000, value = 40000, cured = 40, cure_rate = 40}},
   {campaign = 3, cash = 50000,
     goals = {reputation = 600, balance = 50000, value = 70000, cured = 100, cure_rate = 45}},
-  {campaign = 5, cash = 50000,
+  -- (Map 2, EMERGENCY!; for three players with SPECIALISTS' plot for the
+  -- middle hospital, MAP_PATCHES.specialists_body_plot: Jan, 2026-12-16,
+  -- "so that they are the same". The patch leaves the maps for two and four
+  -- alone.)
+  {campaign = 5, cash = 50000, map_patch = "specialists_body_plot",
     goals = {reputation = 650, balance = 100000, value = 110000, cured = 200, cure_rate = 50}},
   {campaign = 8, cash = 60000,
     goals = {reputation = 700, balance = 200000, value = 150000, cured = 350, cure_rate = 55}},
   {campaign = 11, cash = 70000,
     goals = {reputation = 750, balance = 350000, value = 200000, cured = 500, cure_rate = 60}},
-  -- On the map called EMERGENCY!, with level 3's rooms and research.
+  -- On the map called EMERGENCY!, with level 3's rooms and research (and
+  -- level 3's plot for the middle hospital of three).
   {campaign = 5, map = 2, cash = 60000, scenario = "emergency", intro = "level_intro_6",
+    map_patch = "specialists_body_plot",
     goals = {reputation = 550, balance = 60000, value = 80000, cured = 150, cure_rate = 40}},
   -- "Cutthroat", made for a race: level 8's rooms and research on map 3;
   -- with four players on Matroftt's map (Levels/cutthroat4.map, 2026-10-31).
