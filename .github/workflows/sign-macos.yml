@@ -149,7 +149,8 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
           app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
           "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
@@ -254,7 +255,8 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
           app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
           "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
@@ -306,13 +308,17 @@ jobs:
 
   retry:
     # When all of GitHub's macOS arm64 machines are busy, GitHub gives the
-    # sign job up after about 15 minutes: it ends "cancelled" with the
-    # annotation "The job was not acquired by Runner of type hosted even after
-    # multiple attempts". Then this starts the workflow again for the same
-    # release (it waits for this run to end, as both share the concurrency
-    # group), up to 8 times. A run somebody cancelled is not started again.
+    # sign job up after about 15 minutes with the annotation "The job was not
+    # acquired by Runner of type hosted even after multiple attempts". Then
+    # this starts the workflow again for the same release (it waits for this
+    # run to end, as both share the concurrency group), up to 8 times. A run
+    # somebody cancelled is not started again. (The job list says "cancelled",
+    # but needs.sign.result is "failure": with only 'cancelled' here this job
+    # never ran, 16 Dec 2026. The annotation tells the cases apart.)
     needs: [find, sign]
-    if: always() && github.event_name != 'push' && needs.sign.result == 'cancelled'
+    if: >-
+      always() && github.event_name != 'push' &&
+      (needs.sign.result == 'cancelled' || needs.sign.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -332,7 +338,7 @@ jobs:
             --jq '.jobs[] | select(.name == "sign") | .id')
           notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message')
           if ! printf '%s\n' "$notes" | grep -q "not acquired by Runner"; then
-            echo "The sign job was cancelled for another reason; not starting again"
+            echo "The sign job did not end for want of a Mac; not starting again"
             printf '%s\n' "$notes"
             exit 0
           fi

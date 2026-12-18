@@ -82,7 +82,8 @@ jobs:
           # (Not the usual port 47800: a self-hosted Mac may run a server.)
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
           app=dist/OpenTH/OpenTH.app
           "$app/Contents/MacOS/OpenTH" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
