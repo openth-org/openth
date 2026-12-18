@@ -3515,12 +3515,18 @@ local function run()
           -- movestaff: right-click the first member of staff of that class,
           -- then click a free tile in one of this hospital's rooms (as a
           -- person does); "Doctor:research": the first one not in a room of
-          -- that kind yet, into one. whereis: log where they are and in which room.
-          local want_class, want_room = entry.arg:match("^(%a+):?([%w_]*)$")
+          -- that kind yet, into one; "Doctor:training:consultant": only one
+          -- with that skill (consultant, junior, surgeon ...). whereis: log
+          -- where they are and in which room.
+          local want_class, want_room, want_skill = entry.arg:match("^(%a+):?([%w_]*):?(%a*)$")
+          local function skilled(s2)
+            local v = want_skill == "" or s2.profile["is_" .. want_skill]
+            return v ~= nil and v ~= 0 and v ~= false
+          end
           local st
           for _, s2 in ipairs(world.ui.hospital.staff) do
             local r2 = s2.tile_x and s2:getRoom()
-            if not st and s2.humanoid_class == want_class and not s2.fired and s2.tile_x and
+            if not st and s2.humanoid_class == want_class and not s2.fired and s2.tile_x and skilled(s2) and
                 (want_room == "" or not (r2 and r2.room_info.id == want_room)) then st = s2 end
           end
           if not st then
