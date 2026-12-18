@@ -107,6 +107,7 @@ do
   room_list("bot_named", S.bot_named:format("Bot Florence", S.bot_kind_normal), 264)
   room_list("room_hint", S.room_hint, 374)
   room_list("specialists_need_teams", S.specialists_need_teams, 374)
+  room_list("triage_need_players", S.triage_need_players, 374)
   room_list("measuring", S.measuring, 374)
   for _, speed in ipairs({"Slowest", "Slower", "Normal", "Max speed", "And then some more"}) do
     room_list("recommendation " .. speed, S.recommendation:format(MultiplayerLobby.speedName(speed), "270"), 374)

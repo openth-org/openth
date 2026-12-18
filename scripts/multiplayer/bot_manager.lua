@@ -1044,6 +1044,29 @@ local function specialistsRules()
   return cth and cth.require("mp_specialists") or nil
 end
 
+--! TRIAGE (mp_triage): a room `hosp` may not build (false outside TRIAGE,
+--! as in the tests).
+function M.triageForbidden(hosp, room_id)
+  local cth = rawget(_G, "corsixth")
+  return cth ~= nil and cth.require("mp_triage").forbiddenRoom(hosp, room_id)
+end
+
+--! TRIAGE: the rooms a back hospital cures in (room id list, sorted), or
+--! nil (the front hospital, or no TRIAGE game).
+function M.triageRooms(world, hosp)
+  local cth = rawget(_G, "corsixth")
+  local triage = cth and cth.require("mp_triage")
+  local plan = triage and triage.settings(world)
+  if not plan then return nil end
+  local index = hosp.player_index or world:getHospitalIndex(hosp)
+  local ids = {}
+  for id, owner in pairs(plan.owners) do
+    if owner == index then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  return #ids > 0 and ids or nil
+end
+
 --! SPECIALISTS: may `hosp` hire doctors of `cat`? nil outside SPECIALISTS.
 function M.specialistsMayHire(world, hosp, cat)
   local sp = specialistsRules()
@@ -1247,6 +1270,15 @@ function M:projects(s)
       (s.rooms.general_diag or not self:available("general_diag")))
   if s.rooms.gp and not s.rooms.pharmacy then room("pharmacy", 85) end
   if s.rooms.gp and not s.rooms.general_diag then room("general_diag", 80) end
+  -- (TRIAGE: a back hospital's patients come diagnosed from the front
+  -- hospital, for its own treatment rooms: those early, as if patients
+  -- waited for them; mp_triage.)
+  for _, id in ipairs(M.triageRooms(world, hosp) or {}) do
+    if not s.rooms[id] then
+      self.demand[id] = math.max(self.demand[id] or 0, 2)
+      room(id, 45)
+    end
+  end
 
   -- Rooms the patients need (treatment first), by the decaying demand; a
   -- pharmacy and a general diagnosis are always worth it.
@@ -2971,7 +3003,7 @@ function M:monthly(s)
     local specialists = corsixth.require("mp_specialists")
     for room_id, v in pairs(self.demand) do
       if not self:available(room_id) and (not best_v or v > best_v) and
-          not specialists.othersRoom(hosp, room_id) then
+          not specialists.othersRoom(hosp, room_id) and not M.triageForbidden(hosp, room_id) then
         best, best_v = room_id, v
       end
     end
@@ -3031,7 +3063,8 @@ function M:answerFaxes(s)
           if not s.rooms[r] and self:available(r) then
             missing = true
             self.demand[r] = (self.demand[r] or 0) + 1
-          elseif not s.rooms[r] and hosp.room_discoveries[r] and not SKIP_ROOMS[r] then
+          elseif not s.rooms[r] and hosp.room_discoveries[r] and not SKIP_ROOMS[r] and
+              not M.triageForbidden(hosp, r) then
             -- (Not discovered yet: research to ask for, M:askForNeeds.)
             self.research_need[r] = s.day
           end
@@ -3056,7 +3089,7 @@ function M:answerFaxes(s)
             self.demand[r] = (self.demand[r] or 0) + 2
             if not self:available(r) then
               buildable = false
-              if hosp.room_discoveries[r] then self.research_need[r] = s.day end
+              if hosp.room_discoveries[r] and not M.triageForbidden(hosp, r) then self.research_need[r] = s.day end
             end
           end
         end

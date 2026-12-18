@@ -136,6 +136,9 @@ function World:World(app, free_build_mode)
         helpers_off = coop.helpers_off, rats_on = coop.rats_on, patients = coop.patients,
         staff_shared = coop.staff_shared}
     self.mp_local_index = coop.local_index
+    -- (TRIAGE: which hospital may build which rooms, before the hospitals
+    -- are made; mp_triage.)
+    self.mp_triage = corsixth.require("mp_triage").plan(self, coop.players)
     for i = 1, coop.players do
       local hospital = PlayerHospital(self, avail_rooms, coop.names[i] or ("PLAYER " .. i), i)
       -- Every hospital's opening countdown runs in the simulation, the same
@@ -578,6 +581,11 @@ end
 --! early is not left without patients while the others have not).
 --!return a hospital, or nil if none is open
 function World:_coopPatientHospital()
+  -- (TRIAGE: every new patient goes to the front hospital, mp_triage.)
+  if self.mp_triage then
+    local front = self.hospitals[self.mp_triage.front]
+    return self:mpTakesPatients(front) and front or nil
+  end
   local chosen = self:chooseHospitalForPatient(nil)
   if chosen and self:mpTakesPatients(chosen) then
     -- (Competitive: a rival's smear campaign sends some elsewhere.)
@@ -1423,6 +1431,7 @@ function World:_advanceHours(hours, tick_earthquake)
     if self.mp_coop then
       self:_tickCoopOpenings()
       self:_tickCoopTransfers()
+      if self.mp_triage then corsixth.require("mp_triage").tick(self) end
     end
     self.map:onTick()
     -- Multiplayer co-op: every player's radiators run at their own setting.
@@ -1546,17 +1555,22 @@ function World:_tickCoopTransfers()
       patient.mp_transfer_walk = nil
       patient.speed = "normal"
       -- (Who referred them: reputation for both once they are cured,
-      -- MultiplayerSession.referralCured.)
+      -- MultiplayerSession.referralCured. TRIAGE sent them on by itself:
+      -- mp_sent_on, and no note for every patient.)
       patient.mp_referred_by = t.from
+      patient.mp_sent_on = t.triage or nil
       patient:setHospital(to)
+      if t.triage then corsixth.require("mp_triage").arrived(to, patient) end
       if patient.diagnosed and patient.disease then
         patient:setNextAction(SeekRoomAction(patient.disease.treatment_rooms[1]):enableTreatmentRoom())
       end
       patient:updateDynamicInfo()
       local session = self.app.mp_session
       if session then session.log("referred patient #" .. patient.mp_id .. " arrived at hospital " .. t.to) end
-      MultiplayerSession.tellPlayer(self, to, _S.multiplayer_window.patient_arrived_note:format(
-          self.hospitals[t.from] and self.hospitals[t.from].name or "?"))
+      if not t.triage then
+        MultiplayerSession.tellPlayer(self, to, _S.multiplayer_window.patient_arrived_note:format(
+            self.hospitals[t.from] and self.hospitals[t.from].name or "?"))
+      end
     elseif t and staff.mp_saboteur then
       -- A rival's evil handyman (competitive) walks in: not on the payroll.
       if staff.tile_x ~= t.x or staff.tile_y ~= t.y then staff:setTile(t.x, t.y) end
@@ -1969,6 +1983,11 @@ function World:_prepareSpawnDates(first_game_month)
       number_of_spawns = number_of_spawns * self.mp_coop.players
     else
       number_of_spawns = math.ceil(self.spawn_rate * self.mp_coop.players * pace / 4)
+    end
+    -- (TRIAGE: every one of them comes to the front hospital, whose GP's
+    -- offices see each patient several times: fewer, mp_triage.PATIENTS.)
+    if self.mp_triage then
+      number_of_spawns = math.ceil(number_of_spawns * corsixth.require("mp_triage").PATIENTS)
     end
   end
   -- If Roujin's Challenge is on, add a fixed bonus to the spawn pool for this player.

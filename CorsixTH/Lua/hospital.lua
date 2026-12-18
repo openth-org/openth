@@ -196,6 +196,8 @@ function Hospital:Hospital(world, avail_rooms, name)
       is_discovered = avail_room.is_discovered or false
     }
   end
+  -- (Multiplayer TRIAGE: the rooms this hospital may not build stay hidden.)
+  corsixth.require("mp_triage").limitRooms(self)
 
   local gbv = level_config.gbv
   self.policies = {
@@ -2550,6 +2552,8 @@ function Hospital:canConcentrateResearch(disease)
   local target = book[disease].pseudo and entry.id:sub(6) or
       (entry.treatment_rooms and entry.treatment_rooms[#entry.treatment_rooms])
   if target and corsixth.require("mp_specialists").othersRoom(self, target) then return false end
+  -- (TRIAGE: nor one this hospital may not build.)
+  if target and corsixth.require("mp_triage").forbiddenRoom(self, target) then return false end
   if not book[disease].pseudo and self:roomNotYetResearched(disease) then
     return true
   end

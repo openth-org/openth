@@ -70,9 +70,11 @@ end
 ResearchDepartment.orderedPairs = research_pairs
 
 --! May this hospital discover `object` by its own research? (Multiplayer
---! SPECIALISTS: only its role's, mp_specialists; elsewhere always.)
+--! SPECIALISTS: only its role's, mp_specialists; TRIAGE: only what its own
+--! rooms need, mp_triage; elsewhere always.)
 local function may_discover(hospital, object)
-  return corsixth.require("mp_specialists").mayDiscover(hospital, object)
+  return corsixth.require("mp_specialists").mayDiscover(hospital, object) and
+      corsixth.require("mp_triage").mayDiscover(hospital, object)
 end
 
 function ResearchDepartment:ResearchDepartment(hospital)
@@ -593,7 +595,8 @@ function ResearchDepartment:discoverObject(object, automatic)
 
   -- Go through all rooms to see if another one can be made available.
   for _, room_disc in research_pairs(self.hospital.room_discoveries) do
-    if not room_disc.is_discovered then
+    -- (Multiplayer TRIAGE: a room this hospital may not build stays hidden.)
+    if not room_disc.is_discovered and not room_disc.mp_forbidden then
       local room = room_disc.room
       local unveil_room = true
       for needed, _ in research_pairs(room.objects_needed) do
@@ -743,6 +746,7 @@ function ResearchDepartment:concentrateResearch(disease_id)
       book_entry.concentrate_research = nil
       self.research_policy.specialisation.current = self.drain
       corsixth.require("mp_specialists").notYours(self.hospital, object)
+      corsixth.require("mp_triage").notYours(self.hospital, object)
       return
     end
     if book_entry.drug and self.research_progress[object].discovered then

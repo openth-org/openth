@@ -140,6 +140,23 @@ levels.LEVELS = {
     name = "SPECIALISTS", players = 3, map_patch = "specialists_body_plot",
     team_hospitals = {{1, 2, 3}},
     goals = {reputation = 700, balance = 200000, value = 150000, cured = 300, cure_rate = 55}},
+  -- TRIAGE (Jan, 2026-12-18; mp_triage.lua): three or four hospitals in
+  -- co-op (min_players: the lobby starts it with 3 or 4 colours on one side).
+  -- The front hospital gets every new patient and diagnoses them; the back
+  -- hospitals cure them, each in the treatment rooms dealt to it, and the
+  -- patients go on to them by themselves. On a map of our own for it
+  -- (Levels/triage4.map, 128 x 128, by scripts/multiplayer/make_triage4.py):
+  -- the front hospital (960 floor tiles) by the main road in the south, the
+  -- back hospitals (536 to 580) west, east and north of it a short walk
+  -- away, each with a wing for sale; with three players the northern one is
+  -- for sale too. Level 9's rooms, diseases and research. Patients cured and
+  -- the cure rate are the team's goals: `cured` is per hospital (times the
+  -- number of hospitals; four bots cured 158 in their first year, 248 with
+  -- two thirds more patients); reputation, money and value each hospital's
+  -- own.
+  {campaign = 9, map = 0, cash = 70000, scenario = "triage", intro = "level_intro_triage",
+    name = "TRIAGE", min_players = 3, map_files = {[3] = "triage4.map", [4] = "triage4.map"},
+    goals = {reputation = 650, balance = 150000, value = 130000, cured = 150, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
 
@@ -156,9 +173,11 @@ function levels.clamp(level)
   level = math.floor(tonumber(level) or 1)
   if level > levels.COUNT then
     -- (Above the list: the last level for any number of players, not one
-    -- for three only, SPECIALISTS.)
+    -- for three only, SPECIALISTS, or for three or more, TRIAGE.)
     level = levels.COUNT
-    while level > 1 and levels.LEVELS[level].players do level = level - 1 end
+    while level > 1 and (levels.LEVELS[level].players or levels.LEVELS[level].min_players) do
+      level = level - 1
+    end
   end
   return math.max(1, level)
 end
@@ -1358,6 +1377,18 @@ levels.SCENARIOS.specialists = {
   end,
 }
 
+-- TRIAGE (mp_triage.lua): the rules hang off config.mp_triage; patients
+-- cured is a goal of the whole team, so `cured` counts once per hospital.
+levels.SCENARIOS.triage = {
+  apply = function(config, players)
+    config.mp_events = "triage"
+    config.mp_triage = true
+    for _, crit in pairs(config.win_criteria) do
+      if crit.Criteria == NUM_CURED then crit.Value = crit.Value * players end
+    end
+  end,
+}
+
 --! An announcement for every player, shown `longer` times as long.
 local function announce(world, text, longer)
   MultiplayerSession.tellOthers(world, nil, text, longer)
@@ -1424,6 +1455,7 @@ function levels.onEndDay(world)
   if not world.mp_coop then return end
   local events = world.map.level_config.mp_events
   if events == "specialists" then return corsixth.require("mp_specialists").onEndDay(world) end
+  if events == "triage" then return corsixth.require("mp_triage").onEndDay(world) end
   if events ~= "emergency" and events ~= "cutthroat" and events ~= "everest" then return end
   corsixth.require("mp_session")
   if events == "emergency" then emergencyDay(world)

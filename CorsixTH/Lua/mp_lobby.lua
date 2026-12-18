@@ -758,10 +758,11 @@ function MultiplayerLobby:startGame()
         text = _S.multiplayer_window.too_many_hospitals:format(most)}
     return
   end
-  -- (SPECIALISTS: three hospitals in co-op, mp_specialists.)
-  local problem = self:specialistsProblem()
+  -- (SPECIALISTS: three hospitals in co-op, mp_specialists; TRIAGE: three
+  -- or four, mp_triage.)
+  local problem, code = self:specialistsProblem()
   if problem then
-    self.error = {code = "specialists_need_teams", text = problem}
+    self.error = {code = code, text = problem}
     return
   end
   self:send("START")
@@ -774,11 +775,20 @@ function MultiplayerLobby.fixedTeamsLevel(level)
 end
 
 --! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
---! players are not three colours on one side (co-op): the error text; else nil.
+--! players are not three colours on one side (co-op), or of TRIAGE whose
+--! players are not three or four colours on one side: the error text and
+--! its code; else nil.
 function MultiplayerLobby:specialistsProblem()
   if not self.room or not self:isFreeRoom() then return nil end
-  if not MultiplayerLobby.fixedTeamsLevel(tonumber(self.room.level) or 1) then return nil end
-  return corsixth.require("mp_specialists").lobbyProblem(self.players)
+  local level = tonumber(self.room.level) or 1
+  local mp_levels = corsixth.require("mp_levels")
+  if level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)].scenario == "triage" then
+    local problem = corsixth.require("mp_triage").lobbyProblem(self.players)
+    return problem, problem and "triage_need_players" or nil
+  end
+  if not MultiplayerLobby.fixedTeamsLevel(level) then return nil end
+  local problem = corsixth.require("mp_specialists").lobbyProblem(self.players)
+  return problem, problem and "specialists_need_teams" or nil
 end
 
 --! A new game whose players have more colours than the level has room for

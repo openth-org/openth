@@ -244,6 +244,9 @@ function UIMultiplayerLevels:select(i)
   -- (A level for a fixed number of hospitals, SPECIALISTS: only that map.)
   local fixed = not self.shared and self.levels.LEVELS[i] and self.levels.LEVELS[i].players
   if fixed then self.players = fixed end
+  -- (A level for at least so many hospitals, TRIAGE: not a smaller map.)
+  local least = not self.shared and self.levels.LEVELS[i] and self.levels.LEVELS[i].min_players
+  if least then self.players = math.max(self.players, least) end
   -- The scrollbar: one step a row of the briefing.
   local s = TheApp.gfx:getUIScale()
   local _, text = self:details()
@@ -260,8 +263,9 @@ end
 function UIMultiplayerLevels:buttonPlayers(step)
   local most = self.levels.maxHospitals(self.level)
   if not self.shared and self.levels.LEVELS[self.level].players then return end
-  -- (2 .. most, round.)
-  self.players = (self.players - 2 + (step == -1 and -1 or 1)) % (most - 1) + 2
+  -- (2 .. most, round; TRIAGE from its least.)
+  local least = not self.shared and self.levels.LEVELS[self.level].min_players or 2
+  self.players = (self.players - least + (step == -1 and -1 or 1)) % (most - least + 1) + least
   self.wanted_players = self.players
   self:select(self.level)
 end
@@ -402,7 +406,9 @@ function UIMultiplayerLevels:details()
   local lines = {
     S.levels_money:format(amount(def.cash)), S.levels_goals,
     S.levels_goal_reputation:format(g.reputation), S.levels_goal_balance:format(amount(g.balance)),
-    S.levels_goal_value:format(amount(g.value)), S.levels_goal_cured:format(g.cured),
+    -- (TRIAGE: patients cured is the team's goal, per hospital in the game.)
+    S.levels_goal_value:format(amount(g.value)),
+    S.levels_goal_cured:format(def.scenario == "triage" and g.cured * self.players or g.cured),
     S.levels_goal_cure_rate:format(g.cure_rate),
   }
   -- (A map a player made: who.)
