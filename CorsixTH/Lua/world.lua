@@ -775,10 +775,14 @@ end
 function World:staffPool(hospital)
   hospital = hospital or self:getUIHospital()
   -- (SPECIALISTS: always a list of its own, without the other roles'
-  -- specialists, mp_specialists.filterProfile.)
+  -- specialists, mp_specialists.filterProfile. TRIAGE: without the
+  -- specialists of the other side, mp_triage.filterProfile.)
   local specialists = corsixth.require("mp_specialists")
   local roles = specialists.settings(self)
-  if not self.mp_coop or not hospital or (self.mp_coop.staff_shared and not roles) then return self.available_staff end
+  local triage = self.mp_triage and corsixth.require("mp_triage")
+  if not self.mp_coop or not hospital or (self.mp_coop.staff_shared and not roles and not triage) then
+    return self.available_staff
+  end
   if hospital.available_staff_made ~= self.available_staff_made or not hospital.available_staff then
     local index = self:getHospitalIndex(hospital) or 1
     local pool = {}
@@ -787,6 +791,7 @@ function World:staffPool(hospital)
       for i, profile in ipairs(group) do
         copies[i] = copyProfile(profile, index)
         if roles then specialists.filterProfile(self, index, copies[i]) end
+        if triage then triage.filterProfile(self, index, copies[i]) end
       end
       pool[class] = copies
     end
@@ -1557,7 +1562,11 @@ function World:_tickCoopTransfers()
       -- (Who referred them: reputation for both once they are cured,
       -- MultiplayerSession.referralCured. TRIAGE sent them on by itself:
       -- mp_sent_on, and no note for every patient.)
-      patient.mp_referred_by = t.from
+      -- (TRIAGE: the front hospital stays the one that sent them on, if a
+      -- back hospital sends them on again.)
+      if not (t.triage and patient.mp_sent_on and patient.mp_referred_by) then
+        patient.mp_referred_by = t.from
+      end
       patient.mp_sent_on = t.triage or nil
       patient:setHospital(to)
       if t.triage then corsixth.require("mp_triage").arrived(to, patient) end
@@ -1985,9 +1994,9 @@ function World:_prepareSpawnDates(first_game_month)
       number_of_spawns = math.ceil(self.spawn_rate * self.mp_coop.players * pace / 4)
     end
     -- (TRIAGE: every one of them comes to the front hospital, whose GP's
-    -- offices see each patient several times: fewer, mp_triage.PATIENTS.)
+    -- offices see each patient several times: fewer, mp_triage.spawns.)
     if self.mp_triage then
-      number_of_spawns = math.ceil(number_of_spawns * corsixth.require("mp_triage").PATIENTS)
+      number_of_spawns = corsixth.require("mp_triage").spawns(number_of_spawns, self.mp_coop.players)
     end
   end
   -- If Roujin's Challenge is on, add a fixed bonus to the spawn pool for this player.

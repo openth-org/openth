@@ -50,13 +50,16 @@ describe("Multiplayer TRIAGE", function()
     disease("inflation"), disease("inflation"), disease("fracture_clinic"),
   }
 
-  --! A world of `players` hospitals in a TRIAGE game.
+  --! A world of `players` hospitals in a TRIAGE game. A hospital's rooms:
+  --! hospital.built[room id] = how many.
   local function world_of(players)
     local world = {mp_coop = {players = players}, hospitals = {}, available_rooms = ROOMS}
-    world.mp_triage = {front = 1, players = players, owners = triage.deal(ROOMS, DISEASES, players)}
+    world.mp_triage = {front = 1, players = players, owners = triage.deal(ROOMS, DISEASES)}
     for i = 1, players do
-      world.hospitals[i] = {player_index = i, world = world, room_discoveries = {}}
-      for _, r in ipairs(ROOMS) do world.hospitals[i].room_discoveries[r.id] = {room = r, is_discovered = true} end
+      local hosp = {player_index = i, world = world, room_discoveries = {}, patients = {}, built = {}}
+      for _, r in ipairs(ROOMS) do hosp.room_discoveries[r.id] = {room = r, is_discovered = true} end
+      function hosp.countRoomOfType(self, id) return self.built[id] or 0 end
+      world.hospitals[i] = hosp
     end
     function world.mpMayTrade(_, a, b) return a ~= b end
     return world
@@ -65,35 +68,59 @@ describe("Multiplayer TRIAGE", function()
   before_each(function()
     saved_app, saved_s = rawget(_G, "TheApp"), rawget(_G, "_S")
     _G.TheApp = {rooms = ROOMS}
-    _G._S = {multiplayer_window = {triage_need_players = "need 3 or 4"}}
+    _G._S = {multiplayer_window = {triage_need_players = "need 3 to 5"}}
   end)
   after_each(function()
     _G.TheApp, _G._S = saved_app, saved_s
   end)
 
-  it("deals the treatment rooms to the back hospitals, most used first, to and fro", function()
-    -- Pharmacy (5), psych (3), inflation (2), surgery (2), fracture (1):
-    -- 2, 3, 4, then back 4, 3.
-    assert.same({pharmacy = 2, psych = 3, inflation = 4, operating_theatre = 4, ward = 4,
-        fracture_clinic = 3}, triage.deal(ROOMS, DISEASES, 4))
-    -- Three hospitals: 2, 3, then 3, 2, then 2.
-    assert.same({pharmacy = 2, psych = 3, inflation = 3, operating_theatre = 2, ward = 2,
-        fracture_clinic = 2}, triage.deal(ROOMS, DISEASES, 3))
+  it("puts the even back hospitals on psychiatry's side, the odd ones on surgery's", function()
+    assert.is_nil(triage.sideOf(1))
+    assert.equal("mind", triage.sideOf(2))
+    assert.equal("body", triage.sideOf(3))
+    assert.equal("mind", triage.sideOf(4))
+    assert.equal("body", triage.sideOf(5))
   end)
 
-  it("lets the front hospital build diagnosis rooms only, a back one its own treatment rooms", function()
-    local world = world_of(4)
+  it("deals the treatment rooms to the two sides, each to the one with fewer patients so far", function()
+    -- Psychiatry (3) is Mind's, surgery (the ward and the theatre, 2)
+    -- Body's, the pharmacy both's; then inflation (2) to Body and the
+    -- fracture clinic (1) to Mind: 4 and 4.
+    assert.same({psych = "mind", operating_theatre = "body", ward = "body", pharmacy = "both",
+        inflation = "body", fracture_clinic = "mind"}, triage.deal(ROOMS, DISEASES))
+  end)
+
+  it("lets fewer patients come, never more than for four hospitals", function()
+    assert.equal(6, triage.spawns(10, 3))
+    assert.equal(6, triage.spawns(10, 4))
+    assert.equal(5, triage.spawns(10, 5))
+  end)
+
+  it("lets the front hospital build doctors' diagnosis rooms only, a back one its side's", function()
+    local world = world_of(5)
     assert.is_true(triage.mayBuild(world, 1, "gp"))
     assert.is_true(triage.mayBuild(world, 1, "x_ray"))
-    assert.is_true(triage.mayBuild(world, 1, "ward")) -- (for diagnosis)
     assert.is_true(triage.mayBuild(world, 1, "staff_room"))
+    assert.is_false(triage.mayBuild(world, 1, "ward"))
+    assert.is_false(triage.mayBuild(world, 1, "psych"))
     assert.is_false(triage.mayBuild(world, 1, "pharmacy"))
-    assert.is_true(triage.mayBuild(world, 2, "pharmacy"))
-    assert.is_true(triage.mayBuild(world, 2, "gp"))
-    assert.is_false(triage.mayBuild(world, 2, "x_ray"))
-    assert.is_false(triage.mayBuild(world, 2, "psych"))
-    assert.is_true(triage.mayBuild(world, 4, "ward"))
-    assert.is_false(triage.mayBuild(world, 3, "ward"))
+    for _, index in ipairs({2, 4}) do
+      assert.is_true(triage.mayBuild(world, index, "psych"))
+      assert.is_true(triage.mayBuild(world, index, "fracture_clinic"))
+      assert.is_true(triage.mayBuild(world, index, "pharmacy"))
+      assert.is_true(triage.mayBuild(world, index, "gp"))
+      assert.is_false(triage.mayBuild(world, index, "inflation"))
+      assert.is_false(triage.mayBuild(world, index, "ward"))
+      assert.is_false(triage.mayBuild(world, index, "x_ray"))
+    end
+    for _, index in ipairs({3, 5}) do
+      assert.is_true(triage.mayBuild(world, index, "operating_theatre"))
+      assert.is_true(triage.mayBuild(world, index, "ward"))
+      assert.is_true(triage.mayBuild(world, index, "pharmacy"))
+      assert.is_true(triage.mayBuild(world, index, "inflation"))
+      assert.is_false(triage.mayBuild(world, index, "psych"))
+      assert.is_false(triage.mayBuild(world, index, "fracture_clinic"))
+    end
     -- Outside TRIAGE everything.
     assert.is_true(triage.mayBuild({mp_coop = {players = 4}}, 1, "pharmacy"))
   end)
@@ -114,26 +141,82 @@ describe("Multiplayer TRIAGE", function()
     assert.is_true(triage.mayDiscover(front, {id = "radiator"}))
   end)
 
-  it("sends a diagnosed patient to the hospital that cures him, an undiagnosed one to the front", function()
-    local world = world_of(4)
+  it("sends a diagnosed patient to his side, an undiagnosed one to the front", function()
+    local world = world_of(5)
     local h = world.hospitals
     local function patient(at, diagnosed)
       return {hospital = h[at], diagnosed = diagnosed}
     end
+    -- Nobody has a pharmacy (both sides'): the lowest back hospital.
     assert.equal(2, triage.destination(world, patient(1, true), "pharmacy"))
-    assert.equal(4, triage.destination(world, patient(1, true), "ward"))
-    assert.equal(3, triage.destination(world, patient(2, true), "psych"))
-    assert.is_nil(triage.destination(world, patient(2, true), "pharmacy")) -- (cured here)
+    assert.equal(2, triage.destination(world, patient(1, true), "psych"))
+    -- The one with the room first, then the one with fewer patients.
+    h[5].built.pharmacy = 1
+    assert.equal(5, triage.destination(world, patient(1, true), "pharmacy"))
+    h[3].built.pharmacy = 2
+    h[3].patients = {{}, {}}
+    h[5].patients = {{}}
+    assert.equal(5, triage.destination(world, patient(1, true), "pharmacy"))
+    h[5].patients = {{}, {}, {}}
+    assert.equal(3, triage.destination(world, patient(1, true), "pharmacy"))
+    -- Equal ones: the one sent fewer so far.
+    h[3].patients = {{}, {}, {}}
+    world.mp_triage.sent = {[3] = 4, [5] = 2}
+    assert.equal(5, triage.destination(world, patient(1, true), "pharmacy"))
+    world.mp_triage.sent = {[3] = 1, [5] = 2}
+    assert.equal(3, triage.destination(world, patient(1, true), "pharmacy"))
+    -- Cured on his own side, or at any back hospital for both's: stays.
+    assert.is_nil(triage.destination(world, patient(2, true), "psych"))
+    assert.is_nil(triage.destination(world, patient(4, true), "fracture_clinic"))
+    assert.is_nil(triage.destination(world, patient(2, true), "pharmacy"))
+    assert.equal(3, triage.destination(world, patient(4, true), "inflation"))
+    assert.is_nil(triage.destination(world, patient(5, true), "ward"))
+    assert.equal(2, triage.destination(world, patient(3, true), "psych"))
+    assert.equal(3, triage.destination(world, patient(4, true), "ward"))
+    -- Undiagnosed: back to the front for its diagnosis rooms.
     assert.equal(1, triage.destination(world, patient(2, false), "x_ray"))
     assert.is_nil(triage.destination(world, patient(2, false), "gp"))
+    assert.is_nil(triage.destination(world, patient(2, false), "psych")) -- (diagnosed here)
     assert.is_nil(triage.destination(world, patient(1, false), "x_ray"))
-    -- Not when already on the way, or going home.
+    -- Not when already on the way.
     local p = patient(1, true)
     p.mp_in_transit = {}
     assert.is_nil(triage.destination(world, p, "pharmacy"))
-    -- With three hospitals nothing goes to a fourth.
+    -- With three hospitals nothing goes to a fourth or fifth.
     world = world_of(3)
-    assert.equal(2, triage.destination(world, {hospital = world.hospitals[1], diagnosed = true}, "ward"))
+    world.hospitals[3].patients = {{}, {}, {}}
+    assert.equal(3, triage.destination(world, {hospital = world.hospitals[1], diagnosed = true}, "ward"))
+    assert.equal(2, triage.destination(world, {hospital = world.hospitals[1], diagnosed = true}, "psych"))
+    assert.equal(2, triage.destination(world, {hospital = world.hospitals[1], diagnosed = true}, "pharmacy"))
+  end)
+
+  it("pairs the back hospitals of a side", function()
+    assert.is_nil(triage.twinOf(world_of(3), 2))
+    assert.is_nil(triage.twinOf(world_of(3), 3))
+    assert.equal(4, triage.twinOf(world_of(4), 2))
+    assert.equal(2, triage.twinOf(world_of(4), 4))
+    assert.is_nil(triage.twinOf(world_of(4), 3))
+    assert.equal(5, triage.twinOf(world_of(5), 3))
+    assert.equal(3, triage.twinOf(world_of(5), 5))
+    assert.is_nil(triage.twinOf(world_of(5), 1))
+  end)
+
+  it("keeps only a hospital's own side's specialists on its hiring list", function()
+    local world = world_of(5)
+    world.map = {level_config = {gbv = {SalaryAdd = {[5] = 50, [6] = 40, [8] = 30}}}}
+    local function doctor()
+      return {humanoid_class = "Doctor", is_surgeon = 1, is_psychiatrist = 1, is_researcher = 1, wage = 200}
+    end
+    local front, mind, body = doctor(), doctor(), doctor()
+    triage.filterProfile(world, 1, front)
+    triage.filterProfile(world, 4, mind)
+    triage.filterProfile(world, 3, body)
+    assert.same({0, 0, 1, 110}, {front.is_surgeon, front.is_psychiatrist, front.is_researcher, front.wage})
+    assert.same({0, 1, 1, 150}, {mind.is_surgeon, mind.is_psychiatrist, mind.is_researcher, mind.wage})
+    assert.same({1, 0, 1, 160}, {body.is_surgeon, body.is_psychiatrist, body.is_researcher, body.wage})
+    local nurse = {humanoid_class = "Nurse", wage = 100}
+    triage.filterProfile(world, 1, nurse)
+    assert.equal(100, nurse.wage)
   end)
 
   it("counts patients cured and the cure rate for the whole team", function()
@@ -144,7 +227,9 @@ describe("Multiplayer TRIAGE", function()
     h[3].num_cured, h[3].num_deaths, h[3].not_cured = 30, 0, 0
     assert.equal(60, triage.teamAttribute(world, "num_cured"))
     assert.equal(75, triage.teamAttribute(world, "percentage_cured"))
-    assert.is_nil(triage.teamAttribute(world, "reputation"))
+    h[1].reputation, h[2].reputation, h[3].reputation = 400, 1000, 900
+    assert.equal(767, triage.teamAttribute(world, "reputation"))
+    assert.is_nil(triage.teamAttribute(world, "balance"))
     assert.is_nil(triage.teamAttribute({mp_coop = {players = 3}}, "num_cured"))
   end)
 
@@ -175,7 +260,7 @@ describe("Multiplayer TRIAGE", function()
     assert.equal(1000, h[3].balance)
   end)
 
-  it("needs three or four hospitals in co-op", function()
+  it("needs three to five hospitals in co-op", function()
     local function players(...)
       local list = {}
       for i, spec in ipairs({...}) do list[i] = {colour = spec[1], team = spec[2]} end
@@ -183,8 +268,9 @@ describe("Multiplayer TRIAGE", function()
     end
     assert.is_nil(triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 1})))
     assert.is_nil(triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 1}, {4, 1}, {4, 1})))
-    assert.equal("need 3 or 4", triage.lobbyProblem(players({1, 1}, {2, 1})))
-    assert.equal("need 3 or 4", triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 2})))
-    assert.equal("need 3 or 4", triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1})))
+    assert.is_nil(triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1})))
+    assert.equal("need 3 to 5", triage.lobbyProblem(players({1, 1}, {2, 1})))
+    assert.equal("need 3 to 5", triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 2})))
+    assert.equal("need 3 to 5", triage.lobbyProblem(players({1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1})))
   end)
 end)

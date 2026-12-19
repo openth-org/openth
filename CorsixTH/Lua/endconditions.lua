@@ -264,7 +264,8 @@ end
 --  functions if there is one for this attribute.
 function EndConditions:getAttribute(hospital, attribute)
   local value
-  -- (Multiplayer TRIAGE: patients cured and the cure rate are the team's.)
+  -- (Multiplayer TRIAGE: patients cured, the cure rate and the reputation
+  -- are the team's.)
   local team = hospital.world and hospital.world.mp_triage and
       corsixth.require("mp_triage").teamAttribute(hospital.world, attribute)
   if team then return team end

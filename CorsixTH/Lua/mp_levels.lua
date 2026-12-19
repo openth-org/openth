@@ -140,23 +140,26 @@ levels.LEVELS = {
     name = "SPECIALISTS", players = 3, map_patch = "specialists_body_plot",
     team_hospitals = {{1, 2, 3}},
     goals = {reputation = 700, balance = 200000, value = 150000, cured = 300, cure_rate = 55}},
-  -- TRIAGE (Jan, 2026-12-18; mp_triage.lua): three or four hospitals in
-  -- co-op (min_players: the lobby starts it with 3 or 4 colours on one side).
-  -- The front hospital gets every new patient and diagnoses them; the back
-  -- hospitals cure them, each in the treatment rooms dealt to it, and the
-  -- patients go on to them by themselves. On a map of our own for it
-  -- (Levels/triage4.map, 128 x 128, by scripts/multiplayer/make_triage4.py):
-  -- the front hospital (960 floor tiles) by the main road in the south, the
-  -- back hospitals (536 to 580) west, east and north of it a short walk
-  -- away, each with a wing for sale; with three players the northern one is
-  -- for sale too. Level 9's rooms, diseases and research. Patients cured and
-  -- the cure rate are the team's goals: `cured` is per hospital (times the
-  -- number of hospitals; four bots cured 158 in their first year, 248 with
-  -- two thirds more patients); reputation, money and value each hospital's
-  -- own.
+  -- TRIAGE (Jan, 2026-12-18, its departments 2026-12-19; mp_triage.lua):
+  -- three to five hospitals in co-op (min_players: the lobby starts it with 3
+  -- to 5 colours on one side). The front hospital gets every new patient and
+  -- diagnoses them; the back hospitals cure them, psychiatry's side (2, 4)
+  -- and surgery's (3, 5), and the patients go on to them by themselves. On a
+  -- map of our own for it (Levels/triage5.map, 128 x 128, by
+  -- scripts/multiplayer/make_triage5.py): the front hospital by the main road
+  -- in the south with a wing for sale on either side, the psychiatry side's
+  -- hospitals west of it, surgery's east, each with a wing for sale; the
+  -- hospitals of players who are not there are for sale too. Level 9's rooms,
+  -- diseases and research. Patients cured and the cure rate are the team's
+  -- goals: `cured` is per hospital (times the number of hospitals; four bots
+  -- cured 158 in their first year on the first map, 248 with two thirds more
+  -- patients; five bots 186), and so is the reputation (the hospitals'
+  -- average: the front hospital's own only falls; four back bots reach 1000
+  -- in their first year); money and value each hospital's own.
   {campaign = 9, map = 0, cash = 70000, scenario = "triage", intro = "level_intro_triage",
-    name = "TRIAGE", min_players = 3, map_files = {[3] = "triage4.map", [4] = "triage4.map"},
-    goals = {reputation = 650, balance = 150000, value = 130000, cured = 150, cure_rate = 55}},
+    name = "TRIAGE", min_players = 3,
+    map_files = {[3] = "triage5.map", [4] = "triage5.map", [5] = "triage5.map"},
+    goals = {reputation = 750, balance = 150000, value = 130000, cured = 150, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
 

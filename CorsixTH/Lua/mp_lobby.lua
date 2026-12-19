@@ -759,7 +759,7 @@ function MultiplayerLobby:startGame()
     return
   end
   -- (SPECIALISTS: three hospitals in co-op, mp_specialists; TRIAGE: three
-  -- or four, mp_triage.)
+  -- to five, mp_triage.)
   local problem, code = self:specialistsProblem()
   if problem then
     self.error = {code = code, text = problem}
@@ -776,7 +776,7 @@ end
 
 --! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
 --! players are not three colours on one side (co-op), or of TRIAGE whose
---! players are not three or four colours on one side: the error text and
+--! players are not three to five colours on one side: the error text and
 --! its code; else nil.
 function MultiplayerLobby:specialistsProblem()
   if not self.room or not self:isFreeRoom() then return nil end

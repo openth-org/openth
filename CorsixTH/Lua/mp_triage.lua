@@ -18,51 +18,89 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
---! TRIAGE, three or four hospitals in co-op (Jan's choice of ideas,
---! 2026-12-18; the level is in mp_levels.lua, scenario "triage", on the map
---! Levels/triage4.map):
+--! TRIAGE, three to five hospitals in co-op (Jan's choice of ideas,
+--! 2026-12-18, its departments 2026-12-19; the level is in mp_levels.lua,
+--! scenario "triage", on the map Levels/triage5.map):
 --!  * hospital 1, the front hospital, gets every new patient. It may build
---!    the GP's office, the diagnosis rooms (the ward and psychiatry too, for
---!    diagnosis) and the facilities, but it cures nobody itself;
---!  * the others, the back hospitals, may build the GP's office, the
---!    facilities and the treatment rooms dealt to them: every treatment room
---!    of the level goes to exactly one back hospital (the ward with the
---!    operating theatre), so that the patients are shared about evenly.
---! A patient the front hospital diagnoses goes on to the back hospital that
---! has the room for the cure by himself: no fax, no offer to accept (Jan:
+--!    the GP's office, the diagnosis rooms that need doctors (not the ward or
+--!    psychiatry) and the facilities, and hires doctors without a specialty:
+--!    it cures nobody itself;
+--!  * the back hospitals stand on two sides: Mind (2 and 4: psychiatry) and
+--!    Body (3 and 5: the operating theatre and the ward). The pharmacy, the
+--!    most used room, is both sides' (its patients go to the back hospital
+--!    that has one and fewer patients: it evens out the sides), every other
+--!    treatment room goes to one side, so that both sides get about as many
+--!    patients (M.deal). A hospital may build the GP's office,
+--!    the facilities and its side's treatment rooms, and hires its side's
+--!    specialists only (psychiatrists, surgeons); scientists everybody.
+--!    With four or five players two hospitals share a side, twins: the same
+--!    rooms, and a patient goes to the one with the room and fewer patients.
+--! A patient the front hospital diagnoses goes on to a back hospital that has
+--! the room for the cure by himself: no fax, no offer to accept (Jan:
 --! referring every patient by hand would be all the game). A diagnosed
 --! patient at a back hospital that does not cure his disease goes on the
 --! same way, and an undiagnosed one who needs a diagnosis room goes back to
 --! the front hospital. The goals for patients cured and the cure rate are
---! the team's (all hospitals together); reputation, money and value each
---! hospital's own. The front hospital gains reputation for every patient it
---! sent on who is cured.
+--! the team's (all hospitals together), and so is the reputation (their
+--! average); money and value each hospital's own. The hospital that cures a patient the front hospital sent
+--! on pays it a share of the price; no reputation for it and no note (Jan:
+--! every patient is sent on, so it would be too easy, and the front player
+--! would get them all the time and the others never).
 --!
 --! All of it hangs off the level's config (level_config.mp_triage, set by
 --! the scenario) and the plan made when the world is created (world.mp_triage,
 --! saved with the game); every other level is unchanged. The hooks: World
---! (creation, the new patients' hospital, the tick), Hospital (its rooms),
---! ResearchDepartment, SeekRoomAction, EndConditions, MultiplayerSession
---! (arrivals, referral reputation), MultiplayerLobby and the bots.
+--! (creation, the new patients' hospital, the tick, the hiring list),
+--! Hospital (its rooms), ResearchDepartment, SeekRoomAction, EndConditions,
+--! MultiplayerSession (arrivals, referrals cured), MultiplayerLobby and the
+--! bots.
 local M = {}
 
 --! The front hospital's index.
 M.FRONT = 1
---! Reputation for the front hospital for each patient it sent on who is
---! cured (a cure's own is 1, see Hospital:updateCuredCounts).
-M.SENT_ON_REPUTATION = 1
---! The share of the level's new patients (for this many hospitals) that
---! come: all of them go through the front hospital's GP's offices, several
---! times each (a year with four bots at 1.0: 233 patients inside the front
---! hospital, 89 waiting for its 10 GP's offices, while each back hospital
---! saw fewer patients than on any other level).
+--! The most hospitals: the front one and two on each side.
+M.MOST = 5
+--! The share of the level's new patients (for this many hospitals, at most
+--! M.PATIENTS_MOST) that come: all of them go through the front hospital's
+--! GP's offices, several times each (a year with four bots at 1.0: 233
+--! patients inside the front hospital, 89 waiting for its 10 GP's offices,
+--! while each back hospital saw fewer patients than on any other level; with
+--! five at 0.6: 195 inside, 134 waiting).
 M.PATIENTS = 0.6
+M.PATIENTS_MOST = 4
 --! The share of a cure's price the curing hospital pays the front hospital
 --! for a patient it diagnosed and sent on (a year with four bots without:
 --! the front hospital $4,000 in the bank, the back ones $32,000 to $67,000).
 M.FRONT_SHARE = 0.3
 --! Ticks before a patient who could not set off yet tries again.
 M.RETRY_TICKS = 100
+--! The side's own treatment rooms, before the others are dealt.
+M.FIXED = {psych = "mind", operating_theatre = "body", pharmacy = "both"}
+--! The doctors' specialties a hospital keeps on its hiring list (StaffProfile
+--! fields): the front hospital's, and each side's.
+M.KEEP = {
+  front = {is_researcher = true},
+  mind = {is_psychiatrist = true, is_researcher = true},
+  body = {is_surgeon = true, is_researcher = true},
+}
+-- (StaffProfile's ability_conf_id: the level's SalaryAdd of each specialty;
+-- as in mp_specialists.lua.)
+local SALARY_ID = {is_surgeon = 5, is_psychiatrist = 6, is_researcher = 8}
+local SPECIALTY_ORDER = {"is_psychiatrist", "is_surgeon", "is_researcher"}
+
+--! How many new patients come, of `number` for `players` hospitals: a share
+--! (M.PATIENTS) of those for at most M.PATIENTS_MOST hospitals.
+function M.spawns(number, players)
+  players = math.max(1, players or 1)
+  return math.ceil(number * M.PATIENTS * math.min(players, M.PATIENTS_MOST) / players)
+end
+
+--! The side of hospital `index`: "mind" (2, 4), "body" (3, 5), or nil (the
+--! front hospital).
+function M.sideOf(index)
+  if type(index) ~= "number" or index <= M.FRONT then return nil end
+  return (index - M.FRONT) % 2 == 1 and "mind" or "body"
+end
 
 --! A translated text as a plain string (they are proxies: tostring adds a
 --! prefix, see build_room.lua).
@@ -73,15 +111,16 @@ end
 --! Rooms every hospital may build.
 local EVERYWHERE = {gp = true}
 
---! The treatment rooms of the world's level, dealt to the back hospitals
---! (2 .. `players`): groups of rooms (the ward goes with the operating
---! theatre, the room a surgery patient goes on to), the most used first (by
---! the level's diseases that end in them; equal ones by name), dealt to and
---! fro (2, 3, 4, 4, 3, 2, ...) so that each gets about as many patients.
+--! The treatment rooms of the world's level, dealt to the two sides: groups
+--! of rooms (the ward goes with the operating theatre, the room a surgery
+--! patient goes on to), weighed by the level's diseases that end in them.
+--! Psychiatry is Mind's, the theatre Body's, the pharmacy both sides'
+--! ("both"); the others, the most used first (equal ones by name), each to
+--! the side with fewer patients so far (Mind when equal).
 --!param rooms (table) the level's rooms (world.available_rooms: a list)
 --!param diseases (table) the level's diseases (world.available_diseases)
---!return {[room id] = hospital index}
-function M.deal(rooms, diseases, players)
+--!return {[room id] = "mind", "body" or "both"}
+function M.deal(rooms, diseases)
   local available = {}
   for _, room in ipairs(rooms) do available[room.id] = room end
   local groups, group_of = {}, {}
@@ -107,18 +146,19 @@ function M.deal(rooms, diseases, players)
     local last = disease.treatment_rooms and disease.treatment_rooms[#disease.treatment_rooms]
     if last and group_of[last] then group_of[last].weight = group_of[last].weight + 1 end
   end
-  table.sort(groups, function(a, b)
+  local owners, weight, rest = {}, {mind = 0, body = 0, both = 0}, {}
+  local function give(g, side)
+    weight[side] = weight[side] + g.weight
+    for _, id in ipairs(g.rooms) do owners[id] = side end
+  end
+  for _, g in ipairs(groups) do
+    if M.FIXED[g.key] then give(g, M.FIXED[g.key]) else rest[#rest + 1] = g end
+  end
+  table.sort(rest, function(a, b)
     if a.weight ~= b.weight then return a.weight > b.weight end
     return a.key < b.key
   end)
-  local backs = math.max(1, players - 1)
-  local owners = {}
-  for n, g in ipairs(groups) do
-    local round, pos = math.floor((n - 1) / backs), (n - 1) % backs
-    local index = M.FRONT + 1 + (round % 2 == 0 and pos or backs - 1 - pos)
-    table.sort(g.rooms)
-    for _, id in ipairs(g.rooms) do owners[id] = index end
-  end
+  for _, g in ipairs(rest) do give(g, weight.mind <= weight.body and "mind" or "body") end
   return owners
 end
 
@@ -128,7 +168,7 @@ function M.plan(world, players)
   local config = world.map and world.map.level_config
   if not (config and config.mp_triage) then return nil end
   return {front = M.FRONT, players = players,
-      owners = M.deal(world.available_rooms or {}, world.available_diseases or {}, players)}
+      owners = M.deal(world.available_rooms or {}, world.available_diseases or {})}
 end
 
 --! The game's plan (world.mp_triage), or nil: no TRIAGE game.
@@ -150,8 +190,9 @@ function M.mayBuild(world, hospital, room_id)
   local room = TheApp and TheApp.rooms and TheApp.rooms[room_id]
   local c = room and room.categories or {}
   if EVERYWHERE[room_id] or c.facilities then return true end
-  if index == plan.front then return c.diagnosis ~= nil end
-  return plan.owners[room_id] == index
+  if index == plan.front then return c.diagnosis ~= nil and not c.treatment end
+  local side, owner = M.sideOf(index), plan.owners[room_id]
+  return side ~= nil and (owner == side or owner == "both")
 end
 
 --! The rooms `hospital` may not build are hidden from it (never discovered:
@@ -198,24 +239,49 @@ function M.notYours(hospital, object)
   hospital:giveAdvice({{text = plain(_S.multiplayer_window.triage_not_yours), longer = 2}})
 end
 
---! The hospital (index) that cures in rooms of `room_id`, or nil.
+--! The side ("mind" or "body") that cures in rooms of `room_id`, or nil.
 function M.ownerOf(world, room_id)
   local plan = M.settings(world)
   return plan and plan.owners[room_id] or nil
 end
 
+--! The hospital of side `side` ("both": any back hospital) a patient at
+--! `from` who needs a room of `room_type` goes to: of those he may go to,
+--! one with such a room first, then the one with fewer patients, then the
+--! one sent fewer so far (plan.sent), then the lower index (all of it the
+--! same on every computer). nil if there is none.
+function M.choose(world, from, side, room_type)
+  local plan = M.settings(world)
+  local sent = plan.sent or {}
+  local best, best_has, best_load, best_sent
+  for index = M.FRONT + 1, math.min(plan.players or 0, M.MOST) do
+    local h = world.hospitals[index]
+    local of_side = M.sideOf(index) == side or side == "both"
+    if of_side and h and h ~= from and world:mpMayTrade(from, h) then
+      local has = (h.countRoomOfType and h:countRoomOfType(room_type, 1) or 0) > 0 and 0 or 1
+      local load, count = h.patients and #h.patients or 0, sent[index] or 0
+      local better = not best or has < best_has or (has == best_has and (load < best_load or
+          (load == best_load and count < best_sent)))
+      if better then best, best_has, best_load, best_sent = index, has, load, count end
+    end
+  end
+  return best
+end
+
 --! Where should `patient`, about to look for a room of `room_type`, go
 --! instead? The index of another hospital, or nil (here). A diagnosed patient
---! goes to the hospital that cures in that room, if that is not this one; an
---! undiagnosed one who needs a diagnosis room this hospital may not build to
---! the front hospital.
+--! goes to a hospital of the side that cures in that room, if this one is
+--! not of it (M.choose); an undiagnosed one who needs a diagnosis room this
+--! hospital may not build to the front hospital.
 function M.destination(world, patient, room_type)
   local plan = M.settings(world)
   if not plan or not room_type or patient.mp_in_transit or patient.going_home then return nil end
   local here = indexOf(world, patient.hospital)
   local there
   if patient.diagnosed then
-    there = plan.owners[room_type]
+    local side, mine = plan.owners[room_type], M.sideOf(here)
+    if not side or side == mine or (side == "both" and mine) then return nil end
+    there = M.choose(world, patient.hospital, side, room_type)
   elseif room_type ~= "gp" and here ~= plan.front and not M.mayBuild(world, here, room_type) then
     there = plan.front
   end
@@ -223,6 +289,22 @@ function M.destination(world, patient, room_type)
   local to = world.hospitals[there]
   if not to or not world:mpMayTrade(patient.hospital, to) then return nil end
   return there
+end
+
+--! A hospital's copy of a doctor on the month's hiring list (World:staffPool)
+--! without the specialties it may not hire (M.KEEP), and their wage
+--! additions.
+function M.filterProfile(world, index, profile)
+  if not M.settings(world) or profile.humanoid_class ~= "Doctor" then return end
+  local keep = M.KEEP[M.sideOf(index) or "front"]
+  local gbv = world.map and world.map.level_config and world.map.level_config.gbv
+  local add = gbv and gbv.SalaryAdd
+  for _, field in ipairs(SPECIALTY_ORDER) do
+    if not keep[field] and profile[field] == 1 then
+      profile[field] = 0
+      profile.wage = profile.wage - (add and add[SALARY_ID[field]] or 0)
+    end
+  end
 end
 
 --! SeekRoomAction's start (humanoid_actions/seek_room.lua): a patient who is
@@ -241,6 +323,9 @@ function M.seekRoom(action, patient)
     if entry.patient == patient then return false end
   end
   list[#list + 1] = {patient = patient, to = there, wait = 0}
+  local plan = M.settings(world)
+  plan.sent = plan.sent or {}
+  plan.sent[there] = (plan.sent[there] or 0) + 1
   patient.hospital:removeMessage(patient)
   patient:setDynamicInfoText(_S.multiplayer_window.triage_going:format(world.hospitals[there].name))
   patient:queueAction(IdleAction(), 1)
@@ -302,31 +387,37 @@ function M.arrived(to, patient)
   if book and not book.discovered then to.research:discoverDisease(disease) end
 end
 
---! The team's goals (EndConditions:getAttribute): patients cured, and the
---! cure rate of all hospitals together. nil for any other attribute, or
---! outside TRIAGE.
+--! The team's goals (EndConditions:getAttribute): patients cured and the
+--! cure rate of all hospitals together, and their average reputation (the
+--! front hospital cures nobody: its own would only fall). nil for any other
+--! attribute, or outside TRIAGE.
 function M.teamAttribute(world, attribute)
   if not M.settings(world) then return nil end
-  if attribute ~= "num_cured" and attribute ~= "percentage_cured" then return nil end
-  local cured, seen = 0, 0
+  local team = {num_cured = true, percentage_cured = true, reputation = true}
+  if not team[attribute] then return nil end
+  local cured, seen, reputation, count = 0, 0, 0, 0
   for index = 1, world.mp_coop.players do
     local h = world.hospitals[index]
     if h then
       cured = cured + (h.num_cured or 0)
       seen = seen + (h.num_cured or 0) + (h.num_deaths or 0) + (h.not_cured or 0)
+      reputation = reputation + (h.reputation or 0)
+      count = count + 1
     end
   end
   if attribute == "num_cured" then return cured end
+  if attribute == "reputation" then return count > 0 and math.floor(reputation / count + 0.5) or 0 end
   return seen > 0 and math.floor(cured / seen * 100 + 0.5) or 0
 end
 
---! The room names of hospital `index`'s cures (its treatment rooms), "-"
---! when it has none.
+--! The room names of hospital `index`'s cures (its side's treatment rooms),
+--! "-" when it has none.
 function M.roomNames(world, index)
   local plan = M.settings(world)
   local ids = {}
+  local side = M.sideOf(index)
   for id, owner in pairs(plan and plan.owners or {}) do
-    if owner == index then ids[#ids + 1] = id end
+    if side and (owner == side or owner == "both") then ids[#ids + 1] = id end
   end
   table.sort(ids)
   local names = {}
@@ -335,6 +426,15 @@ function M.roomNames(world, index)
     names[#names + 1] = plain(room and room.name or id)
   end
   return #names > 0 and table.concat(names, ", ") or "-"
+end
+
+--! The other hospital of `index`'s side (2 and 4, 3 and 5), or nil.
+function M.twinOf(world, index)
+  local players = math.min(world.mp_coop and world.mp_coop.players or 0, M.MOST)
+  if not M.sideOf(index) then return nil end
+  local twin = index + 2 <= players and index + 2 or index - 2
+  if twin <= M.FRONT or twin > players then return nil end
+  return twin
 end
 
 local function tell(hospital, text)
@@ -360,12 +460,14 @@ function M.onEndDay(world)
         tell(hospital, S.triage_you_front)
       else
         tell(hospital, plain(S.triage_you_back):format(M.roomNames(world, index)))
+        local twin = world.hospitals[M.twinOf(world, index) or 0]
+        if twin then tell(hospital, plain(S.triage_your_twin):format(plain(twin.name))) end
       end
     end
   end
 end
 
---! A room's players for TRIAGE: three or four hospitals (colours), all on
+--! A room's players for TRIAGE: three to five hospitals (colours), all on
 --! one side (co-op)? The error text for the lobby if not, else nil.
 --!param players (table) the lobby's players: peer -> {colour, team}
 function M.lobbyProblem(players)
@@ -380,7 +482,7 @@ function M.lobbyProblem(players)
   end
   local sides = 0
   for _ in pairs(teams) do sides = sides + 1 end
-  if (count == 3 or count == 4) and sides == 1 then return nil end
+  if count >= 3 and count <= M.MOST and sides == 1 then return nil end
   return _S.multiplayer_window.triage_need_players
 end
 

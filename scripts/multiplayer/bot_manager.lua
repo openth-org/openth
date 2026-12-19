@@ -1051,17 +1051,18 @@ function M.triageForbidden(hosp, room_id)
   return cth ~= nil and cth.require("mp_triage").forbiddenRoom(hosp, room_id)
 end
 
---! TRIAGE: the rooms a back hospital cures in (room id list, sorted), or
---! nil (the front hospital, or no TRIAGE game).
+--! TRIAGE: the rooms a back hospital cures in (its side's, room id list,
+--! sorted), or nil (the front hospital, or no TRIAGE game).
 function M.triageRooms(world, hosp)
   local cth = rawget(_G, "corsixth")
   local triage = cth and cth.require("mp_triage")
   local plan = triage and triage.settings(world)
   if not plan then return nil end
-  local index = hosp.player_index or world:getHospitalIndex(hosp)
+  local side = triage.sideOf(hosp.player_index or world:getHospitalIndex(hosp))
+  if not side then return nil end
   local ids = {}
   for id, owner in pairs(plan.owners) do
-    if owner == index then ids[#ids + 1] = id end
+    if owner == side or owner == "both" then ids[#ids + 1] = id end
   end
   table.sort(ids)
   return #ids > 0 and ids or nil

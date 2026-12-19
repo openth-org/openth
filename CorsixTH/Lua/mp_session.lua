@@ -3398,12 +3398,10 @@ function MultiplayerSession.referralCured(world, hospital, patient)
   local sent_on = patient.mp_sent_on
   patient.mp_referred_by, patient.mp_sent_on = nil, nil
   if not by or by == hospital then return end
-  -- (TRIAGE sent them on by itself: a little reputation for the hospital that
-  -- did, nothing more, no note for every patient; mp_triage.)
+  -- (TRIAGE sent them on by itself: a share of the price for the front
+  -- hospital, no reputation and no note for every patient; mp_triage.)
   if sent_on then
-    local triage = corsixth.require("mp_triage")
-    MultiplayerSession.changeReputation(by, triage.SENT_ON_REPUTATION)
-    triage.shareFee(world, hospital, by, patient)
+    corsixth.require("mp_triage").shareFee(world, hospital, by, patient)
     return
   end
   local S = _S.multiplayer_window

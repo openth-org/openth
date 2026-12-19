@@ -1,22 +1,23 @@
-"""Make TRIAGE's map (Levels/triage4.map, 128 x 128, 3 or 4 players), from
+"""Make TRIAGE's map (Levels/triage5.map, 128 x 128, 3 to 5 players), from
 nothing: no input map.
 
 A campus round a big front hospital (player 1, the admissions hospital:
-every new patient comes there) by the main road along the south. Three
-smaller back hospitals stand round it, each a short walk from it: player 2
-west, player 3 east, player 4 north (with three players the northern one is
-for sale). Lanes join them: one up each side of the front hospital, one
-across the north and one across between the front hospital and the northern
-one. Each back hospital has a wing for sale on its far side (a plot of its
-own behind a dividing wall, which the game takes down when its neighbour
-buys it). A helipad on the street by each hospital, a road from the front
-hospital's main entrance down to the map's southern edge (where the new
-patients come from), trees in the countryside.
+every new patient comes there) by the main road along the south, with a
+wing for sale on either side of it. The back hospitals stand on two sides,
+each a short walk from it: psychiatry's in the west (player 2 by the main
+road, player 4 north of it), surgery's in the east (player 3, player 5), the
+mirror image. Each back hospital has a wing for sale on its north side (a
+plot of its own behind a dividing wall, which the game takes down when its
+neighbour buys it); the hospitals of players who are not there are for sale
+too. A lane up each side joins them, one across the north and one across
+north of the front hospital. A helipad on the street by each hospital, a
+road from the front hospital's main entrance down to the map's southern edge
+(where the new patients come from), trees in the countryside.
 
 The tile and wall pieces, doors and plot rules are those of
 make_everest6.py (MOUNT EVEREST's map).
 
-usage: make_triage4.py out.map
+usage: make_triage5.py out.map
 """
 import random
 import struct
@@ -43,13 +44,14 @@ TREES = [182, 186, 187, 189, 184]
 FLOWERS = [185, 190, 183]
 
 # --- the layout (global tiles) -------------------------------------------------
+# (Symmetric about the middle, x -> 127 - x, but for the road south.)
 ROADS = [
     (0, 112, N - 1, 114),      # the main road, along the south
     (62, 115, 64, N - 1),      # from the front hospital's entrance to the edge
-    (38, 18, 40, 111),         # the west lane
-    (87, 18, 89, 111),         # the east lane
-    (38, 18, 89, 20),          # the north lane
-    (41, 60, 86, 62),          # the cross lane, north of the front hospital
+    (29, 10, 31, 111),         # the west lane
+    (96, 10, 98, 111),         # the east lane
+    (29, 10, 98, 12),          # the north lane
+    (32, 60, 95, 62),          # the cross lane, north of the front hospital
 ]
 
 
@@ -69,30 +71,51 @@ def building(rects, holes=(), doors=(), split=None):
 
 
 # The front hospital: 32 x 32, a courtyard in the middle; the main entrance
-# south to the main road, doors west and east to the lanes and north to the
-# cross lane (the way to the northern hospital).
-FRONT = building([(48, 70, 79, 101)], holes=[(60, 82, 67, 89)],
-                 doors=[('h', 102, 62, 1), ('v', 48, 84, -1), ('v', 80, 84, 1), ('h', 70, 62, -1)])
-# The western back hospital (22 x 28 and a courtyard) with its wing for sale
-# to the north (22 x 14); both open onto the west lane.
-WEST = building([(12, 52, 33, 93)], holes=[(20, 76, 25, 81)],
-                doors=[('v', 34, 82, 1), ('v', 34, 57, 1), ('h', 94, 21, 1)],
-                split=lambda x, y: 0 if y >= 66 else 1)
-# Its mirror image in the east.
-EAST = building([(94, 52, 115, 93)], holes=[(102, 76, 107, 81)],
-                doors=[('v', 94, 82, -1), ('v', 94, 57, -1), ('h', 94, 104, 1)],
-                split=lambda x, y: 0 if y >= 66 else 1)
-# The northern back hospital (26 x 22 and a courtyard): south to the cross
-# lane (the front hospital's north door is across it), east to the east
-# lane; its wing for sale to the north (26 x 10), out to the north lane.
-NORTH = building([(51, 22, 76, 53)], holes=[(61, 41, 66, 46)],
-                 doors=[('h', 54, 62, 1), ('v', 77, 47, 1), ('h', 22, 62, -1)],
-                 split=lambda x, y: 0 if y >= 32 else 1)
+# south to the main road, a door north to the cross lane. Its wings for sale
+# (12 x 32 each) west and east, each with a door to its lane and one to the
+# main road.
+FRONT = building([(36, 70, 91, 101)], holes=[(60, 82, 67, 89)],
+                 doors=[('h', 102, 62, 1), ('h', 70, 62, -1),
+                        ('v', 36, 84, -1), ('h', 102, 40, 1),
+                        ('v', 92, 84, 1), ('h', 102, 85, 1)],
+                 split=lambda x, y: 1 if x < 48 else (2 if x > 79 else 0))
 
-SITES = [  # (plot of its first piece, plot of its wing, the building)
-    (1, None, FRONT), (2, 5, WEST), (3, 6, EAST), (4, 7, NORTH)]
-CAMERAS = {1: (63, 96), 2: (28, 86), 3: (99, 86), 4: (63, 50)}
-HELIPADS = {1: (56, 113), 2: (39, 88), 3: (88, 88), 4: (70, 19)}
+
+def back(y0, doors, wing_door):
+    """A back hospital in the west (22 x 28 and a courtyard) from row `y0`,
+    its wing for sale (22 x 10) north of it; both open onto the west lane."""
+    return building([(4, y0 - 10, 25, y0 + 27)], holes=[(12, y0 + 11, 17, y0 + 16)],
+                    doors=[('v', 26, y, 1) for y in doors] + [('v', 26, wing_door, 1)] +
+                    ([('h', y0 + 28, 10, 1)] if y0 + 28 == 102 else []),
+                    split=lambda x, y: 0 if y >= y0 else 1)
+
+
+def mirror(defn):
+    """The building's mirror image in the east (x -> 127 - x)."""
+    cells = {(N - 1 - x, y) for x, y in defn['cells']}
+    holes = [(N - 1 - x1, y0, N - 1 - x0, y1) for x0, y0, x1, y1 in defn['holes']]
+    doors = []
+    for kind, b, first, sign in defn['doors']:
+        if kind == 'v':
+            doors.append(('v', N - b, first, -sign))
+        else:
+            doors.append(('h', b, N - 1 - (first + 2), sign))
+    split = defn['split']
+    return {'cells': cells, 'holes': holes, 'doors': doors,
+            'split': lambda x, y: split(N - 1 - x, y)}
+
+
+WEST_SOUTH = back(74, [88], 67)          # player 2 (psychiatry)
+WEST_NORTH = back(26, [30, 44], 19)      # player 4 (psychiatry)
+EAST_SOUTH = mirror(WEST_SOUTH)          # player 3 (surgery)
+EAST_NORTH = mirror(WEST_NORTH)          # player 5 (surgery)
+
+SITES = [  # (plots of its pieces, the building)
+    ([1, 10, 11], FRONT), ([2, 6], WEST_SOUTH), ([3, 7], EAST_SOUTH),
+    ([4, 8], WEST_NORTH), ([5, 9], EAST_NORTH)]
+PLAYERS = 5
+CAMERAS = {1: (63, 96), 2: (14, 96), 3: (113, 96), 4: (14, 48), 5: (113, 48)}
+HELIPADS = {1: (55, 113), 2: (30, 95), 3: (97, 95), 4: (30, 50), 5: (97, 50)}
 
 
 def main(dst):
@@ -184,8 +207,8 @@ def main(dst):
         if with_door != pieces:
             sys.exit('a piece of plot %d has no door' % plots[0])
 
-    for plot, wing, defn in SITES:
-        place(defn, [plot] if wing is None else [plot, wing])
+    for plots, defn in SITES:
+        place(defn, plots)
 
     # Helipads: 5 x 5 (an H on it) on the street by each hospital.
     for player, (cx, cy) in HELIPADS.items():
@@ -204,7 +227,7 @@ def main(dst):
     def quiet(x, y):
         return all(plain(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
     pattern = [(0, 0, 182), (-1, -1, 189), (1, 1, 189), (-1, 1, 190), (1, -1, 190)]
-    for _, _, defn in SITES:
+    for _, defn in SITES:
         for hx0, hy0, hx1, hy1 in defn['holes']:
             mx, my = (hx0 + hx1) // 2, (hy0 + hy1) // 2
             for i, j, piece in pattern:
@@ -265,7 +288,7 @@ def main(dst):
     # --- write --------------------------------------------------------------------
     out = bytearray(b'CTHMAP1\0' + struct.pack('<HH', N, N) + b'\0' * 4)
     head = bytearray(34)
-    head[0] = 4
+    head[0] = PLAYERS
     out += head
     for y in range(N):
         for x in range(N):
@@ -278,10 +301,12 @@ def main(dst):
 
     def idx(x, y):
         return struct.pack('<H', y * N + x)
-    for p in range(1, 5):
-        i = p - 1
-        tail[2 * i:2 * i + 2] = idx(*CAMERAS[p])
-        tail[8 + 2 * i:8 + 2 * i + 2] = idx(*HELIPADS[p])
+    # (Players 5 to 8 after the first four's: see make_teamtown8.py.)
+    for p in range(1, PLAYERS + 1):
+        i = (p - 1) % 4
+        base = 0 if p <= 4 else 16
+        tail[base + 2 * i:base + 2 * i + 2] = idx(*CAMERAS[p])
+        tail[base + 8 + 2 * i:base + 8 + 2 * i + 2] = idx(*HELIPADS[p])
     out += tail
     open(dst, 'wb').write(out)
     counts = {}

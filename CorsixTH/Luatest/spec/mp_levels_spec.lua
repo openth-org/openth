@@ -139,17 +139,19 @@ describe("Multiplayer levels", function()
     assert.equal("net42_6", levels.levelId(4, 6))
     -- (2 to 4 players; above the list the last level for any number of
     -- players: 10 on map 0, not 11, SPECIALISTS, for three only, on map 2,
-    -- nor 12, TRIAGE, for three or four)
+    -- nor 12, TRIAGE, for three to five)
     assert.equal("net20_10", levels.levelId(1, 13))
     assert.equal("net32_11", levels.levelId(3, 11))
     assert.equal(3, levels.maxHospitals(11))
     assert.is_nil(levels.ownMap(levels.LEVELS[11], 3))
-    -- TRIAGE: its own map for three and four.
-    assert.equal(4, levels.maxHospitals(12))
+    -- TRIAGE: its own map for three to five.
+    assert.equal(5, levels.maxHospitals(12))
     assert.equal("net30_12", levels.levelId(3, 12))
     assert.equal("net40_12", levels.levelId(4, 12))
-    assert.equal("triage4.map", levels.ownMap(levels.LEVELS[12], 3))
-    assert.equal("triage4.map", levels.ownMap(levels.LEVELS[12], 4))
+    assert.equal("net50_12", levels.levelId(5, 12))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 3))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 4))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 5))
     assert.equal(3, levels.LEVELS[12].min_players)
     assert.equal("net33_7", levels.levelId(3, 7)) -- level 7 on map 3
     -- (with four players on a map of its own, Map:load)

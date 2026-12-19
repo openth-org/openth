@@ -85,6 +85,7 @@
 --   MP_SHOW_LEVELS    host: before creating the room, the level browser: level 7 on the
 --                     map for 4 players, the shared hospital's level 3, then level 6 chosen
 --   MP_SHOT_LEVEL     with MP_SHOW_LEVELS: also a picture of that level's page
+--   MP_SHOT_PLAYERS   with MP_SHOT_LEVEL: for that many players
 --   MP_SHOT_MAPS      with MP_SHOW_LEVELS: "<players>:<level>,<level>,...": a picture of
 --                     each level's map for that many players ("map-<players>-<level>")
 --   MP_UI_COMMANDS    optional file; every line added to it while the game
@@ -493,6 +494,12 @@ local function run_lobby()
       local extra = tonumber(os.getenv("MP_SHOT_LEVEL") or "")
       if extra then
         lv:select(extra)
+        -- (MP_SHOT_PLAYERS=n: its map for n players.)
+        local want = tonumber(os.getenv("MP_SHOT_PLAYERS") or "")
+        for _ = 1, 8 do
+          if not want or lv.players == want then break end
+          lv:buttonPlayers(1)
+        end
         tick()
         shot("levels-" .. extra)
         lv:scroll(4)
