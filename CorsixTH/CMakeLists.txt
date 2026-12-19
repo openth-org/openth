@@ -129,7 +129,7 @@ if(SEARCH_LOCAL_DATADIRS)
 endif()
 target_link_libraries(CorsixTH PRIVATE CorsixTH_lib)
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
   set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME corsix-th)
 elseif(WIN32)
   # OpenTH (CorsixTH with network multiplayer): OpenTH.exe. The macOS app and

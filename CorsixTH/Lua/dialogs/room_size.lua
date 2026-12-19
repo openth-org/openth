@@ -32,16 +32,23 @@ local col_bg = {red = 154, green = 146, blue = 198}
 local col_button = {red = 84, green = 200, blue = 84}
 local col_icon = {red = 255, green = 255, blue = 255}
 
-local button = 30
-local gap = 6
-local margin = 8
+-- Sizes (UI pixels): a mouse needs little; on a touch screen (Jan,
+-- 2026-12-19: "Consider 5.5" phone screens and thick fingers") each button is
+-- about a centimetre at UI scale 2, with room between them.
+local function layout()
+  local touch = TheApp.touch_seen or require("TH").GetCompileOptions().os == "android"
+  if touch then
+    return {button = 64, gap = 20, margin = 10}
+  end
+  return {button = 30, gap = 6, margin = 8}
+end
 
--- A staircase of small squares from one corner to the opposite one.
+-- A staircase of squares from one corner to the opposite one.
 local --[[persistable: room_size_draw_direction]] function draw_direction(panel, canvas, x, y)
   local s = TheApp.gfx:getUIScale()
   local colour = panel.window.icon_colour
+  local size = math.max(4, math.floor(panel.w / 8))
   local steps = 6
-  local size = 4
   local x0 = x + (panel.x + 3) * s
   local y0 = y + (panel.y + 3) * s
   local span = (panel.w - 6 - size)
@@ -54,8 +61,26 @@ local --[[persistable: room_size_draw_direction]] function draw_direction(panel,
   end
 end
 
+-- A thick - or + over a button (the menu font's signs are tiny).
+local --[[persistable: room_size_draw_sign]] function draw_sign(panel, canvas, x, y)
+  local s = TheApp.gfx:getUIScale()
+  local colour = panel.window.icon_colour
+  local len = math.floor(panel.w * 0.55)
+  local thick = math.max(2, math.floor(panel.w / 9))
+  local cx = panel.x + math.floor((panel.w - len) / 2)
+  local cy = panel.y + math.floor((panel.h - thick) / 2)
+  canvas:drawRect(colour, x + cx * s, y + cy * s, len * s, thick * s)
+  if panel.sign == "+" then
+    local vx = panel.x + math.floor((panel.w - thick) / 2)
+    local vy = panel.y + math.floor((panel.h - len) / 2)
+    canvas:drawRect(colour, x + vx * s, y + vy * s, thick * s, len * s)
+  end
+end
+
 --!param editor (UIEditRoom) The room editor whose outline the buttons change.
 function UIRoomSize:UIRoomSize(ui, editor)
+  local l = layout()
+  local button, gap, margin = l.button, l.gap, l.margin
   local width = margin * 2 + button * 3 + gap * 2
   local height = margin * 2 + button * 2 + gap
   self:UIResizable(ui, width, height, col_bg)
@@ -69,14 +94,22 @@ function UIRoomSize:UIRoomSize(ui, editor)
     icon.lowered = true
     icon.direction = axis
     icon.custom_draw = draw_direction
-    local shrink = self:addBevelPanel(margin + button + gap, y, button, button, col_button)
-      :setLabel("-"):makeRepeatButton(0, 0, button, button, nil, self.onSizeButton)
-    shrink.axis, shrink.delta = axis, -1
-    local grow = self:addBevelPanel(margin + (button + gap) * 2, y, button, button, col_button)
-      :setLabel("+"):makeRepeatButton(0, 0, button, button, nil, self.onSizeButton)
-    grow.axis, grow.delta = axis, 1
+    for i, delta in ipairs({-1, 1}) do
+      local bx = margin + (button + gap) * i
+      local btn = self:addBevelPanel(bx, y, button, button, col_button)
+        :makeRepeatButton(0, 0, button, button, nil, self.onSizeButton)
+      btn.axis, btn.delta = axis, delta
+      local sign = self:addBevelPanel(bx, y, button, button, col_button)
+      sign.sign = delta > 0 and "+" or "-"
+      sign.custom_draw = draw_sign
+    end
   end
-  self:setDefaultPosition(-10, 0.4)
+  -- Under the room's own window (its right edge), else at the screen's edge.
+  if editor.width and editor.x then
+    self:setPosition(editor.x + editor.width - width, editor.y + editor.height + 4)
+  else
+    self:setDefaultPosition(-10, 0.4)
+  end
 end
 
 --! The window keeps the room editor's own position; it is not dragged.

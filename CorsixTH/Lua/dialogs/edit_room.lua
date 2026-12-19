@@ -453,14 +453,33 @@ function UIEditRoom:_syncQuickRoom()
   end
 end
 
---! The room's smallest outline, in the middle of the screen.
+--! The room's smallest outline, in the middle of the screen, or the nearest
+--! place around it where it can be built.
 function UIEditRoom:_placeStartOutline()
   local size = self.room_type.minimum_size
   local w, h = TheApp.video:getRenderSize()
   local wx, wy = self.ui:ScreenToWorld(w / 2, h / 2)
-  local x = math.floor(wx) - math.floor(size / 2)
-  local y = math.floor(wy) - math.floor(size / 2)
-  self:setBlueprintRect(x, y, size, size)
+  local x0 = math.floor(wx) - math.floor(size / 2)
+  local y0 = math.floor(wy) - math.floor(size / 2)
+  -- (Multiplayer: only the place found goes to the other players.)
+  self.quick_searching = true
+  local found = false
+  for r = 0, 12 do
+    for dy = -r, r do
+      for dx = -r, r do
+        if not found and math.max(math.abs(dx), math.abs(dy)) == r then
+          self:setBlueprintRect(x0 + dx, y0 + dy, size, size)
+          found = self.confirm_button.enabled
+        end
+      end
+    end
+  end
+  if not found then self:setBlueprintRect(x0, y0, size, size) end
+  self.quick_searching = nil
+  local rect = self.blueprint_rect
+  if MultiplayerSession.actionsAreCommands() then
+    TheApp.mp_session:showBlueprint({room = self.room_type.id, x = rect.x, y = rect.y, w = rect.w, h = rect.h})
+  end
 end
 
 --! One tile longer or shorter along a wall direction (size buttons).
@@ -1353,7 +1372,14 @@ function UIEditRoom:onLeftButtonDown(x, y)
   elseif self.phase == "door" then
     self:placeDoorBlueprint()
   elseif self.phase == "windows" then
-    self:placeWindowBlueprint()
+    local bw = self.blueprint_window
+    if TheApp.touch_seen and not bw.anim then
+      -- Touch screens: a tap on a window takes it away (a tap on a bare
+      -- wall puts one in), as there is no handy right click.
+      self:tryRemoveWindowFromWall(x, y)
+    else
+      self:placeWindowBlueprint()
+    end
   end
 end
 
@@ -1361,7 +1387,10 @@ end
 --!param x coordinate
 --!param y coordinate
 function UIEditRoom:tryRemoveWindowFromWall(x, y)
-  local cell_x, cell_y, wall_dir = self:screenToWall(self.x + x, self.y + y)
+  -- (x, y come from onMouseDown: relative to the window at the UI scale, as
+  -- in onLeftButtonDown. Unscaled, a UI scale above 1 missed the window.)
+  local s = TheApp.gfx:getUIScale()
+  local cell_x, cell_y, wall_dir = self:screenToWall(self.x * s + x, self.y * s + y)
   if not cell_x then
     return
   end
@@ -1464,7 +1493,7 @@ function UIEditRoom:setBlueprintRect(x, y, w, h)
   rect.h = h
   -- In multiplayer the other players see the outline as a reserved area.
   if MultiplayerSession.actionsAreCommands() and self.phase ~= "closed" and
-      (not self.room or self.phase == "walls") then
+      (not self.room or self.phase == "walls") and not self.quick_searching then
     TheApp.mp_session:showBlueprint(w > 0 and h > 0 and
         {room = self.room_type.id, x = x, y = y, w = w, h = h} or nil)
   end
@@ -1800,7 +1829,11 @@ function UIEditRoom:onCursorWorldPositionChange(x, y)
   if self.phase == "walls" then
     local rect = self.blueprint_rect
     if not self.mouse_down_x then
-      if wx > rect.x and wx < rect.x + rect.w - 1 and wy > rect.y and wy < rect.y + rect.h - 1 then
+      local inside = wx >= rect.x and wx < rect.x + rect.w and wy >= rect.y and wy < rect.y + rect.h
+      if (wx > rect.x and wx < rect.x + rect.w - 1 and wy > rect.y and wy < rect.y + rect.h - 1) or
+          (inside and TheApp.touch and self.size_window) then
+        -- (A finger anywhere on the outline moves it: the size buttons
+        -- resize it on a touch screen.)
         -- inside blueprint, non-border -> move blueprint
         ui:setCursor(ui.app.gfx:loadMainCursor("move_room"))
         self.move_rect = true

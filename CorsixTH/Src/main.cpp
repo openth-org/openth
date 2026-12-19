@@ -169,8 +169,14 @@ int lua_init_no_eval(lua_State* L) {
 #endif
 #ifdef CORSIX_TH_LINK_LUASOCKET
   // Android: LuaSocket is linked into the game (no C modules on disk).
-  preload_lua_package(L, "socket.core", luaopen_socket_core);
-  preload_lua_package(L, "mime.core", luaopen_mime_core);
+  // (Not preload_lua_package: its names may not have a dot.)
+  lua_getglobal(L, "package");
+  lua_getfield(L, -1, "preload");
+  lua_pushcfunction(L, luaopen_socket_core);
+  lua_setfield(L, -2, "socket.core");
+  lua_pushcfunction(L, luaopen_mime_core);
+  lua_setfield(L, -2, "mime.core");
+  lua_pop(L, 2);
 #endif
 
   // require "debug" (Harmless in Lua 5.1, useful in 5.2 for compatibility)

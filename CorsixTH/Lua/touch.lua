@@ -66,6 +66,7 @@ end
 
 function Touch.down(app, code, x, y)
   local ui = app.ui
+  app.touch_seen = true -- (bigger buttons where they matter, room_size.lua)
   if code ~= 1 then return ui:onMouseDown(code, x, y) end
   if app.moviePlayer.playing or Touch.wantsMouse(ui, x, y) then
     app.touch = {mode = "mouse"}
