@@ -245,6 +245,16 @@ function M.getsNewPatients(hospital)
   return not plan or indexOf(world, hospital) == plan.front
 end
 
+--! May `hospital` have an emergency (World:onEndDay's turns)? Not the front
+--! hospital: it cures nobody, and its helicopter patients were sent on to
+--! a back hospital at once (Jan, eu2 2026-12-19). The back hospitals take
+--! turns.
+function M.mayHaveEmergency(hospital)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  return not plan or indexOf(world, hospital) ~= plan.front
+end
+
 --! May `hospital` have an epidemic (Hospital:addToEpidemic)? Not the front
 --! hospital: it hires no nurses, so it could neither vaccinate nor cover one
 --! up (Jan, eu2 2026-12-19). A back hospital may: a patient it takes on

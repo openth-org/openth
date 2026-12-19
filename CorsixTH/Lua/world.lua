@@ -1495,13 +1495,14 @@ end
 
 --! Multiplayer co-op: the player hospital whose turn it is for an event
 --! ("vip", "emergency"), in hospital order.
-function World:_coopTurn(event)
+--!param skip (function) optional: true for a hospital that has no turn
+function World:_coopTurn(event, skip)
   self.mp_turns = self.mp_turns or {}
   local turn = self.mp_turns[event] or 0
   -- (Competitive: hospitals out of the race are skipped.)
   for _ = 1, self.mp_coop.players do
     turn = turn % self.mp_coop.players + 1
-    if not self.hospitals[turn].mp_place then break end
+    if not self.hospitals[turn].mp_place and not (skip and skip(self.hospitals[turn])) then break end
   end
   self.mp_turns[event] = turn
   return self.hospitals[turn]
@@ -1751,8 +1752,10 @@ function World:onEndDay()
     -- multiplayer co-op the windows differ between peers; ask the hospital.)
     local busy
     if self.mp_coop then
-      -- The players' hospitals take turns.
-      local_hospital = self:_coopTurn("emergency")
+      -- The players' hospitals take turns. (TRIAGE: not the front hospital,
+      -- which cures nobody; mp_triage.mayHaveEmergency.)
+      local triage = self.mp_triage and corsixth.require("mp_triage")
+      local_hospital = self:_coopTurn("emergency", triage and function(h) return not triage.mayHaveEmergency(h) end)
       busy = local_hospital.mp_opening or local_hospital.emergency or local_hospital.epidemic
     else
       busy = self.ui:getWindow(UIWatch)
