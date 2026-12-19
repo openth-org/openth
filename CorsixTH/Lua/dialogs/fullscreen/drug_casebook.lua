@@ -142,13 +142,24 @@ end
 --! Select a disease by name.
 --!param disease (string) Name of the disease
 function UICasebook:selectDisease(disease)
+  local found
   for i = 1, #self.names_sorted do
     if disease == self.names_sorted[i] then
-      self.selected_index = i
-      self.selected_disease = self.names_sorted[self.selected_index]
+      found = i
       break
     end
   end
+  -- (A disease not in the list, such as one this hospital has not
+  -- discovered: the one shown before if it still is, else the last, as
+  -- when none is asked for. Nothing was selected, and the window and its
+  -- keys failed; multiplayer, eu2 2026-12-19.)
+  if not found and self.selected_disease and self.casebook[self.selected_disease] and
+      self.names_sorted[self.selected_index or 0] == self.selected_disease then
+    found = self.selected_index
+  end
+  if not found and #self.names_sorted > 0 then found = #self.names_sorted end
+  self.selected_index = found
+  self.selected_disease = found and self.names_sorted[found] or nil
   self:updateIcons()
 end
 
@@ -157,6 +168,13 @@ end
 function UICasebook:updateIcons()
   local disease = self.selected_disease
   local hosp = self.hospital
+  if not disease or not self.casebook[disease] then -- (no disease known yet)
+    for _, icon in ipairs({self.curable, self.not_curable, self.unknown, self.drug, self.machinery,
+        self.psychiatry, self.surgery}) do
+      icon.visible = false
+    end
+    return
+  end
 
   local known = true
   -- Curable / not curable icons and their tooltip
@@ -233,6 +251,7 @@ function UICasebook:draw(canvas, x, y)
   titles:draw(canvas, _S.casebook.cure,             x + 255 * s, y + 354 * s)
 
   -- Specific disease information
+  if not disease or not book[disease] then return end
   if self.hospital:canConcentrateResearch(disease) then
     if book[disease].concentrate_research then  -- Concentrate research
       self.selected_title_font:draw(canvas, _S.casebook.research, x + 245 * s, y + 398 * s)
@@ -278,7 +297,7 @@ function UICasebook:draw(canvas, x, y)
 end
 
 function UICasebook:scrollUp()
-  if self.selected_index > 1 then
+  if self.selected_index and self.selected_index > 1 then
     if self.ui.app.key_modifiers.ctrl then
       self.selected_index = 1
     else
@@ -294,7 +313,7 @@ function UICasebook:scrollUp()
 end
 
 function UICasebook:scrollDown()
-  if self.selected_index < #self.names_sorted then
+  if self.selected_index and self.selected_index < #self.names_sorted then
     if self.ui.app.key_modifiers.ctrl then
       self.selected_index = #self.names_sorted
     else
@@ -310,6 +329,7 @@ function UICasebook:scrollDown()
 end
 
 function UICasebook:increasePay()
+  if not self.casebook[self.selected_disease or ""] then return end
   local price = self.casebook[self.selected_disease].price
   local amount = 0.01
   if self.ui.app.key_modifiers.ctrl then
@@ -335,6 +355,7 @@ function UICasebook:increasePay()
 end
 
 function UICasebook:decreasePay()
+  if not self.casebook[self.selected_disease or ""] then return end
   local price = self.casebook[self.selected_disease].price
   local amount = 0.01
   if self.ui.app.key_modifiers.ctrl then
@@ -360,7 +381,7 @@ function UICasebook:decreasePay()
 end
 
 function UICasebook:concentrateResearch()
-  if self.hospital:canConcentrateResearch(self.selected_disease) then
+  if self.selected_disease and self.hospital:canConcentrateResearch(self.selected_disease) then
     if MultiplayerSession.actionsAreCommands() then
       TheApp.mp_session:issue({kind = "concentrate_research", disease = self.selected_disease})
       return
@@ -386,6 +407,7 @@ function UICasebook:onMouseDown(button, x, y)
   end
 
   -- Clicking on a disease name scrolls to the disease
+  if not self.selected_index then return end
   local new_index = self.selected_index + index_diff
   if new_index >= 1 and new_index <= #self.names_sorted then
     self.selected_index = new_index

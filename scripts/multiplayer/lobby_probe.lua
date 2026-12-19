@@ -1869,6 +1869,23 @@ local function run()
                 st.user_of and st.user_of.object_type.id or "-", tostring(action and action.name),
                 tostring(st.mp_in_transit ~= nil)))
           end
+        elseif a == "casebookodd" then
+          -- The casebook opened on a disease this hospital does not list (as
+          -- from a patient or a fax), then its keys: up, down, price up and
+          -- down, and one frame drawn.
+          local ok, err = pcall(function()
+            local w = UICasebook(world.ui, entry.arg ~= "" and entry.arg or "no_such_disease")
+            world.ui:addWindow(w)
+            w:scrollUp()
+            w:scrollDown()
+            w:increasePay()
+            w:decreasePay()
+            shot("casebook-odd")
+            log("UI: casebook opened on an unknown disease shows " .. tostring(w.selected_disease) ..
+                " (" .. tostring(w.selected_index) .. " of " .. #w.names_sorted .. ")")
+            w:close()
+          end)
+          if not ok then log("UI: casebook ERROR " .. tostring(err)) end
         elseif a == "loan" or a == "priceup" or a == "research" or a == "heatup" then
           -- Hospital settings through their real windows.
           local w
