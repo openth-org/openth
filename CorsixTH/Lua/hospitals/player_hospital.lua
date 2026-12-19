@@ -547,7 +547,9 @@ function PlayerHospital:onEndDay()
 
     -- If we haven't spawned our first patient yet for the player make it happen so
     -- they don't wait too long
-    if self.num_visitors == 0 then
+    -- (Multiplayer TRIAGE: only the front hospital gets new patients, a back
+    -- hospital's come diagnosed from it; mp_triage.getsNewPatients.)
+    if self.num_visitors == 0 and corsixth.require("mp_triage").getsNewPatients(self) then
       self.world:spawnPatient(self)
     end
   end

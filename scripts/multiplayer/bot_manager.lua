@@ -1261,7 +1261,10 @@ function M:projects(s)
   -- The basics of an opening hospital.
   -- (A receptionist for a desk there is, not before: staff only for a need.)
   if s.desks > 0 and s.staffed_desks == 0 and (s.staff.Receptionist or 0) == 0 then hire("Receptionist", 100) end
-  if not s.rooms.gp then room("gp", 90) end
+  -- (TRIAGE: not in a back hospital, whose patients come diagnosed; Jan,
+  -- eu2 2026-12-19.)
+  local triage_back = M.triageRooms(world, hosp) ~= nil
+  if not s.rooms.gp and not triage_back then room("gp", 90) end
   if s.rooms.gp and (s.staff.Doctor or 0) == 0 then hire("Doctor", 95, true) end
   -- Then as a person opens a hospital: a pharmacy and a general diagnosis
   -- next, before toilets and a staff room (they come once patients and staff

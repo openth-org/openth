@@ -235,6 +235,16 @@ function M.mayDiscover(hospital, object)
   return not used
 end
 
+--! Does `hospital` get new patients of its own? Only the front hospital (as
+--! World:_coopPatientHospital sends them): a back hospital took the first
+--! patient a hospital without visitors gets (PlayerHospital:onEndDay) and
+--! sent him on, undiagnosed, to the front hospital (Jan, eu2 2026-12-19).
+function M.getsNewPatients(hospital)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  return not plan or indexOf(world, hospital) == plan.front
+end
+
 --! May `hospital` have an epidemic (Hospital:addToEpidemic)? Not the front
 --! hospital: it hires no nurses, so it could neither vaccinate nor cover one
 --! up (Jan, eu2 2026-12-19). A back hospital may: a patient it takes on
