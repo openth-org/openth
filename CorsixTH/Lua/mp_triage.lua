@@ -79,6 +79,11 @@ M.PATIENTS_MOST = 4
 M.FRONT_SHARE = 0.3
 --! Ticks before a patient who could not set off yet tries again.
 M.RETRY_TICKS = 100
+--! ... and before one who was in a room (the toilet, mostly) does: he sets
+--! off as soon as he is out. (Jan, eu2 2026-12-19: patients waiting to be
+--! sent on went to the toilet, were in it whenever they were to set off,
+--! and died waiting.)
+M.ROOM_RETRY_TICKS = 4
 --! The side's own treatment rooms, before the others are dealt.
 M.FIXED = {psych = "mind", operating_theatre = "body", pharmacy = "both"}
 --! The doctors' specialties a hospital keeps on its hiring list (StaffProfile
@@ -449,13 +454,22 @@ function M.seekRoom(action, patient)
   local world = patient.world
   if not M.settings(world) or not class.is(patient, Patient) then return false end
   if action.room_type == "research" or action.room_type == "toilets" then return false end
-  local there = M.destination(world, patient, action.room_type)
-  if not there then return false end
   world.mp_triage_sends = world.mp_triage_sends or {}
   local list = world.mp_triage_sends
+  -- (One already waiting to be sent on waits on: after the toilet he looked
+  -- for the room he had been to last, mostly a GP's office, and sat there
+  -- again, away when it was time to set off. Jan, eu2 2026-12-19.)
   for _, entry in ipairs(list) do
-    if entry.patient == patient then return false end
+    if entry.patient == patient then
+      if patient.mp_in_transit then return false end
+      patient:setDynamicInfoText(_S.multiplayer_window.triage_going:format(world.hospitals[entry.to].name))
+      patient:queueAction(IdleAction(), 1)
+      patient:finishAction()
+      return true
+    end
   end
+  local there = M.destination(world, patient, action.room_type)
+  if not there then return false end
   list[#list + 1] = {patient = patient, to = there, wait = 0}
   local plan = M.settings(world)
   plan.sent = plan.sent or {}
@@ -487,11 +501,11 @@ function M.tick(world)
       entry.wait = entry.wait - 1
       keep[#keep + 1] = entry
     else
-      local ok = MultiplayerSession.transferPatient(world, patient.hospital, to, patient)
+      local ok, why = MultiplayerSession.transferPatient(world, patient.hospital, to, patient)
       if ok then
         patient.mp_in_transit.triage = true
       else
-        entry.wait = M.RETRY_TICKS
+        entry.wait = why == "the patient is in a room" and M.ROOM_RETRY_TICKS or M.RETRY_TICKS
         keep[#keep + 1] = entry
       end
     end

@@ -404,6 +404,45 @@ describe("Multiplayer TRIAGE", function()
     assert.equal(count, #spawned)
   end)
 
+  it("keeps a patient waiting to be sent on waiting, and sends him as soon as he is out of a room", function()
+    local saved = {Patient = rawget(_G, "Patient"), IdleAction = rawget(_G, "IdleAction"),
+        MultiplayerSession = rawget(_G, "MultiplayerSession")}
+    local world = world_of(3)
+    world.hospitals[2].name = "H2"
+    _S.multiplayer_window.triage_going = "Going to %s"
+    class "Patient"
+    local Patient = _G["Patient"]
+    function Patient:Patient() end
+    local p = Patient()
+    p.world, p.hospital = world, world.hospitals[1]
+    local queued, finished, text = {}, 0, nil
+    function p.setDynamicInfoText(_, t) text = t end
+    function p.queueAction(_, a, pos) queued[#queued + 1] = {a.name, pos} end
+    function p.finishAction() finished = finished + 1 end
+    _G.IdleAction = function() return {name = "idle"} end
+    world.mp_triage_sends = {{patient = p, to = 2, wait = 30}}
+    -- Back from the toilet he looks for the GP's office he was in last:
+    -- he waits on instead.
+    assert.is_true(triage.seekRoom({room_type = "gp"}, p))
+    assert.equal("Going to H2", text)
+    assert.same({{"idle", 1}}, queued)
+    assert.equal(1, finished)
+    -- The toilet is still his to go to.
+    assert.is_false(triage.seekRoom({room_type = "toilets"}, p))
+    -- In a room when it was time to set off: again in a few ticks; any
+    -- other reason, later.
+    local why = "the patient is in a room"
+    _G.MultiplayerSession = {transferPatient = function() return false, why end}
+    world.mp_triage_sends[1].wait = 0
+    triage.tick(world)
+    assert.equal(triage.ROOM_RETRY_TICKS, world.mp_triage_sends[1].wait)
+    why = "no room at the other hospital"
+    world.mp_triage_sends[1].wait = 0
+    triage.tick(world)
+    assert.equal(triage.RETRY_TICKS, world.mp_triage_sends[1].wait)
+    for k, v in pairs(saved) do rawset(_G, k, v) end
+  end)
+
   it("needs three to five hospitals in co-op", function()
     local function players(...)
       local list = {}
