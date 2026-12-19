@@ -77,6 +77,19 @@ local function may_discover(hospital, object)
       corsixth.require("mp_triage").mayDiscover(hospital, object)
 end
 
+--! May this hospital improve machine `object`? (Multiplayer TRIAGE: only
+--! one its own rooms may have, mp_triage; elsewhere always.)
+local function may_improve(hospital, object)
+  return corsixth.require("mp_triage").mayDiscover(hospital, object)
+end
+
+--! May this hospital put research into `area`? (Multiplayer TRIAGE: the
+--! front hospital diagnosis equipment and improvements only, the back ones
+--! everything else, mp_triage.mayResearch; elsewhere always.)
+local function may_research(hospital, area)
+  return corsixth.require("mp_triage").mayResearch(hospital, area)
+end
+
 function ResearchDepartment:ResearchDepartment(hospital)
   self.hospital = hospital
   self.world = hospital.world
@@ -112,7 +125,8 @@ function ResearchDepartment:initResearch()
           diagnosis = object
         end
       end
-      if object.default_strength and cfg_objects[object.thob].StartAvail == 1 then
+      if object.default_strength and cfg_objects[object.thob].StartAvail == 1 and
+          may_improve(hospital, object) then
         improve = object
       end
     end
@@ -143,11 +157,16 @@ function ResearchDepartment:initResearch()
     improvements = {frac = improve and 20 or 0, points = 0, current = improve},
     specialisation = {frac = 20, points = 0, current = drain},
   }
+  -- (Multiplayer TRIAGE: an area this hospital may not research gets
+  -- nothing, mp_triage.mayResearch.)
+  for area, cat in research_pairs(policy) do
+    if not may_research(hospital, area) then cat.frac, cat.current = 0, nil end
+  end
   local sum = 0
   for _, cat in research_pairs(policy) do
     sum = sum + cat.frac
   end
-  if sum == 20 then
+  if sum == policy.specialisation.frac then
     -- No research to be done
     policy.specialisation.frac = 0
     policy.total = 0
@@ -290,7 +309,7 @@ function ResearchDepartment:nextResearch(category)
     local max_strength = self.world.map.level_config.gbv.MaxObjectStrength
     local min_strength = max_strength
     for object, progress in research_pairs(self.research_progress) do
-      if object.default_strength then
+      if object.default_strength and may_improve(hospital, object) then
         -- Don't improve those that already have the max strength
         if progress.start_strength < max_strength then
           if progress.discovered and progress.start_strength < min_strength then
@@ -621,7 +640,7 @@ function ResearchDepartment:discoverObject(object, automatic)
         -- a machine that requires an improvement, switch the current policy.
         if (not current_improvement_research or current_improvement_research.dummy) then
           for research_object, progress in research_pairs(self.research_progress) do
-            if research_object.default_strength then
+            if research_object.default_strength and may_improve(self.hospital, research_object) then
               -- Don't improve those that already have the max strength
               if progress.start_strength < max_strength then
                 if progress.discovered and progress.start_strength < min_strength then
@@ -653,7 +672,7 @@ function ResearchDepartment:discoverDisease(disease)
   -- If we're not researching any drug right now, and the newest discovery was
   -- a disease that requires a drug, switch the current policy.
   if (not current_drug_research or current_drug_research.dummy) and
-      casebook_disease.drug then
+      casebook_disease.drug and may_research(self.hospital, "drugs") then
     self.research_policy.drugs.current = casebook_disease
   end
   self:setResearchConcentration()
@@ -697,6 +716,8 @@ end
 --- if the psychiatry hasn't been discovered.
 --- @param disease_id any The id of the disease to focus on.
 function ResearchDepartment:concentrateResearch(disease_id)
+  -- (Multiplayer TRIAGE: not the front hospital, mp_triage.mayResearch.)
+  if not may_research(self.hospital, "specialisation") then return end
   local book_entry = self.hospital.disease_casebook[disease_id]
   -- First set flags so that the casebook shows the right thing.
   if book_entry.concentrate_research then
@@ -768,4 +789,7 @@ function ResearchDepartment:afterLoad(old, new)
     self.research_policy.total = self.research_policy['global']
     self.research_policy['global'] = nil
   end
+  -- (Multiplayer TRIAGE: games from before the research areas went by the
+  -- hospital's part, 2026-12-19; nothing changes for later ones.)
+  corsixth.require("mp_triage").limitResearch(self)
 end

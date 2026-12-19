@@ -44,6 +44,20 @@ local REPUTATION, BALANCE, PERCENTAGE_CURED, NUM_CURED, PERCENTAGE_KILLED, VALUE
 --! of the missing players are for sale; levels.ownMap); map_author: who
 --! made those maps (shown in the lobby's level browser); map_patch: changes
 --! to the original map, made as it loads (levels.MAP_PATCHES).
+--! TRIAGE's earthquakes ({start month, end month, severity}, months of the
+--! game): in April, August and December for five years, severity 3 in the
+--! first year, 4 in the second, 5 after that. Their warning tremor comes on
+--! the 1st and the quake itself 12 days later, on the 13th, each with 120 to
+--! 150 injured for the front hospital (mp_triage, Jan 2026-12-19).
+local function triage_quakes()
+  local list = {}
+  for n = 0, 14 do
+    local month = 4 + 4 * n
+    list[#list + 1] = {month, month, n < 3 and 3 or n < 6 and 4 or 5}
+  end
+  return list
+end
+
 levels.LEVELS = {
   {campaign = 1, cash = 40000,
     goals = {reputation = 550, balance = 20000, value = 40000, cured = 40, cure_rate = 40}},
@@ -153,13 +167,16 @@ levels.LEVELS = {
   -- diseases and research. Patients cured and the cure rate are the team's
   -- goals: `cured` is per hospital (times the number of hospitals; four bots
   -- cured 158 in their first year on the first map, 248 with two thirds more
-  -- patients; five bots 186), and so is the reputation (the hospitals'
-  -- average: the front hospital's own only falls; four back bots reach 1000
-  -- in their first year); money and value each hospital's own.
+  -- patients; five bots 186). Reputation, money and value are each
+  -- hospital's own (the reputation the team's average until Jan's game of
+  -- 2026-12-19: each hospital needs 700, and as the front hospital cures
+  -- nobody, the others give it some of theirs; four back bots reached 1000
+  -- in their first year).
   {campaign = 9, map = 0, cash = 70000, scenario = "triage", intro = "level_intro_triage",
     name = "TRIAGE", min_players = 3,
     map_files = {[3] = "triage5.map", [4] = "triage5.map", [5] = "triage5.map"},
-    goals = {reputation = 750, balance = 150000, value = 130000, cured = 150, cure_rate = 55}},
+    quakes = triage_quakes(),
+    goals = {reputation = 700, balance = 150000, value = 130000, cured = 150, cure_rate = 55}},
 }
 levels.COUNT = #levels.LEVELS
 

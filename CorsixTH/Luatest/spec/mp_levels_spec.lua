@@ -271,6 +271,17 @@ describe("Multiplayer levels", function()
       assert.truthy(quakes[i].StartMonth > quakes[i - 1].EndMonth)
       assert.truthy(quakes[i].Severity > quakes[i - 1].Severity)
     end
+    -- TRIAGE: one every four months, in April, August and December, for
+    -- five years (warned on the 1st, the quake on the 13th: mp_triage).
+    config = {}
+    levels.apply(config, campaign, 12, 3)
+    quakes = config.quake_control
+    assert.equal(14, #quakes)
+    for i = 0, #quakes do
+      assert.equal(4 + 4 * i, quakes[i].StartMonth)
+      assert.equal(quakes[i].StartMonth, quakes[i].EndMonth)
+    end
+    assert.same({3, 4, 5}, {quakes[0].Severity, quakes[3].Severity, quakes[14].Severity})
   end)
 
   -- The level's random emergencies, and the May slack tongue ones apart.

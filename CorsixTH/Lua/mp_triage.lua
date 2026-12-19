@@ -41,8 +41,13 @@ SOFTWARE. --]]
 --! patient at a back hospital that does not cure his disease goes on the
 --! same way, and an undiagnosed one who needs a diagnosis room goes back to
 --! the front hospital. The goals for patients cured and the cure rate are
---! the team's (all hospitals together), and so is the reputation (their
---! average); money and value each hospital's own. The hospital that cures a patient the front hospital sent
+--! the team's (all hospitals together); reputation, money and value each
+--! hospital's own (Jan, 2026-12-19: the front hospital cures nobody, so the
+--! others give it some of theirs). Research too goes by the hospital's part:
+--! the front hospital researches diagnosis equipment and improvements of its
+--! own machines only, the back hospitals everything but diagnosis equipment
+--! (M.mayResearch); the front hospital hires no nurses (M.mayHire: none of
+--! its rooms needs one). The hospital that cures a patient the front hospital sent
 --! on pays it a share of the price; no reputation for it and no note (Jan:
 --! every patient is sent on, so it would be too easy, and the front player
 --! would get them all the time and the others never).
@@ -239,6 +244,122 @@ function M.notYours(hospital, object)
   hospital:giveAdvice({{text = plain(_S.multiplayer_window.triage_not_yours), longer = 2}})
 end
 
+--! The research areas (ResearchDepartment's research_policy) of the front
+--! hospital: what its diagnosis rooms need and the upkeep of its own
+--! machines. It cures nobody, so cure equipment, drugs and concentrating on
+--! a disease would be lost on it (Jan, 2026-12-19: another hospital can
+--! share what it found with it).
+M.FRONT_RESEARCH = {diagnosis = true, improvements = true}
+--! The research areas in the order the research window shows them.
+M.RESEARCH_AREAS = {"cure", "diagnosis", "drugs", "improvements", "specialisation"}
+
+--! May `hospital` put research into `area` ("cure", "diagnosis", "drugs",
+--! "improvements", "specialisation")? The front hospital its diagnosis
+--! equipment and improvements only, a back one everything but diagnosis
+--! equipment (its patients come diagnosed); always outside TRIAGE.
+function M.mayResearch(hospital, area)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  if not plan then return true end
+  if indexOf(world, hospital) == plan.front then return M.FRONT_RESEARCH[area] == true end
+  return area ~= "diagnosis"
+end
+
+--! An area `hospital` may not research gets no share and no target (the
+--! research window and the research_frac command then keep it at 0 %); its
+--! share goes to the area with the biggest one that has something to
+--! research. Called when the research department is made (before its shares
+--! add up to 100) and when a game is loaded (games of builds before the
+--! rule).
+function M.limitResearch(research)
+  local hospital = research and research.hospital
+  local policy = research and research.research_policy
+  if not policy or not M.settings(hospital and hospital.world) then return end
+  local freed = 0
+  for _, area in ipairs(M.RESEARCH_AREAS) do
+    local p = policy[area]
+    if p and not M.mayResearch(hospital, area) then
+      freed = freed + (p.frac or 0)
+      p.frac, p.current = 0, nil
+    end
+  end
+  if freed == 0 or not policy.total then return end
+  local best
+  for _, area in ipairs(M.RESEARCH_AREAS) do
+    local p = policy[area]
+    if p and p.current and area ~= "specialisation" and (not best or p.frac > policy[best].frac) then
+      best = area
+    end
+  end
+  if best then
+    policy[best].frac = policy[best].frac + freed
+  else
+    policy.total = policy.total - freed
+  end
+end
+
+--! Earthquakes (Jan, 2026-12-19: every four months from April, each with
+--! 120 to 150 injured at once). The level's quake list (mp_levels,
+--! triage_quakes) has one for April, August and December of each year;
+--! their warning tremor comes on this day of the month and the quake itself
+--! 12 days later (Earthquake's warning period, 600 hours of 50 a day), on
+--! the 13th.
+M.QUAKE_WARNING_DAY = 1
+--! How many injured a quake sends to the front hospital (at least, at most).
+M.QUAKE_PATIENTS = {120, 150}
+--! Over how many ticks (game hours) they arrive: about two days.
+M.QUAKE_TICKS = 100
+
+--! A TRIAGE earthquake was just planned (Earthquake:nextEarthquake): its
+--! warning on a fixed day of its month, not a random one.
+function M.planQuake(earthquake)
+  if not M.settings(earthquake.world) or not earthquake.next_planned then return end
+  earthquake.start_day = M.QUAKE_WARNING_DAY
+end
+
+--! An earthquake's main quake begins (Earthquake:tick): the injured set off
+--! for the front hospital, M.QUAKE_TICKS ticks for all of them (M.tick), and
+--! everybody hears how many.
+function M.quakeStrikes(world)
+  local plan = M.settings(world)
+  if not plan then return end
+  local count = math.random(M.QUAKE_PATIENTS[1], M.QUAKE_PATIENTS[2])
+  world.mp_triage_influx = {total = count, done = 0, ticks = 0}
+  local front = world.hospitals[plan.front]
+  local text = _S.multiplayer_window.triage_quake
+  for index = 1, world.mp_coop.players do
+    local hospital = world.hospitals[index]
+    if hospital and text then
+      hospital:giveAdvice({{text = plain(text):format(count, front and front.name or "?"), longer = 3}})
+    end
+  end
+end
+
+--! The injured of an earthquake still to come: as many new patients for the
+--! front hospital this tick as keep them evenly spread over M.QUAKE_TICKS.
+local function tickInflux(world)
+  local influx = world.mp_triage_influx
+  if not influx then return end
+  influx.ticks = influx.ticks + 1
+  local due = math.min(influx.total, math.ceil(influx.total * influx.ticks / M.QUAKE_TICKS))
+  local front = world.hospitals[world.mp_triage.front]
+  while influx.done < due do
+    influx.done = influx.done + 1
+    if front then world:spawnPatient(front) end
+  end
+  if influx.done >= influx.total then world.mp_triage_influx = nil end
+end
+M.tickInflux = tickInflux
+
+--! May the hospital of index `index` hire staff of class `class` ("Doctor",
+--! "Nurse", ...)? Not the front hospital nurses: none of its rooms needs one
+--! (the ward goes with the operating theatre). World:staffPool leaves that
+--! list empty, so neither its player, the assistant nor a bot hires one.
+function M.mayHire(world, index, class)
+  local plan = M.settings(world)
+  return not (plan and index == plan.front and class == "Nurse")
+end
+
 --! The side ("mind" or "body") that cures in rooms of `room_id`, or nil.
 function M.ownerOf(world, room_id)
   local plan = M.settings(world)
@@ -336,6 +457,8 @@ end
 --! Every tick: the patients waiting to go to another hospital set off
 --! (MultiplayerSession.transferPatient), in the order they began to wait.
 function M.tick(world)
+  if not M.settings(world) then return end
+  tickInflux(world)
   local list = world.mp_triage_sends
   if not list or #list == 0 then return end
   local keep = {}
@@ -380,33 +503,45 @@ function M.shareFee(world, hospital, by, patient)
 end
 
 --! A patient sent on by TRIAGE arrived at `to` (World:_tickCoopTransfers):
---! that hospital knows his disease from now on (its casebook, prices).
+--! that hospital knows his disease from now on (its casebook, prices). A
+--! back hospital also takes him on for its reputation, once: a weight and a
+--! credit, as for a patient it diagnosed itself (Hospital:recordDiagnosis),
+--! so that his cure there moves it as fast as in a hospital of its own. A
+--! patient registers only once, at the front hospital, so the back
+--! hospitals' cures were all credit and no weight before: 20 cures took one
+--! from 500 to 1000, every bot at 1000 by September (Jan, 2026-12-19).
 function M.arrived(to, patient)
   local disease = patient.diagnosed and patient.disease
   local book = disease and to.disease_casebook[disease.id]
   if book and not book.discovered then to.research:discoverDisease(disease) end
+  local world = to.world
+  local plan = M.settings(world)
+  local index = indexOf(world, to)
+  if not disease or not plan or index == plan.front or patient.is_debug then return end
+  patient.mp_triage_counted = patient.mp_triage_counted or {}
+  if patient.mp_triage_counted[index] then return end
+  patient.mp_triage_counted[index] = true
+  local ReputationAccount = corsixth.require("reputation")
+  to:reputationEvent(ReputationAccount.event_patient_diagnosed, disease)
+  to:reputationEvent(ReputationAccount.event_patient_registered, disease)
 end
 
 --! The team's goals (EndConditions:getAttribute): patients cured and the
---! cure rate of all hospitals together, and their average reputation (the
---! front hospital cures nobody: its own would only fall). nil for any other
---! attribute, or outside TRIAGE.
+--! cure rate of all hospitals together. nil for any other attribute (each
+--! hospital's own: the reputation too, Jan 2026-12-19, other hospitals give
+--! the front hospital some of theirs), or outside TRIAGE.
 function M.teamAttribute(world, attribute)
   if not M.settings(world) then return nil end
-  local team = {num_cured = true, percentage_cured = true, reputation = true}
-  if not team[attribute] then return nil end
-  local cured, seen, reputation, count = 0, 0, 0, 0
+  if attribute ~= "num_cured" and attribute ~= "percentage_cured" then return nil end
+  local cured, seen = 0, 0
   for index = 1, world.mp_coop.players do
     local h = world.hospitals[index]
     if h then
       cured = cured + (h.num_cured or 0)
       seen = seen + (h.num_cured or 0) + (h.num_deaths or 0) + (h.not_cured or 0)
-      reputation = reputation + (h.reputation or 0)
-      count = count + 1
     end
   end
   if attribute == "num_cured" then return cured end
-  if attribute == "reputation" then return count > 0 and math.floor(reputation / count + 0.5) or 0 end
   return seen > 0 and math.floor(cured / seen * 100 + 0.5) or 0
 end
 

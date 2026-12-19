@@ -788,10 +788,13 @@ function World:staffPool(hospital)
     local pool = {}
     for class, group in pairs(self.available_staff) do
       local copies = {}
-      for i, profile in ipairs(group) do
-        copies[i] = copyProfile(profile, index)
-        if roles then specialists.filterProfile(self, index, copies[i]) end
-        if triage then triage.filterProfile(self, index, copies[i]) end
+      -- (TRIAGE: the front hospital's nurses' list is empty, mp_triage.mayHire.)
+      if not triage or triage.mayHire(self, index, class) then
+        for i, profile in ipairs(group) do
+          copies[i] = copyProfile(profile, index)
+          if roles then specialists.filterProfile(self, index, copies[i]) end
+          if triage then triage.filterProfile(self, index, copies[i]) end
+        end
       end
       pool[class] = copies
     end

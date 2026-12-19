@@ -106,6 +106,12 @@ function Earthquake:tick(hours)
 
   if self.warning_timer > 0 then
     self.warning_timer = self.warning_timer - hours
+    -- (Multiplayer TRIAGE: the real quake begins now, and the injured set
+    -- off for the front hospital, mp_triage.quakeStrikes. Here, before the
+    -- return below: the "main_start" branch after it is never reached.)
+    if self.warning_timer <= 0 and self.world.mp_triage then
+      corsixth.require("mp_triage").quakeStrikes(self.world)
+    end
     -- Nothing more to do during inactive warning period
     if self.warning_timer < warning_period - warning_length then
       return
@@ -213,6 +219,8 @@ function Earthquake:nextEarthquake()
     self.warning_timer = warning_period
     self.current_map_earthquake = self.current_map_earthquake + 1
     self.next_planned = true
+    -- (Multiplayer TRIAGE: on a fixed day, mp_triage.planQuake.)
+    if self.world.mp_triage then corsixth.require("mp_triage").planQuake(self) end
   end
 end
 

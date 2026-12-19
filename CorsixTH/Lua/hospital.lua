@@ -2552,8 +2552,11 @@ function Hospital:canConcentrateResearch(disease)
   local target = book[disease].pseudo and entry.id:sub(6) or
       (entry.treatment_rooms and entry.treatment_rooms[#entry.treatment_rooms])
   if target and corsixth.require("mp_specialists").othersRoom(self, target) then return false end
-  -- (TRIAGE: nor one this hospital may not build.)
-  if target and corsixth.require("mp_triage").forbiddenRoom(self, target) then return false end
+  -- (TRIAGE: nor one this hospital may not build, nor at all at the front
+  -- hospital: it does not specialise, mp_triage.mayResearch.)
+  local triage = corsixth.require("mp_triage")
+  if target and triage.forbiddenRoom(self, target) then return false end
+  if not triage.mayResearch(self, "specialisation") then return false end
   if not book[disease].pseudo and self:roomNotYetResearched(disease) then
     return true
   end

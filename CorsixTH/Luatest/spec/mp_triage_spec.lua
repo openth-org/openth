@@ -19,6 +19,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 require("corsixth")
+require("class_test_base")
 local triage = require("mp_triage")
 
 describe("Multiplayer TRIAGE", function()
@@ -219,7 +220,7 @@ describe("Multiplayer TRIAGE", function()
     assert.equal(100, nurse.wage)
   end)
 
-  it("counts patients cured and the cure rate for the whole team", function()
+  it("counts patients cured and the cure rate for the whole team, not the reputation", function()
     local world = world_of(3)
     local h = world.hospitals
     h[1].num_cured, h[1].num_deaths, h[1].not_cured = 0, 0, 10
@@ -227,8 +228,9 @@ describe("Multiplayer TRIAGE", function()
     h[3].num_cured, h[3].num_deaths, h[3].not_cured = 30, 0, 0
     assert.equal(60, triage.teamAttribute(world, "num_cured"))
     assert.equal(75, triage.teamAttribute(world, "percentage_cured"))
+    -- (Each hospital its own: the others give the front hospital some.)
     h[1].reputation, h[2].reputation, h[3].reputation = 400, 1000, 900
-    assert.equal(767, triage.teamAttribute(world, "reputation"))
+    assert.is_nil(triage.teamAttribute(world, "reputation"))
     assert.is_nil(triage.teamAttribute(world, "balance"))
     assert.is_nil(triage.teamAttribute({mp_coop = {players = 3}}, "num_cured"))
   end)
@@ -258,6 +260,130 @@ describe("Multiplayer TRIAGE", function()
     triage.shareFee(world, h[3], h[2], patient)
     assert.equal(700, h[2].balance)
     assert.equal(1000, h[3].balance)
+  end)
+
+  it("lets the front hospital research diagnosis and improvements only, the back ones all but diagnosis", function()
+    local world = world_of(3)
+    local front, back = world.hospitals[1], world.hospitals[2]
+    for _, area in ipairs({"cure", "drugs", "specialisation"}) do
+      assert.is_false(triage.mayResearch(front, area), area)
+      assert.is_true(triage.mayResearch(back, area), area)
+    end
+    assert.is_true(triage.mayResearch(front, "diagnosis"))
+    assert.is_false(triage.mayResearch(back, "diagnosis"))
+    assert.is_true(triage.mayResearch(front, "improvements"))
+    assert.is_true(triage.mayResearch(back, "improvements"))
+    assert.is_true(triage.mayResearch({world = {}}, "cure"))
+  end)
+
+  it("moves the shares of areas a hospital may not research to its biggest other one", function()
+    local world = world_of(3)
+    local target, drain = {id = "scanner"}, {dummy = true}
+    -- A front hospital's research as a game from before the rule has it.
+    local research = {hospital = world.hospitals[1], research_policy = {
+      cure = {frac = 10, current = {id = "computer"}},
+      diagnosis = {frac = 50, current = target},
+      drugs = {frac = 10, current = drain},
+      improvements = {frac = 15, current = {id = "x_ray"}},
+      specialisation = {frac = 15, current = drain},
+      total = 100,
+    }}
+    triage.limitResearch(research)
+    local p = research.research_policy
+    assert.same({0, 85, 0, 15, 0, 100}, {p.cure.frac, p.diagnosis.frac, p.drugs.frac,
+        p.improvements.frac, p.specialisation.frac, p.total})
+    assert.is_nil(p.cure.current)
+    assert.is_nil(p.drugs.current)
+    assert.is_nil(p.specialisation.current)
+    assert.equal(target, p.diagnosis.current)
+    -- Loading it again changes nothing.
+    triage.limitResearch(research)
+    assert.same({0, 85, 0, 15, 0, 100}, {p.cure.frac, p.diagnosis.frac, p.drugs.frac,
+        p.improvements.frac, p.specialisation.frac, p.total})
+    -- Nothing left to research there: the shares go, the total falls.
+    local done = {hospital = world.hospitals[2], research_policy = {
+      cure = {frac = 0}, diagnosis = {frac = 30, current = target}, drugs = {frac = 0},
+      improvements = {frac = 0}, specialisation = {frac = 20, current = drain}, total = 50,
+    }}
+    triage.limitResearch(done)
+    assert.same({0, 20, 20}, {done.research_policy.diagnosis.frac, done.research_policy.specialisation.frac,
+        done.research_policy.total})
+  end)
+
+  it("gives the front hospital no nurses to hire", function()
+    local world = world_of(5)
+    assert.is_false(triage.mayHire(world, 1, "Nurse"))
+    assert.is_true(triage.mayHire(world, 1, "Doctor"))
+    assert.is_true(triage.mayHire(world, 1, "Handyman"))
+    assert.is_true(triage.mayHire(world, 2, "Nurse"))
+    assert.is_true(triage.mayHire(world, 5, "Nurse"))
+    assert.is_true(triage.mayHire({mp_coop = {players = 3}}, 1, "Nurse"))
+  end)
+
+  it("counts a patient sent on as one a back hospital took on, once, for its reputation", function()
+    local world = world_of(5)
+    local events = {}
+    for i = 1, 5 do
+      local hosp = world.hospitals[i]
+      hosp.disease_casebook = {cold = {discovered = true}}
+      function hosp.reputationEvent(_, event) events[#events + 1] = i .. ":" .. event end
+    end
+    local ReputationAccount = require("reputation")
+    local patient = {diagnosed = true, disease = {id = "cold"}}
+    triage.arrived(world.hospitals[3], patient)
+    assert.same({"3:" .. ReputationAccount.event_patient_diagnosed, "3:" .. ReputationAccount.event_patient_registered},
+        events)
+    -- Sent on again to the twin: that one counts him too; back again: not twice.
+    triage.arrived(world.hospitals[5], patient)
+    triage.arrived(world.hospitals[3], patient)
+    assert.equal(4, #events)
+    -- The front hospital registered him at its reception already.
+    triage.arrived(world.hospitals[1], {diagnosed = true, disease = {id = "cold"}})
+    assert.equal(4, #events)
+  end)
+
+  it("plans its earthquakes' warnings on a fixed day", function()
+    local world = world_of(3)
+    local quake = {world = world, next_planned = true, start_day = 3}
+    triage.planQuake(quake)
+    assert.equal(triage.QUAKE_WARNING_DAY, quake.start_day)
+    -- None left on the level's list, or not TRIAGE: left alone.
+    local none = {world = world, next_planned = false, start_day = 3}
+    triage.planQuake(none)
+    assert.equal(3, none.start_day)
+    local other = {world = {mp_coop = {players = 3}}, next_planned = true, start_day = 3}
+    triage.planQuake(other)
+    assert.equal(3, other.start_day)
+  end)
+
+  it("sends an earthquake's injured to the front hospital over two days, and tells everybody", function()
+    _G._S.multiplayer_window.triage_quake = "Quake: %d for %s"
+    local world = world_of(4)
+    local told, spawned = {}, {}
+    for i = 1, 4 do
+      local hosp = world.hospitals[i]
+      hosp.name = "H" .. i
+      function hosp.giveAdvice(_, msg) told[#told + 1] = i .. " " .. msg[1].text end
+    end
+    function world.spawnPatient(_, hosp) spawned[#spawned + 1] = hosp end
+    triage.quakeStrikes(world)
+    local count = world.mp_triage_influx.total
+    assert.is_true(count >= triage.QUAKE_PATIENTS[1] and count <= triage.QUAKE_PATIENTS[2])
+    assert.same({"1 Quake: " .. count .. " for H1", "2 Quake: " .. count .. " for H1",
+        "3 Quake: " .. count .. " for H1", "4 Quake: " .. count .. " for H1"}, told)
+    -- Evenly over the ticks: none in a burst, all of them at the end.
+    local most = 0
+    for _ = 1, triage.QUAKE_TICKS do
+      local before = #spawned
+      triage.tickInflux(world)
+      most = math.max(most, #spawned - before)
+    end
+    assert.equal(count, #spawned)
+    assert.is_true(most <= 2)
+    for _, hosp in ipairs(spawned) do assert.equal(world.hospitals[1], hosp) end
+    assert.is_nil(world.mp_triage_influx)
+    triage.tickInflux(world)
+    assert.equal(count, #spawned)
   end)
 
   it("needs three to five hospitals in co-op", function()
