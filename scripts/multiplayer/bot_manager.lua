@@ -1362,8 +1362,15 @@ function M:projects(s)
           -- the research skill in his GP's office, psychiatry and diagnosis
           -- rooms counted as spare, and taking one would have emptied that
           -- room, so nobody was hired and nobody moved.)
+          -- (Nor one on the way back to his room: from a break, or sent out
+          -- while it was edited. Jan, eu2 2026-12-19: the bot in his
+          -- hospital took the consultant he had put into the training room
+          -- for the lab, twice.)
+          local back_to = st.last_room
+          local returning = back_to and back_to ~= lab and back_to.is_active and
+              back_to.room_info.id ~= "staff_room"
           local rank = not where and 1 or where.room_info.id == "staff_room" and 2 or nil
-          if rank and rank < spare_rank then spare, spare_rank = st, rank end
+          if rank and not returning and rank < spare_rank then spare, spare_rank = st, rank end
         end
       end
     end
@@ -1850,7 +1857,11 @@ function M:projects(s)
       local comfort = M.comfortExtras(rm.room_info.id, {})
       for _, obj in ipairs(COMFORT_IN_ROOMS) do
         local key = "edit:" .. obj .. "@room" .. rm.id
-        if not found and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and bot:extraAllowed(rm, obj) and
+        -- (Not into a training room with a lecture on: an edit sends the
+        -- teacher and the students out. Jan, eu2 2026-12-19.)
+        local lecture = rm.room_info.id == "training" and next(rm.humanoids or {}) ~= nil
+        if not found and not lecture and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and
+            bot:extraAllowed(rm, obj) and
             s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
           found = true
           local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)

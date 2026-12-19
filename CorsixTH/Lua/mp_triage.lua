@@ -230,6 +230,18 @@ function M.mayDiscover(hospital, object)
   return not used
 end
 
+--! May `hospital` be given an item of another hospital's research
+--! (MultiplayerSession's research items: kind "e" equipment, "m" a better
+--! machine, "d" a better drug)? Only what it could research itself: no cure
+--! equipment and no drugs for the front hospital, which cures nobody (Jan,
+--! eu2 2026-12-19: the bots kept faxing it drugs it could not use).
+function M.mayReceive(hospital, item)
+  if not M.settings(hospital and hospital.world) or type(item) ~= "table" then return true end
+  if item.kind == "d" then return M.mayResearch(hospital, "drugs") end
+  if item.object then return M.mayDiscover(hospital, item.object) end
+  return true
+end
+
 --! Is room `room_id` one `hospital` may not build (so it cannot concentrate
 --! its research on it either)?
 function M.forbiddenRoom(hospital, room_id)

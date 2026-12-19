@@ -197,6 +197,12 @@ function builder.clearArea(world, x, y, w, h, cmd)
       th:setCellFlags(tx, ty, {avoidTile = true})
     end
   end
+  -- The queues' standing places are cached: chosen again, they keep out of
+  -- the area (as UIEditRoom:_clearAreaOfHumanoids does). Without this the
+  -- people queueing at reception stood where they had stood, and a room
+  -- drawn there was never built (Jan, eu2 2026-12-19: a GP's office beside
+  -- the queue of an earthquake's injured gave up after ten days).
+  world:clearCaches()
   local asked = cmd and cmd.asked
   if cmd and not asked then
     asked = {}

@@ -142,6 +142,24 @@ describe("Multiplayer TRIAGE", function()
     assert.is_true(triage.mayDiscover(front, {id = "radiator"}))
   end)
 
+  it("gives the front hospital no shared drugs or cure equipment", function()
+    local world = world_of(3)
+    local front, back = world.hospitals[1], world.hospitals[2]
+    triage.limitRooms(front)
+    triage.limitRooms(back)
+    assert.is_false(triage.mayReceive(front, {kind = "d", disease = "itchiness"}))
+    assert.is_false(triage.mayReceive(front, {kind = "e", object = {id = "cabinet"}}))
+    assert.is_false(triage.mayReceive(front, {kind = "m", object = {id = "cabinet"}}))
+    assert.is_true(triage.mayReceive(front, {kind = "e", object = {id = "x_ray"}}))
+    assert.is_true(triage.mayReceive(front, {kind = "m", object = {id = "x_ray"}}))
+    -- A back hospital takes drugs, and no diagnosis machine.
+    assert.is_true(triage.mayReceive(back, {kind = "d", disease = "itchiness"}))
+    assert.is_false(triage.mayReceive(back, {kind = "e", object = {id = "x_ray"}}))
+    -- Outside TRIAGE everything.
+    local other = {world = {mp_coop = {players = 3}}}
+    assert.is_true(triage.mayReceive(other, {kind = "d", disease = "itchiness"}))
+  end)
+
   it("sends a diagnosed patient to his side, an undiagnosed one to the front", function()
     local world = world_of(5)
     local h = world.hospitals

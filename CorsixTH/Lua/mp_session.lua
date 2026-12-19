@@ -3443,7 +3443,7 @@ MultiplayerSession.RESEARCH_PRICE_STEP = 500
 
 --! Item keys: "e:<object id>" equipment discovery, "d:<disease id>" drug
 --! improvement, "m:<object id>" machine improvement.
-local function research_item(from, to, key)
+local function research_item_any(from, to, key)
   local kind, id = tostring(key):match("^(%a):([%w_]+)$")
   local S = _S.multiplayer_window
   if kind == "e" or kind == "m" then
@@ -3466,6 +3466,14 @@ local function research_item(from, to, key)
     end
   end
   return nil
+end
+
+--! The item of key `key` if `to` may have it (TRIAGE: only what it could
+--! research itself, mp_triage.mayReceive).
+local function research_item(from, to, key)
+  local item = research_item_any(from, to, key)
+  if item and not corsixth.require("mp_triage").mayReceive(to, item) then return nil end
+  return item
 end
 
 --! Everything `from` could share with `to` now, in a fixed order.
