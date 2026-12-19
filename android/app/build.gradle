@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The native library (libmain.so) and the game files (assets/game.zip) are
+// made by android/build-native.sh before Gradle runs.
+android {
+    namespace = "org.openth.game"
+    compileSdkVersion 35
+    defaultConfig {
+        applicationId "org.openth.game"
+        minSdkVersion 28
+        targetSdkVersion 35
+        versionCode((project.findProperty('openthVersionCode') ?: '1') as int)
+        versionName(project.findProperty('openthVersionName') ?: 'dev')
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    sourceSets.main {
+        jniLibs.srcDir 'libs'
+        assets.srcDir 'build/game-assets'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint {
+        abortOnError = false
+    }
+}

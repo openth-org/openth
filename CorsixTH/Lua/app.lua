@@ -50,6 +50,7 @@ function App:App()
   self.config = {}
   self.hotkeys = {}
   self.runtime_config = {}
+  self.touch = false -- a finger on a touch screen (touch.lua)
   self.key_modifiers = {}
   self.gfx = {}
   self.eventHandlers = {
@@ -1355,6 +1356,7 @@ end
 
 function App:onTick(...)
   if self.audio.radio_on then self.audio:radioTick() end
+  if self.touch then cth_require("touch").tick(self) end
   if (not self.moviePlayer.playing) then
     -- Multiplayer desync repair: save or load between game ticks.
     local session = self.mp_session
@@ -1466,16 +1468,26 @@ function App:onTextInput(...)
   return self.ui:onTextInput(...)
 end
 
-function App:onMouseUp(...)
-  return self.ui:onMouseUp(...)
+-- (touch: the event comes from a finger on a touch screen, see touch.lua.)
+function App:onMouseUp(code, x, y, touch)
+  if touch or self.touch then
+    return cth_require("touch").up(self, code, x, y)
+  end
+  return self.ui:onMouseUp(code, x, y)
 end
 
-function App:onMouseDown(...)
-  return self.ui:onMouseDown(...)
+function App:onMouseDown(code, x, y, touch)
+  if touch then
+    return cth_require("touch").down(self, code, x, y)
+  end
+  return self.ui:onMouseDown(code, x, y)
 end
 
-function App:onMouseMove(...)
-  return self.ui:onMouseMove(...)
+function App:onMouseMove(x, y, dx, dy, touch)
+  if touch then
+    return cth_require("touch").move(self, x, y, dx, dy)
+  end
+  return self.ui:onMouseMove(x, y, dx, dy)
 end
 
 function App:onMouseWheel(...)

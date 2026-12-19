@@ -365,7 +365,9 @@ void mainloop(lua_State* L) {
           lua_pushinteger(L, e.button.button);
           lua_pushnumber(L, e.button.x);
           lua_pushnumber(L, e.button.y);
-          nargs = 4;
+          // A finger on a touch screen (Lua's touch handling, touch.lua).
+          lua_pushboolean(L, e.button.which == SDL_TOUCH_MOUSEID);
+          nargs = 5;
           break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
           last_dispatch = dispatch_buttonup;
@@ -373,7 +375,8 @@ void mainloop(lua_State* L) {
           lua_pushinteger(L, e.button.button);
           lua_pushnumber(L, e.button.x);
           lua_pushnumber(L, e.button.y);
-          nargs = 4;
+          lua_pushboolean(L, e.button.which == SDL_TOUCH_MOUSEID);
+          nargs = 5;
           break;
         case SDL_EVENT_MOUSE_WHEEL:
           last_dispatch = dispatch_mousewheel;
@@ -391,7 +394,8 @@ void mainloop(lua_State* L) {
           lua_pushnumber(L, e.motion.y);
           lua_pushnumber(L, e.motion.xrel);
           lua_pushnumber(L, e.motion.yrel);
-          nargs = 5;
+          lua_pushboolean(L, e.motion.which == SDL_TOUCH_MOUSEID);
+          nargs = 6;
           break;
         case SDL_EVENT_PINCH_BEGIN:
           last_dispatch = dispatch_pinch_begin;

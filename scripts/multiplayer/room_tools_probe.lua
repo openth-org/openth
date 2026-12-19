@@ -1,0 +1,134 @@
+--[[ Usage: corsix-th --interpreter=scripts/multiplayer/room_tools_probe.lua --config-file=...
+(CORSIXTH_SOURCE: the checkout; MP_SHOT_DIR: folder for screenshots, optional)
+
+Quick rooms (config quick_rooms, dialogs/room_size.lua): starts level 1,
+opens the GP's office through the build window and checks that its outline
+starts at the minimum size, that the size buttons make it longer and shorter
+along each wall direction (never below the minimum), and that windows go in
+once the door is placed. Prints "ROOMTOOLS OK ..." and exits 0, else
+"ROOMTOOLS FAILED". ]]
+
+local args = {...}
+local unpack_args = table.unpack or unpack
+local source_dir = assert(os.getenv("CORSIXTH_SOURCE"), "Missing CORSIXTH_SOURCE")
+local shot_dir = os.getenv("MP_SHOT_DIR")
+assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
+assert(TheApp.good_install_folder, "Game data was not accepted")
+
+local function fail(why)
+  print("ROOMTOOLS FAILED: " .. tostring(why))
+  os.exit(1)
+end
+
+local function shot(name)
+  if not shot_dir then return end
+  TheApp:drawFrame()
+  TheApp:drawFrame()
+  local path = ("%s/%s.png"):format(shot_dir, name)
+  local ok, err = TheApp.video:takeScreenshot(path)
+  print(ok and ("SHOT " .. path) or ("SHOT FAILED " .. tostring(err)))
+end
+
+local function closeInformation(ui)
+  for i = #(ui.windows or {}), 1, -1 do
+    local win = ui.windows[i]
+    if class.is(win, UIInformation) or class.is(win, UIFax) then win:close() end
+  end
+end
+
+local function tick(n)
+  for _ = 1, n do
+    TheApp.ui:onTick()
+    if TheApp.world then TheApp.world:onTick() end
+  end
+end
+
+local function findWindow(ui, cls)
+  for _, win in ipairs(ui.windows or {}) do
+    if class.is(win, cls) then return win end
+  end
+end
+
+local ok, err = pcall(function()
+  TheApp:loadLevel(1, "full")
+  local ui = TheApp.ui
+  local world = TheApp.world
+  closeInformation(ui)
+  tick(5)
+  closeInformation(ui)
+  world.free_build_mode = true
+
+  -- Touch (touch.lua): a finger dragged over the map scrolls it.
+  local sw, sh = TheApp.video:getRenderSize()
+  local ox, oy = ui.screen_offset_x, ui.screen_offset_y
+  TheApp:onMouseDown(1, sw / 2, sh / 2, true)
+  for i = 1, 10 do TheApp:onMouseMove(sw / 2 - i * 15, sh / 2 - i * 5, -15, -5, true) end
+  TheApp:onMouseUp(1, sw / 2 - 150, sh / 2 - 50, true)
+  tick(3)
+  if ui.screen_offset_x == ox and ui.screen_offset_y == oy then fail("a finger drag did not scroll the map") end
+  local scrolled = ("%d,%d"):format(ui.screen_offset_x - ox, ui.screen_offset_y - oy)
+  ui:scrollMap(ox - ui.screen_offset_x, oy - ui.screen_offset_y)
+  local UIEditRoom = cth_require("dialogs.edit_room")
+  local UIRoomSize = cth_require("dialogs.room_size")
+  local gp
+  for _, room in ipairs(world.available_rooms) do
+    if room.id == "gp" then gp = room end
+  end
+  if not gp then fail("no GP room type") end
+  local editor = UIEditRoom(ui, gp)
+  ui:addWindow(editor)
+  tick(2)
+  local rect = editor.blueprint_rect
+  local min = gp.minimum_size
+  if rect.w ~= min or rect.h ~= min then fail(("start outline %dx%d, minimum %d"):format(rect.w, rect.h, min)) end
+  local sizer = findWindow(ui, UIRoomSize)
+  if not sizer then fail("no size buttons") end
+  shot("1-start")
+  local function press(axis, delta, times)
+    for _ = 1, times do
+      for _, b in ipairs(sizer.buttons) do
+        if b.axis == axis and b.delta == delta then b:handleClick("left") end
+      end
+    end
+  end
+  -- A tap (touch.lua) on the first row's "+".
+  local s = TheApp.gfx:getUIScale()
+  for _, b in ipairs(sizer.buttons) do
+    if b.axis == "x" and b.delta == 1 then
+      local bx, by = (sizer.x + (b.x + b.r) / 2) * s, (sizer.y + (b.y + b.b) / 2) * s
+      TheApp:onMouseDown(1, bx, by, true)
+      TheApp:onMouseUp(1, bx, by, true)
+    end
+  end
+  if rect.w ~= min + 1 then fail("a tap on + made the outline " .. rect.w .. " long") end
+  press("x", 1, 1)
+  press("y", 1, 1)
+  if rect.w ~= min + 2 or rect.h ~= min + 1 then fail(("after + + / +: %dx%d"):format(rect.w, rect.h)) end
+  shot("2-bigger")
+  press("y", -1, 5)
+  if rect.h ~= min then fail("shrunk below the minimum: " .. rect.h) end
+  local w, h = rect.w, rect.h
+  if not editor.confirm_button.enabled then fail("outline not valid where it starts: move the camera") end
+  editor:confirm()
+  tick(1)
+  if editor.phase ~= "door" then fail("phase " .. tostring(editor.phase)) end
+  if findWindow(ui, UIRoomSize) then fail("size buttons still open in the door phase") end
+  -- The door in the middle of the north wall (as a click there does).
+  editor:setDoorBlueprint(rect.x + math.floor(w / 2), rect.y, "north")
+  if not editor.blueprint_door.valid then fail("door not valid") end
+  editor:placeDoorBlueprint()
+  tick(1)
+  if editor.phase ~= "windows" then fail("phase after door " .. tostring(editor.phase)) end
+  local windows = 0
+  for _, col in pairs(editor.blueprint_wall_anims) do
+    for _, anim in pairs(col) do
+      if anim:getTag() == "window" then windows = windows + 1 end
+    end
+  end
+  shot("3-windows")
+  if windows == 0 then fail("no windows went in") end
+  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows"):format(
+      scrolled, min, min, w, h, windows))
+end)
+if not ok then fail(err) end
+os.exit(0)

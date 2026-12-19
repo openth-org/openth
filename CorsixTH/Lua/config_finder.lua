@@ -146,6 +146,7 @@ local function new_config_defaults()
     music_volume = 0.5,
     radio_on = false,
     prevent_edge_scrolling = false,
+    quick_rooms = true,
     capture_mouse = true,
     right_mouse_scrolling = false,
     adviser_disabled = false,
@@ -452,6 +453,15 @@ param(config_values, 'radio_on') .. [=[
 -- Edge scrolling: By default enabled (prevent_edge_scrolling = false).
 --]=] .. '\n' ..
 param(config_values, 'prevent_edge_scrolling') .. [=[
+
+-------------------------------------------------------------------------------
+-- Quick rooms: a new room starts at its smallest size in the middle of the
+-- screen, with - and + buttons at the right edge for each wall direction, and
+-- windows go into its walls once the door is placed (they can still be
+-- changed before confirming). Drawing an outline works as before.
+-- quick_rooms = false turns this off.
+--]=] .. '\n' ..
+param(config_values, 'quick_rooms') .. [=[
 
 -------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).

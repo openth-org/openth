@@ -421,6 +421,104 @@ function UIEditRoom:onTick()
   local UIFurnishCorridor = cth_require("dialogs.furnish_corridor")
   UIFurnishCorridor.onTick(self)
   self:_checkIsWaitingHumanoidsToLeaveArea()
+  self:_syncQuickRoom()
+end
+
+--! Quick rooms (config quick_rooms, on unless set to false): a new room starts
+--! at its minimum size in the middle of the screen, size buttons
+--! (dialogs/room_size.lua) stay at the right edge while the outline is drawn,
+--! and windows go in once the door is placed. Jan, 2026-12-19, for touch
+--! screens: building a room without dragging.
+function UIEditRoom:_quickRooms()
+  return self.ui.app.config.quick_rooms ~= false
+end
+
+--! Opens or closes the size buttons with the outline phase; places the first
+--! outline of a new room.
+function UIEditRoom:_syncQuickRoom()
+  local want = self.phase == "walls" and not self.closed and self:_quickRooms() and self:mpShownHere()
+  if want and self.blueprint_rect.w == 0 and not self.quick_room_placed then
+    self.quick_room_placed = true
+    self:_placeStartOutline()
+  end
+  if want then
+    if not self.size_window or self.size_window.closed then
+      local UIRoomSize = cth_require("dialogs.room_size")
+      self.size_window = UIRoomSize(self.ui, self)
+      self.ui:addWindow(self.size_window)
+    end
+  elseif self.size_window then
+    if not self.size_window.closed then self.size_window:close() end
+    self.size_window = nil
+  end
+end
+
+--! The room's smallest outline, in the middle of the screen.
+function UIEditRoom:_placeStartOutline()
+  local size = self.room_type.minimum_size
+  local w, h = TheApp.video:getRenderSize()
+  local wx, wy = self.ui:ScreenToWorld(w / 2, h / 2)
+  local x = math.floor(wx) - math.floor(size / 2)
+  local y = math.floor(wy) - math.floor(size / 2)
+  self:setBlueprintRect(x, y, size, size)
+end
+
+--! One tile longer or shorter along a wall direction (size buttons).
+--!param axis (string) "x": the walls that run down to the right on screen;
+--!  "y": those that run down to the left.
+--!param delta (int) +1 or -1; never below the room's minimum size.
+function UIEditRoom:resizeBlueprint(axis, delta)
+  if self.phase ~= "walls" then return end
+  local rect = self.blueprint_rect
+  if rect.w == 0 or rect.h == 0 then
+    self:_placeStartOutline()
+    return
+  end
+  local min = self.room_type.minimum_size
+  local w, h = rect.w, rect.h
+  if axis == "x" then
+    w = math.max(min, w + delta)
+  else
+    h = math.max(min, h + delta)
+  end
+  self:setBlueprintRect(rect.x, rect.y, w, h)
+end
+
+--! Quick rooms: a window on every other tile of each wall that can have one,
+--! not in a corner and not beside the door. The player can still add or
+--! remove windows before confirming.
+function UIEditRoom:_placeQuickWindows()
+  local rect = self.blueprint_rect
+  local door = self.blueprint_door
+  local reach = self.room_type.swing_doors and 2 or 1
+  local function near_door(x, y, wall)
+    if not door.wall or door.wall ~= wall then return false end
+    if wall == "north" then
+      return door.y == y and math.abs(door.x - x) <= reach
+    end
+    return door.x == x and math.abs(door.y - y) <= reach
+  end
+  local sides = {
+    -- {wall, first cell, step, length, normalised offset}
+    {"north", rect.x, rect.y, 1, 0, rect.w, 0, 0},
+    {"south", rect.x, rect.y + rect.h - 1, 1, 0, rect.w, 0, 1},
+    {"west", rect.x, rect.y, 0, 1, rect.h, 0, 0},
+    {"east", rect.x + rect.w - 1, rect.y, 0, 1, rect.h, 1, 0},
+  }
+  for _, side in ipairs(sides) do
+    local wall, x0, y0, sx, sy, len, nx, ny = side[1], side[2], side[3], side[4], side[5], side[6], side[7], side[8]
+    local norm_wall = (wall == "south" or wall == "north") and "north" or "west"
+    for i = 1, len - 2, 2 do
+      local x, y = x0 + sx * i, y0 + sy * i
+      if not near_door(x + nx, y + ny, norm_wall) then
+        self:setWindowBlueprint(x, y, wall)
+        if self.blueprint_window.valid then
+          self.blueprint_window = {} -- keep it, as a click does
+        end
+      end
+    end
+  end
+  self:setWindowBlueprint(nil, nil, nil) -- no red preview left behind
 end
 
 function UIEditRoom:_checkIsWaitingHumanoidsToLeaveArea()
@@ -719,6 +817,7 @@ end
 
 function UIEditRoom:returnToWallPhase(early)
   self.phase = "walls"
+  self.quick_windows_done = nil -- new walls: quick rooms puts windows in again
   self.ui:tutorialStep(3, {9, 10, 11, 12}, 4)
   self:_setCellFlagsOnBlueprint({avoidTile = false})
   if not early then
@@ -1121,6 +1220,10 @@ function UIEditRoom:_enterWindowsPhase()
   self.ui:tutorialStep(3, {9, 10}, 11)
   self.desc_text = _S.place_objects_window.place_windows
   self.confirm_button:enable(true)
+  if self:_quickRooms() and self:mpShownHere() and not self.quick_windows_done then
+    self.quick_windows_done = true
+    self:_placeQuickWindows()
+  end
 end
 
 function UIEditRoom:_enterObjectsPhase()

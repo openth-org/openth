@@ -53,6 +53,10 @@ int luaopen_random(lua_State* L);
 int luaopen_lfs(lua_State* L);
 int luaopen_lpeg(lua_State* L);
 #endif
+#ifdef CORSIX_TH_LINK_LUASOCKET
+int luaopen_socket_core(lua_State* L);
+int luaopen_mime_core(lua_State* L);
+#endif
 }
 
 namespace {
@@ -162,6 +166,11 @@ int lua_init_no_eval(lua_State* L) {
 #ifdef CORSIX_TH_LINK_LUA_MODULES
   preload_lua_package(L, "lfs", luaopen_lfs);
   preload_lua_package(L, "lpeg", luaopen_lpeg);
+#endif
+#ifdef CORSIX_TH_LINK_LUASOCKET
+  // Android: LuaSocket is linked into the game (no C modules on disk).
+  preload_lua_package(L, "socket.core", luaopen_socket_core);
+  preload_lua_package(L, "mime.core", luaopen_mime_core);
 #endif
 
   // require "debug" (Harmless in Lua 5.1, useful in 5.2 for compatibility)
