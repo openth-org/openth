@@ -1313,8 +1313,10 @@ function M:projects(s)
   end
   -- A small second staff room beside the research department when the first
   -- is far from it (Argus, 2026-11-22; Bot:drawRoom puts a staff room beside
-  -- research when it can).
-  if s.staff_far_from_research and (s.rooms.staff_room or 0) < COPIES.staff_room
+  -- research when it can). Only a second: one that found no place there
+  -- stood elsewhere, the research stayed far, and another came, three for
+  -- five people in Jan's hospital (eu2 2026-12-19).
+  if s.staff_far_from_research and (s.rooms.staff_room or 0) < 2
       and not (s.building and s.building.staff_room) then
     room("staff_room", 4 + s.fatigue * 6)
   end
@@ -3683,9 +3685,15 @@ end
 --! bigger (bigger:<room>).
 function M:wishMenu()
   local items = {}
+  -- (TRIAGE: no GP's office in a back hospital, whose patients come
+  -- diagnosed. Jan, eu2 2026-12-19: he asked Bot Agnes, a back hospital,
+  -- for GP's offices; she said yes and built one in her own hospital.)
+  local triage_back = M.triageRooms(self.bot.world, self.bot.world.ui.hospital) ~= nil
   for _, k in ipairs(M.menu()) do
     local room_id = k:match("^room:(.+)$")
-    if not room_id or self:available(room_id) then items[#items + 1] = k end
+    if not room_id or (self:available(room_id) and not (triage_back and room_id == "gp")) then
+      items[#items + 1] = k
+    end
   end
   -- (A team mate may always ask for land.)
   items[#items + 1] = "buy:land"

@@ -588,7 +588,9 @@ local function run_lobby()
       log(string.format("UI: game option %s=%s", option, value))
     end
     pick_team(lobby)
-    add_assistant(lobby)
+    -- (MP_ASSISTANT_LAST=1: the assistant after the other bots, so that it
+    -- does not run the room's one game for its bots.)
+    if os.getenv("MP_ASSISTANT_LAST") ~= "1" then add_assistant(lobby) end
     -- Bots: click the first empty place, once per bot, as a person would.
     local add_bots = tonumber(os.getenv("MP_ADD_BOTS") or "0")
     for k = 1, add_bots do
@@ -618,6 +620,7 @@ local function run_lobby()
         for _, p in pairs(lobby.players) do if p.bot == "1" and p.ready == "1" then bots = bots + 1 end end
         return bots >= add_bots
       end, 60)
+      if os.getenv("MP_ASSISTANT_LAST") == "1" then add_assistant(lobby) end
       -- MP_BOT_LEVELS: "peer:level,...": the host gives those bots that level
       -- (easy, normal, hard; a new bot is a hard one), "all:level" every bot
       -- (the menu on a bot's line, UIMultiplayer:playerMenu).
@@ -2804,6 +2807,23 @@ local function run()
             tip_shot("build-button-tip", bar.x + 225, bar.y + 25)
           end
           win:close()
+        elseif a == "deleteroomcmd" then
+          -- "deleteroomcmd:gp": a room_delete command for this hospital's
+          -- first room of that kind, as removing it sends one. (Refused
+          -- unless it is being edited; a bot sharing the hospital notes it
+          -- all the same: Bot:noteMateRemoval.)
+          local kind, found = entry.arg or "gp", nil
+          for _, rm in pairs(world.rooms) do
+            if rm.hospital == world.ui.hospital and rm.room_info.id == kind and (not found or rm.id < found.id) then
+              found = rm
+            end
+          end
+          if found then
+            TheApp.mp_session:issue({kind = "room_delete", room = found.id})
+            log("UI: room_delete sent for " .. kind .. " #" .. found.id)
+          else
+            log("UI: no " .. kind .. " to delete")
+          end
         elseif a == "assistantmenu" then
           -- A picture of the MULTIPLAYER menu with its ASSISTANT list open,
           -- as the mouse opens them (and of the build button's count).

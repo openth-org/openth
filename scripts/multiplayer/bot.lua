@@ -739,12 +739,13 @@ end
 --! their switches count again (Jan, 2026-11-28: Matroftt left early and his
 --! assistant Bertie, told not to build, built nothing for the rest of the
 --! game).
-function Bot:hospitalMates()
+function Bot:hospitalMates(index, own_peer)
   local session = TheApp.mp_session
-  local mine = self:hospitalIndex()
+  local mine = index or self:hospitalIndex()
+  local me = own_peer or (session and session.peer_id)
   local mates = {}
   for peer, h in pairs(self.lobby.peer_hospital or {}) do
-    if h == mine and peer ~= (session and session.peer_id) then
+    if h == mine and peer ~= me then
       local name, is_bot = self:playerName(peer)
       if name and not is_bot and self:inGame(peer) then mates[#mates + 1] = peer end
     end
@@ -803,6 +804,12 @@ function Bot:watchCommands()
   if not session or self.watched_session == session then return end
   self.watched_session = session
   local bot = self
+  -- (Its own hospital and place, as now: the hook runs between the steps,
+  -- not as this bot. In a room's one game for all its bots the session was
+  -- the first bot's then, and a room the person sharing another bot's
+  -- hospital took away went unnoticed: Jan, eu2 2026-12-19, his assistant
+  -- built the staff room he had removed again.)
+  local my_index, my_peer = self:hospitalIndex(), session.peer_id
   local before = session.beforeStep
   session.beforeStep = function(s)
     local n = s.step + 1
@@ -810,7 +817,7 @@ function Bot:watchCommands()
       if cmd.step == n and cmd.peer then
         bot.last_command = bot.last_command or {}
         bot.last_command[cmd.peer] = {time = bot:now(), day = bot.world and bot:gameDay() or 0}
-        if cmd.kind == "room_delete" then bot:noteMateRemoval(cmd) end
+        if cmd.kind == "room_delete" then bot:noteMateRemoval(cmd, my_index, my_peer) end
       end
     end
     return before(s)
@@ -820,10 +827,10 @@ end
 --! A person sharing the hospital takes a room away (room_delete, before it
 --! runs): the bot leaves that kind of room alone for a while
 --! (Manager:mateRemoved).
-function Bot:noteMateRemoval(cmd)
+function Bot:noteMateRemoval(cmd, index, own_peer)
   local world = self.world
   if not world then return end
-  for _, peer in ipairs(self:hospitalMates()) do
+  for _, peer in ipairs(self:hospitalMates(index, own_peer)) do
     if peer == cmd.peer then
       local id = tonumber(cmd.room)
       local rm = id and world.rooms[id]
