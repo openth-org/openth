@@ -1427,6 +1427,9 @@ end
  patient to an epidemic they are just treated as a normal patient.
  @param patient (Patient) patient to attempt to add to an epidemic  ]]
 function Hospital:addToEpidemic(patient)
+  -- (Multiplayer TRIAGE: never in the front hospital, which hires no nurses
+  -- to vaccinate; mp_triage.mayHaveEpidemic.)
+  if not corsixth.require("mp_triage").mayHaveEpidemic(self) then return end
   local epidemic = self.epidemic
   -- Don't add a new contagious patient if the player is trying to cover up
   -- an existing epidemic - not really fair

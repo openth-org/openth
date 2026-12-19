@@ -235,6 +235,16 @@ function M.mayDiscover(hospital, object)
   return not used
 end
 
+--! May `hospital` have an epidemic (Hospital:addToEpidemic)? Not the front
+--! hospital: it hires no nurses, so it could neither vaccinate nor cover one
+--! up (Jan, eu2 2026-12-19). A back hospital may: a patient it takes on
+--! (Hospital:addPatient) can be contagious there.
+function M.mayHaveEpidemic(hospital)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  return not plan or indexOf(world, hospital) ~= plan.front
+end
+
 --! May `hospital` be given an item of another hospital's research
 --! (MultiplayerSession's research items: kind "e" equipment, "m" a better
 --! machine, "d" a better drug)? Only what it could research itself: no cure

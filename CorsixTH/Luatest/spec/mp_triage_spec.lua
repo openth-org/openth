@@ -142,6 +142,14 @@ describe("Multiplayer TRIAGE", function()
     assert.is_true(triage.mayDiscover(front, {id = "radiator"}))
   end)
 
+  it("has no epidemics in the front hospital, which hires no nurses", function()
+    local world = world_of(3)
+    assert.is_false(triage.mayHaveEpidemic(world.hospitals[1]))
+    assert.is_true(triage.mayHaveEpidemic(world.hospitals[2]))
+    assert.is_true(triage.mayHaveEpidemic(world.hospitals[3]))
+    assert.is_true(triage.mayHaveEpidemic({world = {mp_coop = {players = 3}}, player_index = 1}))
+  end)
+
   it("gives the front hospital no shared drugs or cure equipment", function()
     local world = world_of(3)
     local front, back = world.hospitals[1], world.hospitals[2]
