@@ -747,6 +747,11 @@ local function run_lobby()
     -- the menu's "remove" (UIMultiplayer:playerMenu), then stops.
     local kick = tonumber(os.getenv("MP_KICK") or "")
     if kick then
+      -- (Give the other player time to draw the room's chat and map first:
+      -- kicked while doing so, lev's probe hit a room that was gone, 19 Dec
+      -- 2026. Only the probe draws the room by hand like that.)
+      local chat_t = socket.gettime() + 5
+      wait_for("the other player's room chat", function() return socket.gettime() > chat_t end, 10)
       local win = lobby_window()
       win:clickPlace(kick)
       win:clickPlace(kick)
