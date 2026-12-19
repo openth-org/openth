@@ -429,8 +429,11 @@ end
 --! (dialogs/room_size.lua) stay at the right edge while the outline is drawn,
 --! and windows go in once the door is placed. Jan, 2026-12-19, for touch
 --! screens: building a room without dragging.
+--! Only for a room a person opens from the build window (UIBuildRoom sets
+--! quick_rooms): bots and test scripts open the editor directly and draw
+--! the room themselves.
 function UIEditRoom:_quickRooms()
-  return self.ui.app.config.quick_rooms ~= false
+  return self.quick_rooms and self.ui.app.config.quick_rooms ~= false
 end
 
 --! Opens or closes the size buttons with the outline phase; places the first

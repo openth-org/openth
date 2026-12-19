@@ -76,6 +76,7 @@ local ok, err = pcall(function()
   end
   if not gp then fail("no GP room type") end
   local editor = UIEditRoom(ui, gp)
+  editor.quick_rooms = true -- (as the build window does)
   ui:addWindow(editor)
   tick(2)
   local rect = editor.blueprint_rect

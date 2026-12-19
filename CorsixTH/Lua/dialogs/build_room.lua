@@ -326,6 +326,7 @@ function UIBuildRoom:buildRoom(index)
     end
     local UIEditRoom = cth_require("dialogs.edit_room")
     local edit_dlg = UIEditRoom(self.ui, self.list[index])
+    edit_dlg.quick_rooms = true -- a person's room (UIEditRoom:_quickRooms)
     self.ui:addWindow(edit_dlg)
   else
     -- give visual warning that player doesn't have enough $ to build
