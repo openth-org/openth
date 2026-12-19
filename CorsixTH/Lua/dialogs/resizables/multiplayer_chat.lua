@@ -198,7 +198,13 @@ function UIMultiplayerChatInput:UIMultiplayerChatInput(ui)
   self.resizable = false
   self.on_top = true
   self.esc_closes = true
-  self:setPosition(10, -70) -- just above the bottom bar
+  -- Just above the bottom bar; on a touch screen at the top, where the
+  -- phone's keyboard does not cover it.
+  if TheApp.touch_seen then
+    self:setPosition(10, 10)
+  else
+    self:setPosition(10, -70)
+  end
   self.target_panel = self:addBevelPanel(8, 8, 110, 24, Colours.Caption)
   self.target_panel.lowered = true
   -- (A click does what Tab does: the box says who it is for, and players

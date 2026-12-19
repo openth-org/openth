@@ -67,6 +67,9 @@ end
 function Touch.down(app, code, x, y)
   local ui = app.ui
   app.touch_seen = true -- (bigger buttons where they matter, room_size.lua)
+  -- Menu and chat buttons for the finger (dialogs/touch_bar.lua).
+  local bar = rawget(_G, "UITouchBar")
+  if bar then bar.ensure(app.ui) end
   if code ~= 1 then return ui:onMouseDown(code, x, y) end
   if app.moviePlayer.playing or Touch.wantsMouse(ui, x, y) then
     app.touch = {mode = "mouse"}
