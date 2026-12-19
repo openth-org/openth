@@ -524,6 +524,18 @@ describe("MultiplayerSession game options", function()
         MultiplayerSession.sabotage.refusal(world, a, b, "handyman", 1))
   end)
 
+  it("lets a vaccinated patient go to another hospital, an infected one not", function()
+    local patient = {getRoom = function() return nil end}
+    assert.is_true(MultiplayerSession.referable(patient))
+    patient.infected = true
+    local ok, why = MultiplayerSession.referable(patient)
+    assert.is_false(ok)
+    assert.equal("infected patients stay", why)
+    -- (An epidemic's end vaccinates them and leaves them infected.)
+    patient.vaccinated = true
+    assert.is_true(MultiplayerSession.referable(patient))
+  end)
+
   it("refuses research offers when research sharing is off", function()
     local world = {hospitals = {{}, {}}, mp_coop = {sharing_off = true},
         mpMayTrade = function() return true end}

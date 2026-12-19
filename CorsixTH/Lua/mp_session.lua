@@ -3322,12 +3322,16 @@ end
 --! Can this patient be referred to another hospital? (They must be free to
 --! leave: not in a room, not leaving, not an infected patient. Emergency
 --! patients may go: they keep counting for their own hospital's emergency,
---! Hospital:emergencyOf.)
+--! Hospital:emergencyOf.) A vaccinated one may go too: an epidemic's end
+--! (declared, or the inspector's visit) vaccinates every infected patient
+--! but leaves them infected, and they stayed for good. In TRIAGE they waited
+--! at the front hospital to be sent on until they died (Jan, eu2
+--! 2026-12-19: 14 of them on 1 November).
 local function referable(patient)
   if patient.going_home or patient.going_to_die or patient.dead or patient.mp_in_transit then
     return false, "the patient is leaving"
   end
-  if patient.infected then return false, "infected patients stay" end
+  if patient.infected and not patient.vaccinated then return false, "infected patients stay" end
   if patient:getRoom() then return false, "the patient is in a room" end
   return true
 end
