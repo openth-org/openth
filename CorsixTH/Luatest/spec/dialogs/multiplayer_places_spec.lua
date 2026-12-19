@@ -155,7 +155,9 @@ describe("Multiplayer room places", function()
       [4] = {peer = "4", name = "Ann", colour = "4", team = "1"},
     }
     lobby.roomLayout = _G["MultiplayerLobby"].roomLayout
-    function lobby.mayAddAssistant() return false end
+    -- (An assistant could be added: the column beside the line does it,
+    -- not the menu; Jan, 2026-12-19.)
+    function lobby.mayAddAssistant() return true end
     function lobby.swapPlace(_, peer) sent[#sent + 1] = {"swap", peer} end
     window.row_peer = window:rowPeers()
     local S = _S.multiplayer_window

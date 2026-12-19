@@ -1079,9 +1079,13 @@ function UIMultiplayer:_updateRoom()
       self.add_lines[i] = true
     end
     self.player_panels[i]:setLabel(text)
+    -- (One's own line: the menu moves to a hospital a bot plays. An
+    -- assistant is added in the column beside it, not in the menu: Jan,
+    -- 2026-12-19.)
+    local mine = p and p.bot ~= "1" and tonumber(p.peer) == tonumber(lobby.room.peer)
     self.place_buttons[i]:setTooltip(p and p.bot == "1" and bots and
         _S.tooltip.multiplayer_window.bot_level or
-        p and p.bot ~= "1" and lobby:mayAddAssistant(p.peer) and _S.tooltip.multiplayer_window.add_assistant or nil)
+        mine and #self:swapPlaces() > 0 and _S.tooltip.multiplayer_window.move_hospital or nil)
     -- (Only one's own, and the host the bots' too, in a new game: UIMultiplayer.maySeat.)
     local seated = p ~= nil and tonumber(p.colour) ~= nil
     local may = seated and self:maySeat(p)
@@ -1300,9 +1304,9 @@ end
 --! The menu on a place's line. A bot's: its level (easy, normal, hard: Jan,
 --! 2026-11-12), for the host; an assistant's: sending it away, for its
 --! person too; and moving to its hospital (UIMultiplayer:swapPlaces). A
---! person's: an assistant for their hospital (their own, the host
---! anybody's: Argus, 2026-11-15), for the host removing them, and on one's
---! own line moving to another hospital.
+--! person's: for the host removing them, and on one's own line moving to
+--! another hospital. (No assistant: the column beside the line adds one,
+--! Jan, 2026-12-19: the menu's "Add an assistant" was the same twice.)
 function UIMultiplayer:playerMenu(i)
   local lobby = self.lobby
   local p = self:rowPlayer(i)
@@ -1335,11 +1339,6 @@ function UIMultiplayer:playerMenu(i)
         items[#items + 1] = {text = place.text}
         actions[#actions + 1] = function() lobby:swapPlace(place.peer) end
       end
-    end
-    if lobby:mayAddAssistant(peer) then
-      local mine = tonumber(peer) == tonumber(lobby.room.peer)
-      items[#items + 1] = {text = mine and S.add_assistant or S.add_assistant_for:format(p.name)}
-      actions[#actions + 1] = function() lobby:addAssistant(peer) end
     end
     if lobby:isOwner() and tonumber(peer) ~= tonumber(lobby.room.peer) then
       items[#items + 1] = {text = S.kick_player:format(p.name)}

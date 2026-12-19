@@ -537,8 +537,6 @@ multiplayer_window = {
   trade_offered = "Offered. They join you if the other player accepts.",
   loading = "LOADING...",
   kick_player = "Remove %s from the room",
-  add_assistant = "Add an assistant (a bot in my hospital)",
-  add_assistant_for = "Add an assistant for %s",
   remove_assistant = "Send the assistant away",
   move_to_hospital = "Move to hospital %d (swap with %s)",
   assistant_named = "%s (%s's assistant)",
@@ -1165,7 +1163,7 @@ multiplayer_window = {
 
 tooltip.multiplayer_window = {
   save_name = "The save's name. Your name and the game date are added to it.",
-  add_assistant = "Right click: an assistant, a bot that helps in this hospital and takes no place",
+  move_hospital = "Right click: move to a hospital a bot plays",
   add_assistant_button = "Add an assistant: a bot that helps in this hospital and takes no place",
   assistant = "A bot that helps in this hospital",
   assistant_mine = "Your assistant. Click: send it away",
