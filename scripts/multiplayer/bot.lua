@@ -4157,6 +4157,17 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     end
     return false
   end
+  -- A bench at an expert's spot stands well: its back to a wall, or beside
+  -- a bench facing the same way. (Jan, eu2 2026-12-19: Agnes's benches
+  -- stood alone in the middle of the corridor, every way round; the
+  -- experts' spots were taken as they came, rows across a wide corridor
+  -- too, which began with a bench on its own.)
+  local function stands_well(tx, ty, facing)
+    if object_id ~= "bench" then return true end
+    local f = front_of(facing)
+    if not f then return true end
+    return wall(tx - f[1], ty - f[2]) or in_row(tx, ty, facing)
+  end
   -- Patients standing on a spot do not rule it out: the command asks them to
   -- step aside (handlers.place_object). (Jan, 2026-11-13: a crowd by
   -- Agnes's GP stood on every free spot, so no bench went there, ever.)
@@ -4203,7 +4214,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
           not (next(given) and given[world.map.th:getCellFlags(ox, oy).parcelId]) then
         place:setOrientation(spot.dir)
         place:setBlueprintCell(ox, oy)
-        if place.object_blueprint_good and keeps_floor(ox, oy, spot.dir) then
+        if place.object_blueprint_good and keeps_floor(ox, oy, spot.dir) and stands_well(ox, oy, spot.dir) then
           x, y = ox, oy
           log(fmt("a %s where the expert had one: %d,%d facing %s", object_id, ox, oy, spot.dir))
         end
@@ -4237,7 +4248,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
           not (next(given) and given[world.map.th:getCellFlags(sp.x, sp.y).parcelId]) then
         place:setOrientation(sp.dir)
         place:setBlueprintCell(sp.x, sp.y)
-        if place.object_blueprint_good and keeps_floor(sp.x, sp.y, sp.dir) then
+        if place.object_blueprint_good and keeps_floor(sp.x, sp.y, sp.dir) and stands_well(sp.x, sp.y, sp.dir) then
           x, y = sp.x, sp.y
           log(fmt("a %s where the experts have one by a door: %d,%d facing %s (seen %d times)",
               object_id, sp.x, sp.y, sp.dir, sp.seen or 0))
