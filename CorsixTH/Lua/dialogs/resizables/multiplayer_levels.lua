@@ -79,26 +79,16 @@ end
 --! hospital -> "ANN + BEN"}, from the players' colours and teams the way the
 --! game start works them out (MultiplayerLobby.layout).
 function UIMultiplayerLevels.roomMap(lobby)
-  local level = tonumber(lobby.room and lobby.room.level) or 1
-  local peers, colour_of, team_of = {}, {}, {}
-  for peer, p in pairs(lobby.players or {}) do
-    peers[#peers + 1] = peer
-    colour_of[peer], team_of[peer] = tonumber(p.colour) or 1, tonumber(p.team) or 1
-  end
-  table.sort(peers)
-  local mp_levels = corsixth.require("mp_levels")
-  local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
-    return mp_levels.hospitalTiles(TheApp, count, level)
-  end, level)
-  local mode = lobby.summary and lobby.summary.mode or layout.mode
-  local shared = not MultiplayerLobby.hospitalEach(mode)
+  local layout, level = lobby:roomLayout()
+  local shared = layout.shared
   local map = {level = level, count = shared and 1 or math.max(2, layout.count), shared = shared,
       colours = {}, names = {}}
-  for _, peer in ipairs(peers) do
+  for _, peer in ipairs(layout.peers) do
     local index = shared and 1 or layout.peer_hospital[peer]
     local name = lobby.players[peer].name or "?"
     map.names[index] = map.names[index] and (map.names[index] .. " + " .. name) or name
-    map.colours[index] = map.colours[index] or (shared and colour_of[peer]) or layout.colours[index]
+    map.colours[index] = map.colours[index] or (shared and (tonumber(lobby.players[peer].colour) or 1)) or
+        layout.colours[index]
   end
   return map
 end

@@ -1553,6 +1553,9 @@ class Server:
                 return
             self._error(player, "locked", "A saved game keeps its colours and teams")
             return
+        if f.get("swap"):
+            self._swap_places(player, room, f["swap"])
+            return
         who = player
         if f.get("peer"):
             who = room.players.get(int(f["peer"])) if f["peer"].isdigit() else None
@@ -1591,6 +1594,37 @@ class Server:
                 p.colour, p.team = who.colour, who.team
         log.info("room %r: %r has colour %d, team %d (%s)", room.name, who.name, who.colour,
                  who.team, room.current_mode())
+        self._send_lobby(room)
+
+    def _swap_places(self, player: Player, room: Room, swap: str) -> None:
+        """SEAT swap=<peer>: a person takes a bot's place, its colour (the
+        hospital: the hospitals go in colour order) and its team, and the
+        bots there take the person's (with their assistant, should they have
+        one). Jan, 2026-12-19: alone with bots he was always hospital 1,
+        TRIAGE's front; a colour of a bot's shared its hospital instead. Never
+        a place a person plays (the players of 3 December 2026 kept changing
+        each other's)."""
+        if player.is_bot or player.assistant_of:
+            self._error(player, "not_person", "Only a person swaps places")
+            return
+        target = room.players.get(int(swap)) if swap.isdigit() else None
+        if target is None or not target.is_bot or target.assistant_of:
+            self._error(player, "not_bot", "That player is not a bot")
+            return
+        if target.colour == player.colour:
+            return  # (their hospital already)
+        theirs = [p for p in room.players.values() if p.colour == target.colour and not p.assistant_of]
+        if any(not p.is_bot for p in theirs):
+            self._error(player, "seat_taken", "Somebody plays that place")
+            return
+        mine = [player] + [p for p in room.players.values() if p.assistant_of == player.peer]
+        colour, team = player.colour, player.team
+        for p in mine:
+            p.colour, p.team = target.colour, target.team
+        for p in theirs:
+            p.colour, p.team = colour, team
+        log.info("room %r: %r takes the place of %r: colour %d, team %d (%s)", room.name, player.name,
+                 target.name, player.colour, player.team, room.current_mode())
         self._send_lobby(room)
 
     def _choose_saved_seat(self, player: Player, room: Room, index: int) -> None:

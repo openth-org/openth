@@ -703,6 +703,50 @@ local function run_lobby()
         return true
       end, 15)
     end
+    -- MP_SWAP_TO=<n>: this player moves to hospital n from the menu on their
+    -- own line (UIMultiplayer:swapPlaces; Jan, 2026-12-19: alone with bots
+    -- he was always hospital 1), with pictures of the menu and the room.
+    local swap_to = tonumber(os.getenv("MP_SWAP_TO") or "")
+    if swap_to then
+      local win, me = lobby_window(), tonumber(lobby.room.peer)
+      win:_updateRoom()
+      local function lines()
+        local out = {}
+        for k = 1, #win.player_panels do
+          local p = win:rowPlayer(k)
+          out[k] = plain_text(win.player_panels[k].label or "") ..
+              (p and p.colour and string.format(" [colour %s]", p.colour) or "")
+        end
+        return table.concat(out, " | ")
+      end
+      log("UI: room lines before the move: " .. lines())
+      local my_line
+      for k = 1, #win.player_panels do
+        local p = win:rowPlayer(k)
+        if p and tonumber(p.peer) == me then my_line = k end
+      end
+      win:playerMenu(my_line)
+      local items, pick = {}, nil
+      for k, panel in ipairs(win.player_dropdown and win.player_dropdown.item_panels or {}) do
+        items[k] = plain_text(panel.label or "")
+      end
+      for k, place in ipairs(win:swapPlaces()) do
+        if place.text:find("%f[%d]" .. swap_to .. "%f[%D]") and not pick then pick = k end
+      end
+      log("UI: menu on my line: " .. table.concat(items, " | "))
+      shot("swap-menu")
+      if not pick then error("no hospital " .. swap_to .. " in the menu on my line") end
+      local before = lobby.players[me].colour
+      -- (The places come first in the menu on one's own line.)
+      win.player_dropdown:selectItem(pick)
+      wait_for("my new place", function()
+        return lobby.players[me] and lobby.players[me].colour ~= before
+      end, 15)
+      win = lobby_window()
+      win:_updateRoom()
+      log("UI: room lines after the move: " .. lines())
+      shot("lobby-swapped")
+    end
     log("UI: room seats " .. seats_text(lobby) .. " (" .. tostring(lobby.summary.mode) .. ")")
     shot("lobby-room-host")
     -- (MP_SHOT_STATUS=1: the room's message line with an error on it, as
@@ -989,6 +1033,10 @@ local function run()
     -- Playing with a person: their game has no test setup, so neither has this.
     builder.register_handlers()
     if world.mp_coop then builder.hospital = world.ui.hospital end -- this player's own
+    if world.mp_coop then
+      log(string.format("START: playing hospital %d of %d (%s)", world:getHospitalIndex(world.ui.hospital),
+          #world.hospitals, tostring(world.ui.hospital.name)))
+    end
   else
     -- The same test setup runs on every peer (and on the server's referee).
     desk_x, desk_y = builder.start_game(world, session, scenario, log)

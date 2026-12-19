@@ -1008,6 +1008,26 @@ function UIMultiplayer:onMouseWheel(x, y)
   return true
 end
 
+--! The places' lines: the people and the bots in their place number order
+--! (assistants beside their person, in the column; the empty places follow);
+--! in a new game with a hospital each in hospital order first, so that line
+--! 1 plays hospital 1, TRIAGE's front (Jan, 2026-12-19). A list of peers.
+function UIMultiplayer:rowPeers()
+  local lobby = self.lobby
+  local rows = {}
+  for peer, p in pairs(lobby.players) do
+    if not p.assists then rows[#rows + 1] = peer end
+  end
+  local layout = lobby:isFreeRoom() and lobby:roomLayout()
+  local order = layout and not layout.shared and layout.peer_hospital or {}
+  table.sort(rows, function(a, b)
+    local ha, hb = order[a] or 0, order[b] or 0
+    if ha ~= hb then return ha < hb end
+    return a < b
+  end)
+  return rows
+end
+
 function UIMultiplayer:_updateRoom()
   local S = _S.multiplayer_window
   local lobby = self.lobby
@@ -1021,13 +1041,7 @@ function UIMultiplayer:_updateRoom()
   -- every bot's name, or (one too long for its line) after none.
   local scale = TheApp.gfx:getUIScale()
   local hint = bots and S.bot_remove or nil
-  -- The places' lines: the people and the bots in their place number order
-  -- (assistants beside their person, in the column), then the empty ones.
-  local rows = {}
-  for peer, p in pairs(lobby.players) do
-    if not p.assists then rows[#rows + 1] = peer end
-  end
-  table.sort(rows)
+  local rows = self:rowPeers()
   self.row_peer = rows
   -- (Bots starting for a place, not assistants starting.)
   local helpers = 0
@@ -1243,10 +1257,52 @@ function UIMultiplayer:buttonOptions()
   options:setPosition(math.max(0, math.floor((self.width - options.width) / 2)), 80)
 end
 
+--! The hospitals a person may move to in a new game with a hospital each:
+--! every other one only bots play, or (`bot`, a peer) that bot's. Each
+--! {text, peer}: the bot whose place they take (MultiplayerLobby:swapPlace).
+--! Jan, 2026-12-19: alone with bots he was always hospital 1, TRIAGE's
+--! front, and a bot's colour shared its hospital.
+function UIMultiplayer:swapPlaces(bot)
+  local lobby, S = self.lobby, _S.multiplayer_window
+  local me = lobby.players[tonumber(lobby.room.peer)]
+  if not (me and lobby:isFreeRoom()) or me.bot == "1" or me.assists then return {} end
+  local layout = lobby:roomLayout()
+  if layout.shared then return {} end
+  local hospital = layout.peer_hospital
+  local bots_of, person = {}, {}
+  for _, peer in ipairs(layout.peers) do
+    local p, index = lobby.players[peer], hospital[peer]
+    if index and not p.assists then
+      if p.bot == "1" then
+        bots_of[index] = bots_of[index] or {}
+        local list = bots_of[index]
+        list[#list + 1] = peer
+      else
+        person[index] = true
+      end
+    end
+  end
+  local places = {}
+  for index = 1, layout.count do
+    local list = bots_of[index]
+    if list and not person[index] and (not bot or hospital[bot] == index) then
+      local names
+      for _, peer in ipairs(list) do
+        local name = lobby.players[peer].name or "?"
+        names = names and (names .. ", " .. name) or name
+      end
+      places[#places + 1] = {text = S.move_to_hospital:format(index, names), peer = list[1]}
+    end
+  end
+  return places
+end
+
 --! The menu on a place's line. A bot's: its level (easy, normal, hard: Jan,
 --! 2026-11-12), for the host; an assistant's: sending it away, for its
---! person too. A person's: an assistant for their hospital (their own, the
---! host anybody's: Argus, 2026-11-15), and for the host removing them.
+--! person too; and moving to its hospital (UIMultiplayer:swapPlaces). A
+--! person's: an assistant for their hospital (their own, the host
+--! anybody's: Argus, 2026-11-15), for the host removing them, and on one's
+--! own line moving to another hospital.
 function UIMultiplayer:playerMenu(i)
   local lobby = self.lobby
   local p = self:rowPlayer(i)
@@ -1269,7 +1325,17 @@ function UIMultiplayer:playerMenu(i)
       items[#items + 1] = {text = S.remove_assistant}
       actions[#actions + 1] = function() lobby:removeBot(peer) end
     end
+    for _, place in ipairs(self:swapPlaces(tonumber(peer))) do
+      items[#items + 1] = {text = place.text}
+      actions[#actions + 1] = function() lobby:swapPlace(place.peer) end
+    end
   else
+    if tonumber(peer) == tonumber(lobby.room.peer) then
+      for _, place in ipairs(self:swapPlaces()) do
+        items[#items + 1] = {text = place.text}
+        actions[#actions + 1] = function() lobby:swapPlace(place.peer) end
+      end
+    end
     if lobby:mayAddAssistant(peer) then
       local mine = tonumber(peer) == tonumber(lobby.room.peer)
       items[#items + 1] = {text = mine and S.add_assistant or S.add_assistant_for:format(p.name)}

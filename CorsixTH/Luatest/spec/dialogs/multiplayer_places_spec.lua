@@ -140,4 +140,76 @@ describe("Multiplayer room places", function()
     window.menu.callback(nil, 2)
     assert.are.same({{"seat", 2, nil, nil}}, sent)
   end)
+
+  -- Jan (peer 1) alone with bots on TRIAGE: the hospitals go in colour
+  -- order, so with his colour 1 he was always hospital 1, the front, and a
+  -- bot's colour shared its hospital (2026-12-19).
+  local function bots_room()
+    local window, sent = room_window()
+    local lobby = window.lobby
+    lobby.room = {peer = "1", free = "1", level = "12"}
+    lobby.players = {
+      [1] = {peer = "1", name = "Jan", owner = "1", colour = "1", team = "1"},
+      [2] = {peer = "2", name = "Bot Agnes", bot = "1", colour = "2", team = "1"},
+      [3] = {peer = "3", name = "Bot Bertie", bot = "1", colour = "3", team = "1"},
+      [4] = {peer = "4", name = "Ann", colour = "4", team = "1"},
+    }
+    lobby.roomLayout = _G["MultiplayerLobby"].roomLayout
+    function lobby.mayAddAssistant() return false end
+    function lobby.swapPlace(_, peer) sent[#sent + 1] = {"swap", peer} end
+    window.row_peer = window:rowPeers()
+    local S = _S.multiplayer_window
+    S.move_to_hospital = "Move to hospital %d (swap with %s)"
+    S.kick_player = "Remove %s"
+    S.bot_menu_easy, S.bot_menu_normal, S.bot_menu_hard = "Easy", "Normal", "Hard"
+    function window._placeMenu(_, i, items, callback, current)
+      window.menu = {line = i, items = items, callback = callback, current = current}
+    end
+    return window, sent
+  end
+
+  it("moves a person to a hospital only bots play, from their own line's menu", function()
+    local window, sent = bots_room()
+    window:playerMenu(1)
+    local texts = {}
+    for _, item in ipairs(window.menu.items) do texts[#texts + 1] = item.text end
+    -- (Not Ann's hospital: a person plays it.)
+    assert.are.same({"Move to hospital 2 (swap with Bot Agnes)", "Move to hospital 3 (swap with Bot Bertie)"}, texts)
+    window.menu.callback(nil, 2)
+    assert.are.same({{"swap", 3}}, sent)
+  end)
+
+  it("offers a bot's hospital on the bot's line too, for any person", function()
+    local window, sent = bots_room()
+    function window.lobby.isOwner() return false end
+    function window.lobby.canAddBots() return false end
+    window:playerMenu(2)
+    assert.are.equal(1, #window.menu.items)
+    assert.are.equal("Move to hospital 2 (swap with Bot Agnes)", window.menu.items[1].text)
+    window.menu.callback(nil, 1)
+    assert.are.same({{"swap", 2}}, sent)
+    -- Another person's line: nothing to swap (and no host to remove them).
+    window.menu = nil
+    window:playerMenu(4)
+    assert.is_nil(window.menu)
+  end)
+
+  it("lists the lines in hospital order, and never a hospital a person shares", function()
+    local window = bots_room()
+    local lobby = window.lobby
+    -- Jan takes colour 3 (after the swap with Bertie): Bertie plays
+    -- hospital 1, Agnes 2, Jan 3, Ann 4.
+    lobby.players[1].colour, lobby.players[3].colour = "3", "1"
+    assert.are.same({3, 2, 1, 4}, window:rowPeers())
+    -- Ann shares Agnes's hospital: Jan may only move to Bertie's.
+    lobby.players[4].colour = "2"
+    window.row_peer = window:rowPeers()
+    local places = window:swapPlaces()
+    assert.are.equal(1, #places)
+    assert.are.same({text = "Move to hospital 1 (swap with Bot Bertie)", peer = 3}, places[1])
+    -- One hospital for everybody: no places to move to, lines by peer.
+    lobby.summary = {mode = "shared"}
+    assert.are.same({}, window:swapPlaces())
+    assert.are.same({1, 2, 3, 4}, window:rowPeers())
+  end)
 end)

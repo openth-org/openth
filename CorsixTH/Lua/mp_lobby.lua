@@ -812,6 +812,41 @@ function MultiplayerLobby:setSeat(colour, team, peer)
   self:send("SEAT", {colour = colour, team = team, peer = peer})
 end
 
+--! Take the bot `peer`'s place: its colour (the hospitals go in colour
+--! order) and team; the bots there take this player's (the server's SEAT
+--! swap). Jan, 2026-12-19: alone with bots he was always hospital 1.
+function MultiplayerLobby:swapPlace(peer)
+  self.error = nil
+  self:send("SEAT", {swap = peer})
+end
+
+--! Who plays which hospital if the room's game started now, the way the
+--! start works it out (MultiplayerLobby.layout): the layout, with `shared`
+--! when everybody plays one hospital (its mode), and the level. The map
+--! tiles a race of teams needs are read once per level and count.
+function MultiplayerLobby:roomLayout()
+  local level = tonumber(self.room and self.room.level) or 1
+  local peers, colour_of, team_of = {}, {}, {}
+  for peer, p in pairs(self.players or {}) do
+    peers[#peers + 1] = peer
+    colour_of[peer], team_of[peer] = tonumber(p.colour) or 1, tonumber(p.team) or 1
+  end
+  table.sort(peers)
+  local cache = self.room_tiles or {}
+  self.room_tiles = cache
+  local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
+    local key = level .. ":" .. count
+    if cache[key] == nil then
+      cache[key] = corsixth.require("mp_levels").hospitalTiles(TheApp, count, level) or false
+    end
+    return cache[key] or nil
+  end, level)
+  local mode = self.summary and self.summary.mode or layout.mode
+  layout.shared = not MultiplayerLobby.hospitalEach(mode)
+  layout.peers = peers
+  return layout, level
+end
+
 --! A continued game's saved hospitals, as the server lists them (LOBBY hn,
 --! h<i>, hc<i>, ht<i>): {{name, colour, team, room_for}, ...}, or nil.
 --! room_for: how many people it holds (as many as its name lists).

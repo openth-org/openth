@@ -540,6 +540,7 @@ multiplayer_window = {
   add_assistant = "Add an assistant (a bot in my hospital)",
   add_assistant_for = "Add an assistant for %s",
   remove_assistant = "Send the assistant away",
+  move_to_hospital = "Move to hospital %d (swap with %s)",
   assistant_named = "%s (%s's assistant)",
   assistants_caption = "Assistant",
   assistant_yes = "yes",

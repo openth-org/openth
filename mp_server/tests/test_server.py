@@ -1650,6 +1650,47 @@ def test_team_hospitals_room_and_bots():
     run_with_bots(body)
 
 
+def test_swap_places_with_a_bot():
+    async def body(server, port, bots):
+        # Alone with bots Jan was always hospital 1 (TRIAGE's front): the
+        # hospitals go in colour order, and a bot's colour shared its
+        # hospital. SEAT swap=<bot> trades places (Jan, 2026-12-19).
+        jan = await Client.connect(port, "Jan")
+        jan.send(encode("CREATE", room="swap", password="", max=4, mode="coop", level=12))
+        await jan.expect("JOINED")
+        await jan.expect("PLAYER", name="Jan", colour="1", team="1")
+        for _ in range(2):
+            jan.send(encode("BOT", add=1))
+        await started_bots(bots, 2)
+        agnes = await connect_bot(port, bots[0])
+        await agnes.expect("JOINED")
+        await jan.expect("PLAYER", peer=2, colour="2", team="1")
+        bertie = await connect_bot(port, bots[1])
+        await bertie.expect("JOINED")
+        await jan.expect("PLAYER", peer=3, colour="3", team="1")
+        jan.send(encode("SEAT", swap=3))
+        await jan.expect("PLAYER", name="Jan", colour="3", team="1")
+        await jan.expect("PLAYER", peer=3, colour="1", team="1")
+        # Never by a bot, nor with a person, nor a place a person shares.
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="swap", password=""))
+        await ben.expect("JOINED")
+        await jan.expect("PLAYER", name="Ben", colour="4", team="1")
+        agnes.send(encode("SEAT", swap=4))
+        assert (await agnes.expect("ERROR"))["code"] == "not_person"
+        ben.send(encode("SEAT", swap=1))
+        assert (await ben.expect("ERROR"))["code"] == "not_bot"
+        ben.send(encode("SEAT", colour=2))
+        await jan.expect("PLAYER", name="Ben", colour="2", team="1")
+        jan.send(encode("SEAT", swap=2))
+        assert (await jan.expect("ERROR"))["code"] == "seat_taken"
+        ben.send(encode("READY", ready=1))
+        jan.send(encode("START"))
+        st = await jan.expect("START")
+        assert st["colours"] == "1:3,2:2,3:1,4:2" and st["mode"] == "coop"
+    run_with_bots(body)
+
+
 def test_team_hospitals_continued_seats():
     async def body(server, port, bots):
         # A saved game of team hospitals names each hospital after its
