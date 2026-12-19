@@ -311,14 +311,15 @@ function M.limitResearch(research)
 end
 
 --! Earthquakes (Jan, 2026-12-19: every four months from April, each with
---! 120 to 150 injured at once). The level's quake list (mp_levels,
+--! 70 to 80 injured at once; 120 to 150 came before the front hospital had
+--! seen to the last ones). The level's quake list (mp_levels,
 --! triage_quakes) has one for April, August and December of each year;
 --! their warning tremor comes on this day of the month and the quake itself
 --! 12 days later (Earthquake's warning period, 600 hours of 50 a day), on
 --! the 13th.
 M.QUAKE_WARNING_DAY = 1
 --! How many injured a quake sends to the front hospital (at least, at most).
-M.QUAKE_PATIENTS = {120, 150}
+M.QUAKE_PATIENTS = {70, 80}
 --! Over how many ticks (game hours) they arrive: about two days.
 M.QUAKE_TICKS = 100
 

@@ -47,8 +47,9 @@ local REPUTATION, BALANCE, PERCENTAGE_CURED, NUM_CURED, PERCENTAGE_KILLED, VALUE
 --! TRIAGE's earthquakes ({start month, end month, severity}, months of the
 --! game): in April, August and December for five years, severity 3 in the
 --! first year, 4 in the second, 5 after that. Their warning tremor comes on
---! the 1st and the quake itself 12 days later, on the 13th, each with 120 to
---! 150 injured for the front hospital (mp_triage, Jan 2026-12-19).
+--! the 1st and the quake itself 12 days later, on the 13th, each with 70 to
+--! 80 injured for the front hospital (mp_triage, Jan 2026-12-19: 120 to 150
+--! came before the front had seen to the last ones).
 local function triage_quakes()
   local list = {}
   for n = 0, 14 do
