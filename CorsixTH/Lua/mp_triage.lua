@@ -563,22 +563,32 @@ function M.arrived(to, patient)
   to:reputationEvent(ReputationAccount.event_patient_registered, disease)
 end
 
---! The team's goals (EndConditions:getAttribute): patients cured and the
---! cure rate of all hospitals together. nil for any other attribute (each
---! hospital's own: the reputation too, Jan 2026-12-19, other hospitals give
---! the front hospital some of theirs), or outside TRIAGE.
+--! The team's goals (EndConditions:getAttribute): patients cured, the cure
+--! rate and the share of patients who died, of all hospitals together. nil
+--! for any other attribute (each hospital's own: the reputation too, Jan
+--! 2026-12-19, other hospitals give the front hospital some of theirs), or
+--! outside TRIAGE. (The deaths against the cures: the front hospital cures
+--! nobody, so its own share was 100 % after its first death, over the
+--! level's 50 % for good, and the team lost a year later. Jan, eu2
+--! 2026-12-19.)
 function M.teamAttribute(world, attribute)
   if not M.settings(world) then return nil end
-  if attribute ~= "num_cured" and attribute ~= "percentage_cured" then return nil end
-  local cured, seen = 0, 0
+  if attribute ~= "num_cured" and attribute ~= "percentage_cured" and attribute ~= "percentage_killed" then
+    return nil
+  end
+  local cured, deaths, seen = 0, 0, 0
   for index = 1, world.mp_coop.players do
     local h = world.hospitals[index]
     if h then
       cured = cured + (h.num_cured or 0)
+      deaths = deaths + (h.num_deaths or 0)
       seen = seen + (h.num_cured or 0) + (h.num_deaths or 0) + (h.not_cured or 0)
     end
   end
   if attribute == "num_cured" then return cured end
+  if attribute == "percentage_killed" then
+    return cured + deaths > 0 and math.floor(deaths / (cured + deaths) * 100 + 0.5) or 0
+  end
   return seen > 0 and math.floor(cured / seen * 100 + 0.5) or 0
 end
 

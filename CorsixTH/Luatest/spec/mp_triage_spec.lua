@@ -246,7 +246,7 @@ describe("Multiplayer TRIAGE", function()
     assert.equal(100, nurse.wage)
   end)
 
-  it("counts patients cured and the cure rate for the whole team, not the reputation", function()
+  it("counts patients cured, the cure rate and the deaths for the whole team, not the reputation", function()
     local world = world_of(3)
     local h = world.hospitals
     h[1].num_cured, h[1].num_deaths, h[1].not_cured = 0, 0, 10
@@ -254,6 +254,10 @@ describe("Multiplayer TRIAGE", function()
     h[3].num_cured, h[3].num_deaths, h[3].not_cured = 30, 0, 0
     assert.equal(60, triage.teamAttribute(world, "num_cured"))
     assert.equal(75, triage.teamAttribute(world, "percentage_cured"))
+    -- The deaths against the cures of all: the front hospital cures nobody,
+    -- and one death of its own was 100 %.
+    h[1].num_deaths = 5
+    assert.equal(14, triage.teamAttribute(world, "percentage_killed"))
     -- (Each hospital its own: the others give the front hospital some.)
     h[1].reputation, h[2].reputation, h[3].reputation = 400, 1000, 900
     assert.is_nil(triage.teamAttribute(world, "reputation"))
