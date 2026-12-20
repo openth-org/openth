@@ -1872,6 +1872,8 @@ def test_join_a_running_game_in_a_bots_place():
 
 def test_a_bot_plays_for_a_player_who_left_until_they_come_back(monkeypatch):
     monkeypatch.setattr(srv, "STAND_IN_DELAY", 0.05)
+    # (Carl played the place long enough to keep it: BOT_RETURN_WITHIN.)
+    monkeypatch.setattr(srv, "BOT_RETURN_WITHIN", 0.0)
 
     async def body(server, port, bots, referees):
         ann, (agnes, _), ref = await race_with_bots(server, port, bots, referees, n_bots=2)
@@ -1912,6 +1914,69 @@ def test_a_bot_plays_for_a_player_who_left_until_they_come_back(monkeypatch):
         await agnes.expect("HOLD")
         agnes.send(encode("HELD", step=30))
         await load_for([ann, agnes, back], ref, 30, standins="")
+    run_with_bots(body, with_referees=True)
+
+
+def test_a_newcomer_who_soon_leaves_gives_the_place_back_to_its_bot(monkeypatch):
+    """eu2, 2026-12-19: a newcomer took a bot's place for half a minute; the
+    bot that came back played under the newcomer's name."""
+    monkeypatch.setattr(srv, "STAND_IN_DELAY", 0.05)
+
+    async def body(server, port, bots, referees):
+        ann, (agnes, _), ref = await race_with_bots(server, port, bots, referees, n_bots=2)
+        carl = await Client.connect(port, "Carl")
+        carl.send(encode("JOIN", room="race", password="", seat=3))
+        await carl.expect("START")
+        await ann.expect("HOLD")
+        ann.send(encode("HELD", step=4))
+        await agnes.expect("HOLD")
+        agnes.send(encode("HELD", step=4))
+        await load_for([ann, agnes, carl], ref, 4, bots="2")
+        await carl.close()
+        await ann.expect("LEFT", peer=3)
+        await started_bots(bots, 3)
+        assert bots[2]["name"] == "Bot Bertie" and bots[2]["stand_in"] is False
+        bertie = await connect_bot(port, bots[2])
+        joined = await bertie.expect("JOINED")
+        assert joined["peer"] == "3" and "standin" not in joined
+        await bertie.expect("START")
+        await ann.expect("HOLD")
+        ann.send(encode("HELD", step=20))
+        await agnes.expect("HOLD")
+        agnes.send(encode("HELD", step=20))
+        # (A bot's hospital again: the hidden bonus, no stand-in.)
+        await load_for([ann, agnes, bertie], ref, 20, standins="", bots="2,3")
+        assert server.rooms["race"].bot_seats == {2, 3}
+    run_with_bots(body, with_referees=True)
+
+
+def test_an_assistants_place_is_nobody_elses(monkeypatch):
+    """eu2, 2026-12-19: a stranger took the place of Jan's assistant, in
+    Jan's hospital."""
+    async def body(server, port, bots, referees):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="duo", password="", max=2, mode="coop", level=2, hospitals=2))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", assist=1))
+        await started_bots(bots, 1)
+        helper = await connect_bot(port, bots[0])
+        assert (await helper.expect("JOINED"))["peer"] == "2"
+        ann.send(encode("START"))
+        assert (await ann.expect("START"))["assists"] == "2"
+        for _ in range(100):
+            if referees:
+                break
+            await asyncio.sleep(0.01)
+        ref = await connect_referee(port, "duo", referees[0])
+        await ref.expect("START")
+        carl = await Client.connect(port, "Carl")
+        carl.send(encode("LIST"))
+        assert (await carl.expect("ROOM"))["places"] == "0"
+        carl.send(encode("JOIN", room="duo", password="", seat=2))
+        assert (await carl.expect("ERROR"))["code"] == "no_seat"
+        carl.send(encode("JOIN", room="duo", password=""))
+        assert (await carl.expect("ERROR"))["code"] == "room_full"
+        assert server.rooms["duo"].players[2] is not None and len(bots) == 1
     run_with_bots(body, with_referees=True)
 
 

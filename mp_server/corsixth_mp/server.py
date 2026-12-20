@@ -133,6 +133,10 @@ BOT_DEFAULT_LEVEL = "normal"
 # that plays their hospital under their name until somebody takes the place
 # (after this many seconds: a dropped connection usually comes back first).
 STAND_IN_DELAY = float(os.environ.get("CORSIXTH_MP_STAND_IN_DELAY", "20"))
+# Somebody who took a bot's place and leaves within this many seconds gives it
+# back to that bot, under the bot's own name (a newcomer who looked in for
+# half a minute left their name on Jan's game, eu2 2026-12-19).
+BOT_RETURN_WITHIN = float(os.environ.get("CORSIXTH_MP_BOT_RETURN_WITHIN", "300"))
 # Nobody plays any more: the bots stop and the room closes (Jan, 2026-11-12:
 # empty rooms stayed in the list). CORSIXTH_MP_EMPTY_WAIT > 0: the referee
 # holds the game that many seconds for somebody to come back first.
@@ -479,6 +483,10 @@ class Room:
     # when nobody plays (EMPTY_WAIT; when the game was last played).
     bot_seats: set[int] = field(default_factory=set)
     bot_levels: dict[int, str] = field(default_factory=dict)  # place -> easy/hard (else normal)
+    # The room's own bot of a place a newcomer took (name, level, when): when
+    # the newcomer leaves soon (BOT_RETURN_WITHIN), that bot plays it again
+    # under its own name, not a stand-in under theirs (Jan, 2026-12-20).
+    seat_bots: dict[int, tuple[str, str, float]] = field(default_factory=dict)
     rejoin_queue: list[int] = field(default_factory=list)
     reviving: set[str] = field(default_factory=set)
     empty_since: float | None = None
@@ -1200,11 +1208,18 @@ class Server:
     def _start_peers(room: Room) -> list[int]:
         return [int(p) for p in str(room.start_fields.get("peers", "")).split(",") if p.isdigit()]
 
+    @staticmethod
+    def _assistant_peers(room: Room) -> set[int]:
+        """The places of a running game's assistants (START's assists)."""
+        return {int(p) for p in str(room.start_fields.get("assists", "")).split(",") if p.isdigit()}
+
     def _seat_states(self, room: Room) -> list[dict[str, object]]:
         """Each place of a running game (the peers it started with): who has
         it (state on: a person, bot: the room's own bot, standin: a bot for
         the person named, left: nobody), its colour and team, and a bot's
-        level (easy, hard; none for a normal one)."""
+        level (easy, hard; none for a normal one). Not an assistant's: it
+        plays its person's hospital, so nobody else may take it (a stranger
+        took Jan's assistant's on eu2, 2026-12-19)."""
         def pairs(key: str) -> dict[int, int]:
             out = {}
             for part in str(room.start_fields.get(key, "")).split(","):
@@ -1215,7 +1230,10 @@ class Server:
         colours, teams, saved = pairs("colours"), pairs("teams"), pairs("seats")
         pending = {e[2]: e for e in room.bots_pending.values() if e[2] is not None}
         out = []
+        assistants = self._assistant_peers(room)
         for peer in self._start_peers(room):
+            if peer in assistants:
+                continue
             pl = room.players.get(peer)
             level = None
             if pl is not None:
@@ -1281,6 +1299,11 @@ class Server:
         takes place `peer` of a running game: a bot playing it leaves, and
         the newcomer gets the game's start and then the referee's game."""
         occupant = room.players.get(peer)
+        if not player.is_bot and occupant is not None and occupant.is_bot and \
+                not occupant.stand_in and peer in room.bot_seats:
+            room.seat_bots[peer] = (occupant.name, room.bot_levels.get(peer, "normal"), time.time())
+        elif player.is_bot and peer in room.bot_seats:
+            room.seat_bots.pop(peer, None)  # (its own bot is back)
         if occupant is not None:
             occupant.replaced = True
             self._leave_room(occupant)
@@ -1403,7 +1426,26 @@ class Server:
             log.info("room %r: no stand-in for place %d (%r): %r plays on", room.name, peer, name,
                      helper.name)
             return
-        self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
+        self._spawn_place_bot(room, peer, name)
+
+    def _spawn_place_bot(self, room: Room, peer: int, name: str) -> str | None:
+        """A bot for a place nobody plays: the room's own bot that played it
+        before a newcomer took it and soon left (its name and level again),
+        else a stand-in under the name of the person who left (or the room's
+        own bot)."""
+        own = room.seat_bots.pop(peer, None)
+        if own is not None and time.time() - own[2] < BOT_RETURN_WITHIN:
+            room.bot_seats.add(peer)
+            if own[1] != "normal":
+                room.bot_levels[peer] = own[1]
+            self._set_bots_field(room)
+            token = self._spawn_seat_bot(room, peer, own[0], stand_in=False)
+            if token is None:
+                room.bot_seats.discard(peer)
+                room.bot_levels.pop(peer, None)
+                self._set_bots_field(room)
+            return token
+        return self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
 
     def _revive_bots(self, room: Room) -> None:
         """Somebody came back to a running game nobody played: the bots come
@@ -1413,7 +1455,7 @@ class Server:
             if peer in room.players:
                 continue
             name = room.left_names.get(peer, f"Player {peer}")
-            token = self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
+            token = self._spawn_place_bot(room, peer, name)
             if token is not None:
                 room.reviving.add(token)
 
