@@ -161,6 +161,14 @@ local ok, err = pcall(function()
   local rb = rotate.buttons[1]
   tap((rotate.x + (rb.x + rb.r) / 2) * s, (rotate.y + (rb.y + rb.b) / 2) * s)
   if place.object_orientation == before then fail("the rotate button did not turn the bench") end
+  -- (BUTTON SIZE while it is open: made again at the new size.)
+  local rotate_width = rotate.width
+  local size_menu = UITouchMenu.sizeMenu()
+  UIMenuBar.activateItem(size_menu, size_menu.items[3])
+  local bigger = findWindow(ui, UITouchRotate)
+  if not bigger or bigger.width <= rotate_width then fail("the rotate button kept its size") end
+  size_menu = UITouchMenu.sizeMenu()
+  UIMenuBar.activateItem(size_menu, size_menu.items[2])
   local now = ("%s,%s"):format(tostring(place.object_cell_x), tostring(place.object_cell_y))
   if now ~= cell then fail("the bench moved to the button: " .. cell .. " -> " .. now) end
   if not place.objects[1] or place.objects[1].qty ~= 1 then fail("a tap on the rotate button placed the bench") end

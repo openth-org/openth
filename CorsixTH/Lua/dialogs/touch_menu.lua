@@ -331,6 +331,14 @@ local --[[persistable: touch_menu_set_size]] function set_size(item)
   if finger_menu then finger_menu:layout() end
   local bar = rawget(_G, "UITouchBar")
   if bar then bar.remake(ui) end
+  -- (A rotate button open while objects are placed: made again too.)
+  local rotate = rawget(_G, "UITouchRotate")
+  local open = rotate and ui:getWindow(rotate)
+  if open and open.place_window then
+    local place_window = open.place_window
+    rotate.closeFor(place_window)
+    rotate.open(place_window)
+  end
   if finger_menu then ui:sendToTop(finger_menu) end
 end
 
