@@ -4,6 +4,20 @@ plugins {
 
 // The native library (libmain.so) and the game files (assets/game.zip) are
 // made by android/build-native.sh before Gradle runs.
+
+// Release signing: the key stays on Jan's computers (like the game pack key),
+// never in the repository. A properties file (storeFile, storePassword,
+// keyAlias, keyPassword) at OPENTH_ANDROID_SIGNING, else
+// ~/.openth/android-signing.properties; without one, a release build is not
+// signed. Every APK of OpenTH must carry the same key: Android installs an
+// update only over an app signed alike.
+def signingFile = file(System.getenv('OPENTH_ANDROID_SIGNING') ?:
+        "${System.getProperty('user.home')}/.openth/android-signing.properties")
+def signing = new Properties()
+if (signingFile.exists()) {
+    signingFile.withInputStream { signing.load(it) }
+}
+
 android {
     namespace = "org.openth.game"
     compileSdkVersion 35
@@ -14,8 +28,21 @@ android {
         versionCode((project.findProperty('openthVersionCode') ?: '1') as int)
         versionName(project.findProperty('openthVersionName') ?: 'dev')
     }
+    signingConfigs {
+        if (signing.getProperty('storeFile')) {
+            release {
+                storeFile file(signing.getProperty('storeFile'))
+                storePassword signing.getProperty('storePassword')
+                keyAlias signing.getProperty('keyAlias')
+                keyPassword signing.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signing.getProperty('storeFile')) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

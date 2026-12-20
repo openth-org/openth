@@ -51,7 +51,24 @@ in `../vcpkg-configuration.json`.
    in place.
 
 3. The app: `cd android && ./gradlew assembleDebug` (or `assembleRelease`
-   with a signing key). The APK is in `app/build/outputs/apk/`.
+   with the signing key). The APK is in `app/build/outputs/apk/`.
+
+## Release signing
+
+Players get APKs from `assembleRelease`, signed with OpenTH's release key
+(certificate `CN=OpenTH, O=OpenTH`, RSA 4096, made 2026-12-20, valid 50
+years). Like the game pack key it stays on Jan's computers, never in the
+repository or on a server: `~/.openth/android-release.jks` and the
+properties file `~/.openth/android-signing.properties` next to it
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`;
+`OPENTH_ANDROID_SIGNING` may name another place). Without it a release
+build comes out unsigned.
+
+Android installs an update only over an app signed with the same key, so
+every APK from now on needs this one: losing it means everybody reinstalls
+(and loses their saved games). Keep a copy of both files on Jan's second
+computer. A phone with an APK signed otherwise (a debug build) has to
+uninstall it before the first release APK.
 
 ## Testing
 
