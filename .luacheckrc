@@ -67,7 +67,7 @@ globals = { -- Globals
             "UIQueue", "UIQueuePopup", "UIRadio", "UIResizable", "UIResearch",
             "UISaveGame", "UISaveMap", "UIScrollSpeed",
             "UIShiftScrollSpeed", "UISoundSettings", "UIStaff",
-            "UIStaffManagement", "UIStaffRise", "UITipOfTheDay", "UITownMap",
+            "UIStaffManagement", "UIStaffRise", "UITipOfTheDay", "UITouchBar", "UITouchMenu", "UITownMap",
             "UIUpdate", "UIWatch", "UIWindowSize", "UIZoomSpeed",
 
             -- Actions

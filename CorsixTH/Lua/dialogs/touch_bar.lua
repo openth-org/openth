@@ -21,8 +21,9 @@ SOFTWARE. --]]
 --! Touch bar: on a touch screen (touch.lua) the top menu only comes down when
 --! the mouse nears the screen's top edge and chat opens with a key, neither of
 --! which a finger has (Jan, 2026-12-19, first game on his phone). Two buttons
---! at the left edge: Menu brings the menu bar down, Chat (multiplayer) opens
---! the chat line and so the phone's keyboard.
+--! at the left edge: Menu opens the finger menu (dialogs/touch_menu.lua: the
+--! menu bar's rows were too small for a finger, Jan 2026-12-20), Chat
+--! (multiplayer) opens the chat line and so the phone's keyboard.
 class "UITouchBar" (UIResizable)
 
 ---@type UITouchBar
@@ -93,7 +94,12 @@ end
 
 function UITouchBar:onTouchButton(_, btn)
   if btn.icon == "menu" then
-    if self.ui.menu_bar then self.ui.menu_bar:appear() end
+    local finger_menu = rawget(_G, "UITouchMenu")
+    if finger_menu then
+      finger_menu.toggle(self.ui)
+    elseif self.ui.menu_bar then
+      self.ui.menu_bar:appear()
+    end
   else
     local chat = self.ui:getWindow(_G["UIMultiplayerChat"])
     if not chat then return end
@@ -104,11 +110,24 @@ function UITouchBar:onTouchButton(_, btn)
   end
 end
 
---! Opens the bar in a game on a touch screen, once (touch.lua).
+--! Opens the bar in a game on a touch screen, once (touch.lua). The first
+--! game ever on one, the adviser says how the fingers work (Jan, 2026-12-20:
+--! "I don't know how to move to another part of the map").
 function UITouchBar.ensure(ui)
   if not ui or not ui.app.world or not ui.menu_bar then return end
+  -- (Before the bar: a saved game brings its bar along.)
+  UITouchBar.hintOnce(ui)
   if ui:getWindow(UITouchBar) then return end
   ui:addWindow(UITouchBar(ui))
+end
+
+function UITouchBar.hintOnce(ui)
+  local config = ui.app.config
+  if config.touch_hint ~= false and ui.adviser and not config.adviser_disabled then
+    ui.adviser:say({text = _S.touch_controls.hint, priority = 10, longer = 3})
+    config.touch_hint = false
+    ui.app:saveConfig()
+  end
 end
 
 return UITouchBar

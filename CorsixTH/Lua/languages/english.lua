@@ -3012,3 +3012,10 @@ tooltip.radio_window = {
 }
 tooltip.jukebox.radio = "Internet radio: choose a station"
 tooltip.jukebox.radio_toggle = "Internet radio on or off"
+
+-- Touch screens (the Android build): the finger menu (dialogs/touch_menu.lua)
+-- and what the adviser says in the first game (dialogs/touch_bar.lua).
+touch_controls = {
+  menu = "MENU",
+  hint = "Drag a finger over the map to move around; pinch with two fingers to zoom. A tap clicks; hold a finger still for a right click. The buttons at the left open the menu and the chat.",
+}

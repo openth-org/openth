@@ -147,6 +147,7 @@ local function new_config_defaults()
     radio_on = false,
     prevent_edge_scrolling = false,
     quick_rooms = true,
+    touch_hint = true,
     capture_mouse = true,
     right_mouse_scrolling = false,
     adviser_disabled = false,
@@ -462,6 +463,13 @@ param(config_values, 'prevent_edge_scrolling') .. [=[
 -- quick_rooms = false turns this off.
 --]=] .. '\n' ..
 param(config_values, 'quick_rooms') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch hint: the first game on a touch screen, the adviser says how the
+-- fingers work (moving the map, zooming, right clicks, the menu); then this
+-- turns false by itself.
+---]=] .. '\n' ..
+param(config_values, 'touch_hint') .. [=[
 
 -------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).

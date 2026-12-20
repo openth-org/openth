@@ -427,28 +427,9 @@ function UIMenuBar:onMouseUp(button, x, y)
       if item.submenu then
         break
       elseif item.is_check_item then
-        if item.group then
-          if not item.checked then
-            item.checked = true
-            for _, itm in ipairs(self.active_menu.items) do
-              if itm ~= item and itm.group == item.group then
-                itm.checked = false
-              end
-            end
-            if item.handler then
-              item.handler(item, self.active_menu)
-            end
-          end
-        else
-          item.checked = not item.checked
-          if item.handler then
-            item.handler(item, self.active_menu)
-          end
-        end
+        UIMenuBar.activateItem(self.active_menu, item)
       else
-        if item.handler then
-          item.handler(item, self.active_menu)
-        end
+        UIMenuBar.activateItem(self.active_menu, item)
         if y > 22 * s then
           self:disappear()
         end
@@ -463,6 +444,28 @@ function UIMenuBar:onMouseUp(button, x, y)
     self.open_menus[i] = nil
   end
   return repaint
+end
+
+--! What choosing a menu's item does: a check item is ticked (one of a
+--! group: the others are not) or unticked, then its handler runs (also used
+--! by the finger menu, dialogs/touch_menu.lua).
+function UIMenuBar.activateItem(menu, item)
+  if item.is_check_item then
+    if item.group then
+      if item.checked then return end
+      item.checked = true
+      for _, itm in ipairs(menu.items) do
+        if itm ~= item and itm.group == item.group then
+          itm.checked = false
+        end
+      end
+    else
+      item.checked = not item.checked
+    end
+  end
+  if item.handler then
+    item.handler(item, menu)
+  end
 end
 
 function UIMenuBar:calculateMenuSize(menu)

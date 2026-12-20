@@ -1216,6 +1216,12 @@ function App:fixConfig()
         value = os.getenv("USER") or os.getenv("USERNAME")
       end
       value = value and value:match('^%s*(.*%S)') or ""
+      if (value:len() == 0 or value == "PLAYER") and TH.GetCompileOptions().os == "android" then
+        -- (A phone has no user name: a name of its own, not everybody's
+        -- PLAYER, also where PLAYER was saved before; changed in the
+        -- Multiplayer window. Jan, 2026-12-20.)
+        value = ("Player %03d"):format(os.time() % 1000)
+      end
       if value:len() == 0 then -- unless that is also empty
         value = "PLAYER"
       end
@@ -1452,8 +1458,29 @@ function App:getFPS()
   end
 end
 
-function App:onKeyDown(...)
-  return self.ui:onKeyDown(...)
+function App:onKeyDown(rawchar, ...)
+  -- Android's back button (trapped, android/app/src/main/AndroidManifest.xml:
+  -- else it ends the game). The finger menu open: back one menu; in a game
+  -- with no window Esc closes: the finger menu opens; else it is Esc.
+  if type(rawchar) == "string" and rawchar:lower() == "ac back" then
+    local ui = self.ui
+    local finger_menu = rawget(_G, "UITouchMenu")
+    local open = finger_menu and ui:getWindow(finger_menu)
+    if open then
+      open:goBack()
+      return true
+    end
+    local closable = false
+    for _, window in ipairs(ui.windows or {}) do
+      if window.esc_closes then closable = true end
+    end
+    if finger_menu and self.world and ui.menu_bar and not closable then
+      finger_menu.toggle(ui)
+      return true
+    end
+    rawchar = "Escape"
+  end
+  return self.ui:onKeyDown(rawchar, ...)
 end
 
 function App:onKeyUp(...)

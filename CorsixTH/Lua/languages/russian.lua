@@ -5436,3 +5436,6 @@ tooltip.multiplayer_window.staff_shared = "Один список на все б�
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "Ваша больница в этой сохранённой игре. Щёлкните, чтобы выбрать другую, которую не занял другой игрок"
+-- OpenTH, 20 December 2026: touch screens (Android)
+touch_controls.menu = "МЕНЮ"
+touch_controls.hint = "Чтобы двигаться по карте, ведите по ней пальцем; двумя пальцами меняется масштаб. Касание - щелчок; задержите палец - правая кнопка. Кнопки слева открывают меню и чат."

@@ -726,14 +726,15 @@ local shadow_to_cache_key = function(ttf_shadow)
 end
 
 local language_font_cache_key = function(name, font_options)
-  return string.format("%s,%d,%d,%s,%s,%s,%s",
+  return string.format("%s,%d,%d,%s,%s,%s,%s,%s",
     name or "nil",
     font_options.x_sep or 0,
     font_options.y_sep or 0,
     ttf_col_to_cache_key(font_options.ttf_color),
     font_options.force_bitmap and "T" or "F",
     shadow_to_cache_key(font_options.ttf_shadow),
-    font_options.apply_ui_scale and "s" or "f")
+    font_options.apply_ui_scale and "s" or "f",
+    tostring(font_options.scale_mul or 1))
 end
 
 local sprite_table_cache_key = function(name, palette)
@@ -828,7 +829,9 @@ function Graphics:_loadTrueTypeFont(name, sprite_table, font_options)
   local cache_key = language_font_cache_key(name, font_options)
   local cache = self.cache.language_fonts[cache_key]
   local font = cache and cache[sprite_table]
-  local s = self:getUIScale()
+  -- (scale_mul: that many times the UI scale, the finger menu's big text,
+  -- dialogs/touch_menu.lua.)
+  local s = self:getUIScale() * (font_options.scale_mul or 1)
   font_options.ttf_pixel_size = self.ttf_pixel_size
 
   if font and font_options.apply_ui_scale and font_options.scale_factor ~= s then
@@ -1082,7 +1085,7 @@ function Graphics:loadFont(sprite_table, font_options, y_sep, ttf_color, force_b
     font:setSeparation(font_options.x_sep or 0, font_options.y_sep or 0)
     font:setSheet(sprite_table, self.th_charset)
     if font_options.apply_ui_scale then
-      font:setScaleFactor(self:getUIScale())
+      font:setScaleFactor(self:getUIScale() * (font_options.scale_mul or 1))
     end
     if self.ttf_font_data and not font_options.force_bitmap and sprite_table:isVisible(46) then
       -- (Made when first needed: font_for.)
