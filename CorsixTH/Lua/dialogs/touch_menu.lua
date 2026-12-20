@@ -30,14 +30,16 @@ class "UITouchMenu" (Window)
 ---@type UITouchMenu
 local UITouchMenu = _G["UITouchMenu"]
 
+-- The green of OpenTH's own main menu (dialogs/resizables/main_menu.lua,
+-- Argus's design; Jan, 2026-12-20: "the green color ... just the main menu").
 local col = {
-  back = {40, 56, 104},
-  row = {84, 116, 188},
-  row_light = {130, 160, 225},
-  row_dark = {40, 60, 120},
+  back = {58, 92, 52},
+  row = {107, 158, 97},
+  row_light = {150, 196, 138},
+  row_dark = {54, 86, 48},
   pressed = {200, 170, 60},
   icon = {255, 255, 255},
-  ticked = {84, 210, 84},
+  ticked = {255, 220, 80}, -- (yellow: a green tick would vanish on green)
 }
 
 function UITouchMenu:UITouchMenu(ui)

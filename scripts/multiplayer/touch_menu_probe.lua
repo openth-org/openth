@@ -4,8 +4,9 @@
 The finger menu (dialogs/touch_menu.lua): starts level 1, taps the map (the
 touch bar comes, and the adviser's hint), taps the touch bar's Menu button,
 opens OPTIONS > GAME SPEED by finger, ticks SLOWEST, goes back with the
-arrow, runs CHARTS > TOWN MAP (the menu closes, the map opens), and opens and
-closes it with Android's back button. Prints "TOUCHMENU OK ..." and exits 0,
+arrow, runs CHARTS > TOWN MAP (the menu closes, the map opens), opens and
+closes it with Android's back button, and turns a bench being placed with
+the rotate button (dialogs/touch_rotate.lua) without placing it. Prints "TOUCHMENU OK ..." and exits 0,
 else "TOUCHMENU FAILED". ]]
 
 local args = {...}
@@ -131,8 +132,24 @@ local ok, err = pcall(function()
   if #menu.path ~= 0 or not findWindow(ui, UITouchMenu) then fail("back button did not go back") end
   TheApp:onKeyDown("AC Back", {})
   if findWindow(ui, UITouchMenu) then fail("back button did not close it") end
-  print(("TOUCHMENU OK: %d menus, rows %d px, %d columns, text x%d"):format(
-      rows, menu.row_h, menu.max_cols, menu.font_mul))
+  -- The rotate button beside objects being placed (dialogs/touch_rotate.lua).
+  TheApp:onMouseMove(sw / 2, sh / 2, 0, 0)
+  local place = UIPlaceObjects(ui, {{object = TheApp.objects["bench"], qty = 1}})
+  ui:addWindow(place)
+  tick(2)
+  TheApp:onMouseMove(sw / 2, sh / 2, 0, 0)
+  local rotate = findWindow(ui, UITouchRotate)
+  if not rotate or not rotate.visible then fail("no rotate button") end
+  local before = place.object_orientation
+  local rb = rotate.buttons[1]
+  tap((rotate.x + (rb.x + rb.r) / 2) * s, (rotate.y + (rb.y + rb.b) / 2) * s)
+  if place.object_orientation == before then fail("the rotate button did not turn the bench") end
+  if not place.objects[1] or place.objects[1].qty ~= 1 then fail("a tap on the rotate button placed the bench") end
+  shot("4-rotate")
+  place:close()
+  if findWindow(ui, UITouchRotate) then fail("rotate button left open") end
+  print(("TOUCHMENU OK: %d menus, rows %d px, %d columns, text x%d; rotate %s -> %s"):format(
+      rows, menu.row_h, menu.max_cols, menu.font_mul, tostring(before), tostring(place.object_orientation)))
 end)
 if not ok then fail(err) end
 os.exit(0)

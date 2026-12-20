@@ -100,6 +100,9 @@ function UIPlaceObjects:UIPlaceObjects(ui, object_list, pay_for)
   self:addObjects(object_list, pay_for)
   self.ui:setWorldHitTest(false)
   UIPlaceObjects.registerKeyHandlers(self)
+  -- A touch screen: a button that turns the object (dialogs/touch_rotate.lua).
+  local rotate = rawget(_G, "UITouchRotate")
+  if rotate then rotate.open(self) end
 end
 
 --! Does this window pay for objects and refund unplaced ones itself (single
@@ -372,6 +375,8 @@ end
 --! Close menu.
 --!param move_canceled (bool) moving objects has been cancelled.
 function UIPlaceObjects:close(move_canceled)
+  local rotate = rawget(_G, "UITouchRotate")
+  if rotate then rotate.closeFor(self) end
   self.ui:tutorialStep(1, {4, 5}, 1)
   self:removeAllObjects(move_canceled)
   self:clearBlueprint()
@@ -528,6 +533,15 @@ end
 
 function UIPlaceObjects:onMouseUp(button, x, y)
   local repaint = Window.onMouseUp(self, button, x, y)
+  -- A tap on the rotate button (dialogs/touch_rotate.lua) is its own: it
+  -- places nothing under it.
+  local rotate = self.touch_rotate
+  if rotate and rotate.visible then
+    local s = self.app.gfx:getUIScale()
+    if rotate:hitTest(x + (self.x - rotate.x) * s, y + (self.y - rotate.y) * s) then
+      return repaint
+    end
+  end
 
   -- We don't want to place objects because we are selecting new objects for adding in a room being built/edited
   -- Or the game is paused.
