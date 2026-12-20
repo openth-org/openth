@@ -56,6 +56,16 @@ if os.getenv("MP_LUA_PATH") then package.path = os.getenv("MP_LUA_PATH") .. ";" 
 -- SLOW_BOT_MS or more.
 local SLOW_TURN_MS, SLOW_BOT_MS = 400, 100
 
+-- Thinking (Bot:think, at most every 0.5 s a bot) takes turns: one bot a
+-- tick, the one that has waited longest, and the bots together at most
+-- THINK_SHARE of the time (a credit that grows with the clock, up to
+-- THINK_CREDIT seconds, and pays for each think). Late in a game of six
+-- bots each think took 150-900 ms: all of them in the same tick held the
+-- room for up to 1.8 s every few seconds (Jan, EU1 2026-12-20, ferdl's
+-- room). Now a bot thinks less often when thinking is slow, and the game
+-- goes on. (MP_BOT_FAST, the tests: every bot thinks when it is due.)
+local THINK_SHARE, THINK_CREDIT = 0.35, 0.25
+
 local function log(msg)
   io.stdout:write("[host] " .. msg .. "\n")
   io.stdout:flush()
@@ -641,6 +651,7 @@ local function run()
   begin_game()
 
   local next_tick
+  local credit, credit_at = THINK_CREDIT, nil
   while not finished do
     pump()
     if leader.gone and not next_leader() then break end
@@ -665,13 +676,30 @@ local function run()
     TheApp:onTick()
     local tick_ms = (socket.gettime() - started) * 1000
     share_places()
+    -- Whose turn it is to think (see THINK_SHARE): the others still do the
+    -- rest of their update (outbox, asks, windows), with their think put off.
+    local now = socket.gettime()
+    if credit_at then credit = math.min(THINK_CREDIT, credit + (now - credit_at) * THINK_SHARE) end
+    credit_at = now
+    local thinker
+    if not fast and credit > 0 then
+      for _, m in ipairs(members) do
+        local due = m.bot and not m.gone and tonumber(m.bot.next_think)
+        if due and due <= now and (not thinker or due < thinker.bot.next_think) then thinker = m end
+      end
+    end
     local slow = {}
     for _, m in ipairs(members) do
       if m.bot and not m.gone then
+        local hold = not fast and m ~= thinker
+        local saved = m.bot.next_think
+        if hold then m.bot.next_think = math.huge end
         local t = socket.gettime()
         local ok, err = as_member(m, function() m.bot:update() end, true)
         if not ok then m.chunk.log("ERROR: " .. tostring(err)) end
         local ms = (socket.gettime() - t) * 1000
+        if hold and m.bot.next_think == math.huge then m.bot.next_think = saved end
+        if m == thinker then credit = credit - ms / 1000 end
         if ms >= SLOW_BOT_MS then slow[#slow + 1] = string.format("%s %d ms", tostring(m.name), math.floor(ms)) end
       end
     end
