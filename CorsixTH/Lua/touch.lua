@@ -42,6 +42,42 @@ function Touch.scale()
   return math.max(0.5, math.min(2.5, size / 100))
 end
 
+--! The touch bar's and the rotate button's sizes, in UI units, so that both
+--! look alike: button, gap between buttons, margin round them, frame line,
+--! and the space between the two windows (Jan, 2026-12-20: "the same border
+--! thickness and a bit more apart ... so that a thick finger presses what is
+--! intended").
+function Touch.buttonSizes()
+  local k = Touch.scale()
+  return {
+    button = math.floor(48 * k),
+    gap = math.floor(16 * k),
+    margin = math.floor(7 * k),
+    frame = math.max(1, math.floor(2 * k)),
+    apart = math.floor(20 * k),
+  }
+end
+
+-- (Colours of the touch bar and the rotate button.)
+Touch.colours = {
+  frame = {red = 52, green = 46, blue = 88},
+  back = {red = 154, green = 146, blue = 198},
+  button = {red = 84, green = 200, blue = 84},
+  icon = {red = 255, green = 255, blue = 255},
+}
+
+--! Gives a touch window (UIResizable made with no_borders) its look: a dark
+--! frame line of the same thickness all round, the purple inside. The game's
+--! border pictures are 40 units a piece and overlap on windows this small,
+--! so each window's frame came out different.
+function Touch.frameWindow(window, width, height, sizes)
+  local f = sizes.frame
+  window:overrideMinSize(1, 1) -- (UIResizable's least is 50: too big at 75%)
+  window:setSize(width, height)
+  window:setColour(Touch.colours.frame)
+  window:addBevelPanel(f, f, width - 2 * f, height - 2 * f, Touch.colours.back)
+end
+
 local long_press_ms = 500
 
 local function getTicks()

@@ -31,13 +31,10 @@ class "UITouchRotate" (UIResizable)
 ---@type UITouchRotate
 local UITouchRotate = _G["UITouchRotate"]
 
--- (As the touch bar's, dialogs/touch_bar.lua.)
-local col_bg = {red = 154, green = 146, blue = 198}
-local col_button = {red = 84, green = 200, blue = 84}
-local col_icon = {red = 255, green = 255, blue = 255}
-
--- (Sizes as the touch bar's, touch.lua's Touch.scale.)
-local apart = 6 -- (from the touch bar)
+-- (Colours and sizes as the touch bar's, dialogs/touch_bar.lua.)
+local Touch = cth_require("touch")
+local col_button = Touch.colours.button
+local col_icon = Touch.colours.icon
 
 -- A ring of squares open at the top right, with an arrow head at its end:
 -- "turn".
@@ -63,12 +60,14 @@ local --[[persistable: touch_rotate_draw_icon]] function draw_icon(panel, canvas
 end
 
 function UITouchRotate:UITouchRotate(ui, place_window)
-  local k = cth_require("touch").scale()
-  local button, margin = math.floor(48 * k), math.floor(8 * k)
+  local sizes = Touch.buttonSizes()
+  local button, margin = sizes.button, sizes.margin
   local size = margin * 2 + button
-  self:UIResizable(ui, size, size, col_bg)
+  self:UIResizable(ui, size, size, Touch.colours.frame, true)
   self.ui = ui
   self.resizable = false
+  self.apart = sizes.apart
+  Touch.frameWindow(self, size, size, sizes)
   self.place_window = place_window
   self.icon_colour = TheApp.video:mapRGB(col_icon.red, col_icon.green, col_icon.blue)
   self:addBevelPanel(margin, margin, button, button, col_button)
@@ -94,7 +93,7 @@ function UITouchRotate:follow()
   local bar = self.ui:getWindow(_G["UITouchBar"])
   local x, y
   if bar then
-    x, y = bar.x, bar.y + bar.height + apart
+    x, y = bar.x, bar.y + bar.height + (self.apart or 20)
   else
     x, y = math.max(0, pw.x - self.width - 4), pw.y
   end

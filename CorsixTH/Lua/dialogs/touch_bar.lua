@@ -29,9 +29,9 @@ class "UITouchBar" (UIResizable)
 ---@type UITouchBar
 local UITouchBar = _G["UITouchBar"]
 
-local col_bg = {red = 154, green = 146, blue = 198}
-local col_button = {red = 84, green = 200, blue = 84}
-local col_icon = {red = 255, green = 255, blue = 255}
+local Touch = cth_require("touch")
+local col_button = Touch.colours.button
+local col_icon = Touch.colours.icon
 
 
 -- Three bars (menu) or a speech bubble (chat), drawn in squares so that no
@@ -65,14 +65,15 @@ local --[[persistable: touch_bar_draw_icon]] function draw_icon(panel, canvas, x
 end
 
 function UITouchBar:UITouchBar(ui)
-  local k = cth_require("touch").scale()
-  local button, gap, margin = math.floor(48 * k), math.floor(12 * k), math.floor(8 * k)
+  local sizes = Touch.buttonSizes()
+  local button, gap, margin = sizes.button, sizes.gap, sizes.margin
   local count = TheApp.mp_session and 2 or 1
   local width = margin * 2 + button
   local height = margin * 2 + button * count + gap * (count - 1)
-  self:UIResizable(ui, width, height, col_bg)
+  self:UIResizable(ui, width, height, Touch.colours.frame, true)
   self.ui = ui
   self.resizable = false
+  Touch.frameWindow(self, width, height, sizes)
   self.icon_colour = TheApp.video:mapRGB(col_icon.red, col_icon.green, col_icon.blue)
   local icons = {"menu", "chat"}
   for i = 1, count do
@@ -123,7 +124,13 @@ function UITouchBar.ensure(ui)
   if not ui or not ui.app.world or not ui.menu_bar then return end
   -- (Before the bar: a saved game brings its bar along.)
   UITouchBar.hintOnce(ui)
-  if ui:getWindow(UITouchBar) then return end
+  local bar = ui:getWindow(UITouchBar)
+  -- (A bar saved with the older picture frame is made again.)
+  if bar and bar.border_sprites then
+    bar:close()
+    bar = nil
+  end
+  if bar then return end
   ui:addWindow(UITouchBar(ui))
 end
 
