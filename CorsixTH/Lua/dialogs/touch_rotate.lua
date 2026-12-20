@@ -18,23 +18,27 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
---! Rotate button: on a touch screen, beside the window of objects being
---! placed (dialogs/place_objects.lua, also a room's furniture), one big button
---! that turns the object, as the right mouse button or the rotate key does
---! (Jan, 2026-12-20: "it's not clear to me how to rotate objects ... there
---! should be some button for that too"). Shown while an object is placed,
---! closed with its window.
+--! Rotate button: on a touch screen, while objects are placed
+--! (dialogs/place_objects.lua, also a room's furniture), a button that turns
+--! the object, as the right mouse button or the rotate key does (Jan,
+--! 2026-12-20: "it's not clear to me how to rotate objects ... there should
+--! be some button for that too"). It sits under the touch bar's buttons, as
+--! big as they are and a little apart (Jan: "below the menu item, so that it
+--! looks more cohesive"). Shown while an object is placed, closed with its
+--! window.
 class "UITouchRotate" (UIResizable)
 
 ---@type UITouchRotate
 local UITouchRotate = _G["UITouchRotate"]
 
-local col_bg = {red = 107, green = 158, blue = 97}
+-- (As the touch bar's, dialogs/touch_bar.lua.)
+local col_bg = {red = 154, green = 146, blue = 198}
 local col_button = {red = 84, green = 200, blue = 84}
 local col_icon = {red = 255, green = 255, blue = 255}
 
-local button = 64
+local button = 48
 local margin = 8
+local apart = 6 -- (from the touch bar)
 
 -- A ring of squares open at the top right, with an arrow head at its end:
 -- "turn".
@@ -82,15 +86,18 @@ function UITouchRotate:onRotate()
   if pw and pw.place_objects then pw:tryNextOrientation() end
 end
 
---! Left of the objects window, its top aligned (right of it when there is
---! no room on the left); shown only while an object is being placed.
+--! Under the touch bar (else left of the objects window); shown only while
+--! an object is being placed.
 function UITouchRotate:follow()
   local pw = self.place_window
-  local s = TheApp.gfx:getUIScale()
-  local sw = TheApp.video:getRenderSize()
-  local x = pw.x - self.width - 4
-  if x < 0 then x = math.min(pw.x + pw.width + 4, math.floor(sw / s) - self.width) end
-  if x ~= self.x or pw.y ~= self.y then self:setPosition(x, pw.y) end
+  local bar = self.ui:getWindow(_G["UITouchBar"])
+  local x, y
+  if bar then
+    x, y = bar.x, bar.y + bar.height + apart
+  else
+    x, y = math.max(0, pw.x - self.width - 4), pw.y
+  end
+  if x ~= self.x or y ~= self.y then self:setPosition(x, y) end
   self.visible = (pw.place_objects and #(pw.objects or {}) > 0
       and pw.world and pw.world.user_actions_allowed) and true or false
 end
