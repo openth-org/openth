@@ -141,9 +141,13 @@ local ok, err = pcall(function()
   local rotate = findWindow(ui, UITouchRotate)
   if not rotate or not rotate.visible then fail("no rotate button") end
   local before = place.object_orientation
+  local cell = ("%s,%s"):format(tostring(place.object_cell_x), tostring(place.object_cell_y))
+  if not place.object_cell_x then fail("no bench under the finger") end
   local rb = rotate.buttons[1]
   tap((rotate.x + (rb.x + rb.r) / 2) * s, (rotate.y + (rb.y + rb.b) / 2) * s)
   if place.object_orientation == before then fail("the rotate button did not turn the bench") end
+  local now = ("%s,%s"):format(tostring(place.object_cell_x), tostring(place.object_cell_y))
+  if now ~= cell then fail("the bench moved to the button: " .. cell .. " -> " .. now) end
   if not place.objects[1] or place.objects[1].qty ~= 1 then fail("a tap on the rotate button placed the bench") end
   shot("4-rotate")
   place:close()

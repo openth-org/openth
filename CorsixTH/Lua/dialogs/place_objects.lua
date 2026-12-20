@@ -1212,6 +1212,14 @@ function UIPlaceObjects:onCursorWorldPositionChange(x, y)
   -- theirs (it follows their mouse, not this one): its object under this
   -- mouse, then wiped, cut holes into this player's own room blueprint.
   if not self:mpShownHere() then return repaint end
+  -- A finger on the rotate button (dialogs/touch_rotate.lua): the object
+  -- stays where it was, turned there, not under the button.
+  local rotate = self.touch_rotate
+  if rotate and rotate.visible then
+    local s = self.app.gfx:getUIScale()
+    local cx, cy = self.ui.cursor_x or 0, self.ui.cursor_y or 0
+    if rotate:hitTest(cx - rotate.x * s, cy - rotate.y * s) then return repaint end
+  end
 
   repaint = true
   if self.world.user_actions_allowed then
