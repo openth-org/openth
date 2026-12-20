@@ -148,6 +148,7 @@ local function new_config_defaults()
     prevent_edge_scrolling = false,
     quick_rooms = true,
     touch_hint = true,
+    touch_size = 100,
     capture_mouse = true,
     right_mouse_scrolling = false,
     adviser_disabled = false,
@@ -470,6 +471,13 @@ param(config_values, 'quick_rooms') .. [=[
 -- turns false by itself.
 ---]=] .. '\n' ..
 param(config_values, 'touch_hint') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch size: how big the touch controls are, in percent (the buttons at the
+-- left, the rotate and room size buttons, the finger menu's rows); also in
+-- the finger menu, BUTTON SIZE.
+---]=] .. '\n' ..
+param(config_values, 'touch_size') .. [=[
 
 -------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).

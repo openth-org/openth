@@ -65,7 +65,9 @@ function UITouchMenu:layout()
   local w, h = TheApp.video:getRenderSize()
   self.width, self.height = w, h
   self.pad = math.max(4, math.floor(h / 60))
-  self.row_h = math.max(40, math.floor((h - self.pad) / 7))
+  -- (BUTTON SIZE: bigger rows, fewer on the screen.)
+  local k = cth_require("touch").scale()
+  self.row_h = math.max(40, math.floor((h - self.pad) / 7 * k))
   self.max_cols = w >= h * 1.3 and 2 or 1
   self.cols = self.max_cols
   self.rows = math.max(1, math.floor((h - self.row_h - self.pad) / self.row_h))
@@ -105,6 +107,8 @@ function UITouchMenu:entries()
     for _, m in ipairs(bar and bar.menus or {}) do
       list[#list + 1] = {title = m.title, submenu = m.menu}
     end
+    self.size_menu = self.size_menu or UITouchMenu.sizeMenu()
+    list[#list + 1] = {title = _S.touch_controls.size, submenu = self.size_menu}
   end
   self.cols = self.max_cols
   if self.cols > 1 then
@@ -315,6 +319,29 @@ function UITouchMenu:draw(canvas, x, y)
       end
     end
   end
+end
+
+-- BUTTON SIZE: the touch controls bigger or smaller (touch.lua).
+local --[[persistable: touch_menu_set_size]] function set_size(item)
+  local app = TheApp
+  app.config.touch_size = item.touch_size
+  app:saveConfig()
+  local ui = app.ui
+  local finger_menu = ui:getWindow(UITouchMenu)
+  if finger_menu then finger_menu:layout() end
+  local bar = rawget(_G, "UITouchBar")
+  if bar then bar.remake(ui) end
+  if finger_menu then ui:sendToTop(finger_menu) end
+end
+
+function UITouchMenu.sizeMenu()
+  local menu = UIMenu()
+  local now = tonumber(TheApp.config.touch_size) or 100
+  for _, size in ipairs(cth_require("touch").SIZES) do
+    menu:appendCheckItem(("%d%%"):format(size), size == now, set_size, "touch_size")
+    menu.items[#menu.items].touch_size = size
+  end
+  return menu
 end
 
 --! Opens the finger menu (the touch bar's Menu button), or closes it.

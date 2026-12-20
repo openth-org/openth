@@ -33,9 +33,6 @@ local col_bg = {red = 154, green = 146, blue = 198}
 local col_button = {red = 84, green = 200, blue = 84}
 local col_icon = {red = 255, green = 255, blue = 255}
 
-local button = 48
-local gap = 12
-local margin = 8
 
 -- Three bars (menu) or a speech bubble (chat), drawn in squares so that no
 -- font or picture is needed.
@@ -68,6 +65,8 @@ local --[[persistable: touch_bar_draw_icon]] function draw_icon(panel, canvas, x
 end
 
 function UITouchBar:UITouchBar(ui)
+  local k = cth_require("touch").scale()
+  local button, gap, margin = math.floor(48 * k), math.floor(12 * k), math.floor(8 * k)
   local count = TheApp.mp_session and 2 or 1
   local width = margin * 2 + button
   local height = margin * 2 + button * count + gap * (count - 1)
@@ -108,6 +107,13 @@ function UITouchBar:onTouchButton(_, btn)
     local input = self.ui:getWindow(_G["UIMultiplayerChatInput"])
     if input then input.box.skip_key_text = nil end
   end
+end
+
+--! Made again at another size (the finger menu's BUTTON SIZE).
+function UITouchBar.remake(ui)
+  local bar = ui:getWindow(UITouchBar)
+  if bar then bar:close() end
+  UITouchBar.ensure(ui)
 end
 
 --! Opens the bar in a game on a touch screen, once (touch.lua). The first

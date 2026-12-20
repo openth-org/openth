@@ -36,8 +36,7 @@ local col_bg = {red = 154, green = 146, blue = 198}
 local col_button = {red = 84, green = 200, blue = 84}
 local col_icon = {red = 255, green = 255, blue = 255}
 
-local button = 48
-local margin = 8
+-- (Sizes as the touch bar's, touch.lua's Touch.scale.)
 local apart = 6 -- (from the touch bar)
 
 -- A ring of squares open at the top right, with an arrow head at its end:
@@ -64,6 +63,8 @@ local --[[persistable: touch_rotate_draw_icon]] function draw_icon(panel, canvas
 end
 
 function UITouchRotate:UITouchRotate(ui, place_window)
+  local k = cth_require("touch").scale()
+  local button, margin = math.floor(48 * k), math.floor(8 * k)
   local size = margin * 2 + button
   self:UIResizable(ui, size, size, col_bg)
   self.ui = ui

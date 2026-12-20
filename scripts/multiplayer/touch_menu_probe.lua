@@ -132,6 +132,22 @@ local ok, err = pcall(function()
   if #menu.path ~= 0 or not findWindow(ui, UITouchMenu) then fail("back button did not go back") end
   TheApp:onKeyDown("AC Back", {})
   if findWindow(ui, UITouchMenu) then fail("back button did not close it") end
+  -- BUTTON SIZE: 160% makes the touch bar bigger; back to 100%.
+  local small = findWindow(ui, UITouchBar).width
+  TheApp:onKeyDown("AC Back", {})
+  menu = findWindow(ui, UITouchMenu)
+  tapRow(menu, "BUTTON SIZE")
+  tapRow(menu, "160%")
+  if TheApp.config.touch_size ~= 160 then fail("160% not chosen") end
+  local big = findWindow(ui, UITouchBar).width
+  if big <= small then fail(("the touch bar did not grow: %d -> %d"):format(small, big)) end
+  if not findWindow(ui, UITouchMenu) then fail("the menu closed after BUTTON SIZE") end
+  shot("5-size")
+  tapRow(menu, "100%")
+  if findWindow(ui, UITouchBar).width ~= small then fail("100% did not bring the size back") end
+  menu:close()
+  bar = findWindow(ui, UITouchBar)
+
   -- The rotate button beside objects being placed (dialogs/touch_rotate.lua).
   TheApp:onMouseMove(sw / 2, sh / 2, 0, 0)
   local place = UIPlaceObjects(ui, {{object = TheApp.objects["bench"], qty = 1}})
@@ -152,8 +168,8 @@ local ok, err = pcall(function()
   shot("4-rotate")
   place:close()
   if findWindow(ui, UITouchRotate) then fail("rotate button left open") end
-  print(("TOUCHMENU OK: %d menus, rows %d px, %d columns, text x%d; rotate %s -> %s"):format(
-      rows, menu.row_h, menu.max_cols, menu.font_mul, tostring(before), tostring(place.object_orientation)))
+  print(("TOUCHMENU OK: %d menus, rows %d px, %d columns, text x%d; bar %d -> %d at 160%%; rotate %s -> %s"):format(
+      rows, menu.row_h, menu.max_cols, menu.font_mul, small, big, tostring(before), tostring(place.object_orientation)))
 end)
 if not ok then fail(err) end
 os.exit(0)

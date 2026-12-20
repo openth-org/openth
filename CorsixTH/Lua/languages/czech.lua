@@ -5341,4 +5341,5 @@ multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "Vaše nemocnice v této uložené hře. Kliknutím vyberete jinou, kterou nemá žádný jiný hráč"
 -- OpenTH, 20 December 2026: touch screens (Android)
 touch_controls.menu = "NABÍDKA"
+touch_controls.size = "VELIKOST TLAČÍTEK"
 touch_controls.hint = "Po mapě se pohybujete tahem prstu, dvěma prsty ji přiblížíte nebo oddálíte. Klepnutí je kliknutí, podržený prst pravé tlačítko. Tlačítka vlevo otevírají nabídku a chat."

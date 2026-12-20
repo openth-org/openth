@@ -32,6 +32,16 @@ not from a finger go straight through. --]]
 
 local Touch = {}
 
+--! The size of the touch controls (config touch_size, percent; the finger
+--! menu's BUTTON SIZE): the touch bar, the rotate and room size buttons, the
+--! finger menu's rows. Jan, 2026-12-20: "an option to increase/decrease the
+--! size ... based on their screen size".
+Touch.SIZES = {75, 100, 130, 160}
+function Touch.scale()
+  local size = tonumber(TheApp and TheApp.config.touch_size) or 100
+  return math.max(0.5, math.min(2.5, size / 100))
+end
+
 local long_press_ms = 500
 
 local function getTicks()

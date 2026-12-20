@@ -38,7 +38,8 @@ local col_icon = {red = 255, green = 255, blue = 255}
 local function layout()
   local touch = TheApp.touch_seen or require("TH").GetCompileOptions().os == "android"
   if touch then
-    return {button = 64, gap = 20, margin = 10}
+    local k = cth_require("touch").scale()
+    return {button = math.floor(64 * k), gap = math.floor(20 * k), margin = math.floor(10 * k)}
   end
   return {button = 30, gap = 6, margin = 8}
 end
