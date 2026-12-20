@@ -146,7 +146,6 @@ local ok, err = pcall(function()
   tapRow(menu, "100%")
   if findWindow(ui, UITouchBar).width ~= small then fail("100% did not bring the size back") end
   menu:close()
-  bar = findWindow(ui, UITouchBar)
 
   -- The rotate button beside objects being placed (dialogs/touch_rotate.lua).
   TheApp:onMouseMove(sw / 2, sh / 2, 0, 0)
