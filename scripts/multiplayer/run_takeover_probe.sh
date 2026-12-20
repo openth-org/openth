@@ -62,6 +62,10 @@ export CORSIXTH_MP_REFEREE_BINARY="$binary" CORSIXTH_MP_REFEREE_SOURCE="$source_
 export CORSIXTH_MP_REFEREE_DATA="$game_data" CORSIXTH_MP_REFEREE_WORKDIR="$out/headless"
 export CORSIXTH_MP_REFEREE_LUA_CPATH="$MP_LUA_CPATH" CORSIXTH_MP_REFEREE_LUA_PATH="$MP_LUA_PATH"
 export MP_REFEREE_PROBE_SCENARIO="take=none;lone=none;shirt=none"
+# (ugo plays a person who keeps the bot's place he took: without
+# BOT_RETURN_WITHIN=0 his quick leave would give it back to Bot Agnes, which
+# mp_server/tests covers.)
+export CORSIXTH_MP_BOT_RETURN_WITHIN=0
 MP_BOT_PACE=20 MP_BOT_FAST=1 MP_BOT_SEED=7 MP_BOT_TESTS=1 \
 CORSIXTH_MP_STAND_IN_DELAY=3 CORSIXTH_MP_EMPTY_WAIT=120 CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" \
   python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
