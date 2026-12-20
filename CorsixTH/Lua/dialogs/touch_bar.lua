@@ -24,6 +24,10 @@ SOFTWARE. --]]
 --! at the left edge: Menu opens the finger menu (dialogs/touch_menu.lua: the
 --! menu bar's rows were too small for a finger, Jan 2026-12-20), Chat
 --! (multiplayer) opens the chat line and so the phone's keyboard.
+-- Its own require: dialogs/ loads in the folder's order, which on Linux
+-- (the server's referee and bots) may come before dialogs/resizable.lua.
+local UIResizable = cth_require("dialogs.resizable")
+
 class "UITouchBar" (UIResizable)
 
 ---@type UITouchBar

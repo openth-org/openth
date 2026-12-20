@@ -26,6 +26,10 @@ SOFTWARE. --]]
 --! big as they are and a little apart (Jan: "below the menu item, so that it
 --! looks more cohesive"). Shown while an object is placed, closed with its
 --! window.
+-- Its own require: dialogs/ loads in the folder's order, which on Linux
+-- (the server's referee and bots) may come before dialogs/resizable.lua.
+local UIResizable = cth_require("dialogs.resizable")
+
 class "UITouchRotate" (UIResizable)
 
 ---@type UITouchRotate

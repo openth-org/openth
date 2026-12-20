@@ -23,6 +23,10 @@ SOFTWARE. --]]
 --! each wall direction, so a room can be built without dragging (touch
 --! screens). The row's picture shows the direction on screen: the x walls run
 --! down to the right, the y walls down to the left.
+-- Its own require: dialogs/ loads in the folder's order, which on Linux
+-- (the server's referee and bots) may come before dialogs/resizable.lua.
+local UIResizable = cth_require("dialogs.resizable")
+
 class "UIRoomSize" (UIResizable)
 
 ---@type UIRoomSize
