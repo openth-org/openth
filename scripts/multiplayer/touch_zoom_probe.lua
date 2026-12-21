@@ -291,16 +291,16 @@ local ok, err = pcall(function()
       tick(1)
       TheApp:drawFrame()
       local z = Window.zoomOf(win)
-      local s = TheApp.gfx:getUIScale()
-      local sw, sh = TheApp.video:getRenderSize()
+      local us = TheApp.gfx:getUIScale()
+      local scr_w, scr_h = TheApp.video:getRenderSize()
       local wx, wy = win:getRealXY()
-      if wx < -1 or wy < -1 or wx + win.width * s * z > sw + 1 then
-        fail(("%s off the screen: %d,%d size %dx%d x%.2f"):format(name, wx, wy, win.width * s, win.height * s, z))
+      if wx < -1 or wy < -1 or wx + win.width * us * z > scr_w + 1 then
+        fail(("%s off the screen: %d,%d size %dx%d x%.2f"):format(name, wx, wy, win.width * us, win.height * us, z))
       end
       shot("chart-" .. name)
       local r = win.touch_close and win.touch_close:rect()
       if not r then fail(name .. ": no finger close button") end
-      if r.size < sh / 10 then fail(("%s: close button %d px on a %d px screen"):format(name, r.size, sh)) end
+      if r.size < scr_h / 10 then fail(("%s: close button %d px on a %d px screen"):format(name, r.size, scr_h)) end
       tap(r.x + r.size / 2, r.y + r.size / 2)
       if not win.closed then fail(name .. ": a tap on the close button did not close it") end
       charts[#charts + 1] = ("%s x%.2f"):format(name:gsub("^UI", ""), z)
