@@ -197,8 +197,13 @@ local ok, err = pcall(function()
   -- player, 2026-12-21: "it fights with moving the camera").
   local cell0x, cell0y = editor.object_cell_x, editor.object_cell_y
   local left0 = objects_left()
-  local tile_x, tile_y = rect.x + math.floor(w / 2) + 0.5, rect.y + math.floor(h / 2) + 0.5
-  local mx, my = ui:WorldToScreen(tile_x, tile_y)
+  -- (Furnishing starts with the first object in the middle of the room,
+  -- UIPlaceObjects:_touchBringObject: a finger on it would drag it, so the
+  -- drag starts outside the room.)
+  if not cell0x or cell0x < rect.x or cell0x >= rect.x + w then
+    fail(("the first object is not in the room when furnishing starts: %s,%s"):format(tostring(cell0x), tostring(cell0y)))
+  end
+  local mx, my = ui:WorldToScreen(rect.x - 3 + 0.5, rect.y + math.floor(h / 2) + 0.5)
   local drag_ox, drag_oy = ui.screen_offset_x, ui.screen_offset_y
   TheApp:onMouseDown(1, mx, my, true)
   for i = 1, 8 do TheApp:onMouseMove(mx + i * 12, my + i * 4, 12, 4, true) end
@@ -210,13 +215,22 @@ local ok, err = pcall(function()
     fail(("a drag moved the object: %s,%s -> %s,%s"):format(tostring(cell0x), tostring(cell0y),
         tostring(editor.object_cell_x), tostring(editor.object_cell_y)))
   end
-  mx, my = ui:WorldToScreen(tile_x, tile_y)
-  TheApp:onMouseDown(1, mx, my, true)
-  TheApp:onMouseUp(1, mx, my, true)
-  tick(1)
-  if objects_left() ~= left0 then fail("the first tap put the object down") end
-  local moved = editor.object_cell_x ~= cell0x or editor.object_cell_y ~= cell0y
+  -- A first tap away from the object brings it there (a spot where it can
+  -- stand, away from it); a second tap on the same spot puts it down.
+  local moved = false
+  for _, t in ipairs({{rect.x + 1, rect.y + 1}, {rect.x + 1, rect.y + h - 2}, {rect.x + w - 2, rect.y + h - 2},
+      {rect.x + w - 2, rect.y + 1}}) do
+    local before_x, before_y = editor.object_cell_x, editor.object_cell_y
+    mx, my = ui:WorldToScreen(t[1] + 0.5, t[2] + 0.5)
+    TheApp:onMouseDown(1, mx, my, true)
+    TheApp:onMouseUp(1, mx, my, true)
+    tick(1)
+    if objects_left() ~= left0 then fail("the first tap put the object down") end
+    moved = moved or editor.object_cell_x ~= before_x or editor.object_cell_y ~= before_y
+    if moved and editor.object_blueprint_good then break end
+  end
   shot("5-first-tap")
+  if not moved then fail("a first tap did not bring the object") end
   if not editor.object_blueprint_good then fail("the object cannot stand where the first tap brought it") end
   TheApp:onMouseDown(1, mx, my, true)
   TheApp:onMouseUp(1, mx, my, true)
@@ -287,6 +301,30 @@ local ok, err = pcall(function()
     placed = placed .. ("; drag on the object moved it, a tap put it down, the edge scrolled the map by %d,%d"):format(
         math.floor(ui.screen_offset_x - off_x), math.floor(ui.screen_offset_y - off_y))
   end
+
+  -- An item bought while furnishing comes into the room at once, so a finger
+  -- drags it and the map stays (ageekhere, 2026-12-21: "if you buy an extra
+  -- item it unlocks the camera").
+  editor:purchaseItems()
+  tick(1)
+  local shop = findWindow(ui, UIFurnishCorridor)
+  if not shop then fail("no shop window for extra items") end
+  shop:purchaseItem(1, 1)
+  shop:confirm()
+  tick(2)
+  if not editor.place_objects or #editor.objects == 0 then fail("the bought item is not to be placed") end
+  local bx2, by2 = editor.object_cell_x, editor.object_cell_y
+  if not bx2 or bx2 < rect.x or bx2 >= rect.x + w or by2 < rect.y or by2 >= rect.y + h then
+    fail(("the bought item is not in the room: %s,%s"):format(tostring(bx2), tostring(by2)))
+  end
+  shot("9-bought-item")
+  local off_bx, off_by = ui.screen_offset_x, ui.screen_offset_y
+  local tx, ty = rect.x + 1, rect.y + h - 2
+  if tx == bx2 and ty == by2 then tx = rect.x + w - 2 end
+  dragFrom(bx2, by2, screenOf(tx, ty))
+  if ui.screen_offset_x ~= off_bx or ui.screen_offset_y ~= off_by then fail("dragging the bought item moved the map") end
+  if editor.object_cell_x == bx2 and editor.object_cell_y == by2 then fail("dragging the bought item did not move it") end
+  placed = placed .. "; a bought item came into the room and a finger dragged it"
 
   -- Cancelling a new room takes its size buttons with it, also when the
   -- editor only goes off the screen (multiplayer, mp_room_builder.hide).

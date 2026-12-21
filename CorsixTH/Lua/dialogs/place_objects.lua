@@ -262,6 +262,34 @@ function UIPlaceObjects:addObjects(object_list, pay_for)
   self.hover_sound = nil
   self:setActiveIndex(1)
   self:onCursorWorldPositionChange(self.ui:getCursorPosition(self))
+  self:_touchBringObject()
+end
+
+--! Touch screens: an object to place that is not on the map yet (bought
+--! while furnishing, or a new purchase) is put in the middle of its room,
+--! or of the screen, so a finger can drag it at once (Touch.heldObjectAt).
+--! A finger keeps the object where it is (Touch.objectStays), so it would
+--! wait unseen for a tap, and meanwhile a drag moved the map (ageekhere,
+--! 2026-12-21: "if you buy an extra item it unlocks the camera and you have
+--! to place the item in the room again").
+function UIPlaceObjects:_touchBringObject()
+  local app = self.app
+  if not app.touch_seen or not self.place_objects or #self.objects == 0 or not self.ui.WorldToScreen then
+    return
+  end
+  if self.mpShownHere and not self:mpShownHere() then return end
+  local room = self.room
+  local sx, sy
+  if room and room.x and room.width then
+    sx, sy = self.ui:WorldToScreen(room.x + room.width / 2, room.y + room.height / 2)
+  else
+    local w, h = app.video:getRenderSize()
+    sx, sy = w / 2, h / 2
+  end
+  local tap = app.touch_tap
+  app.touch_tap = true -- (as a tap there: Touch.objectStays lets it move)
+  self:onCursorWorldPositionChange(sx - self.x, sy - self.y)
+  app.touch_tap = tap
 end
 
 -- precondition: self.active_index has to correspond to the object to be removed
