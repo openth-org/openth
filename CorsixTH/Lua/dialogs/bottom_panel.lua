@@ -281,6 +281,11 @@ function UIBottomPanel:quit()
 end
 
 function UIBottomPanel:draw(canvas, x, y)
+  -- (A touch screen shows the chart buttons from the start, not only once a
+  -- finger has been on the bar: showAdditionalButtons.)
+  if TheApp.touch_seen and self.additional_panels and not self.additional_panels[1].visible then
+    self:showAdditionalButtons(0, 0)
+  end
   Window.draw(self, canvas, x, y)
 
   -- Draw balance with temporary offset in unicode languages

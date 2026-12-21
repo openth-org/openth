@@ -80,6 +80,9 @@ local ok, err = pcall(function()
   local sw, sh = TheApp.video:getRenderSize()
   tap(sw / 2, sh / 3)
   local panel = ui.bottom_panel
+  -- (Shown from the first frame on a touch screen, without a finger on the bar.)
+  for _, p in ipairs(panel.additional_panels) do p.visible = false end
+  TheApp:drawFrame()
   local zp = Window.zoomOf(panel)
   if zp <= 1 then fail("bottom bar not bigger: zoom " .. zp) end
   if not panel.additional_panels[1].visible then fail("chart buttons not shown on a touch screen") end
