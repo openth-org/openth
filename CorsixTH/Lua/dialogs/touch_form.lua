@@ -453,7 +453,11 @@ function UITouchForm:placed(entries)
       local cells = a.row.cells
       local widths = self:cellWidths(cells, col_w - pad * (#cells - 1), font)
       for i, cell in ipairs(cells) do
-        if not cell.lines and not self:textFits(font, cell.text, widths[i], self.row_h * a.span - pad) then
+        -- (Set by the boxes to tap; a plain text, as a room's long hint,
+        -- does not make the whole page small: Jan, 2026-12-21, "This menu's
+        -- font is way too small". It wraps, or alone gets smaller.)
+        local tap = cell.button or cell.textbox or cell.item or cell.pick or cell.node or cell.action
+        if tap and not cell.lines and not self:textFits(font, cell.text, widths[i], self.row_h * a.span - pad) then
           fits = false
           break
         end
