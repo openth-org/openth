@@ -399,6 +399,50 @@ end
 local socket, builder, sabotage, Manager, Learned
 local Bot = {}
 
+-- A think in slices (bot_host.lua): the host gives each think a slice of
+-- time (Bot.slice_until); at a pause point after that (pause(), in the long
+-- searches: a spot for a room, for an object, the floor) the think stops for
+-- now and goes on in the bot's next turn, the game running on meanwhile.
+-- Every person's game waits for this one after about 100 ms (two steps of
+-- the lockstep delay), and a search for a room that found none took up to
+-- 5 s: their game stood still (Jan, EU1 2026-12-20, seven bots and an
+-- assistant). Only where the game lets a coroutine stop (Lua 5.3 and newer:
+-- coroutine.isyieldable); else, and without a slice, the think runs whole.
+local SLICES = coroutine.isyieldable ~= nil and os.getenv("MP_BOT_SLICES") ~= "0"
+-- (The think in progress, when its slice ends, and the windows open when the
+-- slice began.)
+local think_co, slice_until, slice_windows
+local function windows_now()
+  local ui = TheApp.ui
+  local list = {edit = ui and ui.edit_room}
+  for i, w in ipairs(ui and ui.windows or {}) do list[i] = w end
+  return list
+end
+--! Has the think no window of its own open (a shop, an object to place, the
+--! room editor drawing)? All the room's bots share one game and its screen
+--! (bot_host.lua): the others' turns and the game run before it goes on.
+local function own_window_open()
+  local was, ui = slice_windows, TheApp.ui
+  local now = ui and ui.windows or {}
+  if not was or #now ~= #was or ui.edit_room ~= was.edit then return true end
+  for i, w in ipairs(now) do
+    if was[i] ~= w then return true end
+  end
+  return false
+end
+--! A place where the think in progress may stop for now (its slice of time
+--! is over): in a search, between its steps, and only while the think has no
+--! window of its own open. The game goes on before the think does.
+--!return true if it stopped (the world may have changed since)
+local function pause()
+  if think_co and slice_until and coroutine.running() == think_co and socket.gettime() >= slice_until and
+      coroutine.isyieldable() and not own_window_open() then
+    coroutine.yield()
+    return true
+  end
+  return false
+end
+
 --! Which brain this bot uses (MP_BOT_BRAIN, see the top; a key may also
 --! name the room).
 local function brain_of(name)
@@ -581,6 +625,13 @@ function Bot:applyLevel(level)
 end
 
 function Bot:now() return socket.gettime() end
+
+--! (The manager's searches, bot_manager.lua: see pause above.)
+function Bot:pause() return pause() end
+
+--! Has it a think in progress, stopped at a pause point (bot_host.lua lets
+--! it go on first)?
+function Bot:thinking() return think_co ~= nil end
 
 --! Say something after `delay` seconds: to everybody, privately to one peer,
 --! or to = "team": to its team mates only in a race of teams, its allies in
@@ -1666,6 +1717,7 @@ function Bot:freeFloor()
   local mw, mh = th:size()
   local n = 0
   for y = 1, mh do
+    pause()
     for x = 1, mw do
       if hosp:isInHospital(x, y) and self:freeTile(x, y) then n = n + 1 end
     end
@@ -1752,6 +1804,7 @@ function Bot:plannedPlaces()
   self.walk_cache = {}
   local area, parts = 0, {}
   for _, id in ipairs(PLANNED_ROOMS) do
+    pause()
     local rt = TheApp.rooms[id]
     if rt and not have[id] then
       local min = math.max(rt.minimum_size or 4, 4)
@@ -1921,6 +1974,7 @@ function Bot:layoutSpot(min, size, near, shapes)
   local free = {}
   local x0, y0, x1, y1 = mw, mh, 1, 1
   for y = 1, mh do
+    pause()
     for x = 1, mw do
       if hosp:isInHospital(x, y) then
         x0, y0, x1, y1 = math.min(x0, x), math.min(y0, y), math.max(x1, x), math.max(y1, y)
@@ -1965,6 +2019,7 @@ function Bot:layoutSpot(min, size, near, shapes)
     elseif side == "east" then sx1, sy1 = w, h - 1
     elseif side == "west" then sx0, sy1 = -1, h - 1 end
     for y = y0 - sy0, y1 - sy1 do
+      pause()
       for x = x0 - sx0, x1 - sx1 do
         local ok = true
         for ty = y + sy0, y + sy1 do
@@ -2044,6 +2099,7 @@ function Bot:layoutSpot(min, size, near, shapes)
   -- a scan of the floor per spot, so at most FLOOR_TRIES of them.)
   local floor_tries, detours, detour_why = 0, 0, nil
   for i, spot in ipairs(spots) do
+    pause()
     if self:keepsCorridor(spot[2], spot[3], spot[4], spot[5]) then
       floor_tries = floor_tries + 1
       if floor_tries > FLOOR_TRIES then
@@ -2595,6 +2651,7 @@ function Bot:keepsWalksShort(x, y, w, h, side)
   -- (Bot.walk_cache, Bot:layoutSpot), so measured once.
   local cache = self.walk_cache or {}
   for i, p in ipairs(points) do
+    pause()
     local key = p[2] * 1000 + p[1]
     local before = cache[key]
     if not before then
@@ -2683,6 +2740,7 @@ function Bot:floorMap()
   local rooms = world.rooms
   local walk, held, flags = {}, {}, {}
   for y = 1, mh do
+    pause()
     for x = 1, mw do
       th:getCellFlags(x, y, flags)
       local room_id = flags.roomId or 0
@@ -2822,6 +2880,7 @@ end
 --! The nearest place for a packed w x h room (see Bot:roomFits).
 function Bot:packedSpot(cx, cy, w, h)
   for r = 0, 40 do
+    pause()
     for dy = -r, r do
       for dx = -r, r do
         if math.max(math.abs(dx), math.abs(dy)) == r and self:roomFits(cx + dx, cy + dy, w, h) then
@@ -3468,7 +3527,7 @@ function Bot:furnishTick()
         dlg:setBlueprintCell(ox, oy)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(ox, oy) then
           job.learned_placed = (job.learned_placed or 0) + 1
-          job.pending = {count = count(), by_step = step + session.delay + 3}
+          job.pending = {count = count(), by_step = session.step + session.delay + 3}
           dlg:placeObject()
           return true
         end
@@ -3493,6 +3552,8 @@ function Bot:furnishTick()
     return a[1] < b[1]
   end)
   for _, t in ipairs(tiles) do
+    -- (After a stop the editor may be another one, or gone: next time.)
+    if pause() and world.ui.edit_room ~= dlg then return true end
     local tx, ty = t[1], t[2]
     for _, dir in ipairs({"north", "east", "south", "west"}) do
       local key = fmt("%s:%d,%d:%s", o.object.id, tx, ty, dir)
@@ -3502,7 +3563,7 @@ function Bot:furnishTick()
         dlg:setBlueprintCell(tx, ty)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(tx, ty) then
           job.tried[key] = true
-          job.pending = {count = count(), by_step = step + session.delay + 3}
+          job.pending = {count = count(), by_step = session.step + session.delay + 3}
           dlg:placeObject()
           return true
         end
@@ -5018,17 +5079,43 @@ function Bot:_update()
   self:flushOutbox()
   self:expireAsks()
   if not session or not world or session.held then return end
-  if world ~= self.world then self:attach(world) end
+  -- (A think in progress was about the world before: dropped.)
+  if world ~= self.world then
+    think_co = nil
+    self:attach(world)
+  end
   -- (In a shared game, bot_host.lua, the windows are the leader's hospital's:
   -- the others' messages are answered with commands.)
   if self.closes_windows ~= false then self:closeWindows() end
+  -- (bot_host.lua: another bot's turn to think.)
+  if self.hold_think then return end
   local now = self:now()
-  if now < self.next_think then return end
-  self.next_think = now + (fast and 0.05 or 0.5)
-  local ok, err = xpcall(function() self:think() end, debug.traceback)
+  if not think_co then
+    if now < self.next_think then return end
+    self.next_think = now + (fast and 0.05 or 0.5)
+    local function whole()
+      local ok, err = xpcall(function() self:think() end, debug.traceback)
+      if not ok then
+        log("ERROR: " .. tostring(err))
+        self.next_think = self:now() + 5
+      end
+    end
+    if not (SLICES and self.slice_until) then return whole() end
+    think_co = coroutine.create(whole)
+    -- (The host's profiler, MP_BOT_PROFILE: its hook for this thread too.)
+    local hook, mask, count = debug.gethook()
+    if hook then debug.sethook(think_co, hook, mask, count) end
+  end
+  slice_until, slice_windows = self.slice_until, windows_now()
+  local co = think_co
+  local ok, err = coroutine.resume(co)
+  slice_until, slice_windows = nil, nil
   if not ok then
     log("ERROR: " .. tostring(err))
     self.next_think = now + 5
+  end
+  if not ok or coroutine.status(co) == "dead" then
+    if think_co == co then think_co = nil end
   end
 end
 
@@ -5126,6 +5213,7 @@ local function load_modules()
   corsixth.require("mp_lobby")
   corsixth.require("mp_session")
   builder = assert(loadfile(source_dir .. "/scripts/multiplayer/probe_builder.lua"))()
+  builder.pause = pause
   sabotage = MultiplayerSession.sabotage
   Manager = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_manager.lua"))()
   Learned = assert(loadfile(source_dir .. "/scripts/multiplayer/bot_learned.lua"))()

@@ -2592,6 +2592,8 @@ function M:doProject(s)
   local borrow = self:knob("borrow", URGENT)
   local function later(days) return bot:later(self:paced(days)) end
   for i = 1, math.min(#list, 6) do
+    -- (Between projects its think may stop for now: Bot:pause.)
+    if bot.pause then bot:pause() end
     local p = list[i]
     -- (Something urgent it cannot pay: a loan, then it is done.)
     local short = p.cost + reserve - s.balance
