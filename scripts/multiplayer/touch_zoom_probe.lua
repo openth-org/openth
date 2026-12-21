@@ -338,8 +338,8 @@ local ok, err = pcall(function()
     tick(1)
     local form = save.touch_form
     if not form then fail("save: not a finger page") end
-    local first = form:entries().rows[1]
-    if not first or not first.cells[1].textbox or not first.cells[2].primary then
+    local first_row = form:entries().rows[1]
+    if not first_row or not first_row.cells[1].textbox or not first_row.cells[2].primary then
       fail("save: the first row is not the name with a gold Save")
     end
     shot("5b-save")
