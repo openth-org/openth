@@ -120,8 +120,23 @@ local ok, err = pcall(function()
   menu:goBack()
   tapRow(menu, "BUTTON SIZE")
   tapRow(menu, "100%")
-  print(("TOUCHSTART OK: %d rows, %d in Single player, rows %d px on a %d px screen"):format(
-      top, single, before, sh))
+  -- Android: room for the status bar at the top (as there; forced here).
+  UITouchMenu.force_top_inset = true
+  menu = reopen(ui)
+  local inset = menu.top or 0
+  if inset < sh / 20 then fail("no room at the top for the status bar: " .. inset) end
+  local _, first_y = menu:rowRect(1)
+  if first_y < inset + menu.row_h then fail("rows start under the status bar") end
+  shot("5-status-bar-room")
+  tapRow(menu, "SINGLE PLAYER")
+  if #menu.path ~= 1 then fail("SINGLE PLAYER did not open below the status bar room") end
+  for _, b in ipairs(menu:headerButtons()) do
+    if b.y < inset then fail("a header button under the status bar") end
+  end
+  menu:goBack()
+  UITouchMenu.force_top_inset = nil
+  print(("TOUCHSTART OK: %d rows, %d in Single player, rows %d px on a %d px screen; %d px kept for the status bar"):format(
+      top, single, before, sh, inset))
 end)
 if not ok then fail(err) end
 os.exit(0)

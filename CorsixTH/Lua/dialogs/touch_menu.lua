@@ -67,6 +67,12 @@ end
 function UITouchMenu:layout()
   local w, h = TheApp.video:getRenderSize()
   self.width, self.height = w, h
+  -- Android: the phone's status bar (clock, battery) may cover the top of
+  -- the game; everything starts below it (Jan, 2026-12-21: "the OpenTH text
+  -- is covered over ... could you move it lower?"). The band behind the
+  -- header fills that strip.
+  self.top = UITouchMenu.topInset(h)
+  h = h - self.top
   self.pad = math.max(4, math.floor(h / 60))
   -- (BUTTON SIZE: bigger rows, fewer on the screen.)
   local k = cth_require("touch").scale()
@@ -82,6 +88,17 @@ function UITouchMenu:layout()
     self.font = TheApp.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil,
         {apply_ui_scale = true, scale_mul = mul, ttf_shadow = true}, false)
   end
+end
+
+--! Room left at the top for the phone's status bar: on Android, about a
+--! status bar's height (24 dp is about 6% of a phone's shorter side);
+--! nothing elsewhere. (The engine does not tell Lua the real inset.)
+function UITouchMenu.topInset(h)
+  local ok, TH = pcall(require, "TH")
+  local android = ok and type(TH) == "table" and TH.GetCompileOptions and
+      TH.GetCompileOptions().os == "android"
+  if not android and not UITouchMenu.force_top_inset then return 0 end
+  return math.floor(h * 0.065)
 end
 
 function UITouchMenu:onChangeResolution()
@@ -160,21 +177,22 @@ function UITouchMenu:rowRect(i)
   local col_w = math.floor((self.width - pad * (self.cols + 1)) / self.cols)
   local c = math.floor((i - 1) / self.rows)
   local r = (i - 1) % self.rows
-  return pad + c * (col_w + pad), self.row_h + r * self.row_h, col_w, self.row_h - pad
+  return pad + c * (col_w + pad), (self.top or 0) + self.row_h + r * self.row_h, col_w, self.row_h - pad
 end
 
 --! The header's square buttons: back (left), close (right), page arrows.
 function UITouchMenu:headerButtons()
   local pad, size = self.pad, self.row_h - self.pad * 2
+  local top = (self.top or 0) + pad
   local out = {}
   if #self.path > 0 then
-    out[#out + 1] = {kind = "back", x = pad, y = pad, w = size * 1.5, h = size}
+    out[#out + 1] = {kind = "back", x = pad, y = top, w = size * 1.5, h = size}
   end
-  out[#out + 1] = {kind = "close", x = self.width - pad - size * 1.5, y = pad, w = size * 1.5, h = size}
+  out[#out + 1] = {kind = "close", x = self.width - pad - size * 1.5, y = top, w = size * 1.5, h = size}
   if self:pages() > 1 then
     local right = self.width - pad * 2 - size * 1.5
-    out[#out + 1] = {kind = "next", x = right - size * 1.5, y = pad, w = size * 1.5, h = size}
-    out[#out + 1] = {kind = "prev", x = right - size * 3 - pad, y = pad, w = size * 1.5, h = size}
+    out[#out + 1] = {kind = "next", x = right - size * 1.5, y = top, w = size * 1.5, h = size}
+    out[#out + 1] = {kind = "prev", x = right - size * 3 - pad, y = top, w = size * 1.5, h = size}
   end
   return out
 end
@@ -301,12 +319,12 @@ function UITouchMenu:draw(canvas, x, y)
     if b.kind == "back" then left = b.x + b.w + pad end
   end
   local title = self:title()
-  self.font:draw(canvas, title, x + left + pad, y + pad, 0, self.row_h - pad * 2)
+  self.font:draw(canvas, title, x + left + pad, y + (self.top or 0) + pad, 0, self.row_h - pad * 2)
   if self:pages() > 1 then
     -- (A dot a page, the page shown filled: the font has no slash.)
     local dot = math.floor(self.row_h / 6)
     local dx = x + left + pad * 3 + self.font:sizeOf(title)
-    local dy = y + math.floor((self.row_h - dot) / 2)
+    local dy = y + (self.top or 0) + math.floor((self.row_h - dot) / 2)
     for p = 1, self:pages() do
       canvas:drawRect(c.icon, dx, dy, dot, dot)
       if p ~= self.page then

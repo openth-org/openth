@@ -153,7 +153,7 @@ function UITouchStartMenu:draw(canvas, x, y)
   self.see_through = self.ui.background and true or false
   self.colours = self.see_through and self.glass or self.solid
   if self.see_through then
-    canvas:drawRect(self.glass.back, x, y, self.width, self.row_h - self.pad)
+    canvas:drawRect(self.glass.back, x, y, self.width, (self.top or 0) + self.row_h - self.pad)
   end
   return UITouchMenu.draw(self, canvas, x, y)
 end
