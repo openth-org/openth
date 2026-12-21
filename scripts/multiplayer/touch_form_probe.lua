@@ -231,6 +231,19 @@ local ok, err = pcall(function()
   if f.dialog ~= lobby then fail("the lobby is not shown as a form") end
   counts[#counts + 1] = "lobby " .. checkSizes(f, "Multiplayer")
   shot("17-lobby")
+  -- Typing the name: only its row, at the top (the phone's keyboard); back
+  -- ends the typing and keeps the text.
+  local name_was = lobby.name_box.text
+  tapCell(f, UITouchMenu.tidy(_S.multiplayer_window.name):upper(), true)
+  if not lobby.name_box.active then fail("a tap on the name box did not start typing") end
+  if #f:entries().rows ~= 1 then fail("typing: " .. #f:entries().rows .. " rows shown, not the box's alone") end
+  TheApp:onTextInput("X")
+  shot("17b-typing")
+  back()
+  if lobby.name_box.active then fail("back did not end the typing") end
+  if lobby.name_box.text ~= name_was .. "X" then fail("typed name not kept: " .. tostring(lobby.name_box.text)) end
+  if #f:entries().rows < 3 then fail("after typing: the form's rows did not come back") end
+  lobby.name_box:setText(name_was)
   if os.getenv("MP_SERVER") then
     -- Connected to a server: its rooms, then a room of our own.
     tapCell(f, UITouchMenu.tidy(_S.multiplayer_window.connect):upper())

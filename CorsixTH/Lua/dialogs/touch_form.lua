@@ -89,12 +89,11 @@ function UITouchForm:UITouchForm(ui, dialog)
   for name, c in pairs(UITouchMenu.COLOURS) do
     self.solid[name] = app.video:mapRGB(c[1], c[2], c[3])
     local alpha = (name == "icon" or name == "ticked") and 255 or 238
-    -- (Packed ARGB: the engine blends a colour with alpha, th_gfx_sdl.cpp.)
-    self.glass[name] = ((alpha * 256 + c[1]) * 256 + c[2]) * 256 + c[3]
+    self.glass[name] = UITouchMenu.glass(c[1], c[2], c[3], alpha)
   end
   self.colours = self.solid
   self.label_back = app.video:mapRGB(40, 66, 36)
-  self.label_glass = ((200 * 256 + 40) * 256 + 66) * 256 + 36
+  self.label_glass = UITouchMenu.glass(40, 66, 36, 200)
   self.disabled_text = app.video:mapRGB(150, 160, 150)
   self.page = 1
   self.fonts = {}
@@ -245,6 +244,15 @@ function UITouchForm:entries()
     return {title = label, rows = rows, list = list}
   end
   local rows, title = self:readRows()
+  -- Typing: only the box's row, at the top (the phone's keyboard covers the
+  -- lower half of the screen); Enter or a tap on it ends the typing.
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if cell.textbox and cell.textbox.active then
+        return {title = title or "", rows = {row}, typing = true}
+      end
+    end
+  end
   local dialog = self:current()
   local menu_list = rawget(_G, "UIMenuList")
   if menu_list and class.is(dialog, menu_list) then
@@ -321,7 +329,10 @@ function UITouchForm:columns(entries)
 end
 
 function UITouchForm:pages(entries)
-  return math.max(1, math.ceil(#entries.rows / (self.rows_fit * self:columns(entries))))
+  local pages = math.max(1, math.ceil(#entries.rows / (self.rows_fit * self:columns(entries))))
+  -- (While typing, the page it was on is kept for afterwards.)
+  if self.page > pages and not entries.typing then self.page = pages end
+  return pages
 end
 
 --! Header buttons: back (left), page arrows (right).
@@ -343,7 +354,7 @@ function UITouchForm:placed(entries)
   local out = {}
   local cols = self:columns(entries)
   local per = self.rows_fit * cols
-  local first = (self.page - 1) * per
+  local first = entries.typing and 0 or (self.page - 1) * per
   -- (Rows shared out evenly between the columns: four and three, not six
   -- and one.)
   local on_page = math.min(per, #entries.rows - first)
@@ -545,8 +556,14 @@ function UITouchForm:pickFile(node)
   if dialog:checkChoice(node) then dialog:choiceMade(node.path) end
 end
 
---! Back: out of an open list, else the window's own Back.
+--! Back: out of the typing or an open list, else the window's own Back.
 function UITouchForm:goBack()
+  for _, box in ipairs(self:current().textboxes or {}) do
+    if box.active then
+      box:confirm()
+      return
+    end
+  end
   local list = self:openList()
   if list then
     -- (A click on its button closes it as the window wants; a menu with no

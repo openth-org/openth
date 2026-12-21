@@ -45,6 +45,13 @@ local col = {
 
 UITouchMenu.COLOURS = col -- (also the main menu's, touch_start_menu.lua)
 
+--! A colour with alpha (0-255) for drawRect, which blends it: packed as the
+--! engine packs colours, blue in the high byte and red in the low byte
+--! (palette::pack_argb, th_gfx_sdl.h; mapRGB has no alpha).
+function UITouchMenu.glass(r, g, b, alpha)
+  return ((alpha * 256 + b) * 256 + g) * 256 + r
+end
+
 function UITouchMenu:UITouchMenu(ui)
   self:Window()
   self.ui = ui
