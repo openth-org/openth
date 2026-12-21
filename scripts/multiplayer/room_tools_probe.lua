@@ -225,6 +225,69 @@ local ok, err = pcall(function()
   shot("6-second-tap")
   local placed = ("%s; drag kept it, first tap moved it (%s), second put it down"):format(centred, tostring(moved))
 
+  -- A finger that starts on the object drags it; a tap on it puts it down;
+  -- dragged to the screen's edge, the map scrolls under it (ageekhere,
+  -- 2026-12-21). Touch.tick runs the edge scrolling, as every app tick does.
+  local Touch = cth_require("touch")
+  local function screenOf(tx, ty) return ui:WorldToScreen(tx + 0.5, ty + 0.5) end
+  local function tapTile(tx, ty)
+    local sx, sy = screenOf(tx, ty)
+    TheApp:onMouseDown(1, sx, sy, true)
+    TheApp:onMouseUp(1, sx, sy, true)
+    tick(1)
+  end
+  local function dragFrom(tx, ty, ex, ey, hold)
+    local sx, sy = screenOf(tx, ty)
+    TheApp:onMouseDown(1, sx, sy, true)
+    for i = 1, 10 do
+      local px, py = sx + (ex - sx) * i / 10, sy + (ey - sy) * i / 10
+      TheApp:onMouseMove(px, py, (ex - sx) / 10, (ey - sy) / 10, true)
+    end
+    for _ = 1, hold or 0 do Touch.tick(TheApp) end
+    TheApp:onMouseUp(1, ex, ey, true)
+    tick(2)
+  end
+  local ax, ay = rect.x + 1, rect.y + 1
+  tapTile(ax, ay)
+  local left1 = objects_left()
+  if editor.object_cell_x ~= ax or editor.object_cell_y ~= ay then
+    -- (the object's own anchor may differ from the tapped tile)
+    ax, ay = editor.object_cell_x, editor.object_cell_y
+  end
+  local off_x, off_y = ui.screen_offset_x, ui.screen_offset_y
+  -- (Drag targets away from the door, in the north wall's middle; the first
+  -- where the object can stand.)
+  local targets = {{rect.x + w - 2, rect.y + h - 2}, {rect.x + 1, rect.y + h - 2},
+    {rect.x + w - 2, rect.y + h - 3}, {rect.x + 2, rect.y + h - 2}}
+  local from_x, from_y = ax, ay
+  for _, b in ipairs(targets) do
+    local ex, ey = screenOf(b[1], b[2])
+    dragFrom(from_x, from_y, ex, ey)
+    if objects_left() ~= left1 then fail("dragging the object put it down") end
+    if ui.screen_offset_x ~= off_x or ui.screen_offset_y ~= off_y then fail("dragging the object moved the map") end
+    if editor.object_cell_x == from_x and editor.object_cell_y == from_y then fail("dragging the object did not move it") end
+    from_x, from_y = editor.object_cell_x, editor.object_cell_y
+    if editor.object_blueprint_good then break end
+  end
+  shot("7-dragged")
+  if not editor.object_blueprint_good then fail("the object cannot stand anywhere it was dragged") end
+  tapTile(editor.object_cell_x, editor.object_cell_y)
+  if objects_left() ~= left1 - 1 then fail("a tap on the object did not put it down") end
+  -- The next object, dragged to the left edge and held there.
+  local left2 = objects_left()
+  if left2 > 0 then
+    tapTile(rect.x + 1, rect.y + 1)
+    local hx, hy = editor.object_cell_x, editor.object_cell_y
+    off_x, off_y = ui.screen_offset_x, ui.screen_offset_y
+    local _, sh3 = TheApp.video:getRenderSize()
+    dragFrom(hx, hy, 6, sh3 / 2, 20)
+    if objects_left() ~= left2 then fail("dragging the object to the edge put it down") end
+    if ui.screen_offset_x == off_x and ui.screen_offset_y == off_y then fail("the map did not scroll at the edge") end
+    shot("8-edge")
+    placed = placed .. ("; drag on the object moved it, a tap put it down, the edge scrolled the map by %d,%d"):format(
+        math.floor(ui.screen_offset_x - off_x), math.floor(ui.screen_offset_y - off_y))
+  end
+
   -- Cancelling a new room takes its size buttons with it, also when the
   -- editor only goes off the screen (multiplayer, mp_room_builder.hide).
   editor:close()

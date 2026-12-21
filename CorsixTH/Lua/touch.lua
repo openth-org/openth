@@ -137,8 +137,60 @@ end
 --!return (boolean) whether the object should keep its place now (a finger
 --!  is on the map, or was last and this is no tap)
 function Touch.objectStays(app)
-  return app.touch_input and not app.touch_tap and true or false
+  if not app.touch_input then return false end
+  if app.touch_tap == true then return false end -- (a tap beside the object)
+  return not (app.touch and app.touch.mode == "object")
 end
+
+--! The object being placed under a finger: the placing window when the
+--! screen point (x, y) is on the object or a tile beside it (a finger is
+--! about a tile wide), else nil. A finger that starts there drags the object
+--! (ageekhere, 2026-12-21: "the camera should only move when holding an
+--! object if you slide to the edge of the device"); anywhere else it drags
+--! the map.
+function Touch.heldObjectAt(ui, x, y)
+  local cls = rawget(_G, "UIPlaceObjects")
+  if not cls or not ui.ScreenToWorld then return nil end
+  for _, win in ipairs(ui.windows or {}) do
+    if class.is(win, cls) and win.place_objects and #(win.objects or {}) > 0 and
+        win.object_cell_x and win.object_footprint and
+        (not win.mpShownHere or win:mpShownHere()) then
+      local wx, wy = ui:ScreenToWorld(x, y)
+      if not wx then return nil end
+      wx, wy = math.floor(wx), math.floor(wy)
+      for _, xy in ipairs(win.object_footprint) do
+        if xy[1] and xy[2] and math.abs(xy[1] - wx) <= 1 and math.abs(xy[2] - wy) <= 1 then
+          return win
+        end
+      end
+      return nil
+    end
+  end
+  return nil
+end
+
+--! While an object is dragged by a finger near the screen's edge, the map
+--! scrolls that way, faster the nearer the edge; the object stays under the
+--! finger. The strip is a tenth of the screen's shorter side.
+local function edgeScroll(app, t)
+  local ui = app.ui
+  if not ui.scrollMap or not t.cx then return false end
+  local w, h = app.video:getRenderSize()
+  local strip = math.max(30, math.floor(math.min(w, h) / 10))
+  local function push(pos, size)
+    if pos < strip then return -(strip - pos) / strip end
+    if pos > size - strip then return (pos - (size - strip)) / strip end
+    return 0
+  end
+  local px, py = push(t.cx, w), push(t.cy, h)
+  if px == 0 and py == 0 then return false end
+  local zoom = ui.getEffectiveZoom and ui:getEffectiveZoom() or 1
+  local speed = 16 / zoom
+  ui:scrollMap(px * speed, py * speed)
+  if ui.onCursorWorldPositionChange then ui:onCursorWorldPositionChange() end
+  return true
+end
+Touch.edgeScroll = edgeScroll
 
 --! Puts a touch window above all others, and keeps it there: windows opened
 --! later (an objects window, a room editor) go below on_top ones.
@@ -176,7 +228,10 @@ function Touch.down(app, code, x, y)
     ui:onMouseMove(x, y, 0, 0)
     return ui:onMouseDown(code, x, y)
   end
-  app.touch = {mode = "pending", x = x, y = y, t = getTicks()}
+  -- (On the object being placed: a drag moves the object, a tap puts it
+  -- down; Touch.heldObjectAt.)
+  app.touch = {mode = "pending", x = x, y = y, t = getTicks(),
+    held = Touch.heldObjectAt(ui, x, y) and true or nil}
   -- Show where the finger is (a tile, a door place), without a click yet.
   return ui:onMouseMove(x, y, 0, 0)
 end
@@ -187,9 +242,17 @@ function Touch.move(app, x, y, dx, dy)
   if not t then return ui:onMouseMove(x, y, dx, dy) end
   if t.mode == "pending" then
     if math.abs(x - t.x) + math.abs(y - t.y) <= slop() then return false end
+    if t.held then
+      -- The object follows the finger (Touch.objectStays lets it).
+      t.mode = "object"
+      t.cx, t.cy = x, y
+      return ui:onMouseMove(x, y, dx, dy)
+    end
     t.mode = "scroll"
     -- The map follows the finger, as with the middle mouse button.
     ui:onMouseDown(2, t.x, t.y)
+  elseif t.mode == "object" then
+    t.cx, t.cy = x, y
   elseif t.mode == "done" then
     return false
   end
@@ -202,8 +265,9 @@ function Touch.up(app, code, x, y)
   app.touch = nil
   if code ~= 1 or not t then return ui:onMouseUp(code, x, y) end
   if t.mode == "pending" then
-    -- (A tap: an object being placed goes there, see Touch.placesHere.)
-    app.touch_tap = true
+    -- (A tap: an object being placed goes there, and a tap on it puts it
+    -- down; Touch.objectStays.)
+    app.touch_tap = t.held and "on_object" or true
     ui:onMouseMove(t.x, t.y, 0, 0)
     ui:onMouseDown(1, t.x, t.y)
     local repaint = ui:onMouseUp(1, t.x, t.y)
@@ -211,6 +275,8 @@ function Touch.up(app, code, x, y)
     return repaint
   elseif t.mode == "scroll" then
     return ui:onMouseUp(2, x, y)
+  elseif t.mode == "object" then
+    return true -- (dragged there: it waits for a tap to be put down)
   elseif t.mode == "mouse" then
     return ui:onMouseUp(code, x, y)
   end
@@ -220,6 +286,7 @@ end
 --! Called every app tick: a finger held still long enough is a right click.
 function Touch.tick(app)
   local t = app.touch
+  if t and t.mode == "object" then return edgeScroll(app, t) end
   if t and t.mode == "pending" and getTicks() - t.t >= long_press_ms then
     t.mode = "done"
     app.ui:onMouseDown(3, t.x, t.y)

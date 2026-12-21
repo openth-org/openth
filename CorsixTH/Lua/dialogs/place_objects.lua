@@ -553,8 +553,9 @@ function UIPlaceObjects:onMouseUp(button, x, y)
     repaint = true
   elseif button == "left" then
     -- A finger's first tap only brought the object here; a second tap on
-    -- the same spot puts it down (Touch.objectStays).
-    if self.app.touch_tap and #self.objects > 0 and
+    -- the same spot, or a tap on the object, puts it down (Touch.objectStays;
+    -- app.touch_tap is "on_object" for a tap on it).
+    if self.app.touch_tap == true and #self.objects > 0 and
         (self.tap_from_x ~= self.object_cell_x or self.tap_from_y ~= self.object_cell_y) then
       return true
     end
@@ -1226,7 +1227,7 @@ function UIPlaceObjects:onCursorWorldPositionChange(x, y)
   -- was before the tap decides whether the tap puts it down (onMouseUp).
   if self.app.touch_seen then
     if cth_require("touch").objectStays(self.app) then return repaint end
-    if self.app.touch_tap then
+    if self.app.touch_tap == true then
       self.tap_from_x, self.tap_from_y = self.object_cell_x, self.object_cell_y
     end
   end
