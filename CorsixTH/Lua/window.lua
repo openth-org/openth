@@ -142,6 +142,11 @@ function Window:setPosition(x, y)
   -- which the drawing functions refuse.
   self.x = math.floor(x)
   self.y = math.floor(y)
+  -- The place just set is for the window at its own size: a zoomed window
+  -- (Window.zoomOf) is moved for its zoom again when next drawn. Without
+  -- this a change of screen size (Android's system bars, the keyboard)
+  -- put the zoomed bottom bar below the screen (Jan, 2026-12-21).
+  self._zoom = nil
 end
 
 -- Sets the window's default onscreen position and onscreen position.

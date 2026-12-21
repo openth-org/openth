@@ -87,6 +87,30 @@ local ok, err = pcall(function()
   if zp <= 1 then fail("bottom bar not bigger: zoom " .. zp) end
   if not panel.additional_panels[1].visible then fail("chart buttons not shown on a touch screen") end
   shot("1-bottom-bar")
+  -- A change of screen size (Android: system bars, keyboard, turning the
+  -- phone) must leave the bar on the screen, at the bottom (Jan, 2026-12-21:
+  -- "the menu disappeared ... Nothing should make it go away").
+  local function barOnScreen(when)
+    local w, h = TheApp.video:getRenderSize()
+    local s = TheApp.gfx:getUIScale()
+    local z = Window.zoomOf(panel)
+    local top, bottom = panel.y * s * z, (panel.y + panel.height) * s * z
+    if top < 0 or bottom > h + 1 or bottom < h - 2 * s * z then
+      fail(("bottom bar off the screen %s: rows %d-%d of %d (zoom %.2f)"):format(when, top, bottom, h, z))
+    end
+    local left, right = panel.x * s * z, (panel.x + panel.width) * s * z
+    if left < 0 or right > w + 1 then
+      fail(("bottom bar off the screen %s: columns %d-%d of %d"):format(when, left, right, w))
+    end
+  end
+  barOnScreen("at the start")
+  ui:onChangeResolution()
+  TheApp:drawFrame()
+  barOnScreen("after a resolution change")
+  ui:onChangeResolution()
+  TheApp:drawFrame()
+  barOnScreen("after a second resolution change")
+  if Window.zoomOf(panel) ~= zp then fail("bottom bar zoom changed by a resolution change") end
   -- A finger on the town map button.
   local btn = buttonFor(panel, panel.dialogTownMap)
   if not btn then fail("no town map button") end
