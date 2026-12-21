@@ -48,6 +48,7 @@ end
 
 local UITouchMenu = cth_require("dialogs.touch_menu")
 local UITouchForm = cth_require("dialogs.touch_form")
+local UIMultiplayerRoomOptions = rawget(_G, "UIMultiplayerRoomOptions")
 
 local function tapRow(menu, title)
   local items = menu:entries()
@@ -296,7 +297,6 @@ local ok, err = pcall(function()
     lobby = findWindow(ui, UIMultiplayer)
     if lobby then
       shot("20-after-leave")
-      f = form()
       back()
       tick(30)
     end

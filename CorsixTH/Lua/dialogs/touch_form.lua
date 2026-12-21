@@ -263,17 +263,17 @@ function UITouchForm:entries()
       return {title = tidy(chosen.name), rows = rows, body = chosen.description or chosen.intro
           or dialog.chosen_level_description, detail = true}
     end
-    local list = {}
+    local items = {}
     for i, item in ipairs(dialog.items or {}) do
-      list[#list + 1] = {cells = {{text = tidy(item.name), pick = i, x = 0, w = 1}}}
+      items[#items + 1] = {cells = {{text = tidy(item.name), pick = i, x = 0, w = 1}}}
     end
-    return {title = title or "", rows = list}
+    return {title = title or "", rows = items}
   end
   local browser = rawget(_G, "UIFileBrowser")
   if browser and class.is(dialog, browser) and dialog.control then
     local root = dialog.control.tree_root
     local folder = self.folder or root
-    local list = {}
+    local files = {}
     for _, node in ipairs(UITouchForm.filesIn(folder)) do
       -- (A saved game's name without its ".sav".)
       local name = tidy(node:getLabel())
@@ -281,9 +281,9 @@ function UITouchForm:entries()
       local cells = {{text = name, node = node, x = 0, w = 3}}
       local stamp = not node:isDirectory() and node:getLastModification()
       if stamp then cells[2] = {text = os.date("%Y-%m-%d %H:%M", stamp), node = node, x = 1, w = 1} end
-      list[#list + 1] = {cells = cells}
+      files[#files + 1] = {cells = cells}
     end
-    return {title = folder == root and title or tidy(folder:getLabel()), rows = list}
+    return {title = folder == root and title or tidy(folder:getLabel()), rows = files}
   end
   return {title = title or "", rows = rows}
 end
