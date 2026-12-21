@@ -51,10 +51,10 @@ local fast = os.getenv("MP_BOT_FAST") == "1"
 if os.getenv("MP_LUA_CPATH") then package.cpath = os.getenv("MP_LUA_CPATH") .. ";" .. package.cpath end
 if os.getenv("MP_LUA_PATH") then package.path = os.getenv("MP_LUA_PATH") .. ";" .. package.path end
 
--- A turn of the shared game this long is logged (the others wait for it
--- after 1.5 s, MultiplayerSession:canStep), with each bot whose part took
--- SLOW_BOT_MS or more.
-local SLOW_TURN_MS, SLOW_BOT_MS = 400, 100
+-- A turn of the shared game this long is logged, with each bot whose part
+-- took SLOW_BOT_MS or more (a person's game waits for this one after about
+-- 100 ms, see TURN_MARKS; the screen turns blue after 0.7 s).
+local SLOW_TURN_MS, SLOW_BOT_MS = 150, 100
 
 -- Thinking (Bot:think, at most every 0.5 s a bot) takes turns: one bot a
 -- tick, the one that has waited longest, and the bots together at most
@@ -65,6 +65,28 @@ local SLOW_TURN_MS, SLOW_BOT_MS = 400, 100
 -- room). Now a bot thinks less often when thinking is slow, and the game
 -- goes on. (MP_BOT_FAST, the tests: every bot thinks when it is due.)
 local THINK_SHARE, THINK_CREDIT = 0.35, 0.25
+-- And a think goes in slices (bot.lua pause): it stops at a pause point once
+-- the turn has taken TURN_BUDGET seconds (but runs at least MIN_SLICE), and
+-- goes on in the next turns, before any other bot's. A turn then stays under
+-- the 18 ms of a tick, and the game keeps its pace. (MP_BOT_SLICE_MS: a
+-- slice of that many milliseconds in the tests too, MP_BOT_FAST.)
+local TURN_BUDGET, MIN_SLICE = 0.015, 0.004
+local FAST_SLICE = tonumber(os.getenv("MP_BOT_SLICE_MS") or "")
+
+-- How long the turns held the room, in the log every 10 minutes
+-- (MP_BOT_TURN_LOG_S) and at the end: a person's game waits for this one
+-- after about two steps of 54 ms (the lockstep delay of 3 on one server,
+-- MultiplayerSession:canStep), so a turn over 100 ms is a hitch on their
+-- screen.
+local TURN_MARKS = {50, 100, 200, 400}
+local TURN_LOG_S = tonumber(os.getenv("MP_BOT_TURN_LOG_S") or "") or 600
+local turns = {n = 0, over = {0, 0, 0, 0}, longest = 0, since = nil}
+local function turn_line()
+  local parts = {}
+  for k, ms in ipairs(TURN_MARKS) do parts[k] = string.format("over %d ms %d", ms, turns.over[k]) end
+  return string.format("turns: %d, %s, longest %d ms", turns.n, table.concat(parts, ", "),
+      math.floor(turns.longest))
+end
 
 local function log(msg)
   io.stdout:write("[host] " .. msg .. "\n")
@@ -80,6 +102,52 @@ local KEEP_LINES = 4096
 local START_WAIT = 3
 
 local socket, room_builder
+-- (MP_BOT_PROFILE=1: where the bots' turns spend their time, sampled from
+-- the Lua stack every 1000 instructions, in the log with the turns.)
+local profile = os.getenv("MP_BOT_PROFILE") == "1" and {incl = {}, own = {}, names = {}}
+local function profile_hook()
+  local now = socket.gettime()
+  local dt = now - (profile.last or now)
+  profile.last = now
+  local seen = {}
+  for level = 2, 60 do
+    local info = debug.getinfo(level, "Sn")
+    if not info then break end
+    local key = info.short_src:match("[^/\\]*$") .. ":" .. tostring(info.linedefined)
+    profile.names[key] = profile.names[key] or info.name
+    if level == 2 then profile.own[key] = (profile.own[key] or 0) + dt end
+    if not seen[key] then
+      seen[key] = true
+      profile.incl[key] = (profile.incl[key] or 0) + dt
+    end
+  end
+end
+-- (A think in slices runs in a coroutine of its own: bot.lua gives it the
+-- same hook.)
+local function profile_on()
+  if not profile then return end
+  profile.last = socket.gettime()
+  debug.sethook(profile_hook, "", 1000)
+end
+local function profile_off()
+  if not profile then return end
+  profile_hook()
+  debug.sethook()
+end
+local function profile_lines()
+  if not profile then return {} end
+  local keys = {}
+  for k in pairs(profile.incl) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return profile.incl[a] > profile.incl[b] end)
+  local out = {}
+  for i = 1, math.min(40, #keys) do
+    local k = keys[i]
+    out[i] = string.format("profile %6d ms incl %6d ms own  %s %s", math.floor(profile.incl[k] * 1000),
+        math.floor((profile.own[k] or 0) * 1000), k, tostring(profile.names[k] or "?"))
+  end
+  return out
+end
+
 -- Every bot, in the order the server added it: {name, token, chunk (its
 -- bot.lua), lobby (its connection), start, peer, bot, gone, lines, count}.
 local members = {}
@@ -699,26 +767,54 @@ local function run()
     local thinker
     if not fast and credit > 0 then
       for _, m in ipairs(members) do
-        local due = m.bot and not m.gone and tonumber(m.bot.next_think)
-        if due and due <= now and (not thinker or due < thinker.bot.next_think) then thinker = m end
+        local b = m.bot
+        if b and not m.gone then
+          -- (A think stopped halfway goes on first.)
+          if b.thinking and b:thinking() then
+            thinker = m
+            break
+          end
+          local due = tonumber(b.next_think)
+          if due and due <= now and (not thinker or due < thinker.bot.next_think) then thinker = m end
+        end
       end
     end
     local slow = {}
     for _, m in ipairs(members) do
       if m.bot and not m.gone then
         local hold = not fast and m ~= thinker
-        local saved = m.bot.next_think
-        if hold then m.bot.next_think = math.huge end
+        m.bot.hold_think = hold or nil
         local t = socket.gettime()
-        local ok, err = as_member(m, function() m.bot:update() end, true)
+        if fast then
+          m.bot.slice_until = FAST_SLICE and t + FAST_SLICE / 1000 or nil
+        else
+          m.bot.slice_until = math.max(t + MIN_SLICE, started + TURN_BUDGET)
+        end
+        local ok, err = as_member(m, function()
+          profile_on()
+          local ok2, err2 = pcall(m.bot.update, m.bot)
+          profile_off()
+          if not ok2 then error(err2, 0) end
+        end, true)
         if not ok then m.chunk.log("ERROR: " .. tostring(err)) end
         local ms = (socket.gettime() - t) * 1000
-        if hold and m.bot.next_think == math.huge then m.bot.next_think = saved end
+        m.bot.hold_think = nil
         if m == thinker then credit = credit - ms / 1000 end
         if ms >= SLOW_BOT_MS then slow[#slow + 1] = string.format("%s %d ms", tostring(m.name), math.floor(ms)) end
       end
     end
     local total_ms = (socket.gettime() - started) * 1000
+    turns.n = turns.n + 1
+    turns.longest = math.max(turns.longest, total_ms)
+    for k, ms in ipairs(TURN_MARKS) do
+      if total_ms >= ms then turns.over[k] = turns.over[k] + 1 end
+    end
+    turns.since = turns.since or started
+    if started - turns.since >= TURN_LOG_S then
+      turns.since = started
+      log(turn_line())
+      for _, line in ipairs(profile_lines()) do log(line) end
+    end
     if total_ms >= SLOW_TURN_MS then
       -- (Whole numbers for %d: Lua 5.3 and newer refuse a fraction there.)
       log(string.format("slow turn at step %d: %d ms (the game's tick %d ms%s%s)", session.step,
@@ -727,6 +823,8 @@ local function run()
     end
     if fast and session.step == before then socket.sleep(0.002) end
   end
+  log(turn_line())
+  for _, line in ipairs(profile_lines()) do log(line) end
   log("game over")
 end
 

@@ -45,6 +45,8 @@ end
 --!param extra (function) optional; x, y -> also acceptable?
 function builder.find_free_rect(world, cx, cy, w, h, max_radius, extra)
   for r = 0, max_radius or 30 do
+    -- (A bot's think may stop here for now: bot.lua pause.)
+    if builder.pause then builder.pause() end
     for dy = -r, r do
       for dx = -r, r do
         if math.max(math.abs(dx), math.abs(dy)) == r then
