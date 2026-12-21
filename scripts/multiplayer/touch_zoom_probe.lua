@@ -106,6 +106,37 @@ local ok, err = pcall(function()
   if not close then fail("no close button on the pop-up") end
   tap(buttonPoint(info, close))
   if findWindow(ui, UIInformation) then fail("a tap on the pop-up's close button did not close it") end
+  -- A long briefing (SPECIALISTS'): pages with arrows, the box twice as big
+  -- and above the adviser's balloon (Jan, 2026-12-21).
+  local long = UIInformation(ui, {_S.multiplayer_window.level_intro_specialists})
+  ui:addWindow(long)
+  tick(1)
+  local zl = Window.zoomOf(long)
+  if not long.pages or #long.pages < 2 then fail("the long briefing is not in pages") end
+  if zl < 2 then fail("long briefing zoom " .. zl) end
+  local s = TheApp.gfx:getUIScale()
+  local bottom = (long.y + long.height) * s * zl
+  local balloon_top = sh - cth_require("touch").zoomReserve(long)
+  if bottom > balloon_top + 1 then fail(("long briefing box ends at %d, below the adviser's balloon at %d"):format(bottom, balloon_top)) end
+  shot("2b-long-page1")
+  local on = buttonFor(long, long.pageOn)
+  tap(buttonPoint(long, on))
+  if long.page ~= 2 then fail("a tap on the arrow did not turn the page") end
+  shot("2c-long-page2")
+  local back = buttonFor(long, long.pageBack)
+  tap(buttonPoint(long, back))
+  if long.page ~= 1 then fail("a tap on the back arrow did not go back") end
+  local words_in, words_out = 0, 0
+  for _ in (require("TH").stringProxy._unwrap(_S.multiplayer_window.level_intro_specialists)):gmatch("%S+") do words_in = words_in + 1 end
+  local first = long.pages[1][1]
+  if type(first) == "string" and first:find("LocalisedString", 1, true) then fail("page text has the proxy's name in it") end
+  for _, p in ipairs(long.pages) do
+    for _, t in ipairs(p) do for _ in t:gmatch("%S+") do words_out = words_out + 1 end end
+  end
+  if words_in ~= words_out then fail(("pages lost words: %d of %d"):format(words_out, words_in)) end
+  long:close()
+  tick(1)
+  local paged = ("long briefing in %d pages x%.2f"):format(#long.pages, zl)
   -- Build room, furnish corridor, hire staff.
   local sizes = {}
   for _, d in ipairs({{"dialogBuildRoom", UIBuildRoom, "3-build"}, {"dialogFurnishCorridor", UIFurnishCorridor, "4-furnish"},
@@ -138,8 +169,8 @@ local ok, err = pcall(function()
   -- A mouse player (no finger seen): nothing zoomed, the buttons on hover.
   TheApp.touch_seen = nil
   if Window.zoomOf(panel) ~= 1 then fail("bottom bar still zoomed without a touch screen") end
-  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s"):format(
-      zp, zi, table.concat(sizes, ", ")))
+  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s"):format(
+      zp, zi, paged, table.concat(sizes, ", ")))
 end)
 if not ok then fail(err) end
 os.exit(0)

@@ -347,7 +347,14 @@ function Touch.zoomReserve(window)
     return 0
   end
   local s = app.gfx:getUIScale()
-  return panel.height * s * (panel._zoom or 1)
+  local reserve = panel.height * s * (panel._zoom or 1)
+  -- Pop-ups also keep clear of the adviser's balloon, which rises about 56
+  -- units above the bar (dialogs/adviser.lua).
+  for _, name in ipairs({"UIInformation", "UIConfirmDialog"}) do
+    local cls = rawget(_G, name)
+    if cls and class.is(window, cls) then return reserve + 60 * s * (panel._zoom or 1) end
+  end
+  return reserve
 end
 
 if rawget(_G, "Window") then
