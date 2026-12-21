@@ -173,6 +173,32 @@ local ok, err = pcall(function()
     win:close()
     tick(2)
   end
+  -- Pinch to zoom (a player, 2026-12-21: "pinch to zoom seems to be not
+  -- working"): the first finger is down and moving (it would drag the map),
+  -- then SDL's pinch: spread to 1.6 times, the map zooms in about as much;
+  -- lifting the finger then clicks nothing.
+  local zoom0 = ui.zoom_factor
+  local qx, qy = sw / 2, sh / 3
+  TheApp:onMouseDown(1, qx, qy, true)
+  for i = 1, 4 do TheApp:onMouseMove(qx + i * 10, qy, 10, 0, true) end
+  TheApp:onPinchBegin()
+  for i = 1, 5 do
+    TheApp:onPinchUpdate(1.1)
+    TheApp:onMouseMove(qx + 40 + i * 6, qy, 6, 0, true)
+    tick(1)
+  end
+  TheApp:onPinchEnd()
+  TheApp:onMouseUp(1, qx + 70, qy, true)
+  tick(3)
+  local zoomed = ui.zoom_factor / zoom0
+  if zoomed < 1.4 then fail(("a pinch to 1.6x zoomed only %.2fx"):format(zoomed)) end
+  TheApp:onPinchBegin()
+  for _ = 1, 5 do TheApp:onPinchUpdate(1 / 1.1) end
+  TheApp:onPinchEnd()
+  tick(1)
+  if math.abs(ui.zoom_factor - zoom0) > 0.05 then fail(("pinching back left the zoom at %.2f (was %.2f)"):format(ui.zoom_factor, zoom0)) end
+  local pinched = ("a pinch zoomed %.2fx and back"):format(zoomed)
+
   -- Placing staff with a finger (ageekhere, 2026-12-21): held like an object.
   local profile = TheApp.world.available_staff.Nurse[1]
   local placer = UIPlaceStaff(ui, profile, 0, 0)
@@ -232,8 +258,8 @@ local ok, err = pcall(function()
   -- A mouse player (no finger seen): nothing zoomed, the buttons on hover.
   TheApp.touch_seen = nil
   if Window.zoomOf(panel) ~= 1 then fail("bottom bar still zoomed without a touch screen") end
-  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s; %s"):format(
-      zp, zi, paged, table.concat(sizes, ", "), staffed))
+  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s; %s; %s"):format(
+      zp, zi, paged, table.concat(sizes, ", "), staffed, pinched))
 end)
 if not ok then fail(err) end
 os.exit(0)

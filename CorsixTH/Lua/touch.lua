@@ -211,6 +211,44 @@ local function edgeScroll(app, t)
 end
 Touch.edgeScroll = edgeScroll
 
+--[[ Pinching (two fingers) zooms the map, following the fingers: spread to
+twice the distance, twice the zoom. The first finger is the mouse (SDL):
+moving with the pinch it dragged the map, and the map's drag stops the
+game's zoom momentum (GameUI:onMouseMove), so a pinch did nothing; that
+momentum, made for a trackpad, was also far too small for a phone's pinch
+(a player, 2026-12-21: "pinch to zoom seems to be not working"). While
+pinching the finger neither drags nor taps; once the pinch ends, lifting
+the last finger does nothing. ]]
+function Touch.pinchBegin(app)
+  local ui = app.ui
+  local t = app.touch
+  if t and t.mode == "scroll" then ui:onMouseUp(2, t.x, t.y) end
+  app.touch = {mode = "pinch"}
+  if ui.current_momentum then
+    ui.current_momentum.x, ui.current_momentum.y, ui.current_momentum.z = 0, 0, 0
+  end
+  return true
+end
+
+--!param scale (number) the change since the last update (> 1: fingers apart)
+function Touch.pinchUpdate(app, scale)
+  local ui = app.ui
+  scale = tonumber(scale)
+  if not scale or scale <= 0 or not ui.setZoom or not ui.zoom_factor then return false end
+  local factor = ui.zoom_factor * scale
+  -- (No closer than the mouse wheel lets: World:adjustZoom's 200 pixels.)
+  local w = app.video:getRenderSize()
+  local ds = app.gfx:getWindowDisplayScale()
+  if scale > 1 and w / (factor * ds) < 200 * ds then return false end
+  return ui:setZoom(factor, false)
+end
+
+function Touch.pinchEnd(app)
+  local t = app.touch
+  if t and t.mode == "pinch" then t.mode = "done" end
+  return true
+end
+
 --! Puts a touch window above all others, and keeps it there: windows opened
 --! later (an objects window, a room editor) go below on_top ones.
 function Touch.keepOnTop(ui, window)
@@ -272,7 +310,7 @@ function Touch.move(app, x, y, dx, dy)
     ui:onMouseDown(2, t.x, t.y)
   elseif t.mode == "object" then
     t.cx, t.cy = x, y
-  elseif t.mode == "done" then
+  elseif t.mode == "done" or t.mode == "pinch" then
     return false
   end
   return ui:onMouseMove(x, y, dx, dy)

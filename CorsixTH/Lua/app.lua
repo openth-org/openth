@@ -1575,15 +1575,20 @@ function App:onSoundOver(...)
   return self.audio:onSoundPlayed(...)
 end
 
+-- (A touch screen's pinch goes to touch.lua: the map follows the fingers.
+-- Elsewhere, a trackpad's, the game's own zoom momentum.)
 function App:onPinchBegin(...)
+  if self.touch_seen then return cth_require("touch").pinchBegin(self) end
   return self.ui:onPinchBegin(...)
 end
 
 function App:onPinchUpdate(...)
+  if self.touch_seen then return cth_require("touch").pinchUpdate(self, ...) end
   return self.ui:onPinchUpdate(...)
 end
 
 function App:onPinchEnd(...)
+  if self.touch_seen then return cth_require("touch").pinchEnd(self) end
   return self.ui:onPinchEnd(...)
 end
 
