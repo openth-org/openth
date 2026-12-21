@@ -150,6 +150,13 @@ function UIInformation:onChangeLanguage()
     local _, req_height = self.black_font:sizeOf(text, self.text_width * s)
     total_req_height = total_req_height + math.ceil(req_height / s)
   end
+  -- Touch screens: bigger buttons, further apart (Jan, 2026-12-21: "thick
+  -- fingers will press either of them"); 18 units and the old places with a
+  -- mouse.
+  local touch = TheApp.touch_seen and true or false
+  self.button = touch and 30 or 18
+  self.button_gap = touch and 16 or 4
+  self.spacing.b = self.button + 15
   -- Touch screens: a long text in pages, with arrows (_touchTextLimit).
   self.pages, self.page = nil, nil
   local limit = self:_touchTextLimit()
@@ -181,23 +188,43 @@ function UIInformation:onChangeLanguage()
   self:addPanel(13, self.width - 4, 0, 0, 0, 1)  -- Border top right corner
   self:addPanel(15, self.width - 4, self.height - 4, 0, 0, 1)  -- Border bottom right corner
 
-  -- Close button
-  self:addPanel(19, self.width - 28, self.height - 28, 18, 18, 1):makeButton(0, 0, 18, 18, 20, self.close):setTooltip(_S.tooltip.information.close)
+  -- Close button (its picture is 18 units; drawn bigger for a finger)
+  local b, gap = self.button, self.button_gap
+  local bx, by = self.width - 10 - b, self.height - 10 - b
+  self.close_rect = {x = bx, y = by, w = b}
+  self:addPanel(19, bx, by, b, b, 1):makeButton(0, 0, b, b, 20, self.close):setTooltip(_S.tooltip.information.close)
   .panel_for_sprite.custom_draw = --[[persistable:information_close_button]] function(panel, canvas, x, y)
       local ds = TheApp.gfx:getUIScale()
       x = x + panel.x * ds
       y = y + panel.y * ds
+      if (panel.w or 18) > 18 then
+        -- A finger's close button: a teal square as big as the button with a
+        -- white cross, like the page arrows (the picture scales only by
+        -- whole numbers).
+        local w = panel.w * ds
+        canvas:drawRect(canvas:mapRGB(0, 120, 112), x, y, w, w)
+        local white = canvas:mapRGB(255, 255, 255)
+        local t = math.max(2, math.floor(w / 10))
+        local n = math.floor(w * 0.3)
+        local cx, cy = x + math.floor(w / 2), y + math.floor(w / 2)
+        for i = -n, n, math.max(1, math.floor(t / 2)) do
+          canvas:drawRect(white, cx + i - math.floor(t / 2), cy + i - math.floor(t / 2), t, t)
+          canvas:drawRect(white, cx + i - math.floor(t / 2), cy - i - math.floor(t / 2), t, t)
+        end
+        return
+      end
       panel.window.panel_sprites:draw(canvas, panel.sprite_index, x, y, { scaleFactor = ds })
       if self.active_hover then
         self.panel_sprites:draw(canvas, 20, x, y, { scaleFactor = ds })
       end
     end
   if self.pages then
-    -- Page arrows left of the close button: back and on, greyed at the ends.
+    -- Page arrows left of the close button, a gap between each: back and on,
+    -- greyed at the ends.
     local function arrow(px, on_click, sign)
-      self:addColourPanel(px, self.height - 28, 18, 18, 0, 120, 112, 1)
-        :makeButton(0, 0, 18, 18, nil, on_click)
-      local face = self:addColourPanel(px, self.height - 28, 18, 18, 0, 120, 112, 1)
+      self:addColourPanel(px, by, b, b, 0, 120, 112, 1)
+        :makeButton(0, 0, b, b, nil, on_click)
+      local face = self:addColourPanel(px, by, b, b, 0, 120, 112, 1)
       face.custom_draw = --[[persistable:information_page_arrow]] function(panel, canvas, x, y)
         local ds = TheApp.gfx:getUIScale()
         local w = panel.window
@@ -205,15 +232,16 @@ function UIInformation:onChangeLanguage()
         local col = canvas:mapRGB(off and 150 or 0, off and 170 or 120, off and 166 or 112)
         canvas:drawRect(col, x + panel.x * ds, y + panel.y * ds, panel.w * ds, panel.h * ds)
         local white = canvas:mapRGB(255, 255, 255)
-        local cx, cy = x + (panel.x + 9) * ds, y + (panel.y + 9) * ds
+        local u = ds * panel.w / 18 -- (drawn for 18 units, then as big as the button)
+        local cx, cy = x + panel.x * ds + panel.w * ds / 2, y + panel.y * ds + panel.h * ds / 2
         for i = 0, 4 do -- a triangle pointing the way
-          local h = (5 - i) * 2 * ds
-          canvas:drawRect(white, cx + sign * (i - 2) * 2 * ds - ds, cy - h / 2, 2 * ds, h)
+          local h = (5 - i) * 2 * u
+          canvas:drawRect(white, cx + sign * (i - 2) * 2 * u - u, cy - h / 2, 2 * u, h)
         end
       end
     end
-    arrow(self.width - 72, self.pageBack, -1)
-    arrow(self.width - 50, self.pageOn, 1)
+    arrow(bx - 2 * (b + gap), self.pageBack, -1)
+    arrow(bx - (b + gap), self.pageOn, 1)
   end
 end
 
@@ -241,8 +269,9 @@ function UIInformation:draw(canvas, x, y)
   end
   if self.pages then
     -- Which page of how many, at the bottom left.
+    local b = self.button or 18
     self.black_font:draw(canvas, ("%d/%d"):format(self.page, #self.pages), dx + self.spacing.l * s,
-        dy + (self.height - 24) * s)
+        dy + (self.height - 10 - b / 2 - 4) * s)
   end
 
   Window.draw(self, canvas, x, y)
@@ -250,11 +279,12 @@ end
 
 function UIInformation:onMouseMove(x, y, dx, dy)
   local s = TheApp.gfx:getUIScale()
+  local r = self.close_rect or {x = self.width - 28, y = self.height - 28, w = 18}
   self.active_hover = self:hoverTest(
       self.active_hover,
       x, y,
-      self.width * s - 29 * s, self.width * s - 10 * s,
-      self.height * s - 29 * s, self.height * s - 10 * s)
+      (r.x - 1) * s, (r.x + r.w) * s,
+      (r.y - 1) * s, (r.y + r.w) * s)
   return Window:onMouseMove(x, y, dx, dy)
 end
 

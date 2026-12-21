@@ -119,6 +119,13 @@ local ok, err = pcall(function()
   local balloon_top = sh - cth_require("touch").zoomReserve(long)
   if bottom > balloon_top + 1 then fail(("long briefing box ends at %d, below the adviser's balloon at %d"):format(bottom, balloon_top)) end
   shot("2b-long-page1")
+  -- The arrows and the close button are big and apart (a finger each).
+  local bs = {}
+  for _, fn in ipairs({long.pageBack, long.pageOn, long.close}) do bs[#bs + 1] = buttonFor(long, fn) end
+  for i, bb in ipairs(bs) do
+    if bb.r - bb.x < 28 then fail("a pop-up button is only " .. (bb.r - bb.x) .. " units wide") end
+    if i > 1 and bb.x - bs[i - 1].r < 12 then fail("pop-up buttons too close: " .. (bb.x - bs[i - 1].r)) end
+  end
   local on = buttonFor(long, long.pageOn)
   tap(buttonPoint(long, on))
   if long.page ~= 2 then fail("a tap on the arrow did not turn the page") end
