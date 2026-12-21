@@ -552,6 +552,12 @@ function UIPlaceObjects:onMouseUp(button, x, y)
     self:tryNextOrientation()
     repaint = true
   elseif button == "left" then
+    -- A finger's first tap only brought the object here; a second tap on
+    -- the same spot puts it down (Touch.objectStays).
+    if self.app.touch_tap and #self.objects > 0 and
+        (self.tap_from_x ~= self.object_cell_x or self.tap_from_y ~= self.object_cell_y) then
+      return true
+    end
     if #self.objects > 0 then
       local s = self.app.gfx:getUIScale()
       if 0 <= x and x < self.width * s and 0 <= y and y < self.height * s then -- luacheck: ignore 542
@@ -1215,6 +1221,14 @@ function UIPlaceObjects:onCursorWorldPositionChange(x, y)
   -- it was (turned there), not under the button.
   if self.app.touch_seen and cth_require("touch").onTouchWindow(self.ui, self.ui.cursor_x, self.ui.cursor_y) then
     return repaint
+  end
+  -- A finger: the object moves only with a tap (Touch.objectStays); where it
+  -- was before the tap decides whether the tap puts it down (onMouseUp).
+  if self.app.touch_seen then
+    if cth_require("touch").objectStays(self.app) then return repaint end
+    if self.app.touch_tap then
+      self.tap_from_x, self.tap_from_y = self.object_cell_x, self.object_cell_y
+    end
   end
 
   repaint = true

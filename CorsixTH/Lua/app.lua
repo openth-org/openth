@@ -1512,6 +1512,7 @@ function App:onMouseUp(code, x, y, touch)
 end
 
 function App:onMouseDown(code, x, y, touch)
+  self.touch_input = touch and true or nil -- (the last pointer was a finger)
   if touch then
     return cth_require("touch").down(self, code, x, y)
   end
@@ -1519,6 +1520,7 @@ function App:onMouseDown(code, x, y, touch)
 end
 
 function App:onMouseMove(x, y, dx, dy, touch)
+  self.touch_input = touch and true or nil
   if touch then
     return cth_require("touch").move(self, x, y, dx, dy)
   end

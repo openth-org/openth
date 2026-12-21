@@ -185,6 +185,36 @@ local ok, err = pcall(function()
   shot("4-menu-while-furnishing")
   menu:close()
 
+  -- A finger places an object in two taps; a drag moves only the map (a
+  -- player, 2026-12-21: "it fights with moving the camera").
+  local cell0x, cell0y = editor.object_cell_x, editor.object_cell_y
+  local left0 = objects_left()
+  local tile_x, tile_y = rect.x + math.floor(w / 2) + 0.5, rect.y + math.floor(h / 2) + 0.5
+  local mx, my = ui:WorldToScreen(tile_x, tile_y)
+  TheApp:onMouseDown(1, mx, my, true)
+  for i = 1, 8 do TheApp:onMouseMove(mx + i * 12, my + i * 4, 12, 4, true) end
+  TheApp:onMouseUp(1, mx + 96, my + 32, true)
+  tick(5)
+  if objects_left() ~= left0 then fail("a drag put the object down") end
+  if editor.object_cell_x ~= cell0x or editor.object_cell_y ~= cell0y then
+    fail(("a drag moved the object: %s,%s -> %s,%s"):format(tostring(cell0x), tostring(cell0y),
+        tostring(editor.object_cell_x), tostring(editor.object_cell_y)))
+  end
+  mx, my = ui:WorldToScreen(tile_x, tile_y)
+  TheApp:onMouseDown(1, mx, my, true)
+  TheApp:onMouseUp(1, mx, my, true)
+  tick(1)
+  if objects_left() ~= left0 then fail("the first tap put the object down") end
+  local moved = editor.object_cell_x ~= cell0x or editor.object_cell_y ~= cell0y
+  shot("5-first-tap")
+  if not editor.object_blueprint_good then fail("the object cannot stand where the first tap brought it") end
+  TheApp:onMouseDown(1, mx, my, true)
+  TheApp:onMouseUp(1, mx, my, true)
+  tick(1)
+  if objects_left() ~= left0 - 1 then fail("the second tap did not put the object down") end
+  shot("6-second-tap")
+  local placed = ("drag kept it, first tap moved it (%s), second put it down"):format(tostring(moved))
+
   -- Cancelling a new room takes its size buttons with it, also when the
   -- editor only goes off the screen (multiplayer, mp_room_builder.hide).
   editor:close()
@@ -200,9 +230,9 @@ local ok, err = pcall(function()
     if findWindow(ui, UIRoomSize) then fail(round == 1 and "size buttons left after cancel" or
         "size buttons left after the editor went off the screen") end
   end
-  shot("5-after-cancel")
-  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows; Menu and rotate taps while furnishing; size buttons go with a cancel"):format(
-      scrolled, min, min, w, h, windows))
+  shot("7-after-cancel")
+  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows; Menu and rotate taps while furnishing; size buttons go with a cancel; %s"):format(
+      scrolled, min, min, w, h, windows, placed))
 end)
 if not ok then fail(err) end
 os.exit(0)

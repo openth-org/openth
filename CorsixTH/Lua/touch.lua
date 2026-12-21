@@ -127,6 +127,19 @@ function Touch.onTouchWindow(ui, x, y)
   return false
 end
 
+--! Placing an object with a finger (dialogs/place_objects.lua): a finger
+--! dragged over the map moves the map, not the object, and a tap moves the
+--! object there; a second tap on the same spot puts it down (Jan, 2026-12-21,
+--! a player: "when placing an object it fights with moving the camera";
+--! Jan: "What if placing an object would require a double tap?"). Before,
+--! the object jumped under every finger that touched the map and a short
+--! drag could put it down.
+--!return (boolean) whether the object should keep its place now (a finger
+--!  is on the map, or was last and this is no tap)
+function Touch.objectStays(app)
+  return app.touch_input and not app.touch_tap and true or false
+end
+
 --! Puts a touch window above all others, and keeps it there: windows opened
 --! later (an objects window, a room editor) go below on_top ones.
 function Touch.keepOnTop(ui, window)
@@ -189,9 +202,13 @@ function Touch.up(app, code, x, y)
   app.touch = nil
   if code ~= 1 or not t then return ui:onMouseUp(code, x, y) end
   if t.mode == "pending" then
+    -- (A tap: an object being placed goes there, see Touch.placesHere.)
+    app.touch_tap = true
     ui:onMouseMove(t.x, t.y, 0, 0)
     ui:onMouseDown(1, t.x, t.y)
-    return ui:onMouseUp(1, t.x, t.y)
+    local repaint = ui:onMouseUp(1, t.x, t.y)
+    app.touch_tap = nil
+    return repaint
   elseif t.mode == "scroll" then
     return ui:onMouseUp(2, x, y)
   elseif t.mode == "mouse" then
