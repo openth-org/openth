@@ -4370,3 +4370,8 @@ multiplayer_window.slow_start_warning = "慢速開局：%s 秒後速度提升到
 multiplayer_window.slow_start_next = "慢速開局：現在速度為 %s，持續 %s。"
 multiplayer_window.slow_start_over = "慢速開局結束：現在速度為 %s。"
 tooltip.multiplayer_window.slow_start = "遊戲以最慢速度開始 5 分鐘，接著以較慢速度進行 5 分鐘，然後以正常速度繼續。所有人都能看到倒數計時，每次變速前都會收到提醒"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "觸控操作"
+accessibility_window.quick_rooms_on = "快速建房"
+tooltip.accessibility_window.touch_controls = "開：觸控螢幕上的手指有專用操作（輕點即點擊，長按即右鍵點擊，拖曳移動地圖，更大的按鈕和選單列）。關：手指像滑鼠一樣運作。"
+tooltip.accessibility_window.quick_rooms_on = "開：新房間以最小尺寸出現在螢幕中央，並有調整尺寸的 - 和 + 按鈕，放好門後會自動裝上窗戶。關：像原版遊戲一樣用滑鼠畫出房間。預設只在 Android 上開啟。"

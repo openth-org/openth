@@ -1,8 +1,10 @@
 --[[ Usage: corsix-th --interpreter=scripts/multiplayer/room_tools_probe.lua --config-file=...
 (CORSIXTH_SOURCE: the checkout; MP_SHOT_DIR: folder for screenshots, optional)
 
-Quick rooms (config quick_rooms, dialogs/room_size.lua): starts level 1,
-opens the GP's office through the build window and checks that its outline
+Quick rooms (config quick_rooms_on, dialogs/room_size.lua): starts level 1,
+checks that by default they are off unless the game runs on Android, then
+turns them on, opens the GP's office through the build window and checks
+that its outline
 starts at the minimum size, that the size buttons make it longer and shorter
 along each wall direction (never below the minimum), and that windows go in
 once the door is placed. Prints "ROOMTOOLS OK ..." and exits 0, else
@@ -75,6 +77,25 @@ local ok, err = pcall(function()
     if room.id == "gp" then gp = room end
   end
   if not gp then fail("no GP room type") end
+  -- The default (quick_rooms_on = [[android]]): on a computer a new room
+  -- is drawn by hand as in the original, without size buttons (Jan,
+  -- 2026-12-21).
+  local android = require("TH").GetCompileOptions().os == "android"
+  TheApp.config.quick_rooms_on = require("config_finder").config_defaults().quick_rooms_on
+  local plain = UIEditRoom(ui, gp)
+  plain.quick_rooms = true
+  ui:addWindow(plain)
+  tick(2)
+  local default_shown = findWindow(ui, UIRoomSize) and true or false
+  if default_shown ~= android then
+    fail(("by default the size buttons %s on %s"):format(default_shown and "show" or "do not show",
+        android and "Android" or "a computer"))
+  end
+  if not android and plain.blueprint_rect.w ~= 0 then fail("by default a computer got a start outline") end
+  plain:cancel()
+  tick(2)
+  local default_note = android and "on by default (Android)" or "off by default on a computer"
+  TheApp.config.quick_rooms_on = true
   local editor = UIEditRoom(ui, gp)
   editor.quick_rooms = true -- (as the build window does)
   ui:addWindow(editor)
@@ -355,8 +376,58 @@ local ok, err = pcall(function()
         "size buttons left after the editor went off the screen") end
   end
   shot("7-after-cancel")
-  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows; Menu and rotate taps while furnishing; size buttons go with a cancel; %s"):format(
-      scrolled, min, min, w, h, windows, placed))
+
+  -- Settings > Accessibility: the two switches (ageekhere, Argus,
+  -- 2026-12-21). Touch controls off: a finger is the mouse, the finger's bar
+  -- goes; quick rooms: the button says on or off and flips the setting.
+  local UIAccessibility = cth_require("dialogs.resizables.menu_list_dialogs.accessibility")
+  local UITouchBar = rawget(_G, "UITouchBar")
+  TheApp.config.quick_rooms_on = "android"
+  ui:addWindow(UIAccessibility(ui, "menu"))
+  tick(2)
+  local acc = findWindow(ui, UIAccessibility)
+  if not acc or not acc.buttons.touch_controls or not acc.buttons.quick_rooms_on then fail("no switches in Accessibility") end
+  local on_text, off_text = tostring(_S.options_window.option_on), tostring(_S.options_window.option_off)
+  local function label(button) return tostring(button.panel_for_sprite and button.panel_for_sprite.label or "") end
+  if label(acc.buttons.touch_controls) ~= on_text then fail("touch controls not shown on: " .. label(acc.buttons.touch_controls)) end
+  local quick_default = android and on_text or off_text
+  if label(acc.buttons.quick_rooms_on) ~= quick_default then
+    fail(("quick rooms shown %s, want %s"):format(label(acc.buttons.quick_rooms_on), quick_default))
+  end
+  shot("8-accessibility")
+  acc.buttons.touch_controls:handleClick("left")
+  tick(2)
+  if TheApp.config.touch_controls ~= false then fail("touch controls did not turn off") end
+  if TheApp.touch_seen then fail("touch controls off, the game still counts a touch screen") end
+  if UITouchBar and findWindow(ui, UITouchBar) then fail("touch controls off, the finger's bar stayed") end
+  acc = findWindow(ui, UIAccessibility)
+  if not acc or label(acc.buttons.touch_controls) ~= off_text then fail("touch controls not shown off") end
+  shot("9-touch-off")
+  -- A finger now (on the window's frame): a click as the mouse makes it,
+  -- nothing of the finger's.
+  local fx, fy = (acc.x + 4) * s, (acc.y + 4) * s
+  TheApp:onMouseDown(1, fx, fy, true)
+  TheApp:onMouseUp(1, fx, fy, true)
+  tick(2)
+  if TheApp.touch_seen or TheApp.touch then fail("touch controls off, a finger still went to touch.lua") end
+  if UITouchBar and findWindow(ui, UITouchBar) then fail("touch controls off, a finger opened the bar") end
+  acc = findWindow(ui, UIAccessibility)
+  if acc then
+    acc.buttons.quick_rooms_on:handleClick("left")
+    tick(2)
+  end
+  if TheApp.config.quick_rooms_on ~= not android then fail("the quick rooms switch did not flip: " .. tostring(TheApp.config.quick_rooms_on)) end
+  acc = findWindow(ui, UIAccessibility)
+  if acc then
+    acc.buttons.touch_controls:handleClick("left")
+    tick(2)
+  end
+  if TheApp.config.touch_controls ~= true then fail("touch controls did not turn on again") end
+  acc = findWindow(ui, UIAccessibility)
+  if acc then acc:close() end
+  local switches = "Accessibility switches work (touch off: a finger is the mouse)"
+  print(("ROOMTOOLS OK: quick rooms %s; finger scrolled %s; started %dx%d, grew to %dx%d, %d windows; Menu and rotate taps while furnishing; size buttons go with a cancel; %s"):format(
+      default_note, scrolled, min, min, w, h, windows, placed) .. "; " .. switches)
 end)
 if not ok then fail(err) end
 os.exit(0)

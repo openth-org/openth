@@ -4314,3 +4314,8 @@ multiplayer_window.slow_start_warning = "Langzame start: over %s seconden gaat d
 multiplayer_window.slow_start_next = "Langzame start: de snelheid is nu %s, voor %s."
 multiplayer_window.slow_start_over = "De langzame start is voorbij: de snelheid is nu %s."
 tooltip.multiplayer_window.slow_start = "Het spel begint 5 minuten op de langzaamste snelheid, loopt daarna 5 minuten langzamer en gaat dan verder op normale snelheid. Iedereen ziet een aftelling en krijgt een waarschuwing voor elke wijziging"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Aanraakbediening"
+accessibility_window.quick_rooms_on = "Snelle kamers"
+tooltip.accessibility_window.touch_controls = "Aan: een vinger op een aanraakscherm krijgt eigen bediening (tikken klikt, lang drukken is een rechterklik, slepen verschuift de kaart, grotere knoppen en een menubalk). Uit: een vinger werkt als de muis."
+tooltip.accessibility_window.quick_rooms_on = "Aan: een nieuwe kamer begint op zijn kleinste maat midden op het scherm, met - en + knoppen voor de maat, en ramen komen erin zodra de deur staat. Uit: je tekent de kamer met de muis, zoals in het originele spel. Standaard alleen aan op Android."

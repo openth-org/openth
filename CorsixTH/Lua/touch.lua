@@ -32,6 +32,35 @@ not from a finger go straight through. --]]
 
 local Touch = {}
 
+--! Are the touch controls on? (config touch_controls, Settings >
+--! Accessibility; ageekhere, 2026-12-21: "an option in the settings to
+--! enable\disable touch interface"). Off: a finger is the mouse, as SDL
+--! makes it, with none of the finger's bars, buttons or bigger windows.
+function Touch.on(app)
+  app = app or TheApp
+  return not (app and app.config and app.config.touch_controls == false)
+end
+
+--! Turns the touch controls on or off. Off takes the finger's bar and rotate
+--! button away at once; the bigger windows and buttons go with touch_seen.
+function Touch.setOn(app, on)
+  app.config.touch_controls = on and true or false
+  if on then return end
+  app.touch_seen = nil
+  app.touch = nil
+  app.touch_input = nil
+  local ui = app.ui
+  if not ui then return end
+  for _, name in ipairs({"UITouchBar", "UITouchRotate"}) do
+    local cls = rawget(_G, name)
+    for _ = 1, 4 do
+      local window = cls and ui:getWindow(cls)
+      if not window then break end
+      window:close()
+    end
+  end
+end
+
 --! The size of the touch controls (config touch_size, percent; the finger
 --! menu's BUTTON SIZE): the touch bar, the rotate and room size buttons, the
 --! finger menu's rows. Jan, 2026-12-20: "an option to increase/decrease the

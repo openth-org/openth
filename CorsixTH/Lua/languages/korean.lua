@@ -3301,3 +3301,8 @@ multiplayer_window.slow_start_warning = "느린 시작: %s초 후 속도가 %s(�
 multiplayer_window.slow_start_next = "느린 시작: 이제 속도는 %s입니다 (%s 동안)."
 multiplayer_window.slow_start_over = "느린 시작이 끝났습니다: 이제 속도는 %s입니다."
 tooltip.multiplayer_window.slow_start = "게임은 가장 느린 속도로 5분 동안 시작하고, 다음 5분은 느린 속도로 진행된 뒤 보통 속도로 계속됩니다. 모두 카운트다운을 보고, 속도가 바뀌기 전마다 알림을 받습니다"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "터치 조작"
+accessibility_window.quick_rooms_on = "빠른 방 짓기"
+tooltip.accessibility_window.touch_controls = "켜짐: 터치 화면의 손가락이 전용 조작을 씁니다 (탭은 클릭, 길게 누르기는 오른쪽 클릭, 끌기는 지도 이동, 더 큰 버튼과 메뉴 막대). 꺼짐: 손가락이 마우스처럼 작동합니다."
+tooltip.accessibility_window.quick_rooms_on = "켜짐: 새 방이 화면 가운데에 가장 작은 크기로 시작하고, 크기를 바꾸는 - 와 + 버튼이 나오며, 문을 놓으면 창문이 들어갑니다. 꺼짐: 원래 게임처럼 마우스로 방을 그립니다. 기본값은 Android에서만 켜짐."

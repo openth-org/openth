@@ -5355,3 +5355,8 @@ multiplayer_window.slow_start_warning = "Pomalý začátek: za %s sekund se rych
 multiplayer_window.slow_start_next = "Pomalý začátek: rychlost je teď %s, na %s."
 multiplayer_window.slow_start_over = "Pomalý začátek skončil: rychlost je teď %s."
 tooltip.multiplayer_window.slow_start = "Hra začne nejpomalejší rychlostí na 5 minut, pak 5 minut běží pomaleji a potom pokračuje normální rychlostí. Všichni vidí odpočet a dostanou varování před každou změnou"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Dotykové ovládání"
+accessibility_window.quick_rooms_on = "Rychlé místnosti"
+tooltip.accessibility_window.touch_controls = "Zapnuto: prst na dotykové obrazovce má vlastní ovládání (klepnutí je kliknutí, dlouhé podržení pravé kliknutí, tažení posouvá mapu, větší tlačítka a lišta s nabídkou). Vypnuto: prst funguje jako myš."
+tooltip.accessibility_window.quick_rooms_on = "Zapnuto: nová místnost začne v nejmenší velikosti uprostřed obrazovky, s tlačítky - a + pro velikost, a okna se vloží po umístění dveří. Vypnuto: místnost nakreslíte myší jako v původní hře. Ve výchozím stavu zapnuto jen na Androidu."

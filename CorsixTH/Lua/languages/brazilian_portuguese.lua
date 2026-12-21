@@ -3703,3 +3703,8 @@ multiplayer_window.slow_start_warning = "Início lento: em %s segundos a velocid
 multiplayer_window.slow_start_next = "Início lento: a velocidade agora é %s, por %s."
 multiplayer_window.slow_start_over = "O início lento acabou: a velocidade agora é %s."
 tooltip.multiplayer_window.slow_start = "O jogo começa na velocidade mais lenta por 5 minutos, depois roda mais devagar por 5 minutos e então continua na velocidade normal. Todos veem uma contagem regressiva e são avisados antes de cada mudança"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Controles de toque"
+accessibility_window.quick_rooms_on = "Salas rápidas"
+tooltip.accessibility_window.touch_controls = "Ligado: um dedo numa tela de toque tem controles próprios (um toque clica, um toque longo é um clique direito, arrastar move o mapa, botões maiores e uma barra de menu). Desligado: um dedo funciona como o mouse."
+tooltip.accessibility_window.quick_rooms_on = "Ligado: uma sala nova começa no tamanho mínimo no meio da tela, com botões - e + para o tamanho, e as janelas são colocadas quando a porta é posta. Desligado: você desenha a sala com o mouse, como no jogo original. Ligado por padrão só no Android."

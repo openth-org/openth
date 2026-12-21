@@ -1503,8 +1503,11 @@ function App:onTextInput(...)
   return self.ui:onTextInput(...)
 end
 
--- (touch: the event comes from a finger on a touch screen, see touch.lua.)
+-- (touch: the event comes from a finger on a touch screen, see touch.lua;
+-- with the touch controls off, config touch_controls = false, the finger is
+-- the mouse.)
 function App:onMouseUp(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
   if touch or self.touch then
     return cth_require("touch").up(self, code, x, y)
   end
@@ -1512,6 +1515,7 @@ function App:onMouseUp(code, x, y, touch)
 end
 
 function App:onMouseDown(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
   self.touch_input = touch and true or nil -- (the last pointer was a finger)
   if touch then
     return cth_require("touch").down(self, code, x, y)
@@ -1520,6 +1524,7 @@ function App:onMouseDown(code, x, y, touch)
 end
 
 function App:onMouseMove(x, y, dx, dy, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
   self.touch_input = touch and true or nil
   if touch then
     return cth_require("touch").move(self, x, y, dx, dy)

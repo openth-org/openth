@@ -2572,3 +2572,8 @@ multiplayer_window.slow_start_warning = "Langsamer Start: In %s Sekunden steigt 
 multiplayer_window.slow_start_next = "Langsamer Start: Die Geschwindigkeit ist jetzt %s, für %s."
 multiplayer_window.slow_start_over = "Der langsame Start ist vorbei: Die Geschwindigkeit ist jetzt %s."
 tooltip.multiplayer_window.slow_start = "Das Spiel beginnt 5 Minuten lang mit der langsamsten Geschwindigkeit, läuft dann 5 Minuten langsamer und geht danach mit normaler Geschwindigkeit weiter. Alle sehen einen Countdown und werden vor jeder Änderung gewarnt"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Touch-Steuerung"
+accessibility_window.quick_rooms_on = "Schnelle Räume"
+tooltip.accessibility_window.touch_controls = "An: Ein Finger auf einem Touchscreen bekommt eine eigene Steuerung (Tippen klickt, langes Drücken ist ein Rechtsklick, Ziehen bewegt die Karte, größere Knöpfe und eine Menüleiste). Aus: Ein Finger wirkt wie die Maus."
+tooltip.accessibility_window.quick_rooms_on = "An: Ein neuer Raum beginnt in seiner kleinsten Größe in der Bildschirmmitte, mit - und + Knöpfen für seine Größe, und Fenster kommen hinein, sobald die Tür steht. Aus: Du zeichnest den Raum mit der Maus wie im Originalspiel. Standardmäßig nur auf Android an."

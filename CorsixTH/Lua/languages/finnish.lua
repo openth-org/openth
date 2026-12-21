@@ -3941,3 +3941,8 @@ multiplayer_window.slow_start_warning = "Hidas aloitus: %s sekunnin päästä no
 multiplayer_window.slow_start_next = "Hidas aloitus: nopeus on nyt %s, ajaksi %s."
 multiplayer_window.slow_start_over = "Hidas aloitus on ohi: nopeus on nyt %s."
 tooltip.multiplayer_window.slow_start = "Peli alkaa hitaimmalla nopeudella 5 minuutiksi, kulkee sitten 5 minuuttia hitaammin ja jatkuu sen jälkeen normaalilla nopeudella. Kaikki näkevät lähtölaskennan ja saavat varoituksen ennen jokaista muutosta"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Kosketusohjaus"
+accessibility_window.quick_rooms_on = "Pikahuoneet"
+tooltip.accessibility_window.touch_controls = "Päällä: sormi kosketusnäytöllä saa omat ohjaimet (napautus klikkaa, pitkä painallus on oikea klikkaus, vetäminen siirtää karttaa, isommat painikkeet ja valikkopalkki). Pois: sormi toimii kuin hiiri."
+tooltip.accessibility_window.quick_rooms_on = "Päällä: uusi huone alkaa pienimmässä koossaan keskellä näyttöä, koon - ja + painikkeiden kanssa, ja ikkunat lisätään, kun ovi on paikallaan. Pois: piirrät huoneen hiirellä kuten alkuperäisessä pelissä. Oletuksena päällä vain Androidilla."

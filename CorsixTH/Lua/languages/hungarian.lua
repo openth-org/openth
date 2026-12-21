@@ -3398,3 +3398,8 @@ multiplayer_window.slow_start_warning = "Lassú kezdés: %s másodperc múlva a 
 multiplayer_window.slow_start_next = "Lassú kezdés: a sebesség most %s, %s ideig."
 multiplayer_window.slow_start_over = "A lassú kezdésnek vége: a sebesség most %s."
 tooltip.multiplayer_window.slow_start = "A játék 5 percig a leglassabb sebességgel indul, aztán 5 percig lassabban megy, majd normál sebességgel folytatódik. Mindenki lát egy visszaszámlálást, és minden váltás előtt figyelmeztetést kap"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Érintéses vezérlés"
+accessibility_window.quick_rooms_on = "Gyors szobák"
+tooltip.accessibility_window.touch_controls = "Be: az érintőképernyőn az ujj saját vezérlést kap (koppintás kattint, hosszú nyomás jobb kattintás, húzás mozgatja a térképet, nagyobb gombok és menüsáv). Ki: az ujj egérként működik."
+tooltip.accessibility_window.quick_rooms_on = "Be: az új szoba a legkisebb méretével indul a képernyő közepén, - és + gombokkal a méretéhez, és az ablakok bekerülnek, amint az ajtó a helyén van. Ki: a szobát egérrel rajzolod, mint az eredeti játékban. Alapból csak Androidon van bekapcsolva."

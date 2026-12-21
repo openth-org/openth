@@ -41,7 +41,8 @@ local col_icon = {red = 255, green = 255, blue = 255}
 -- 2026-12-19: "Consider 5.5" phone screens and thick fingers") each button is
 -- about a centimetre at UI scale 2, with room between them.
 local function layout()
-  local touch = TheApp.touch_seen or require("TH").GetCompileOptions().os == "android"
+  local touch = cth_require("touch").on(TheApp) and
+      (TheApp.touch_seen or require("TH").GetCompileOptions().os == "android")
   if touch then
     local k = cth_require("touch").scale()
     return {button = math.floor(64 * k), gap = math.floor(20 * k), margin = math.floor(10 * k)}

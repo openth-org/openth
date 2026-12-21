@@ -278,9 +278,26 @@ function UIAccessibility:UIAccessibility(ui, mode)
     { name = "shift_scroll_speed", func = self.buttonShiftScrollSpeed, raised = true},
     -- Set zoom speed.
     { name = "zoom_speed", func = self.buttonZoomSpeed, raised = true},
+    -- Touch controls (touch.lua): off, a finger is the mouse (ageekhere,
+    -- 2026-12-21).
+    { name = "touch_controls", func = self.buttonTouchControls},
+    -- Quick rooms (UIEditRoom.quickRoomsOn): on by default only on Android.
+    { name = "quick_rooms_on", func = self.buttonQuickRooms},
   }
 
   self:buildDialog()
+  -- (The setting's own value may be [[android]]: the button says on or off.)
+  local quick = cth_require("dialogs.edit_room").quickRoomsOn(app.config)
+  self.buttons.quick_rooms_on:setLabel(quick and _S.options_window.option_on or _S.options_window.option_off)
+  self.buttons.quick_rooms_on:setToggleState(quick)
+end
+
+function UIAccessibility:buttonTouchControls(app)
+  cth_require("touch").setOn(app, app.config.touch_controls == false)
+end
+
+function UIAccessibility:buttonQuickRooms(app)
+  app.config.quick_rooms_on = not cth_require("dialogs.edit_room").quickRoomsOn(app.config)
 end
 
 function UIAccessibility:buttonScrollSpeed()

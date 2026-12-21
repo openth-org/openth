@@ -146,7 +146,8 @@ local function new_config_defaults()
     music_volume = 0.5,
     radio_on = false,
     prevent_edge_scrolling = false,
-    quick_rooms = true,
+    quick_rooms_on = "android",
+    touch_controls = true,
     touch_hint = true,
     touch_size = 100,
     capture_mouse = true,
@@ -458,12 +459,21 @@ param(config_values, 'prevent_edge_scrolling') .. [=[
 
 -------------------------------------------------------------------------------
 -- Quick rooms: a new room starts at its smallest size in the middle of the
--- screen, with - and + buttons at the right edge for each wall direction, and
--- windows go into its walls once the door is placed (they can still be
--- changed before confirming). Drawing an outline works as before.
--- quick_rooms = false turns this off.
+-- screen, with - and + buttons for each wall direction, and windows go into
+-- its walls once the door is placed (they can still be changed before
+-- confirming). Drawing an outline works as before.
+-- [[android]] (the default): on only on Android. true: on everywhere.
+-- false: off everywhere. Also in Settings > Accessibility.
 --]=] .. '\n' ..
-param(config_values, 'quick_rooms') .. [=[
+param(config_values, 'quick_rooms_on') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch controls: a finger on a touch screen gets its own controls (a tap
+-- clicks, a long press is a right click, a drag moves the map, bigger buttons
+-- and a menu bar). touch_controls = false: a finger works like the mouse.
+-- Also in Settings > Accessibility.
+--]=] .. '\n' ..
+param(config_values, 'touch_controls') .. [=[
 
 -------------------------------------------------------------------------------
 -- Touch hint: the first game on a touch screen, the adviser says how the

@@ -5071,3 +5071,8 @@ multiplayer_window.slow_start_warning = "Повільний початок: че
 multiplayer_window.slow_start_next = "Повільний початок: тепер швидкість «%s», на %s."
 multiplayer_window.slow_start_over = "Повільний початок завершено: тепер швидкість «%s»."
 tooltip.multiplayer_window.slow_start = "Гра починається на найповільнішій швидкості на 5 хвилин, потім 5 хвилин іде повільніше, а далі триває на звичайній швидкості. Усі бачать зворотний відлік і отримують попередження перед кожною зміною"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Сенсорне керування"
+accessibility_window.quick_rooms_on = "Швидкі кімнати"
+tooltip.accessibility_window.touch_controls = "Увімк.: палець на сенсорному екрані має власне керування (дотик: клацання, довге натискання: правий клац, перетягування рухає мапу, більші кнопки й панель меню). Вимк.: палець працює як миша."
+tooltip.accessibility_window.quick_rooms_on = "Увімк.: нова кімната з'являється найменшого розміру посеред екрана, з кнопками - і + для розміру, а вікна ставляться після встановлення дверей. Вимк.: кімнату малюють мишею, як в оригінальній грі. Типово увімкнено лише на Android."

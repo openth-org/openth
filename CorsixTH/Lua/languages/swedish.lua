@@ -1525,3 +1525,8 @@ multiplayer_window.slow_start_warning = "Långsam start: om %s sekunder ökar ha
 multiplayer_window.slow_start_next = "Långsam start: hastigheten är nu %s, i %s."
 multiplayer_window.slow_start_over = "Den långsamma starten är över: hastigheten är nu %s."
 tooltip.multiplayer_window.slow_start = "Spelet börjar på den långsammaste hastigheten i 5 minuter, går sedan långsammare i 5 minuter och fortsätter därefter i normal hastighet. Alla ser en nedräkning och varnas före varje ändring"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Pekstyrning"
+accessibility_window.quick_rooms_on = "Snabba rum"
+tooltip.accessibility_window.touch_controls = "På: ett finger på en pekskärm får egen styrning (ett tryck klickar, ett långt tryck är ett högerklick, att dra flyttar kartan, större knappar och en menyrad). Av: ett finger fungerar som musen."
+tooltip.accessibility_window.quick_rooms_on = "På: ett nytt rum börjar i sin minsta storlek mitt på skärmen, med - och + knappar för storleken, och fönster sätts in när dörren är placerad. Av: du ritar rummet med musen som i originalspelet. Som standard bara på i Android."

@@ -1666,6 +1666,8 @@ accessibility_window = {
   scroll_speed = "Scroll Speed",
   shift_scroll_speed = "Shift Scroll Speed",
   zoom_speed = "Zoom Speed",
+  touch_controls = "Touch Controls",
+  quick_rooms_on = "Quick Rooms",
 }
 
 tooltip.accessibility_window = {
@@ -1680,6 +1682,8 @@ tooltip.accessibility_window = {
   cancel_shift_scrollspeed = "Return without changing the shift scroll speed.",
   apply_zoomspeed = "Apply the entered zoom speed.",
   cancel_zoomspeed = "Return without changing the zoom speed.",
+  touch_controls = "On: a finger on a touch screen gets its own controls (a tap clicks, a long press is a right click, a drag moves the map, bigger buttons and a menu bar). Off: a finger works like the mouse.",
+  quick_rooms_on = "On: a new room starts at its smallest size in the middle of the screen, with - and + buttons for its size, and windows go in once the door is placed. Off: you draw the room with the mouse, as in the original game. On by default only on Android.",
 }
 
 handyman_window = {

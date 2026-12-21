@@ -22,8 +22,9 @@ versions, packed as an app. Players bring their own Theme Hospital files.
   FluidSynth and LuaSocket linked in statically (LuaSocket preloaded in
   `main.cpp`).
 - Touch: `CorsixTH/Lua/touch.lua` (tap, long press = right click, drag the
-  map, pinch to zoom). Room building without dragging: `quick_rooms`
-  (`dialogs/room_size.lua`).
+  map, pinch to zoom). Room building without dragging: quick rooms
+  (`dialogs/room_size.lua`), on by default only on Android
+  (config `quick_rooms_on`).
 
 ## Building
 

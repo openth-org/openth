@@ -5452,3 +5452,8 @@ multiplayer_window.slow_start_warning = "Медленное начало: чер
 multiplayer_window.slow_start_next = "Медленное начало: скорость теперь «%s», на %s."
 multiplayer_window.slow_start_over = "Медленное начало закончилось: скорость теперь «%s»."
 tooltip.multiplayer_window.slow_start = "Игра начинается на самой медленной скорости на 5 минут, затем 5 минут идёт медленнее, а потом продолжается на обычной скорости. Все видят обратный отсчёт и получают предупреждение перед каждой сменой"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Сенсорный ввод"
+accessibility_window.quick_rooms_on = "Быстрые комнаты"
+tooltip.accessibility_window.touch_controls = "Вкл.: палец на сенсорном экране получает своё управление (касание: щелчок, долгое нажатие: правый щелчок, перетаскивание двигает карту, крупные кнопки и панель меню). Выкл.: палец работает как мышь."
+tooltip.accessibility_window.quick_rooms_on = "Вкл.: новая комната появляется наименьшего размера в центре экрана, с кнопками - и + для размера, а окна ставятся после установки двери. Выкл.: комнату рисуют мышью, как в оригинальной игре. По умолчанию включено только на Android."

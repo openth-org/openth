@@ -43,8 +43,9 @@ for _, name in ipairs({"onChangeResolution", "pages", "rowRect", "headerButtons"
 end
 
 --! Whether the main menu is this one: a touch screen (a finger has touched
---! it, or Android), and not the professor's.
+--! it, or Android), not the professor's, and the touch controls on.
 function UITouchStartMenu.wanted(app)
+  if app.config and app.config.touch_controls == false then return false end
   if app.touch_seen then return true end
   local ok, TH = pcall(require, "TH")
   return ok and type(TH) == "table" and TH.GetCompileOptions and TH.GetCompileOptions().os == "android" or false

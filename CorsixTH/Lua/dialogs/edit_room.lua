@@ -431,16 +431,28 @@ function UIEditRoom:onTick()
   self:_syncQuickRoom()
 end
 
---! Quick rooms (config quick_rooms, on unless set to false): a new room starts
---! at its minimum size in the middle of the screen, size buttons
---! (dialogs/room_size.lua) stay at the right edge while the outline is drawn,
---! and windows go in once the door is placed. Jan, 2026-12-19, for touch
---! screens: building a room without dragging.
+--! Quick rooms (config quick_rooms_on): a new room starts at its minimum size
+--! in the middle of the screen, size buttons (dialogs/room_size.lua) stay
+--! next to the room's window while the outline is drawn, and windows go in
+--! once the door is placed. Jan, 2026-12-19, for touch screens: building a
+--! room without dragging.
 --! Only for a room a person opens from the build window (UIBuildRoom sets
 --! quick_rooms): bots and test scripts open the editor directly and draw
 --! the room themselves.
 function UIEditRoom:_quickRooms()
-  return self.quick_rooms and self.ui.app.config.quick_rooms ~= false
+  return self.quick_rooms and UIEditRoom.quickRoomsOn(self.ui.app.config)
+end
+
+--! Are quick rooms on? By default only on Android (Jan, 2026-12-21, after
+--! Argus asked whether the size buttons belong in the desktop game):
+--! quick_rooms_on = [[android]]; true turns them on everywhere, false off.
+--! (A new setting: config files from 19-21 December say quick_rooms = true,
+--! the old default, which is no longer read.)
+--!param config (table) The game's settings (App.config).
+function UIEditRoom.quickRoomsOn(config)
+  local on = config and config.quick_rooms_on
+  if on == true or on == false then return on end
+  return require("TH").GetCompileOptions().os == "android"
 end
 
 --! Opens or closes the size buttons with the outline phase; places the first
