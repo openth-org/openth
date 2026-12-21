@@ -108,6 +108,9 @@ local ok, err = pcall(function()
   shot("1-top")
   tapRow(menu, "OPTIONS")
   if #menu.path ~= 1 then fail("OPTIONS did not open") end
+  -- Game speed comes first in Options (Jan, 2026-12-21).
+  local first = UITouchMenu.tidy(menu:entries()[1].title)
+  if first:sub(1, 10) ~= "GAME SPEED" then fail("Options starts with " .. first) end
   shot("2-options")
   tapRow(menu, "GAME SPEED")
   if #menu.path ~= 2 then fail("GAME SPEED did not open") end

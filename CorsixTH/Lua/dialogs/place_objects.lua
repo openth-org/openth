@@ -533,12 +533,11 @@ end
 
 function UIPlaceObjects:onMouseUp(button, x, y)
   local repaint = Window.onMouseUp(self, button, x, y)
-  -- A tap on the rotate button (dialogs/touch_rotate.lua) is its own: it
-  -- places nothing under it.
-  local rotate = self.touch_rotate
-  if rotate and rotate.visible then
+  -- A tap on the rotate button or the touch bar (dialogs/touch_rotate.lua,
+  -- touch_bar.lua) is theirs: it places nothing under them.
+  if self.app.touch_seen then
     local s = self.app.gfx:getUIScale()
-    if rotate:hitTest(x + (self.x - rotate.x) * s, y + (self.y - rotate.y) * s) then
+    if cth_require("touch").onTouchWindow(self.ui, x + self.x * s, y + self.y * s) then
       return repaint
     end
   end
@@ -1212,13 +1211,10 @@ function UIPlaceObjects:onCursorWorldPositionChange(x, y)
   -- theirs (it follows their mouse, not this one): its object under this
   -- mouse, then wiped, cut holes into this player's own room blueprint.
   if not self:mpShownHere() then return repaint end
-  -- A finger on the rotate button (dialogs/touch_rotate.lua): the object
-  -- stays where it was, turned there, not under the button.
-  local rotate = self.touch_rotate
-  if rotate and rotate.visible then
-    local s = self.app.gfx:getUIScale()
-    local cx, cy = self.ui.cursor_x or 0, self.ui.cursor_y or 0
-    if rotate:hitTest(cx - rotate.x * s, cy - rotate.y * s) then return repaint end
+  -- A finger on the rotate button or the touch bar: the object stays where
+  -- it was (turned there), not under the button.
+  if self.app.touch_seen and cth_require("touch").onTouchWindow(self.ui, self.ui.cursor_x, self.ui.cursor_y) then
+    return repaint
   end
 
   repaint = true

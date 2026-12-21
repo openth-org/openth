@@ -94,13 +94,30 @@ local function tidy(text)
 end
 UITouchMenu.tidy = tidy
 
+--! The Options menu with its Game speed row first: what a player wants most
+--! often (Jan, 2026-12-21). Other menus are as on the menu bar.
+local function speedFirst(items)
+  local speed = tostring(_S.menu_options.game_speed)
+  for i, item in ipairs(items) do
+    if i > 1 and item.submenu and tostring(item.title) == speed then
+      local list = {item}
+      for j, other in ipairs(items) do
+        if j ~= i then list[#list + 1] = other end
+      end
+      return list
+    end
+  end
+  return items
+end
+UITouchMenu.speedFirst = speedFirst
+
 --! The rows shown: the menu bar's menus, or the open menu's items. (Two
 --! columns on a wide screen, one when a row's text would not fit in half.)
 function UITouchMenu:entries()
   local open = self.path[#self.path]
   local list, menu
   if open then
-    list, menu = open.menu.items, open.menu
+    list, menu = speedFirst(open.menu.items), open.menu
   else
     list = {}
     local bar = self.ui.menu_bar

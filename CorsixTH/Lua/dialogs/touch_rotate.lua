@@ -78,6 +78,9 @@ function UITouchRotate:UITouchRotate(ui, place_window)
     :makeButton(0, 0, button, button, nil, self.onRotate)
   local face = self:addBevelPanel(margin, margin, button, button, col_button)
   face.custom_draw = draw_icon
+  -- Above its objects window or room editor, which is opened after it and
+  -- would take its taps (Touch.onTouchWindow).
+  self.on_top = true
   self:follow()
 end
 
@@ -103,7 +106,8 @@ function UITouchRotate:follow()
   end
   if x ~= self.x or y ~= self.y then self:setPosition(x, y) end
   self.visible = (pw.place_objects and #(pw.objects or {}) > 0
-      and pw.world and pw.world.user_actions_allowed) and true or false
+      and pw.world and pw.world.user_actions_allowed
+      and Touch.isShown(self.ui, pw)) and true or false
 end
 
 function UITouchRotate:onTick()

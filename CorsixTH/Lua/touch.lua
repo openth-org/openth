@@ -110,6 +110,47 @@ function Touch.wantsMouse(ui, x, y)
   return false
 end
 
+--! Is the screen point (x, y) on the touch bar or a rotate button? Those sit
+--! above every other window (on_top): a tap on them while an object or a
+--! room is placed is theirs, not a place for the object (Jan, 2026-12-21:
+--! "the menu and rotate buttons are unclickable ... it is understood as put
+--! the object on the left side where the buttons are").
+function Touch.onTouchWindow(ui, x, y)
+  local bar, rotate = rawget(_G, "UITouchBar"), rawget(_G, "UITouchRotate")
+  if not ui or not x or not y then return false end
+  for _, win in ipairs(ui.windows or {}) do
+    if win.visible ~= false and ((bar and class.is(win, bar)) or (rotate and class.is(win, rotate))) then
+      local s = win.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+      if win:hitTest(x - win.x * s, y - win.y * s) then return true end
+    end
+  end
+  return false
+end
+
+--! Puts a touch window above all others, and keeps it there: windows opened
+--! later (an objects window, a room editor) go below on_top ones.
+function Touch.keepOnTop(ui, window)
+  window.on_top = true
+  local list = ui.windows
+  if not list or list[1] == window then return end
+  for i = 2, #list do
+    if list[i] == window then
+      table.remove(list, i)
+      table.insert(list, 1, window)
+      return
+    end
+  end
+end
+
+--! Is this window open on the screen (in the UI's list)? A multiplayer room
+--! editor is taken off the screen without being closed (mp_room_builder.hide).
+function Touch.isShown(ui, window)
+  for _, w in ipairs(ui and ui.windows or {}) do
+    if w == window then return true end
+  end
+  return false
+end
+
 function Touch.down(app, code, x, y)
   local ui = app.ui
   app.touch_seen = true -- (bigger buttons where they matter, room_size.lua)

@@ -90,6 +90,7 @@ function UITouchBar:UITouchBar(ui)
     face.custom_draw = draw_icon
   end
   self:setDefaultPosition(4, 0.2)
+  self.on_top = true -- (above an objects window or a room editor: Touch.onTouchWindow)
 end
 
 function UITouchBar:getSavedWindowPositionName()
@@ -134,7 +135,11 @@ function UITouchBar.ensure(ui)
     bar:close()
     bar = nil
   end
-  if bar then return end
+  if bar then
+    -- (A bar from a saved game of the build before: below other windows.)
+    if not bar.on_top then Touch.keepOnTop(ui, bar) end
+    return
+  end
   ui:addWindow(UITouchBar(ui))
 end
 

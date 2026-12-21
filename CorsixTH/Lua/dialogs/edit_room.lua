@@ -131,6 +131,13 @@ function UIEditRoom:_mpDeleteUnbuilt()
 end
 
 function UIEditRoom:close(...)
+  -- The size buttons go with the outline (onTick no longer runs once the
+  -- editor is closed: cancelled rooms left them open, Jan 2026-12-21). If
+  -- the editor stays open after all, the next tick brings them back.
+  if self.size_window then
+    if not self.size_window.closed then self.size_window:close() end
+    self.size_window = nil
+  end
   if self.phase == "mp_waiting" then
     -- Its drawing is off the map already (_mpWaitForBuild).
     self.phase = "closed"
@@ -506,9 +513,11 @@ function UIEditRoom:resizeBlueprint(axis, delta)
   self:setBlueprintRect(rect.x, rect.y, w, h)
 end
 
---! Quick rooms: a window on every other tile of each wall that can have one,
---! not in a corner and not beside the door. The player can still add or
---! remove windows before confirming.
+--! Quick rooms: a window on every tile of each wall that can have one, not
+--! in a corner and not beside the door (Jan, 2026-12-21: "It should add all
+--! the windows possible for that room"; every other tile left a small room
+--! against other walls with one). The player can still take windows away
+--! before confirming.
 function UIEditRoom:_placeQuickWindows()
   local rect = self.blueprint_rect
   local door = self.blueprint_door
@@ -530,7 +539,7 @@ function UIEditRoom:_placeQuickWindows()
   for _, side in ipairs(sides) do
     local wall, x0, y0, sx, sy, len, nx, ny = side[1], side[2], side[3], side[4], side[5], side[6], side[7], side[8]
     local norm_wall = (wall == "south" or wall == "north") and "north" or "west"
-    for i = 1, len - 2, 2 do
+    for i = 1, len - 2 do
       local x, y = x0 + sx * i, y0 + sy * i
       if not near_door(x + nx, y + ny, norm_wall) then
         self:setWindowBlueprint(x, y, wall)
@@ -1817,6 +1826,10 @@ function UIEditRoom:onCursorWorldPositionChange(x, y)
   -- (Multiplayer: another player's editor, unseen here, does not follow this
   -- machine's mouse: no cursor, door or window of it under this mouse.)
   if not self:mpShownHere() then return repaint end
+  -- (Nor a door or window under a finger on the touch bar.)
+  if TheApp.touch_seen and cth_require("touch").onTouchWindow(self.ui, self.ui.cursor_x, self.ui.cursor_y) then
+    return repaint
+  end
 
   local ui = self.ui
 

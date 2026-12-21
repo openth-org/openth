@@ -122,6 +122,19 @@ function UIRoomSize:getSavedWindowPositionName()
   return "room_size"
 end
 
+--! Goes with its editor: closed, off the screen (multiplayer cancel) or past
+--! the outline (Jan, 2026-12-21: the buttons stayed after a cancel).
+function UIRoomSize:onTick()
+  local editor = self.editor
+  if not editor or editor.closed or editor.phase ~= "walls" or
+      not cth_require("touch").isShown(self.ui, editor) then
+    if editor and editor.size_window == self then editor.size_window = nil end
+    self:close()
+    return true
+  end
+  return UIResizable.onTick(self)
+end
+
 function UIRoomSize:onSizeButton(_, btn)
   self:resize(btn.axis, btn.delta)
 end

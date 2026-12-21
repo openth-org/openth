@@ -128,7 +128,80 @@ local ok, err = pcall(function()
   end
   shot("3-windows")
   if windows == 0 then fail("no windows went in") end
-  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows"):format(
+  -- Every wall tile that can have a window has one (Jan, 2026-12-21: "It
+  -- should add all the windows possible"), but the corners and the door's
+  -- neighbours.
+  local door_x = rect.x + math.floor(w / 2)
+  local sides = {
+    {"north", rect.x, rect.y, 1, 0, w}, {"south", rect.x, rect.y + h - 1, 1, 0, w},
+    {"west", rect.x, rect.y, 0, 1, h}, {"east", rect.x + w - 1, rect.y, 0, 1, h},
+  }
+  local missed = 0
+  for _, side in ipairs(sides) do
+    for i = 1, side[6] - 2 do
+      local x, y = side[2] + side[4] * i, side[3] + side[5] * i
+      if not (side[1] == "north" and math.abs(x - door_x) <= 1) then
+        editor:setWindowBlueprint(x, y, side[1])
+        if editor.blueprint_window.valid then missed = missed + 1 end
+      end
+    end
+  end
+  editor:setWindowBlueprint(nil, nil, nil)
+  if missed > 0 then fail(missed .. " wall tiles could still take a window") end
+
+  -- Furnishing: taps on the touch bar's Menu and on the rotate button are
+  -- theirs; they place nothing (Jan, 2026-12-21: the object went under the
+  -- buttons instead).
+  editor:confirm()
+  tick(2)
+  if editor.phase ~= "objects" then fail("phase after windows " .. tostring(editor.phase)) end
+  local UITouchBar = cth_require("dialogs.touch_bar")
+  local UITouchRotate = cth_require("dialogs.touch_rotate")
+  local UITouchMenu = cth_require("dialogs.touch_menu")
+  local bar, rotate = findWindow(ui, UITouchBar), findWindow(ui, UITouchRotate)
+  if not bar then fail("no touch bar") end
+  if not rotate or not rotate.visible then fail("no rotate button while furnishing") end
+  local function objects_left()
+    local n = 0
+    for _, o in ipairs(editor.objects) do n = n + (o.qty or 1) end
+    return n
+  end
+  local before, turn = objects_left(), editor.object_orientation
+  local function tapButton(win)
+    local b = win.buttons[1]
+    local bx, by = (win.x + (b.x + b.r) / 2) * s, (win.y + (b.y + b.b) / 2) * s
+    TheApp:onMouseMove(bx, by, 0, 0, true)
+    TheApp:onMouseDown(1, bx, by, true)
+    TheApp:onMouseUp(1, bx, by, true)
+    tick(1)
+  end
+  tapButton(rotate)
+  if objects_left() ~= before then fail("a tap on rotate placed an object") end
+  if editor.object_orientation == turn then fail("a tap on rotate did not turn the object") end
+  tapButton(bar)
+  if objects_left() ~= before then fail("a tap on Menu placed an object") end
+  local menu = findWindow(ui, UITouchMenu)
+  if not menu then fail("a tap on Menu while furnishing did not open the menu") end
+  shot("4-menu-while-furnishing")
+  menu:close()
+
+  -- Cancelling a new room takes its size buttons with it, also when the
+  -- editor only goes off the screen (multiplayer, mp_room_builder.hide).
+  editor:close()
+  tick(2)
+  for round = 1, 2 do
+    local other = UIEditRoom(ui, gp)
+    other.quick_rooms = true
+    ui:addWindow(other)
+    tick(2)
+    if not findWindow(ui, UIRoomSize) then fail("no size buttons on a new room") end
+    if round == 1 then other:cancel() else ui:removeWindow(other) end
+    tick(2)
+    if findWindow(ui, UIRoomSize) then fail(round == 1 and "size buttons left after cancel" or
+        "size buttons left after the editor went off the screen") end
+  end
+  shot("5-after-cancel")
+  print(("ROOMTOOLS OK: finger scrolled %s; started %dx%d, grew to %dx%d, %d windows; Menu and rotate taps while furnishing; size buttons go with a cancel"):format(
       scrolled, min, min, w, h, windows))
 end)
 if not ok then fail(err) end
