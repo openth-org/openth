@@ -279,11 +279,39 @@ local ok, err = pcall(function()
   if #ui.hospital.staff ~= staff_before + 1 then fail("a tap on the nurse did not hire her") end
   local staffed = "a nurse held, dragged and placed by finger"
 
+  -- The chart screens: as big as the screen allows, and a big close button
+  -- a finger hits (Jan, 2026-12-21: "the closure button is tiny").
+  local charts = {}
+  for _, name in ipairs({"UIBankManager", "UIGraphs", "UIStaffManagement", "UIPolicy",
+      "UIResearch", "UIProgressReport", "UITownMap"}) do
+    local cls = rawget(_G, name)
+    if cls then
+      local win = cls(ui)
+      ui:addWindow(win)
+      tick(1)
+      TheApp:drawFrame()
+      local z = Window.zoomOf(win)
+      local s = TheApp.gfx:getUIScale()
+      local sw, sh = TheApp.video:getRenderSize()
+      local wx, wy = win:getRealXY()
+      if wx < -1 or wy < -1 or wx + win.width * s * z > sw + 1 then
+        fail(("%s off the screen: %d,%d size %dx%d x%.2f"):format(name, wx, wy, win.width * s, win.height * s, z))
+      end
+      shot("chart-" .. name)
+      local r = win.touch_close and win.touch_close:rect()
+      if not r then fail(name .. ": no finger close button") end
+      if r.size < sh / 10 then fail(("%s: close button %d px on a %d px screen"):format(name, r.size, sh)) end
+      tap(r.x + r.size / 2, r.y + r.size / 2)
+      if not win.closed then fail(name .. ": a tap on the close button did not close it") end
+      charts[#charts + 1] = ("%s x%.2f"):format(name:gsub("^UI", ""), z)
+    end
+  end
+
   -- A mouse player (no finger seen): nothing zoomed, the buttons on hover.
   TheApp.touch_seen = nil
   if Window.zoomOf(panel) ~= 1 then fail("bottom bar still zoomed without a touch screen") end
-  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s; %s; %s"):format(
-      zp, zi, paged, table.concat(sizes, ", "), staffed, pinched))
+  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s; %s; %s; charts closed by finger: %s"):format(
+      zp, zi, paged, table.concat(sizes, ", "), staffed, pinched, table.concat(charts, ", ")))
 end)
 if not ok then fail(err) end
 os.exit(0)

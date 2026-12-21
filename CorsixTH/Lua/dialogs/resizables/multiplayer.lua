@@ -512,6 +512,68 @@ end
 
 --! Show the lobby's room list in the rows (from the scrollbar's place). The
 --! selected room stays selected if it is still there.
+--! A room's line in the list: the mode's name (nil for a running game) and
+--! a function making the line from the room's and the mode's names (each
+--! maybe shortened to fit).
+function UIMultiplayer.roomLineParts(r)
+  local S = _S.multiplayer_window
+  local flags = (r.locked == "1" and S.locked or "") .. (r.build_ok == "0" and S.other_build or "")
+  if r.state == "running" then
+    -- A running game: how many places a newcomer may take, and its level
+    -- (the places view names the mode; players and "saved game" left out).
+    local places = r.places and S.running_places:format(tonumber(r.places) or 0) or S.running_flag
+    return nil, function(name)
+      return name .. "   " .. places .. "   " .. S.level:format(tonumber(r.level) or 1) .. flags
+    end
+  end
+  -- (The mode's name as plain text, to be shortened.)
+  local mode = tostring(MultiplayerLobby.modeLabel(r.mode)):gsub("^<LocalisedString> Current value:", "")
+  return mode, function(name, mode_text)
+    return S.room_line:format(name, tonumber(r.players) or 0, tonumber(r.max) or 0,
+        mode_text, r.level or "?", flags .. (r["continue"] == "1" and S.saved_flag or ""))
+  end
+end
+
+--! The finger form's rows for the rooms view (dialogs/touch_form.lua): every
+--! room a row of its own (the window shows a few with a scrollbar), the
+--! chosen one lighter; a tap on it again joins it. Then the window's other
+--! rows (Join, Start new game...).
+function UIMultiplayer:touchFormRows(rows)
+  if self.view ~= "rooms" or not self.room_rows then return rows end
+  local own = {}
+  for _, btn in ipairs(self.room_rows) do own[btn.panel_for_sprite] = true end
+  local out = {}
+  local rooms = self.lobby.rooms or {}
+  for i, r in ipairs(rooms) do
+    local mode, make = UIMultiplayer.roomLineParts(r)
+    out[#out + 1] = {wide = true, cells = {{text = tostring(make(r.room, mode)), x = 0, w = 1,
+      on = r.room == self.selected_room,
+      action = function()
+        if r.room == self.selected_room then
+          self:buttonJoin()
+        else
+          self:selectRoom(i, true)
+          self.rooms_shown = nil
+          self:_updateRooms()
+        end
+      end}}}
+  end
+  if #rooms == 0 then
+    out[1] = {cells = {{text = tostring(_S.multiplayer_window.no_rooms), x = 0, w = 1}}}
+  end
+  for _, row in ipairs(rows) do
+    local cells = {}
+    for _, cell in ipairs(row.cells) do
+      if not own[cell.panel] then cells[#cells + 1] = cell end
+    end
+    if #cells > 0 then
+      row.cells = cells
+      out[#out + 1] = row
+    end
+  end
+  return out
+end
+
 function UIMultiplayer:_updateRooms()
   local S = _S.multiplayer_window
   local rooms = self.lobby.rooms
@@ -551,22 +613,8 @@ function UIMultiplayer:_updateRooms()
   end
   for i = 1, math.min(ROOM_ROWS, #rooms - first + 1) do
     local r = rooms[first + i - 1]
-    local flags = (r.locked == "1" and S.locked or "") .. (r.build_ok == "0" and S.other_build or "")
-    if r.state == "running" then
-      -- A running game: how many places a newcomer may take, and its level
-      -- (the places view names the mode; players and "saved game" left out).
-      local places = r.places and S.running_places:format(tonumber(r.places) or 0) or S.running_flag
-      lines[i] = fitted(r.room, nil, function(name)
-        return name .. "   " .. places .. "   " .. S.level:format(tonumber(r.level) or 1) .. flags
-      end)
-    else
-      -- (The mode's name as plain text, to be shortened.)
-      local mode = tostring(MultiplayerLobby.modeLabel(r.mode)):gsub("^<LocalisedString> Current value:", "")
-      lines[i] = fitted(r.room, mode, function(name, mode_text)
-        return S.room_line:format(name, tonumber(r.players) or 0, tonumber(r.max) or 0,
-            mode_text, r.level or "?", flags .. (r["continue"] == "1" and S.saved_flag or ""))
-      end)
-    end
+    local mode, make = UIMultiplayer.roomLineParts(r)
+    lines[i] = fitted(r.room, mode, make)
   end
   -- (Labels are localised strings: compared by their text.)
   local shown = {first .. "/" .. #rooms}

@@ -1213,6 +1213,9 @@ function UI:addWindow(window)
   -- The menus before a game, for fingers (dialogs/touch_form.lua).
   local form = rawget(_G, "UITouchForm")
   if form then form.wrap(self, window) end
+  -- A chart screen's big close button (dialogs/touch_close.lua).
+  local close = rawget(_G, "UITouchClose")
+  if close then close.wrap(self, window) end
 end
 
 --- Remove a window from the game.
@@ -1223,6 +1226,8 @@ function UI:removeWindow(closing_window)
     -- (Its finger form goes with it: dialogs/touch_form.lua.)
     local form = closing_window.touch_form
     if form and form ~= closing_window then form:dialogGone() end
+    local close = closing_window.touch_close
+    if close and close ~= closing_window and not close.closed then close:close() end
     local class = closing_window.modal_class
     if class and self.modal_windows[class] == closing_window then
       self.modal_windows[class] = nil

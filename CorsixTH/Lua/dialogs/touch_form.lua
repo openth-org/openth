@@ -47,8 +47,9 @@ UITouchForm.CLASSES = {
   "UIScrollSpeed", "UIShiftScrollSpeed",
   -- Lists: custom levels and campaigns, saved games (a row an item).
   "UIMenuList", "UIFileBrowser",
-  -- The lobby: connecting, the rooms, a room; a room's options.
-  "UIMultiplayer", "UIMultiplayerRoomOptions",
+  -- The lobby: connecting, the rooms, a room; a room's options; the level
+  -- browser and a room's map.
+  "UIMultiplayer", "UIMultiplayerRoomOptions", "UIMultiplayerLevels",
 }
 
 --! Whether `window` is shown as a finger form: the touch controls on, a
@@ -220,6 +221,13 @@ function UITouchForm:readRows()
     title = first.cells[1].text
     table.remove(rows, 1)
   end
+  -- (A window may give its rows its own way: the lobby's rooms.)
+  if dialog.touchFormRows then
+    rows = dialog:touchFormRows(rows)
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do cell.text = tidy(cell.text) end
+    end
+  end
   return rows, title
 end
 
@@ -285,7 +293,11 @@ function UITouchForm:entries()
     end
     return {title = folder == root and title or tidy(folder:getLabel()), rows = files}
   end
-  return {title = title or "", rows = rows}
+  local out = {title = title or "", rows = rows}
+  -- (A window's text page and map: the lobby's level browser and room map.)
+  if dialog.touchFormBody then out.body = dialog:touchFormBody() end
+  if dialog.drawMap and dialog.touchFormMap and dialog:touchFormMap() then out.map = true end
+  return out
 end
 
 --! The item a list window has chosen (custom level, campaign), if any.
@@ -322,8 +334,10 @@ end
 --! them all, rows of up to three boxes (as the main menu's rows).
 function UITouchForm:columns(entries)
   if self.width < self.height * 1.3 or #entries.rows <= self.rows_fit then return 1 end
+  if entries.map then return 1 end
   for _, row in ipairs(entries.rows) do
-    if #row.cells > 3 then return 1 end
+    -- (A long line, as a lobby room's, keeps the whole width.)
+    if #row.cells > 3 or row.wide then return 1 end
   end
   return 2
 end
@@ -340,10 +354,20 @@ function UITouchForm:headerButtons(entries)
   local pad, size = self.pad, self.row_h - self.pad * 2
   local top = self.top + pad
   local out = {{kind = "back", x = pad, y = top, w = size * 1.5, h = size}}
-  if self:pages(entries) > 1 then
+  local pages = self:pages(entries)
+  if pages > 1 then
     local right = self.width - pad
     out[#out + 1] = {kind = "next", x = right - size * 1.5, y = top, w = size * 1.5, h = size}
     out[#out + 1] = {kind = "prev", x = right - size * 3 - pad, y = top, w = size * 1.5, h = size}
+    -- The pages' numbers after the title, each a tap to its page.
+    local box = math.floor(size * 0.8)
+    local x = pad * 2 + size * 1.5 + pad * 3 + self.font:sizeOf(entries.title or "")
+    local room = right - size * 3 - pad * 2 - x
+    local step = math.min(box + pad, math.floor(room / pages))
+    for p = 1, pages do
+      out[#out + 1] = {kind = "page", n = p, x = x, y = top + math.floor((size - box) / 2), w = step - pad, h = box}
+      x = x + step
+    end
   end
   return out
 end
@@ -361,7 +385,10 @@ function UITouchForm:placed(entries)
   -- (Under a text, as a chosen level's: the rows at the bottom.)
   local skip_rows = entries.body and math.max(0, self.rows_fit - on_page) or 0
   local down = cols > 1 and math.ceil(on_page / cols) or self.rows_fit
-  local col_w = math.floor((self.width - pad * (cols + 1)) / cols)
+  -- (A map on the left: the rows beside it.)
+  local map = self:mapRect(entries)
+  local start = map and map.x + map.size + pad or 0
+  local col_w = math.floor((self.width - start - pad * (cols + 1)) / cols)
   -- One text size for the page: the biggest at which the text of most rows
   -- fits (three in four); the rest, such as a folder's path or a room's
   -- long line, smaller on their own.
@@ -384,7 +411,7 @@ function UITouchForm:placed(entries)
     local row = entries.rows[first + n]
     local c = math.floor((n - 1) / down)
     local r = (n - 1) % down
-    local left = pad + c * (col_w + pad)
+    local left = start + pad + c * (col_w + pad)
     local y = self.top + self.row_h + (r + skip_rows) * self.row_h
     local widths = self:cellWidths(row.cells, col_w - pad * (#row.cells - 1), page_font)
     local x = left
@@ -396,6 +423,21 @@ function UITouchForm:placed(entries)
     end
   end
   return out
+end
+
+--! Where the map is drawn (entries.map): a square as tall as the room under
+--! the header, at most half the screen wide; the whole room when it is
+--! tapped (self.map_full).
+function UITouchForm:mapRect(entries)
+  if not entries.map then return nil end
+  local pad = self.pad
+  local y = self.top + self.row_h
+  local size = self.height - y - pad
+  if self.map_full then
+    return {x = math.floor((self.width - size) / 2), y = y, size = size}
+  end
+  size = math.min(size, math.floor(self.width * 0.5))
+  return {x = pad, y = y, size = size}
 end
 
 --! Widths for a row's boxes in `room` pixels: each first as wide as its
@@ -441,6 +483,10 @@ function UITouchForm:hitAt(x, y)
   for _, b in ipairs(self:headerButtons(entries)) do
     if b.x <= x and x < b.x + b.w and b.y <= y and y < b.y + b.h then return b end
   end
+  local map = self:mapRect(entries)
+  if map and (self.map_full or (map.x <= x and x < map.x + map.size and map.y <= y and y < map.y + map.size)) then
+    return {kind = "map"}
+  end
   for _, p in ipairs(self:placed(entries)) do
     if p.x <= x and x < p.x + p.w and p.y <= y and y < p.y + p.h then return p end
   end
@@ -451,22 +497,24 @@ end
 local function tappable(p)
   local cell = p.cell
   if cell.item then return not cell.disabled end
-  if cell.pick or cell.node then return true end
+  if cell.pick or cell.node or cell.action then return true end
   if cell.textbox then return cell.textbox.enabled ~= false end
   return cell.button ~= nil and cell.button.enabled ~= false
 end
 
+--! The same box (between a finger's touch and its lift): the same place on
+--! the screen (the rows are read again each frame).
 local function same(a, b)
   if a == nil or b == nil then return false end
-  if a.kind or b.kind then return a.kind == b.kind end
-  return a.cell.panel == b.cell.panel and a.cell.item == b.cell.item and
-      a.cell.pick == b.cell.pick and a.cell.node == b.cell.node
+  if a.kind or b.kind then return a.kind == b.kind and a.n == b.n end
+  return a.x == b.x and a.y == b.y
 end
 
 function UITouchForm:onMouseDown(button, x, y)
   local hit = button == "left" and self:hitAt(x, y) or nil
   if hit and not hit.kind and not tappable(hit) then hit = nil end
   self.pressed = hit
+  self.down_x, self.down_y = x, y
   return true
 end
 
@@ -482,15 +530,28 @@ function UITouchForm:onMouseUp(button, x, y)
     self:goBack()
     return true
   end
+  local entries = self:entries()
+  -- A swipe up or down turns the page (Jan, 2026-12-21, of the lobby's
+  -- rooms: "is there a scrolling button? It feels a bit hard to orientate").
+  local sx, sy = x - (self.down_x or x), y - (self.down_y or y)
+  if button == "left" and math.abs(sy) > self.row_h and math.abs(sy) > math.abs(sx) then
+    local pages = self:pages(entries)
+    if pages > 1 then
+      self.page = math.max(1, math.min(pages, self.page + (sy < 0 and 1 or -1)))
+      self.ui:playSound("selectx.wav")
+    end
+    return true
+  end
   if button ~= "left" or not pressed then return true end
   local hit = self:hitAt(x, y)
   if not same(hit, pressed) then return true end
-  local entries = self:entries()
   if hit.kind then
     local pages = self:pages(entries)
     if hit.kind == "back" then self:goBack()
     elseif hit.kind == "next" then self.page = self.page % pages + 1
     elseif hit.kind == "prev" then self.page = (self.page - 2) % pages + 1
+    elseif hit.kind == "page" then self.page = hit.n
+    elseif hit.kind == "map" then self.map_full = not self.map_full or nil
     end
     self.ui:playSound("selectx.wav")
     return true
@@ -502,6 +563,9 @@ function UITouchForm:onMouseUp(button, x, y)
     self:pickListItem(cell.pick)
   elseif cell.node then
     self:pickFile(cell.node)
+  elseif cell.action then
+    self.ui:playSound("selectx.wav")
+    cell.action()
   elseif cell.textbox then
     -- (Its button turns it on or off: the phone's keyboard comes up.)
     cell.textbox.button:handleClick("left")
@@ -576,6 +640,17 @@ function UITouchForm:goBack()
     end
     self.page = self.list_page or 1
     self.list_page = nil
+    return
+  end
+  -- The map shown big: back to the rows.
+  if self.map_full then
+    self.map_full = nil
+    return
+  end
+  -- A window's own step back (the lobby's level text: to its map).
+  local own = self:current()
+  if own.touchFormBack and own:touchFormBack() then
+    self.page = 1
     return
   end
   -- A window inside the window (the lobby's room options): closed.
@@ -689,28 +764,28 @@ function UITouchForm:draw(canvas, x, y)
   end
   local entries = self:entries()
   local left = pad
+  local small = self:fontOf(math.max(1, self.font_mul - 1))
   for _, b in ipairs(self:headerButtons(entries)) do
-    local face = (self.pressed and self.pressed.kind == b.kind) and c.pressed or c.row
-    self:drawBox(canvas, x + b.x, y + b.y, b.w, b.h, face)
-    draw_arrow(canvas, c.icon, b.kind, x + b.x, y + b.y, b.w, b.h)
-    if b.kind == "back" then left = b.x + b.w + pad end
-  end
-  self.font:draw(canvas, entries.title, x + left + pad, y + self.top + pad, 0, self.row_h - pad * 2)
-  local pages = self:pages(entries)
-  if pages > 1 then
-    local dot = math.floor(self.row_h / 6)
-    local dx = x + left + pad * 3 + self.font:sizeOf(entries.title)
-    local dy = y + self.top + math.floor((self.row_h - dot) / 2)
-    for p = 1, pages do
-      canvas:drawRect(c.icon, dx, dy, dot, dot)
-      if p ~= self.page then
-        local t = math.max(2, math.floor(dot / 5))
-        canvas:drawRect(c.back, dx + t, dy + t, dot - t * 2, dot - t * 2)
-      end
-      dx = dx + dot * 2
+    if b.kind == "page" then
+      -- "1 [2] 3": this page's number in a gold box.
+      if b.n == self.page then canvas:drawRect(c.pressed, x + b.x, y + b.y, b.w, b.h) end
+      small:draw(canvas, tostring(b.n), x + b.x, y + b.y, b.w, b.h)
+    else
+      local face = same(self.pressed, b) and c.pressed or c.row
+      self:drawBox(canvas, x + b.x, y + b.y, b.w, b.h, face)
+      draw_arrow(canvas, c.icon, b.kind, x + b.x, y + b.y, b.w, b.h)
+      if b.kind == "back" then left = b.x + b.w + pad end
     end
   end
+  self.font:draw(canvas, entries.title, x + left + pad, y + self.top + pad, 0, self.row_h - pad * 2)
   local placed = self:placed(entries)
+  local map = self:mapRect(entries)
+  if map then
+    local owner = self:current()
+    canvas:drawRect(see_through and self.label_glass or self.label_back, x + map.x, y + map.y, map.size, map.size)
+    owner:drawMap(canvas, x + map.x, y + map.y, map.size)
+    if self.map_full then return end
+  end
   if entries.body and entries.body ~= "" then
     -- The text, on a dark band, down to the first row.
     local bottom = placed[1] and placed[1].y - pad or self.height - pad
@@ -724,12 +799,14 @@ function UITouchForm:draw(canvas, x, y)
   for _, p in ipairs(placed) do
     local cell = p.cell
     local px, py = x + p.x, y + p.y
-    if cell.button or cell.textbox or cell.item or cell.pick or cell.node then
+    if cell.button or cell.textbox or cell.item or cell.pick or cell.node or cell.action then
       local face = same(self.pressed, p) and c.pressed or c.row
       if cell.textbox and cell.textbox.active then face = c.pressed end
       -- (A choice that is on, as a room option's: lighter.)
       local btn = cell.button
-      if btn and btn.is_toggle and btn.toggled and not cell.textbox and face == c.row then face = c.row_light end
+      if (cell.on or btn and btn.is_toggle and btn.toggled and not cell.textbox) and face == c.row then
+        face = c.row_light
+      end
       self:drawBox(canvas, px, py, p.w, p.h, face)
       local text = cell.text
       if cell.textbox and cell.textbox.active and cell.textbox.cursor_state then text = text .. "_" end
@@ -740,9 +817,21 @@ function UITouchForm:draw(canvas, x, y)
         self:drawText(canvas, text, px, py, p.w, p.h)
       end
     else
-      -- A label: dark, its text from the left.
+      -- A label: dark, its text from the left (after a colour's square: who
+      -- plays which hospital).
       canvas:drawRect(see_through and self.label_glass or self.label_back, px, py, p.w, p.h)
-      self:drawText(canvas, cell.text, px, py, p.w, p.h, "left")
+      local tx = px
+      if cell.swatch then
+        local sq = math.floor(p.h * 0.5)
+        local rgb = cell.swatch
+        canvas:drawRect(canvas:mapRGB(rgb[1], rgb[2], rgb[3]), px + pad * 2, py + math.floor((p.h - sq) / 2), sq, sq)
+        tx = px + sq + pad * 2
+      end
+      self:drawText(canvas, cell.text, tx, py, p.w - (tx - px), p.h, "left")
+    end
+    if cell.more then
+      -- (A row that opens a page: its arrow at the right end.)
+      draw_arrow(canvas, c.icon, "next", px + p.w - p.h, py, p.h, p.h)
     end
   end
 end

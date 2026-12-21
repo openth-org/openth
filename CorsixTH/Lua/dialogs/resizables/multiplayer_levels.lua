@@ -420,23 +420,111 @@ function UIMultiplayerLevels:mapFacts()
   return _S.multiplayer_window.levels_map_facts:format(rows.w, rows.h, rows.owners, rows.for_sale)
 end
 
+--! Draws the map's preview `size` screen pixels square at (x, y); false if
+--! the map cannot be read.
+function UIMultiplayerLevels:drawMap(canvas, x, y, size)
+  local rows = self:preview()
+  if not rows then return false end
+  local tile = size / (rows.size or 128)
+  for ty, runs in ipairs(rows) do
+    for _, run in ipairs(runs) do
+      local c = run[3]
+      local rx, ry = math.floor((run[1] - 1) * tile), math.floor((ty - 1) * tile)
+      canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + rx, y + ry,
+          math.floor((run[1] - 1 + run[2]) * tile) - rx, math.max(1, math.floor(ty * tile) - ry))
+    end
+  end
+  return true
+end
+
+-- The finger form (dialogs/touch_form.lua; Jan, 2026-12-21: "the map
+-- previews are still small ... May be good to simplify it"): the map as tall
+-- as the screen on the left, the rows beside it (who plays where in a room;
+-- the levels and Choose in the browser), and a row for the level's facts
+-- and briefing, which are a page of their own.
+
+--! The form shows the map beside its rows (not on the text's page).
+function UIMultiplayerLevels:touchFormMap()
+  return not self.touch_details
+end
+
+--! The form's rows: the window's own, a room's hospitals (colour and who),
+--! and the row for the text.
+function UIMultiplayerLevels:touchFormRows(rows)
+  if self.touch_details then
+    -- (The text's page: only Choose, under the text.)
+    local out = {}
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.button == self.choose_button then out[#out + 1] = {cells = {cell}} end
+      end
+    end
+    return out
+  end
+  local details = {text = _S.touch_controls.level_details, x = 0, w = 200, more = true,
+    action = function() self.touch_details = true end}
+  local out = {}
+  if self.room then
+    for i = 1, self.room.count do
+      out[#out + 1] = {cells = {{text = self.room.names[i] or "-", x = 0, w = 1,
+        swatch = MultiplayerSession.colourRGB(self.room.colours[i] or i)}}}
+    end
+    out[#out + 1] = {cells = {details}}
+    return out
+  end
+  -- The browser: the two lists' switch, the map's number of players,
+  -- Choose with the text's row, then the levels two to a row.
+  local level_of = {}
+  for i, btn in ipairs(self.rows or {}) do level_of[btn.panel_for_sprite] = i end
+  local levels, choose, others = {}, nil, {}
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if level_of[cell.panel] then
+        levels[#levels + 1] = cell
+      elseif cell.button == self.choose_button then
+        choose = cell
+      else
+        others[#others + 1] = cell
+      end
+    end
+  end
+  local switch, players = {}, nil
+  for _, cell in ipairs(others) do
+    if cell.button == self.players_button then players = cell else switch[#switch + 1] = cell end
+  end
+  if #switch > 0 then out[#out + 1] = {cells = switch} end
+  if players then out[#out + 1] = {cells = {players}} end
+  out[#out + 1] = {cells = choose and {choose, details} or {details}}
+  for i = 1, #levels, 2 do
+    out[#out + 1] = {cells = {levels[i], levels[i + 1]}}
+  end
+  return out
+end
+
+--! The text's page: the map's facts, the goals and the briefing.
+function UIMultiplayerLevels:touchFormBody()
+  if not self.touch_details then return nil end
+  local lines, text = self:details()
+  local out = {}
+  for _, line in ipairs(lines) do
+    if tostring(line) ~= "" then out[#out + 1] = plain(line) end
+  end
+  out[#out + 1] = plain(text)
+  return table.concat(out, "  ")
+end
+
+--! Back from the text's page to the map (true: done).
+function UIMultiplayerLevels:touchFormBack()
+  if not self.touch_details then return false end
+  self.touch_details = nil
+  return true
+end
+
 function UIMultiplayerLevels:draw(canvas, x, y)
   UIResizable.draw(self, canvas, x, y)
   local s = TheApp.gfx:getUIScale()
   x, y = x + self.x * s, y + self.y * s
-  local rows = self:preview()
-  if rows then
-    local tile = 128 * TILE / (rows.size or 128) -- (pixels a tile: 2 on 128 tiles)
-    for ty, runs in ipairs(rows) do
-      for _, run in ipairs(runs) do
-        local c = run[3]
-        local rx, ry = math.floor((MAP_X + (run[1] - 1) * tile) * s), math.floor((MAP_Y + (ty - 1) * tile) * s)
-        canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + rx, y + ry,
-            math.floor((MAP_X + (run[1] - 1 + run[2]) * tile) * s) - rx,
-            math.max(1, math.floor((MAP_Y + ty * tile) * s) - ry))
-      end
-    end
-  else
+  if not self:drawMap(canvas, x + MAP_X * s, y + MAP_Y * s, 128 * TILE * s) then
     self.font:drawWrapped(canvas, _S.multiplayer_window.levels_no_map, x + (MAP_X + 10) * s,
         y + (MAP_Y + 100) * s, (128 * TILE - 20) * s, "center")
   end

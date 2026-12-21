@@ -262,14 +262,84 @@ local ok, err = pcall(function()
     if f.dialog ~= lobby then fail("the rooms are not shown as a form") end
     counts[#counts + 1] = lobby.view .. " " .. checkSizes(f, "rooms")
     shot("18-" .. lobby.view)
+    -- Many rooms: every one a row, in pages; a swipe up turns the page, a
+    -- tap chooses a room (lighter).
+    local real_rooms = lobby.lobby.rooms
+    local fake = {}
+    local modes = {"coop", "versus", "teamshared", "competitive"}
+    for i = 1, 14 do
+      fake[i] = {room = "Room " .. i, players = tostring(i % 4), max = "4", mode = modes[i % 4 + 1],
+        level = tostring(i % 12 + 1), state = i % 5 == 0 and "running" or "open", places = "1",
+        locked = i % 3 == 0 and "1" or "0", build_ok = "1"}
+    end
+    lobby.lobby.rooms = fake
+    f.page = 1
+    local per_page = #f:placed(f:entries())
+    shot("18c-many-rooms")
+    if f:pages(f:entries()) < 2 then fail("14 rooms on one page") end
+    tapCell(f, "ROOM 3")
+    if lobby.selected_room ~= "Room 3" then fail("a tap on a room did not choose it: " .. tostring(lobby.selected_room)) end
+    f.page = 1
+    local _, sh = TheApp.video:getRenderSize()
+    TheApp:onMouseDown(1, 400, sh * 0.8, true)
+    TheApp:onMouseUp(1, 400, sh * 0.3, true)
+    tick(1)
+    if f.page ~= 2 then fail("a swipe up did not turn to page 2") end
+    shot("18d-rooms-page-2")
+    counts[#counts + 1] = "14 rooms in " .. f:pages(f:entries()) .. " pages (" .. per_page .. " boxes on the first)"
+    lobby.lobby.rooms = real_rooms
+    f.page = 1
     -- A room of our own.
-    lobby:setLevel(1)
+    -- The level browser: the map beside the rows, a level by a tap, its
+    -- text on a page of its own, the map big by a tap.
+    lobby:buttonLevel()
+    tick(2)
+    local levels = findWindow(ui, UIMultiplayerLevels)
+    if not levels then fail("Level did not open the level browser") end
+    f = form()
+    if f.dialog ~= levels then fail("the level browser is not a form") end
+    if not f:entries().map then fail("the level browser's form has no map") end
+    counts[#counts + 1] = "levels " .. checkSizes(f, "levels")
+    shot("18e-levels")
+    tapCell(f, "3 ")
+    if levels.level ~= 3 then fail("a tap on level 3 did not choose it: " .. tostring(levels.level)) end
+    f.page = 1
+    shot("18f-level-3")
+    tapCell(f, UITouchMenu.tidy(_S.touch_controls.level_details):upper())
+    local e = f:entries()
+    if not e.body or e.map then fail("About this level did not show the level's text") end
+    shot("18g-level-text")
+    back()
+    if not f:entries().map then fail("back from the text: no map") end
+    local m = f:mapRect(f:entries())
+    tap(m.x + m.size / 2, m.y + m.size / 2)
+    if not f.map_full then fail("a tap on the map did not show it big") end
+    shot("18h-map-big")
+    back()
+    if f.map_full then fail("back did not leave the big map") end
+    levels:buttonChoose()
+    tick(2)
+    lobby = waitFor("rooms again", function(l) return l.view == "rooms" end)
+    if lobby.new_level ~= 3 then fail("the chosen level did not reach the lobby: " .. tostring(lobby.new_level)) end
+    f = form()
     shot("18b-level-chosen")
     lobby:buttonCreate()
     lobby = waitFor("room", function(l) return l.view == "room" end)
     f = form()
     counts[#counts + 1] = "room " .. checkSizes(f, "room")
     shot("19-room")
+    -- The room's map: who plays where beside it.
+    lobby:buttonRoomMap()
+    tick(2)
+    local room_map = findWindow(ui, UIMultiplayerLevels)
+    if not room_map then fail("the room's map did not open") end
+    f = form()
+    if not f:entries().map then fail("the room's map form has no map") end
+    shot("19d-room-map")
+    back()
+    tick(2)
+    lobby = waitFor("room again", function(l) return l.view == "room" end)
+    f = form()
     -- The room's options: a form of their own.
     lobby:buttonOptions()
     tick(2)

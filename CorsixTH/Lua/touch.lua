@@ -390,6 +390,10 @@ Touch.ZOOM = {
   UIBottomPanel = 4,
   UIInformation = 2, UIConfirmDialog = 2,
   UIBuildRoom = 2, UIFurnishCorridor = 2, UIHireStaff = 2,
+  -- The chart screens (bank, graphs, staff...): as tall as the room above
+  -- the bottom bar allows (Jan, 2026-12-21: "how could it be redone as a
+  -- whole to make it more screen friendly").
+  UIFullscreen = 4,
 }
 
 --! The zoom for a window (Window.zoom_policy): only on a touch screen, only
@@ -410,7 +414,10 @@ function Touch.zoomFor(window)
   local W, H = app.video:getRenderSize()
   local s = window.apply_ui_scale and app.gfx:getUIScale() or 1
   H = H - Touch.zoomReserve(window)
-  local fit = math.min(W * 0.98 / (window.width * s), H * 0.96 / (window.height * s))
+  -- (A chart screen may fill the room to its edges: it has its own frame.)
+  local fullscreen = rawget(_G, "UIFullscreen")
+  local edge = fullscreen and class.is(window, fullscreen) and 1 or nil
+  local fit = math.min(W * (edge or 0.98) / (window.width * s), H * (edge or 0.96) / (window.height * s))
   local z = math.floor(math.min(want, fit) * 4) / 4
   return z >= 1.25 and z or 1
 end
@@ -436,9 +443,39 @@ function Touch.zoomReserve(window)
   return reserve
 end
 
+--! A finger's tap just beside one of a chart screen's small buttons: the
+--! button's middle (Window:onMouseDown), if one is within a few pixels of
+--! the original pictures; nil when it hit one, or none is near.
+function Touch.snapTap(window, x, y)
+  local app = TheApp
+  if not app or not app.touch_input or app.config.touch_controls == false then return nil end
+  local fullscreen = rawget(_G, "UIFullscreen")
+  if not fullscreen or not class.is(window, fullscreen) then return nil end
+  local best, best_d
+  for _, btn in ipairs(window.buttons or {}) do
+    if btn.enabled and btn.panel_for_sprite.visible ~= false then
+      local bs = btn.panel_for_sprite.apply_ui_scale and app.gfx:getUIScale() or 1
+      local l, t, r, b = btn.x * bs, btn.y * bs, btn.r * bs, btn.b * bs
+      if l <= x and x < r and t <= y and y < b then return nil end
+      local dx = math.max(l - x, 0, x - r + 1)
+      local dy = math.max(t - y, 0, y - b + 1)
+      local d = math.max(dx, dy)
+      if d <= Touch.SNAP * bs and (not best_d or d < best_d) then
+        best, best_d = {math.floor((l + r) / 2), math.floor((t + b) / 2)}, d
+      end
+    end
+  end
+  if best then return best[1], best[2] end
+  return nil
+end
+
+--! How far beside a chart screen's button a tap still hits it (UI units).
+Touch.SNAP = 10
+
 if rawget(_G, "Window") then
   Window.zoom_policy = Touch.zoomFor
   Window.zoom_reserve = Touch.zoomReserve
+  Window.touch_snap = Touch.snapTap
 end
 
 return Touch

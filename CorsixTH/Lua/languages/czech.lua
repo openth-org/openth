@@ -5344,6 +5344,7 @@ touch_controls.menu = "NABÍDKA"
 touch_controls.size = "VELIKOST TLAČÍTEK"
 touch_controls.single_player = "Hra jednoho hráče"
 touch_controls.size_menu = "Velikost tlačítek"
+touch_controls.level_details = "O této úrovni"
 touch_controls.hint = "Po mapě se pohybujete tahem prstu, dvěma prsty ji přiblížíte nebo oddálíte. Klepnutí je kliknutí, podržený prst pravé tlačítko. Tlačítka vlevo otevírají nabídku a chat. Předmět přesunete klepnutím nebo tažením a položíte ho dalším klepnutím na něj."
 -- OpenTH, 21 December 2026: slow start (ageekhere)
 multiplayer_window.slow_start_on = "Pomalý začátek: zapnuto"

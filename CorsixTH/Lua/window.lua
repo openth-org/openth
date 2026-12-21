@@ -1628,6 +1628,7 @@ stay as they are; its place is moved so that it keeps its spot (centred,
 at the bottom...) at the bigger size, and moved back when the zoom goes. ]]
 Window.zoom_policy = nil -- function(window): zoom (1 or more)
 Window.zoom_reserve = nil -- function(window): screen pixels kept free at the bottom
+Window.touch_snap = nil -- function(window, x, y): a tap beside a small button moved onto it (touch.lua)
 
 --! The zoom of a window (1: none), its place kept right for it.
 function Window.zoomOf(window)
@@ -1812,6 +1813,15 @@ function Window:onMouseDown(button, x, y)
       end
     end
   end
+  -- (A finger just beside a chart screen's small button: on it, touch.lua.)
+  self.touch_snapped = nil
+  if not repaint and button == "left" and Window.touch_snap then
+    local sx, sy = Window.touch_snap(self, x, y)
+    if sx then
+      x, y = sx, sy
+      self.touch_snapped = {sx, sy}
+    end
+  end
   if not repaint and (button == "left" or button == "right") then
     for _, btn in ipairs(self.buttons) do
       local bs = btn.panel_for_sprite.apply_ui_scale and TheApp.gfx:getUIScale() or 1
@@ -1900,6 +1910,10 @@ function Window:onMouseUp(button, x, y)
 
   if button == "left" or button == "right" then
     local btn = self.active_button
+    if self.touch_snapped then
+      x, y = self.touch_snapped[1], self.touch_snapped[2]
+      self.touch_snapped = nil
+    end
     if btn then
       local bs = btn.panel_for_sprite.apply_ui_scale and TheApp.gfx:getUIScale() or 1
       btn.panel_for_sprite.sprite_index = btn.sprite_index_normal
