@@ -314,6 +314,11 @@ void mainloop(lua_State* L) {
 
   std::string_view last_dispatch;
   bool wait_error = false;
+  // Android: while the app is in the background (another app in front, the
+  // screen off) the game keeps running (SDL_ANDROID_BLOCK_ON_PAUSE is 0 in
+  // the manifest): a multiplayer game must go on for the others. Nothing is
+  // drawn then; the screen is not ours.
+  bool in_background = false;
 
   lua_getglobal(L, "TheApp");
   lua_getfield(L, -1, "video");
@@ -469,6 +474,15 @@ void mainloop(lua_State* L) {
           push_app_dispatch(L, last_dispatch);
           nargs = 1;
           break;
+        case SDL_EVENT_DID_ENTER_BACKGROUND:
+          in_background = true;
+          nargs = 0;
+          break;
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+          in_background = false;
+          do_frame = true;
+          nargs = 0;
+          break;
         case SDL_USEREVENT_MUSIC_OVER:
           last_dispatch = dispatch_music_over;
           push_app_dispatch(L, last_dispatch);
@@ -527,7 +541,7 @@ void mainloop(lua_State* L) {
       do_frame = do_frame || (lua_toboolean(L, -1) != 0);
       lua_pop(L, 2);
     }
-    if (do_frame || !fps.limit_fps) {
+    if ((do_frame || !fps.limit_fps) && !in_background) {
       last_dispatch = dispatch_frame;
       do {
         if (fps.track_fps) {

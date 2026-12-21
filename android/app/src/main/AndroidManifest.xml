@@ -23,6 +23,11 @@
         <!-- The back button goes to the game (the finger menu, app.lua), not
              to Android, which would end it. -->
         <meta-data android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON" android:value="1" />
+        <!-- The game goes on while another app is in front: a multiplayer
+             game must not stop for the others (sdl_core.cpp draws nothing
+             meanwhile). Jan, 2026-12-21: the game got stuck after he
+             switched apps. -->
+        <meta-data android:name="SDL_ENV.SDL_ANDROID_BLOCK_ON_PAUSE" android:value="0" />
 
         <activity android:name="org.openth.game.LauncherActivity"
             android:label="@string/app_name"
