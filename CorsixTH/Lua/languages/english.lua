@@ -3018,5 +3018,7 @@ tooltip.jukebox.radio_toggle = "Internet radio on or off"
 touch_controls = {
   menu = "MENU",
   size = "BUTTON SIZE",
+  single_player = "Single player",
+  size_menu = "Button size", -- (the main menu's, in its own case)
   hint = "Drag a finger over the map to move around; pinch with two fingers to zoom. A tap clicks; hold a finger still for a right click. The buttons at the left open the menu and the chat.",
 }

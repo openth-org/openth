@@ -576,6 +576,14 @@ function UI:openMainMenu()
     self:sendToBottom(menu)
     return menu
   end
+  -- A touch screen: the same rows, finger-sized (touch_start_menu.lua).
+  local start = rawget(_G, "UITouchStartMenu")
+  if start and start.wanted(self.app) then
+    local menu = start(self)
+    self:addWindow(menu)
+    self:sendToBottom(menu) -- (under the tips and messages, as the professor)
+    return menu
+  end
   local menu = UIMainMenu(self)
   self:addWindow(menu)
   return menu

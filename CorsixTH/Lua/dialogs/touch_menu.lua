@@ -42,6 +42,8 @@ local col = {
   ticked = {255, 220, 80}, -- (yellow: a green tick would vanish on green)
 }
 
+UITouchMenu.COLOURS = col -- (also the main menu's, touch_start_menu.lua)
+
 function UITouchMenu:UITouchMenu(ui)
   self:Window()
   self.ui = ui
@@ -236,8 +238,9 @@ function UITouchMenu:onMouseUp(button, x, y)
     -- (Stays open: the tick shows what was chosen.)
     UIMenuBar.activateItem(menu, item)
   else
-    -- (Closed first: the window the item opens comes on top.)
-    self:close()
+    -- (Closed first: the window the item opens comes on top. The main
+    -- menu stays: the window it opens closes it, an error leaves it.)
+    if not self.keep_open then self:close() end
     UIMenuBar.activateItem(menu, item)
   end
   return true
@@ -346,6 +349,9 @@ local --[[persistable: touch_menu_set_size]] function set_size(item)
   local ui = app.ui
   local finger_menu = ui:getWindow(UITouchMenu)
   if finger_menu then finger_menu:layout() end
+  local start = rawget(_G, "UITouchStartMenu")
+  local start_menu = start and ui:getWindow(start)
+  if start_menu then start_menu:layout() end
   local bar = rawget(_G, "UITouchBar")
   if bar then bar.remake(ui) end
   -- (A rotate button open while objects are placed: made again too.)

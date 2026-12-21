@@ -5439,4 +5439,6 @@ tooltip.multiplayer_window.colour_saved = "Ваша больница в этой
 -- OpenTH, 20 December 2026: touch screens (Android)
 touch_controls.menu = "МЕНЮ"
 touch_controls.size = "РАЗМЕР КНОПОК"
+touch_controls.single_player = "Одиночная игра"
+touch_controls.size_menu = "Размер кнопок"
 touch_controls.hint = "Чтобы двигаться по карте, ведите по ней пальцем; двумя пальцами меняется масштаб. Касание - щелчок; задержите палец - правая кнопка. Кнопки слева открывают меню и чат."

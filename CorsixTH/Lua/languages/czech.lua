@@ -5342,4 +5342,6 @@ tooltip.multiplayer_window.colour_saved = "Vaše nemocnice v této uložené hř
 -- OpenTH, 20 December 2026: touch screens (Android)
 touch_controls.menu = "NABÍDKA"
 touch_controls.size = "VELIKOST TLAČÍTEK"
+touch_controls.single_player = "Hra jednoho hráče"
+touch_controls.size_menu = "Velikost tlačítek"
 touch_controls.hint = "Po mapě se pohybujete tahem prstu, dvěma prsty ji přiblížíte nebo oddálíte. Klepnutí je kliknutí, podržený prst pravé tlačítko. Tlačítka vlevo otevírají nabídku a chat."

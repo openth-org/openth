@@ -1474,6 +1474,14 @@ function App:onKeyDown(rawchar, ...)
     for _, window in ipairs(ui.windows or {}) do
       if window.esc_closes then closable = true end
     end
+    -- The main menu for fingers (touch_start_menu.lua): back from Single
+    -- player, when no window over it closes first.
+    local start = rawget(_G, "UITouchStartMenu")
+    local start_menu = start and ui:getWindow(start)
+    if start_menu and not closable and #start_menu.path > 0 then
+      start_menu:goBack()
+      return true
+    end
     if finger_menu and self.world and ui.menu_bar and not closable then
       finger_menu.toggle(ui)
       return true
