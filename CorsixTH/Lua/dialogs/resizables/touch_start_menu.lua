@@ -66,7 +66,7 @@ function UITouchStartMenu:UITouchStartMenu(ui)
   self.glass = {} -- (the same, see-through, over the menu's picture)
   for name, c in pairs(UITouchMenu.COLOURS) do
     self.colours[name] = app.video:mapRGB(c[1], c[2], c[3])
-    local alpha = (name == "icon" or name == "ticked") and 255 or 205
+    local alpha = (name == "icon" or name == "ticked") and 255 or 238
     -- (Packed ARGB: the engine blends a colour with alpha, th_gfx_sdl.cpp.)
     self.glass[name] = ((alpha * 256 + c[1]) * 256 + c[2]) * 256 + c[3]
   end
