@@ -52,15 +52,20 @@ UITouchForm.CLASSES = {
   "UIMultiplayer", "UIMultiplayerRoomOptions", "UIMultiplayerLevels",
 }
 
+--! The game's windows shown this way in a game (Jan, 2026-12-21: rooms and
+--! the furnishing's + and - too small for a finger): build a room, buy
+--! furniture.
+UITouchForm.IN_GAME = {"UIBuildRoom", "UIFurnishCorridor"}
+
 --! Whether `window` is shown as a finger form: the touch controls on, a
---! touch screen (a finger seen, or Android), no game running, and a window
---! of one of the classes above.
+--! touch screen (a finger seen, or Android), and a window of one of the
+--! classes above (before a game) or of UITouchForm.IN_GAME (in a game).
 function UITouchForm.wanted(ui, window)
   local app = ui.app
-  if app.world or window.parent ~= ui or window.touch_form then return false end
+  if window.parent ~= ui or window.touch_form then return false end
   local start = rawget(_G, "UITouchStartMenu")
   if not start or not start.wanted(app) then return false end
-  for _, name in ipairs(UITouchForm.CLASSES) do
+  for _, name in ipairs(app.world and UITouchForm.IN_GAME or UITouchForm.CLASSES) do
     local cls = rawget(_G, name)
     if cls and class.is(window, cls) then return true end
   end
@@ -223,7 +228,9 @@ function UITouchForm:readRows()
   end
   -- (A window may give its rows its own way: the lobby's rooms.)
   if dialog.touchFormRows then
-    rows = dialog:touchFormRows(rows)
+    local own_title
+    rows, own_title = dialog:touchFormRows(rows)
+    if own_title then title = tidy(own_title) end
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do cell.text = tidy(cell.text) end
     end
@@ -331,19 +338,49 @@ function UITouchForm.filesIn(folder)
 end
 
 --! Columns for these rows: two on a wide screen when one would not hold
---! them all, rows of up to three boxes (as the main menu's rows).
+--! them all, rows of up to four boxes (as the main menu's rows).
 function UITouchForm:columns(entries)
-  if self.width < self.height * 1.3 or #entries.rows <= self.rows_fit then return 1 end
+  local units = 0
+  for _, row in ipairs(entries.rows) do units = units + (row.span or 1) end
+  if self.width < self.height * 1.3 or units <= self.rows_fit then return 1 end
   if entries.map then return 1 end
   for _, row in ipairs(entries.rows) do
     -- (A long line, as a lobby room's, keeps the whole width.)
-    if #row.cells > 3 or row.wide then return 1 end
+    if #row.cells > 4 or row.wide then return 1 end
   end
   return 2
 end
 
+--! Where each row goes: a list of {row, page, col, r, span} (r: rows down
+--! from the top of its column), the number of pages and of columns. A row
+--! may be several rows high (span: the lobby room's chat). On one page the
+--! rows are shared out evenly between the columns (four and three, not six
+--! and one).
+function UITouchForm:arrange(entries)
+  local cols = self:columns(entries)
+  local fit = self.rows_fit
+  local units, tallest = 0, 1
+  for _, row in ipairs(entries.rows) do
+    local span = math.min(row.span or 1, fit)
+    units, tallest = units + span, math.max(tallest, span)
+  end
+  local down = fit
+  if cols > 1 and units <= fit * cols then down = math.max(tallest, math.ceil(units / cols)) end
+  local out, page, col, r = {}, 1, 0, 0
+  for _, row in ipairs(entries.rows) do
+    local span = math.min(row.span or 1, fit)
+    if r + span > down then
+      col, r = col + 1, 0
+      if col >= cols then page, col, down = page + 1, 0, fit end
+    end
+    out[#out + 1] = {row = row, page = page, col = col, r = r, span = span}
+    r = r + span
+  end
+  return out, page, cols
+end
+
 function UITouchForm:pages(entries)
-  local pages = math.max(1, math.ceil(#entries.rows / (self.rows_fit * self:columns(entries))))
+  local _, pages = self:arrange(entries)
   -- (While typing, the page it was on is kept for afterwards.)
   if self.page > pages and not entries.typing then self.page = pages end
   return pages
@@ -376,53 +413,67 @@ end
 function UITouchForm:placed(entries)
   local pad = self.pad
   local out = {}
-  local cols = self:columns(entries)
-  local per = self.rows_fit * cols
-  local first = entries.typing and 0 or (self.page - 1) * per
-  -- (Rows shared out evenly between the columns: four and three, not six
-  -- and one.)
-  local on_page = math.min(per, #entries.rows - first)
+  local arranged, _, cols = self:arrange(entries)
+  local page = entries.typing and 1 or self.page
+  local mine, used = {}, 0
+  for _, a in ipairs(arranged) do
+    if a.page == page then
+      mine[#mine + 1] = a
+      used = math.max(used, a.r + a.span)
+    end
+  end
   -- (Under a text, as a chosen level's: the rows at the bottom.)
-  local skip_rows = entries.body and math.max(0, self.rows_fit - on_page) or 0
-  local down = cols > 1 and math.ceil(on_page / cols) or self.rows_fit
+  local skip_rows = entries.body and math.max(0, self.rows_fit - used) or 0
   -- (A map on the left: the rows beside it.)
   local map = self:mapRect(entries)
   local start = map and map.x + map.size + pad or 0
   local col_w = math.floor((self.width - start - pad * (cols + 1)) / cols)
-  -- One text size for the page: the biggest at which the text of most rows
-  -- fits (three in four); the rest, such as a folder's path or a room's
-  -- long line, smaller on their own.
+  -- One text size for the whole page (Jan, 2026-12-21: texts in other sizes
+  -- side by side "looks very messy"): the biggest at which every box's text
+  -- fits, on two lines where one is not enough.
   local mul = self.font_mul
-  while mul > 1 do
+  local widths_of = {}
+  while true do
     local font = self:fontOf(mul)
-    local misfits = 0
-    for n = 1, on_page do
-      local cells = entries.rows[first + n].cells
-      local needed = pad * (#cells - 1)
-      for _, cell in ipairs(cells) do needed = needed + font:sizeOf(cell.text) + pad * 4 end
-      if needed > col_w and #cells > 1 then misfits = misfits + 1 end
+    local fits = true
+    for k, a in ipairs(mine) do
+      local cells = a.row.cells
+      local widths = self:cellWidths(cells, col_w - pad * (#cells - 1), font)
+      widths_of[k] = widths
+      for i, cell in ipairs(cells) do
+        if not cell.lines and not self:textFits(font, cell.text, widths[i], self.row_h * a.span - pad) then
+          fits = false
+        end
+      end
     end
-    if misfits * 4 <= on_page then break end
+    if fits or mul == 1 then break end
     mul = mul - 1
   end
   self.page_mul = mul
-  local page_font = self:fontOf(mul)
-  for n = 1, on_page do
-    local row = entries.rows[first + n]
-    local c = math.floor((n - 1) / down)
-    local r = (n - 1) % down
-    local left = start + pad + c * (col_w + pad)
-    local y = self.top + self.row_h + (r + skip_rows) * self.row_h
-    local widths = self:cellWidths(row.cells, col_w - pad * (#row.cells - 1), page_font)
+  for k, a in ipairs(mine) do
+    local row = a.row
+    local left = start + pad + a.col * (col_w + pad)
+    local y = self.top + self.row_h + (a.r + skip_rows) * self.row_h
+    local widths = widths_of[k]
     local x = left
     for i, cell in ipairs(row.cells) do
       local w = widths[i]
       if i == #row.cells then w = left + col_w - x end
-      out[#out + 1] = {cell = cell, x = x, y = y, w = w, h = self.row_h - pad}
+      out[#out + 1] = {cell = cell, x = x, y = y, w = w, h = self.row_h * a.span - pad}
       x = x + w + pad
     end
   end
   return out
+end
+
+--! Whether `text` fits a box w x h in `font`: on one line, or on two.
+function UITouchForm:textFits(font, text, w, h)
+  local room = w - self.pad * 2
+  if font:sizeOf(text) <= room then return true end
+  local _, line_h = font:sizeOf("A")
+  if line_h * 2 > h then return false end
+  local _, _, rows = font:sizeOf(text, room)
+  return (rows or 3) <= 2
 end
 
 --! Where the map is drawn (entries.map): a square as tall as the room under
@@ -723,19 +774,27 @@ function UITouchForm:drawBox(canvas, x, y, w, h, face)
   canvas:drawRect(face, x + e, y + e, w - e * 2, h - e * 2)
 end
 
---! `text` in the box, as big as fits (the row's size, or smaller).
-function UITouchForm:drawText(canvas, text, x, y, w, h, align)
+--! `text` in the box, in the page's size (UITouchForm:placed), in its
+--! middle: on two lines when one is not enough (a smaller size only for a
+--! text too long even for that). `bold`: drawn twice, a pixel apart.
+function UITouchForm:drawText(canvas, text, x, y, w, h, bold)
   local mul = self.page_mul or self.font_mul
   local font = self:fontOf(mul)
-  while mul > 1 and font:sizeOf(text) > w - self.pad * 2 do
+  while mul > 1 and not self:textFits(font, text, w, h) do
     mul = mul - 1
     font = self:fontOf(mul)
   end
-  if align == "left" then
-    font:draw(canvas, text, x + self.pad * 2, y, 0, h, "left")
-  else
-    font:draw(canvas, text, x + self.pad, y, w - self.pad * 2, h)
+  local room = w - self.pad * 2
+  local function put(dx)
+    if font:sizeOf(text) <= room then
+      font:draw(canvas, text, x + self.pad + dx, y, room, h)
+    else
+      local _, text_h = font:sizeOf(text, room)
+      font:drawWrapped(canvas, text, x + self.pad + dx, y + math.floor((h - (text_h or 0)) / 2), room, "center", 2)
+    end
   end
+  put(0)
+  if bold then put(math.max(1, math.floor(mul / 2))) end
 end
 
 local function draw_arrow(canvas, c, kind, x, y, w, h)
@@ -802,6 +861,11 @@ function UITouchForm:draw(canvas, x, y)
     if cell.button or cell.textbox or cell.item or cell.pick or cell.node or cell.action then
       local face = same(self.pressed, p) and c.pressed or c.row
       if cell.textbox and cell.textbox.active then face = c.pressed end
+      -- (The window's main step, as the room's Start game: gold, its text
+      -- bold; pressed: lighter.)
+      if cell.primary then face = face == c.pressed and c.row_light or c.pressed end
+      -- (A colour's button, as a lobby place's: that colour.)
+      if cell.fill then face = cell.fill end
       -- (A choice that is on, as a room option's: lighter.)
       local btn = cell.button
       if (cell.on or btn and btn.is_toggle and btn.toggled and not cell.textbox) and face == c.row then
@@ -810,14 +874,28 @@ function UITouchForm:draw(canvas, x, y)
       self:drawBox(canvas, px, py, p.w, p.h, face)
       local text = cell.text
       if cell.textbox and cell.textbox.active and cell.textbox.cursor_state then text = text .. "_" end
-      if text ~= "" then self:drawText(canvas, text, px, py, p.w, p.h) end
+      if text ~= "" then self:drawText(canvas, text, px, py, p.w, p.h, cell.primary) end
       if not tappable(p) then
         -- (Greyed: a setting that cannot change now.)
         canvas:drawRect(see_through and self.label_glass or self.label_back, px + pad, py + pad, p.w - pad * 2, p.h - pad * 2)
         self:drawText(canvas, text, px, py, p.w, p.h)
       end
+    elseif cell.lines then
+      -- Lines of text in one box (the lobby room's chat): the last ones that
+      -- fit, from the left, in the page's size.
+      canvas:drawRect(see_through and self.label_glass or self.label_back, px, py, p.w, p.h)
+      local font = self:fontOf(self.page_mul or self.font_mul)
+      local _, line_h = font:sizeOf("A")
+      line_h = math.max(1, line_h + math.floor(pad / 2))
+      local fit = math.max(1, math.floor((p.h - pad * 2) / line_h))
+      local first = math.max(1, #cell.lines - fit + 1)
+      local ly = py + pad
+      for i = first, #cell.lines do
+        font:draw(canvas, cell.lines[i], px + pad * 2, ly, p.w - pad * 4, line_h, "left")
+        ly = ly + line_h
+      end
     else
-      -- A label: dark, its text from the left (after a colour's square: who
+      -- A label: dark, its text in the middle (after a colour's square: who
       -- plays which hospital).
       canvas:drawRect(see_through and self.label_glass or self.label_back, px, py, p.w, p.h)
       local tx = px
@@ -827,7 +905,7 @@ function UITouchForm:draw(canvas, x, y)
         canvas:drawRect(canvas:mapRGB(rgb[1], rgb[2], rgb[3]), px + pad * 2, py + math.floor((p.h - sq) / 2), sq, sq)
         tx = px + sq + pad * 2
       end
-      self:drawText(canvas, cell.text, tx, py, p.w - (tx - px), p.h, "left")
+      self:drawText(canvas, cell.text, tx, py, p.w - (tx - px), p.h)
     end
     if cell.more then
       -- (A row that opens a page: its arrow at the right end.)

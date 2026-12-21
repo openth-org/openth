@@ -539,6 +539,7 @@ end
 --! chosen one lighter; a tap on it again joins it. Then the window's other
 --! rows (Join, Start new game...).
 function UIMultiplayer:touchFormRows(rows)
+  if self.view == "room" and self.player_panels then return self:_touchRoomRows(rows) end
   if self.view ~= "rooms" or not self.room_rows then return rows end
   local own = {}
   for _, btn in ipairs(self.room_rows) do own[btn.panel_for_sprite] = true end
@@ -572,6 +573,97 @@ function UIMultiplayer:touchFormRows(rows)
     end
   end
   return out
+end
+
+--! The finger form's rows for a room (Jan, 2026-12-21: "it is not clear
+--! what to do, the 'Start game' button should be bold"; "The chat area
+--! should be one box"): Start game (or Ready) first and gold, with Leave,
+--! Game options and the map; a row for each place (who, colour, team,
+--! assistant); what the room plays, the speed and the hint; the chat's last
+--! lines in one box and the line to type in. Anything else the window shows
+--! comes after.
+function UIMultiplayer:_touchRoomRows(rows)
+  local S = _S.multiplayer_window
+  local cell_of, used = {}, {}
+  local title
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if cell.panel then cell_of[cell.panel] = cell end
+      -- (The captions at the top: the room's name is the form's title; the
+      -- assistants' column needs none.)
+      if cell.y and cell.y < 30 and not cell.button and not cell.textbox then
+        used[cell] = true
+        if not title or cell.w > title.w then title = cell end
+      end
+    end
+  end
+  local function take(btn_or_panel)
+    if not btn_or_panel then return nil end
+    local panel = btn_or_panel.panel_for_sprite or btn_or_panel.panel or btn_or_panel
+    local cell = cell_of[panel]
+    if cell and not used[cell] then
+      used[cell] = true
+      return cell
+    end
+    return nil
+  end
+  local function by_click(fn)
+    for _, btn in ipairs(self.buttons) do
+      if btn.on_click == fn and btn.panel_for_sprite.visible ~= false then return take(btn) end
+    end
+    return nil
+  end
+  local out = {}
+  local function add(cells, extra)
+    local list = {}
+    for _, cell in ipairs(cells) do list[#list + 1] = cell end
+    if #list > 0 then
+      local row = {cells = list}
+      for k, v in pairs(extra or {}) do row[k] = v end
+      out[#out + 1] = row
+    end
+  end
+  -- The room's own steps.
+  local start = take(self.start_button)
+  if start then start.primary = true end
+  local ready = not start and take(self.ready_button)
+  if ready then ready.primary = true end
+  add({start or ready, by_click(self.buttonLeave)})
+  add({by_click(self.buttonOptions), by_click(self.buttonRoomMap)})
+  -- The places.
+  for i, panel in ipairs(self.player_panels) do
+    local colour_btn = self.colour_buttons and self.colour_buttons[i]
+    local colour
+    if colour_btn and colour_btn.panel_for_sprite.visible ~= false then
+      local cp = colour_btn.panel_for_sprite
+      colour = {panel = cp, button = colour_btn, text = "", x = cp.x, y = cp.y, w = cp.w, h = cp.h,
+        fill = cp.colour}
+    end
+    -- (The assistant's button says "Assistant: yes", its column's caption
+    -- being left out.)
+    local side = take(self.side_buttons and self.side_buttons[i])
+    if side and side.text ~= "" then side.text = tostring(S.assistants_caption) .. ": " .. side.text end
+    add({take(self.place_buttons[i]) or take(panel), colour, take(self.team_buttons and self.team_buttons[i]), side})
+  end
+  -- (What the room plays heads the second column.)
+  add({take(self.mode_panel)})
+  add({take(self.summary_panel)})
+  add({take(self.hint_panel)})
+  -- The chat: one box (no gaps between its lines: they take no taps).
+  for _, panel in ipairs(self.chat_panels or {}) do take(panel) end
+  local lines = {}
+  for _, line in ipairs(self.chat_rows or {}) do lines[#lines + 1] = tostring(line) end
+  out[#out + 1] = {span = 2, cells = {{text = "", lines = lines, x = 0, w = 1}}}
+  add({take(self.chat_box)})
+  -- Anything else.
+  for _, row in ipairs(rows) do
+    local rest = {}
+    for _, cell in ipairs(row.cells) do
+      if not used[cell] then rest[#rest + 1] = cell end
+    end
+    add(rest)
+  end
+  return out, title and title.text
 end
 
 function UIMultiplayer:_updateRooms()

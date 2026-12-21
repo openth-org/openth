@@ -68,7 +68,7 @@ end
 local function reopen(ui)
   for i = #(ui.windows or {}), 1, -1 do
     local win = ui.windows[i]
-    if win.modal_class == "main menu" or class.is(win, UITipOfTheDay) then win:close() end
+    if win and (win.modal_class == "main menu" or class.is(win, UITipOfTheDay)) then win:close() end
   end
   return ui:openMainMenu()
 end

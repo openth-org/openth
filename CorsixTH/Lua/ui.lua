@@ -1216,6 +1216,9 @@ function UI:addWindow(window)
   -- A chart screen's big close button (dialogs/touch_close.lua).
   local close = rawget(_G, "UITouchClose")
   if close then close.wrap(self, window) end
+  -- The tips behind a "?" (dialogs/touch_tip.lua).
+  local tip = rawget(_G, "UITouchTip")
+  if tip then tip.wrap(self, window) end
 end
 
 --- Remove a window from the game.
@@ -1228,6 +1231,8 @@ function UI:removeWindow(closing_window)
     if form and form ~= closing_window then form:dialogGone() end
     local close = closing_window.touch_close
     if close and close ~= closing_window and not close.closed then close:close() end
+    local tip = closing_window.touch_tip
+    if tip and tip ~= closing_window then tip:tipsGone() end
     local class = closing_window.modal_class
     if class and self.modal_windows[class] == closing_window then
       self.modal_windows[class] = nil
@@ -1364,11 +1369,15 @@ function UI:closeWindow()
     return false
   end
 
-  -- Close the topmost window first
-  local first = self.windows[1]
-  if first.on_top and first.esc_closes then
-    first:close()
-    return true
+  -- Close the topmost window first (the top one of those kept on top that
+  -- Esc closes: a touch screen's tips "?" sits above the finger menus but
+  -- takes no Esc, dialogs/touch_tip.lua).
+  for _, window in ipairs(self.windows) do
+    if not window.on_top then break end
+    if window.esc_closes then
+      window:close()
+      return true
+    end
   end
   for i = #self.windows, 1, -1 do
     local window = self.windows[i]

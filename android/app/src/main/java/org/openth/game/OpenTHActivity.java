@@ -52,6 +52,31 @@ public class OpenTHActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
     }
 
+    /**
+     * The game has ended (its Exit): the app goes away as a whole, gone from
+     * the recent apps too, and its process ends (Jan, 2026-12-21: "when I
+     * click on the exit button, the game doesn't actually close, I only get
+     * back to the OS"). SDL finishes the activity when its main returns; the
+     * engine cannot start again in the same process anyway.
+     */
+    @Override
+    public void finish() {
+        if (mSDLMainFinished) {
+            finishAndRemoveTask();
+        } else {
+            super.finish();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (mSDLMainFinished) {
+            Log.v(TAG, "the game ended: the process ends too");
+            System.exit(0);
+        }
+    }
+
     @Override
     protected String[] getLibraries() {
         // SDL3 and every other library are linked into libmain.so.

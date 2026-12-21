@@ -89,7 +89,11 @@ function UITouchStartMenu:_menus()
   single:appendItem(_S.main_menu.custom_campaign, call("buttonCustomCampaign"))
   single:appendItem(_S.main_menu.custom_level, call("buttonCustomGame"))
   single:appendItem(_S.main_menu.load_game, call("buttonLoadGame"))
-  single:appendItem(_S.main_menu.map_edit, call("buttonMapEdit"))
+  -- (Not on a phone: the map editor is a desktop tool, its buttons a few
+  -- pixels; Jan, 2026-12-21: "Not sure if it is realistic to support it".)
+  if not UITouchMenu.onAndroid() then
+    single:appendItem(_S.main_menu.map_edit, call("buttonMapEdit"))
+  end
   local root = UIMenu()
   root:appendItem(_S.main_menu.multiplayer, call("buttonMultiplayer"))
   root:appendMenu(_S.touch_controls.single_player, single)
@@ -185,7 +189,10 @@ end
 
 function UITouchStartMenu:buttonTips()
   local tips = self.ui:getWindow(UITipOfTheDay)
-  if tips then
+  if tips and tips.touch_tip then
+    -- (Behind its "?": shown over the screen.)
+    tips.touch_tip:setOpen(true)
+  elseif tips then
     tips:close()
   else
     self.ui:addWindow(UITipOfTheDay(self.ui))

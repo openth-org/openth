@@ -101,11 +101,15 @@ end
 --! status bar's height (24 dp is about 6% of a phone's shorter side);
 --! nothing elsewhere. (The engine does not tell Lua the real inset.)
 function UITouchMenu.topInset(h)
-  local ok, TH = pcall(require, "TH")
-  local android = ok and type(TH) == "table" and TH.GetCompileOptions and
-      TH.GetCompileOptions().os == "android"
-  if not android and not UITouchMenu.force_top_inset then return 0 end
+  if not UITouchMenu.onAndroid() and not UITouchMenu.force_top_inset then return 0 end
   return math.floor(h * 0.065)
+end
+
+--! Whether the game runs on Android (a phone or tablet).
+function UITouchMenu.onAndroid()
+  local ok, TH = pcall(require, "TH")
+  return ok and type(TH) == "table" and TH.GetCompileOptions and
+      TH.GetCompileOptions().os == "android" or false
 end
 
 function UITouchMenu:onChangeResolution()

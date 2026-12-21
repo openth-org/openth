@@ -3035,5 +3035,6 @@ touch_controls = {
   single_player = "Single player",
   size_menu = "Button size", -- (the main menu's, in its own case)
   level_details = "About this level", -- (the level's goals and briefing, on a finger screen)
+  hire = "Hire", -- (the hire window's big button on a touch screen)
   hint = "Drag a finger over the map to move around; pinch with two fingers to zoom. A tap clicks; hold a finger still for a right click. The buttons at the left open the menu and the chat. Tap or drag an object where it should go, then tap it to put it down.",
 }

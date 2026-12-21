@@ -49,6 +49,7 @@ end
 local UITouchMenu = cth_require("dialogs.touch_menu")
 local UITouchForm = cth_require("dialogs.touch_form")
 local UIMultiplayerRoomOptions = rawget(_G, "UIMultiplayerRoomOptions")
+local UITouchTip = rawget(_G, "UITouchTip")
 
 local function tapRow(menu, title)
   local items = menu:entries()
@@ -114,7 +115,7 @@ local ok, err = pcall(function()
   app.touch_seen = true
   for i = #(ui.windows or {}), 1, -1 do
     local win = ui.windows[i]
-    if win.modal_class == "main menu" or class.is(win, UITipOfTheDay) then win:close() end
+    if win and (win.modal_class == "main menu" or class.is(win, UITipOfTheDay)) then win:close() end
   end
   local menu = ui:openMainMenu()
   tick(2)
@@ -220,6 +221,33 @@ local ok, err = pcall(function()
     back()
     if findWindow(ui, _G[l[2]]) then fail("back did not close " .. l[1]) end
   end
+  -- Tips: asked for from the main menu, over the whole screen; Next shows
+  -- another; Close leaves a "?" in the corner, which opens them again.
+  menu = findWindow(ui, UITouchStartMenu) or ui:openMainMenu()
+  menu.path = {}
+  tapRow(menu, UITouchMenu.tidy(_S.main_menu.tips):upper())
+  local tip = findWindow(ui, UITouchTip)
+  if not tip or not tip.open then fail("the tips did not open over the screen") end
+  shot("16-tip")
+  local tip_before = tip.tips.tip_num
+  local function tapTip(kind)
+    for _, b in ipairs(tip:tipButtons()) do
+      if b.kind == kind then return tap(b.x + b.w / 2, b.y + b.h / 2) end
+    end
+  end
+  tapTip("next")
+  if tip.tips.tip_num == tip_before then fail("Next did not show another tip") end
+  tapTip("close")
+  if tip.open or tip.closed then fail("Close did not leave the tips' ?") end
+  shot("16b-tip-icon")
+  tap(tip.x + tip.width / 2, tip.y + tip.height / 2)
+  if not tip.open then fail("a tap on the ? did not open the tips") end
+  back()
+  if tip.open then fail("back did not close the tip") end
+  tip.tips:close()
+  tick(2)
+  if not tip.closed then fail("the ? stayed after its tips closed") end
+  counts[#counts + 1] = "tips by finger"
   -- Multiplayer: the lobby's form (server, name, the servers' buttons).
   menu = findWindow(ui, UITouchStartMenu) or ui:openMainMenu()
   menu.path = {}
@@ -273,6 +301,9 @@ local ok, err = pcall(function()
         locked = i % 3 == 0 and "1" or "0", build_ok = "1"}
     end
     lobby.lobby.rooms = fake
+    -- (No new list from the server meanwhile.)
+    local refresh_was = lobby.next_rooms_refresh
+    lobby.next_rooms_refresh = math.huge
     f.page = 1
     local per_page = #f:placed(f:entries())
     shot("18c-many-rooms")
@@ -288,6 +319,7 @@ local ok, err = pcall(function()
     shot("18d-rooms-page-2")
     counts[#counts + 1] = "14 rooms in " .. f:pages(f:entries()) .. " pages (" .. per_page .. " boxes on the first)"
     lobby.lobby.rooms = real_rooms
+    lobby.next_rooms_refresh = refresh_was
     f.page = 1
     -- A room of our own.
     -- The level browser: the map beside the rows, a level by a tap, its
@@ -327,6 +359,10 @@ local ok, err = pcall(function()
     lobby = waitFor("room", function(l) return l.view == "room" end)
     f = form()
     counts[#counts + 1] = "room " .. checkSizes(f, "room")
+    -- (A bot in the second place, and the chat with a line.)
+    lobby:clickPlace(2)
+    for _ = 1, 60 do tick(1) TheApp:drawFrame() end
+    lobby.chat_rows = {"server: Bot Agnes joined", "janba: hello, ready when you are"}
     shot("19-room")
     -- The room's map: who plays where beside it.
     lobby:buttonRoomMap()
@@ -382,7 +418,7 @@ local ok, err = pcall(function()
     ui:setMenuBackground()
     for i = #(ui.windows or {}), 1, -1 do
       local win = ui.windows[i]
-      if win.modal_class == "main menu" or class.is(win, UITipOfTheDay) then win:close() end
+      if win and (win.modal_class == "main menu" or class.is(win, UITipOfTheDay)) then win:close() end
     end
     local prof = ui:openMainMenu()
     if not class.is(prof, UIProfessorMenu) then fail("no professor menu") end

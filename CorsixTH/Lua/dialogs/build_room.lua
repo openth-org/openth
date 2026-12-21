@@ -310,6 +310,46 @@ function UIBuildRoom.countTooltip(world, hospital, room)
   return NOT_MISSED[room.id] and T.count_optional or T.count_missing
 end
 
+-- The finger form on a touch screen (dialogs/touch_form.lua; Jan,
+-- 2026-12-21: "thick fingers easily choose a different room than desired -
+-- the options should be spaced out"): the departments as rows, then the
+-- department's rooms as rows (name, price, how many the hospital has), the
+-- arrow back to the departments.
+
+--! The form's rows.
+function UIBuildRoom:touchFormRows()
+  local out = {}
+  if self.category_index == 0 then
+    for i, title in ipairs(self.category_titles) do
+      out[#out + 1] = {cells = {{text = title, x = 0, w = 1, more = true,
+        action = function() self:setCategory(i) end}}}
+    end
+    return out, _S.build_room_window.pick_department
+  end
+  local hosp = self.ui.hospital
+  local world = self.ui.app.world
+  local counts = UIBuildRoom.roomCounts(world, hosp)
+  for i, room in ipairs(self.list) do
+    local cost = world.free_build_mode and 0 or hosp.research.research_progress[room].build_cost
+    local n = counts[room.id] or 0
+    out[#out + 1] = {cells = {
+      {text = room.name, x = 0, w = 5, action = function() self:buildRoom(i) end},
+      {text = "$" .. tostring(cost), x = 1, w = 2},
+      {text = tostring(n), x = 2, w = 1},
+    }}
+  end
+  return out, self.category_titles[self.category_index]
+end
+
+--! Back from a department's rooms to the departments (true: done).
+function UIBuildRoom:touchFormBack()
+  if self.category_index == 0 then return false end
+  self.category_index = 0
+  self.list = {}
+  self.list_title = _S.build_room_window.pick_department
+  return true
+end
+
 function UIBuildRoom:buildRoom(index)
   local hosp = self.ui.hospital
   local world = self.ui.app.world

@@ -175,6 +175,45 @@ function UIFurnishCorridor:purchaseItem(index, quantity)
   return quantity
 end
 
+-- The finger form on a touch screen (dialogs/touch_form.lua; Jan,
+-- 2026-12-21: "the + and - buttons are really small ... larger with a
+-- paging option"): the total with Cancel and Buy first, then a row for each
+-- item: its name and price, and big - and + around how many.
+
+--! One more (or fewer) of item `index`, as its + or - button does.
+function UIFurnishCorridor:touchBuy(index, qty)
+  local quantity, error = self:purchaseItem(index, qty)
+  if quantity == nil and qty > 0 then
+    self.ui.adviser:say(error, false, true)
+    self.ui:playSound("wrong2.wav")
+  elseif qty > 0 then
+    self.ui:playSound("AddItemJ.wav")
+  else
+    self.ui:playSound("DelItemJ.wav")
+  end
+end
+
+--! The form's rows.
+function UIFurnishCorridor:touchFormRows()
+  local hospital = self.ui.hospital
+  local out = {{cells = {
+    {text = tostring(self.total_text) .. tostring(self.total_price), x = 0, w = 2},
+    {text = _S.new_game_window.cancel, x = 1, w = 1, action = function() self:close() end},
+    {text = _S.menu_list_window.ok, x = 2, w = 1, primary = true,
+      action = function() self:confirm() end},
+  }}}
+  for i, o in ipairs(self.objects) do
+    out[#out + 1] = {cells = {
+      {text = o.object.name, x = 0, w = 5},
+      {text = "$" .. tostring(hospital:getObjectBuildCost(o.object.id)), x = 1, w = 2},
+      {text = "-", x = 2, w = 1, action = function() self:touchBuy(i, -1) end},
+      {text = tostring(o.qty), x = 3, w = 1},
+      {text = "+", x = 4, w = 1, action = function() self:touchBuy(i, 1) end},
+    }}
+  end
+  return out, self.title_text
+end
+
 function UIFurnishCorridor:confirm()
   self.ui:tutorialStep(1, 3, 4)
   if self.edit_dialog and self.edit_dialog.mp_room_id and MultiplayerSession.actionsAreCommands() then

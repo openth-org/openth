@@ -140,10 +140,6 @@ end
 --! them). Open already beside a window of another width: moved, the same tip.
 function UITipOfTheDay.showMultiplayer(ui, middle)
   if ui.app.multiplayer_tips_closed then return end
-  -- (Not on a touch screen: the lobby fills the screen there, nothing is
-  -- beside it; dialogs/touch_form.lua.)
-  local start = rawget(_G, "UITouchStartMenu")
-  if start and start.wanted(ui.app) then return end
   local tip_num
   for _, window in ipairs(ui.windows or {}) do
     if class.is(window, UITipOfTheDay) and window.kind == "multiplayer" then

@@ -50,6 +50,15 @@ local function closeInformation(ui)
   end
 end
 
+local function UITouchMenuTidy(text)
+  return cth_require("dialogs.touch_menu").tidy(text)
+end
+
+local function back_key()
+  TheApp:onKeyDown("AC Back", {})
+  TheApp.ui:onTick()
+end
+
 local function tap(x, y)
   TheApp:onMouseMove(x, y, 0, 0, true)
   TheApp:onMouseDown(1, x, y, true)
@@ -177,25 +186,67 @@ local ok, err = pcall(function()
     tap(buttonPoint(panel, b))
     local win = findWindow(ui, d[2])
     if not win then fail(d[1] .. ": a tap did not open it") end
-    local z = Window.zoomOf(win)
-    sizes[#sizes + 1] = ("%s x%.2f"):format(d[3]:sub(3), z)
-    if z <= 1 then fail(d[1] .. ": not bigger") end
-    if d[2] == UIFurnishCorridor then
-      -- A finger on the second row's "+" (a bench) in the bigger window.
-      local plus = {}
-      for _, pb in ipairs(win.buttons) do
-        if pb.sprite_index_normal == 246 then plus[#plus + 1] = pb end -- (the "+" picture)
-      end
-      local before = win.objects[2].qty
-      tap(buttonPoint(win, plus[2]))
-      if win.objects[2].qty ~= before + 1 then
-        fail(("a tap on + in the bigger furnish window: %s -> %s"):format(tostring(before), tostring(win.objects[2].qty)))
-      end
-      sizes[#sizes] = sizes[#sizes] .. " (+ by finger)"
+    local form = win.touch_form
+    if d[2] == UIHireStaff then
+      local z = Window.zoomOf(win)
+      sizes[#sizes + 1] = ("%s x%.2f"):format(d[3]:sub(3), z)
+      if z <= 1 then fail(d[1] .. ": not bigger") end
+    elseif not form then
+      fail(d[1] .. ": not a finger form")
     end
-    shot(d[3])
+    local function tapText(text, nth)
+      local seen = 0
+      for _, p in ipairs(form:placed(form:entries())) do
+        if p.cell.text == text then
+          seen = seen + 1
+          if seen == (nth or 1) then return tap(p.x + p.w / 2, p.y + p.h / 2) end
+        end
+      end
+      fail(d[1] .. ": no box " .. text)
+    end
+    if d[2] == UIBuildRoom then
+      -- Departments, then a department's rooms (rows a finger hits apart).
+      local rows = #form:entries().rows
+      if rows ~= 4 then fail("build room: " .. rows .. " department rows") end
+      shot(d[3])
+      tapText(UITouchMenuTidy(_S.room_classes.diagnosis))
+      local rooms = #form:entries().rows
+      if rooms < 1 or win.category_index ~= 1 then fail("build room: the diagnosis rooms did not show") end
+      shot(d[3] .. "-rooms")
+      back_key()
+      if win.category_index ~= 0 then fail("build room: back did not go to the departments") end
+      sizes[#sizes + 1] = ("build: 4 departments, %d diagnosis rooms"):format(rooms)
+    elseif d[2] == UIFurnishCorridor then
+      -- A finger on the second item's "+" (a bench).
+      local before = win.objects[2].qty
+      tapText("+", 2)
+      if win.objects[2].qty ~= before + 1 then
+        fail(("a tap on + in the furnish form: %s -> %s"):format(tostring(before), tostring(win.objects[2].qty)))
+      end
+      shot(d[3])
+      tapText("-", 2)
+      if win.objects[2].qty ~= before then fail("a tap on - in the furnish form did not take it back") end
+      sizes[#sizes + 1] = ("furnish: %d items, + and - by finger"):format(#win.objects)
+    else
+      -- Hiring: big buttons beside the window, well apart: the next person
+      -- by a tap, and the cross.
+      local closer = win.touch_close
+      if not closer then fail("hire: no big buttons beside the window") end
+      local before = win.current_index
+      local nx = closer:rect("next")
+      tap(nx.x + nx.size / 2, nx.y + nx.size / 2)
+      if win.current_index == before and #(TheApp.world:staffPool(ui.hospital)[win.category] or {}) > 1 then
+        fail("hire: a tap on the big next did not show the next person")
+      end
+      shot(d[3])
+      local hire = closer:rect("hire")
+      local cross = closer:rect("close")
+      if not hire or cross.y - (hire.y + hire.size) < hire.size / 3 then fail("hire: Hire and the cross are too close") end
+      sizes[#sizes] = sizes[#sizes] .. " (next, hire, close beside it)"
+    end
     win:close()
     tick(2)
+    if form and not form.closed then fail(d[1] .. ": its form stayed") end
   end
   -- Pinch to zoom (a player, 2026-12-21: "pinch to zoom seems to be not
   -- working"): the first finger is down and moving (it would drag the map),

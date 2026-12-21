@@ -5442,6 +5442,7 @@ touch_controls.size = "РАЗМЕР КНОПОК"
 touch_controls.single_player = "Одиночная игра"
 touch_controls.size_menu = "Размер кнопок"
 touch_controls.level_details = "Об этом уровне"
+touch_controls.hire = "Нанять"
 touch_controls.hint = "Чтобы двигаться по карте, ведите по ней пальцем; двумя пальцами меняется масштаб. Касание - щелчок; задержите палец - правая кнопка. Кнопки слева открывают меню и чат. Предмет передвигается касанием или перетаскиванием, а ставится ещё одним касанием по нему."
 -- OpenTH, 21 December 2026: slow start (ageekhere)
 multiplayer_window.slow_start_on = "Медленное начало: включено"
