@@ -381,7 +381,6 @@ local ok, err = pcall(function()
   -- 2026-12-21). Touch controls off: a finger is the mouse, the finger's bar
   -- goes; quick rooms: the button says on or off and flips the setting.
   local UIAccessibility = cth_require("dialogs.resizables.menu_list_dialogs.accessibility")
-  local UITouchBar = rawget(_G, "UITouchBar")
   TheApp.config.quick_rooms_on = "android"
   ui:addWindow(UIAccessibility(ui, "menu"))
   tick(2)
