@@ -1,0 +1,333 @@
+--[[ Usage: corsix-th --interpreter=scripts/multiplayer/touch_form_probe.lua --config-file=...
+(CORSIXTH_SOURCE: the checkout; MP_SHOT_DIR: folder for screenshots, optional)
+
+The menus before a game for fingers (dialogs/touch_form.lua): with a finger
+seen, SETTINGS opens as whole-screen rows over the window it shows (hidden),
+a tap on a setting's box works as a click (a list opens as rows of its own,
+a choice in it is taken, Back closes it), and Graphics, Sound, Customise,
+Folders, Accessibility and New game open as forms too; Android's back key
+goes back. Without a touch screen the windows show as they are. Prints
+"TOUCHFORM OK ..." and exits 0, else "TOUCHFORM FAILED". ]]
+
+local args = {...}
+local unpack_args = table.unpack or unpack
+local source_dir = assert(os.getenv("CORSIXTH_SOURCE"), "Missing CORSIXTH_SOURCE")
+local shot_dir = os.getenv("MP_SHOT_DIR")
+assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
+assert(TheApp.good_install_folder, "Game data was not accepted")
+
+local function fail(why)
+  print("TOUCHFORM FAILED: " .. tostring(why))
+  os.exit(1)
+end
+
+local function shot(name)
+  if not shot_dir then return end
+  TheApp:drawFrame()
+  TheApp:drawFrame()
+  local path = ("%s/form-%s.png"):format(shot_dir, name)
+  local ok, err = TheApp.video:takeScreenshot(path)
+  print(ok and ("SHOT " .. path) or ("SHOT FAILED " .. tostring(err)))
+end
+
+local function tick(n)
+  for _ = 1, n do TheApp.ui:onTick() end
+end
+
+local function findWindow(ui, cls)
+  for _, win in ipairs(ui.windows or {}) do
+    if class.is(win, cls) and not win.closed then return win end
+  end
+end
+
+local function tap(x, y)
+  TheApp:onMouseDown(1, x, y, true)
+  TheApp:onMouseUp(1, x, y, true)
+  tick(1)
+end
+
+local UITouchMenu = cth_require("dialogs.touch_menu")
+local UITouchForm = cth_require("dialogs.touch_form")
+
+local function tapRow(menu, title)
+  local items = menu:entries()
+  local per = menu.rows * menu.cols
+  for i, item in ipairs(items) do
+    local text = UITouchMenu.tidy(item.title):upper()
+    if text:sub(1, #title) == title then
+      menu.page = math.floor((i - 1) / per) + 1
+      local rx, ry, rw, rh = menu:rowRect((i - 1) % per + 1)
+      tap(rx + rw / 2, ry + rh / 2)
+      return item
+    end
+  end
+  fail("no row " .. title)
+end
+
+--! The form now on the screen.
+local function form()
+  local f = findWindow(TheApp.ui, UITouchForm)
+  if not f then fail("no finger form open") end
+  return f
+end
+
+--! Taps the box whose text starts with `title` (any page), or the box after
+--! the label that does (`after`).
+local function tapCell(f, title, after)
+  for page = 1, f:pages(f:entries()) do
+    f.page = page
+    local placed = f:placed(f:entries())
+    for i, p in ipairs(placed) do
+      if p.cell.text:upper():sub(1, #title) == title then
+        local target = after and placed[i + 1] or p
+        tap(target.x + target.w / 2, target.y + target.h / 2)
+        return target
+      end
+    end
+  end
+  fail("no box " .. title .. " in the form " .. tostring(f:entries().title))
+end
+
+local function checkSizes(f, what)
+  local _, sh = TheApp.video:getRenderSize()
+  if f.row_h < sh / 8 then fail(("%s: rows %d px on a %d px screen"):format(what, f.row_h, sh)) end
+  if f.dialog.visible ~= false then fail(what .. ": the window under the form is still shown") end
+  if f.dialog.closed then fail(what .. ": the form's window is closed") end
+  local entries = f:entries()
+  if #entries.rows == 0 then fail(what .. ": no rows") end
+  return #entries.rows
+end
+
+local function back()
+  TheApp:onKeyDown("AC Back", {})
+  tick(2)
+end
+
+local ok, err = pcall(function()
+  local ui = TheApp.ui
+  local app = TheApp
+  local professor_was = app.config.professor_menu
+  app.config.professor_menu = false
+  ui:setMenuBackground()
+  local autosave_was = app.config.autosave_frequency
+  app.touch_seen = true
+  for i = #(ui.windows or {}), 1, -1 do
+    local win = ui.windows[i]
+    if win.modal_class == "main menu" or class.is(win, UITipOfTheDay) then win:close() end
+  end
+  local menu = ui:openMainMenu()
+  tick(2)
+  tapRow(menu, "SETTINGS")
+  local options = findWindow(ui, UIOptions)
+  if not options then fail("SETTINGS did not open") end
+  local f = form()
+  if f.dialog ~= options then fail("the form is not the Settings window's") end
+  local counts = {}
+  counts[#counts + 1] = "settings " .. checkSizes(f, "Settings")
+  if f:entries().title == "" then fail("Settings form has no title") end
+  shot("1-settings")
+  -- Autosave: a list of its own; a pick is taken.
+  tapCell(f, UITouchMenu.tidy(_S.options_window.autosave_frequency):upper(), true)
+  local entries = f:entries()
+  if not entries.list then fail("the autosave box did not open its list") end
+  shot("2-autosave-list")
+  local want = UITouchMenu.tidy(_S.autosave_frequency.weekly):upper()
+  tapCell(f, want)
+  if f:entries().list then fail("picking WEEKLY left the list open") end
+  if app.config.autosave_frequency ~= 2 then fail("WEEKLY not taken: " .. tostring(app.config.autosave_frequency)) end
+  -- The list opens again with one tap; Back closes it.
+  tapCell(f, UITouchMenu.tidy(_S.options_window.autosave_frequency):upper(), true)
+  if not f:entries().list then fail("the autosave list did not open a second time") end
+  back()
+  if f:entries().list then fail("back did not close the list") end
+  if not findWindow(ui, UIOptions) then fail("back from the list closed Settings") end
+  -- The language list.
+  tapCell(f, UITouchMenu.tidy(_S.options_window.language):upper(), true)
+  if not f:entries().list then fail("the language box did not open its list") end
+  shot("3-language-list")
+  back()
+  -- The windows Settings opens.
+  local subs = {
+    {"GRAPHICS", "UIGraphicSettings", "4-graphics"},
+    {"SOUND", "UISoundSettings", "5-sound"},
+    {"CUSTOMISE", "UICustomise", "6-customise"},
+    {"FOLDERS", "UIFolder", "7-folders"},
+    {"ACCESSIBILITY", "UIAccessibility", "8-accessibility"},
+  }
+  for _, sub in ipairs(subs) do
+    f = form()
+    local label = sub[1]
+    tapCell(f, label)
+    local win = findWindow(ui, _G[sub[2]])
+    if not win then fail(label .. " did not open") end
+    f = form()
+    if f.dialog ~= win then fail(label .. " is not shown as a form") end
+    counts[#counts + 1] = label:lower() .. " " .. checkSizes(f, label)
+    shot(sub[3])
+    back()
+    if findWindow(ui, _G[sub[2]]) then fail("back did not close " .. label) end
+    if not findWindow(ui, UIOptions) then
+      -- (Some go back to the main menu: Settings again.)
+      menu = findWindow(ui, UITouchStartMenu)
+      if not menu then fail("back from " .. label .. ": neither Settings nor the main menu") end
+      tapRow(menu, "SETTINGS")
+    end
+  end
+  -- Back out of Settings: the main menu.
+  back()
+  if findWindow(ui, UIOptions) then fail("back did not close Settings") end
+  if findWindow(ui, UITouchForm) then fail("a form stayed after its window closed") end
+  menu = findWindow(ui, UITouchStartMenu) or ui:openMainMenu()
+  -- New game, from Single player.
+  tapRow(menu, "SINGLE PLAYER")
+  tapRow(menu, UITouchMenu.tidy(_S.main_menu.new_game):upper())
+  local new_game = findWindow(ui, UINewGame)
+  if not new_game then fail("NEW GAME did not open") end
+  f = form()
+  counts[#counts + 1] = "new game " .. checkSizes(f, "New game")
+  shot("9-new-game")
+  back()
+  if findWindow(ui, UINewGame) then fail("back did not close New game") end
+  -- Lists: custom levels (a level chosen shows its text and Load), custom
+  -- campaigns, saved games.
+  local lists = {
+    {UITouchMenu.tidy(_S.main_menu.custom_level):upper(), "UICustomGame", "11-levels"},
+    {UITouchMenu.tidy(_S.main_menu.custom_campaign):upper(), "UICustomCampaign", "13-campaigns"},
+    {UITouchMenu.tidy(_S.main_menu.load_game):upper(), "UILoadGame", "15-load"},
+  }
+  for _, l in ipairs(lists) do
+    menu = findWindow(ui, UITouchStartMenu) or ui:openMainMenu()
+    menu.path = {}
+    tapRow(menu, "SINGLE PLAYER")
+    tapRow(menu, l[1])
+    local win = findWindow(ui, _G[l[2]])
+    if not win then fail(l[1] .. " did not open") end
+    f = form()
+    if f.dialog ~= win then fail(l[1] .. " is not shown as a form") end
+    local rows = f:entries().rows
+    counts[#counts + 1] = l[1]:lower() .. " " .. #rows
+    shot(l[3])
+    if l[2] ~= "UILoadGame" and #rows > 0 then
+      local p = f:placed(f:entries())[1]
+      tap(p.x + p.w / 2, p.y + p.h / 2)
+      local e = f:entries()
+      if not e.detail then fail(l[1] .. ": a tap on an item did not choose it") end
+      shot(l[3] .. "-chosen")
+      back()
+      if f:entries().detail then fail(l[1] .. ": back did not go back to the list") end
+    end
+    back()
+    if findWindow(ui, _G[l[2]]) then fail("back did not close " .. l[1]) end
+  end
+  -- Multiplayer: the lobby's form (server, name, the servers' buttons).
+  menu = findWindow(ui, UITouchStartMenu) or ui:openMainMenu()
+  menu.path = {}
+  local server_was = app.config.multiplayer_server
+  if os.getenv("MP_SERVER") then app.config.multiplayer_server = os.getenv("MP_SERVER") end
+  tapRow(menu, "MULTIPLAYER")
+  local lobby = findWindow(ui, UIMultiplayer)
+  if not lobby then fail("MULTIPLAYER did not open") end
+  f = form()
+  if f.dialog ~= lobby then fail("the lobby is not shown as a form") end
+  counts[#counts + 1] = "lobby " .. checkSizes(f, "Multiplayer")
+  shot("17-lobby")
+  if os.getenv("MP_SERVER") then
+    -- Connected to a server: its rooms, then a room of our own.
+    tapCell(f, UITouchMenu.tidy(_S.multiplayer_window.connect):upper())
+    local function waitFor(what, test)
+      for _ = 1, 600 do
+        tick(1)
+        TheApp:drawFrame()
+        lobby = findWindow(ui, UIMultiplayer)
+        if lobby and test(lobby) then return lobby end
+      end
+      fail("lobby: no " .. what .. " (view " .. tostring(lobby and lobby.view) .. ")")
+    end
+    lobby = waitFor("rooms", function(l) return l.view ~= "connect" end)
+    f = form()
+    if f.dialog ~= lobby then fail("the rooms are not shown as a form") end
+    counts[#counts + 1] = lobby.view .. " " .. checkSizes(f, "rooms")
+    shot("18-" .. lobby.view)
+    -- A room of our own.
+    lobby:setLevel(1)
+    shot("18b-level-chosen")
+    lobby:buttonCreate()
+    lobby = waitFor("room", function(l) return l.view == "room" end)
+    f = form()
+    counts[#counts + 1] = "room " .. checkSizes(f, "room")
+    shot("19-room")
+    -- The room's options: a form of their own.
+    lobby:buttonOptions()
+    tick(2)
+    f = form()
+    if not class.is(f:current(), UIMultiplayerRoomOptions) then fail("room options not shown by the form") end
+    counts[#counts + 1] = "room options " .. checkSizes(f, "room options")
+    shot("19b-room-options")
+    back()
+    tick(2)
+    if not f:current().closed and class.is(f:current(), UIMultiplayerRoomOptions) then
+      fail("back did not close the room options")
+    end
+    -- A place's menu (a bot for an empty place): rows of its own.
+    f = form()
+    lobby:clickPlace(2)
+    tick(1)
+    if f:entries().list then
+      shot("19c-place-menu")
+      back()
+      if f:entries().list then fail("back did not close the place menu") end
+      counts[#counts + 1] = "place menu"
+    end
+    back()
+    tick(30)
+    lobby = findWindow(ui, UIMultiplayer)
+    if lobby then
+      shot("20-after-leave")
+      f = form()
+      back()
+      tick(30)
+    end
+  else
+    back()
+  end
+  app.config.multiplayer_server = server_was
+  tick(5)
+  if findWindow(ui, UIMultiplayer) then fail("back did not close the lobby") end
+  -- The professor's main menu: Settings as a form, over the list menu's
+  -- picture (UI:draw).
+  if UIProfessorMenu.art(app) then
+    app.config.professor_menu = true
+    ui:setMenuBackground()
+    for i = #(ui.windows or {}), 1, -1 do
+      local win = ui.windows[i]
+      if win.modal_class == "main menu" or class.is(win, UITipOfTheDay) then win:close() end
+    end
+    local prof = ui:openMainMenu()
+    if not class.is(prof, UIProfessorMenu) then fail("no professor menu") end
+    prof:buttonOptions()
+    tick(1)
+    f = form()
+    if not class.is(f.dialog, UIOptions) then fail("professor's Settings not a form") end
+    shot("10-professor-settings")
+    back()
+    tick(2)
+    if not findWindow(ui, UIProfessorMenu) then fail("back from Settings: no professor menu") end
+    counts[#counts + 1] = "professor's settings"
+  end
+  app.config.professor_menu = professor_was
+  ui:setMenuBackground()
+  -- No touch screen: the windows as they are.
+  app.touch_seen = nil
+  local plain = UIOptions(ui, "menu")
+  ui:addWindow(plain)
+  tick(1)
+  local android = require("TH").GetCompileOptions().os == "android"
+  if not android and findWindow(ui, UITouchForm) then fail("a form without a touch screen") end
+  if plain.visible == false then fail("Settings hidden without a touch screen") end
+  plain:close()
+  app.config.autosave_frequency = autosave_was
+  app:saveConfig()
+  print("TOUCHFORM OK: " .. table.concat(counts, ", ") .. " rows; lists open, take a pick and close by back")
+end)
+if not ok then fail(err) end
+os.exit(0)

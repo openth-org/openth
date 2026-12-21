@@ -306,19 +306,26 @@ end
 UI.MENU_BG_CUT_LEFT = 0.78
 
 function UI:draw(canvas)
-  if self.professor_background then
+  -- (The menus for fingers show the list menu's picture, also when the
+  -- professor is the main menu: dialogs/touch_form.lua.)
+  local form = rawget(_G, "UITouchForm")
+  local picture = self.background
+  if not picture and form and self.professor_background and self:getWindow(form) then
+    picture = self:listMenuPicture()
+  end
+  if self.professor_background and not picture then
     UIProfessorMenu.drawPicture(canvas)
-  elseif self.background then
+  elseif picture then
     local bg_w, bg_h = self.background_width, self.background_height
     local screen_w, screen_h = canvas:getRenderSize()
     local factor = math.max(screen_w / bg_w, screen_h / bg_h)
     local cut = UI.MENU_BG_CUT_LEFT
     if canvas:scale(factor, "bitmap") or canvas:scale(factor) then
-      self.background:draw(canvas, math.floor((screen_w - bg_w * factor) * cut), math.floor((screen_h - bg_h * factor) / 2))
+      picture:draw(canvas, math.floor((screen_w - bg_w * factor) * cut), math.floor((screen_h - bg_h * factor) / 2))
       canvas:scale(1)
     else
       canvas:fillBlack()
-      self.background:draw(canvas, math.floor((screen_w - bg_w) * cut), math.floor((screen_h - bg_h) / 2))
+      picture:draw(canvas, math.floor((screen_w - bg_w) * cut), math.floor((screen_h - bg_h) / 2))
     end
   end
   Window.draw(self, canvas, 0, 0)
@@ -534,10 +541,18 @@ end
 function UI:setMenuBackground()
   -- The professor's chart, when his is the main menu.
   self.professor_background = UIProfessorMenu.wanted(self.app) or nil
+  self.list_menu_picture = nil
   if self.professor_background then
     self.background = nil
     return
   end
+  self.background = self:listMenuPicture()
+end
+
+--! The list menu's picture for this screen (also sets background_width and
+--! background_height), loaded once per screen size.
+function UI:listMenuPicture()
+  if self.list_menu_picture then return self.list_menu_picture end
   local _, screen_h = self.app.video:getRenderSize()
   local bg_size_idx = 1
 
@@ -562,7 +577,8 @@ function UI:setMenuBackground()
   local bg_size = menu_bg_sizes[bg_size_idx]
   self.background_width = bg_size[1]
   self.background_height = bg_size[2]
-  self.background = self.app.gfx:loadRaw("mainmenu" .. bg_size[2], bg_size[1], bg_size[2], "Bitmap")
+  self.list_menu_picture = self.app.gfx:loadRaw("mainmenu" .. bg_size[2], bg_size[1], bg_size[2], "Bitmap")
+  return self.list_menu_picture
 end
 
 --! Opens the main menu: the professor at his chart (UIProfessorMenu) when
@@ -1194,6 +1210,9 @@ function UI:addWindow(window)
   end
   Window.addWindow(self, window)
   self:_onAddWindow(window)
+  -- The menus before a game, for fingers (dialogs/touch_form.lua).
+  local form = rawget(_G, "UITouchForm")
+  if form then form.wrap(self, window) end
 end
 
 --- Remove a window from the game.
@@ -1201,6 +1220,9 @@ end
 --- @param closing_window (Window) What is to be removed
 function UI:removeWindow(closing_window)
   if Window.removeWindow(self, closing_window) then
+    -- (Its finger form goes with it: dialogs/touch_form.lua.)
+    local form = closing_window.touch_form
+    if form and form ~= closing_window then form:dialogGone() end
     local class = closing_window.modal_class
     if class and self.modal_windows[class] == closing_window then
       self.modal_windows[class] = nil
