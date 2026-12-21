@@ -139,6 +139,29 @@ radio_on = false
 prevent_edge_scrolling = false
 
 -------------------------------------------------------------------------------
+-- Quick rooms: a new room starts at its smallest size in the middle of the
+-- screen, with - and + buttons at the right edge for each wall direction, and
+-- windows go into its walls once the door is placed (they can still be
+-- changed before confirming). Drawing an outline works as before.
+-- quick_rooms = false turns this off.
+--
+quick_rooms = true
+
+-------------------------------------------------------------------------------
+-- Touch hint: the first game on a touch screen, the adviser says how the
+-- fingers work (moving the map, zooming, right clicks, the menu); then this
+-- turns false by itself.
+---
+touch_hint = true
+
+-------------------------------------------------------------------------------
+-- Touch size: how big the touch controls are, in percent (the buttons at the
+-- left, the rotate and room size buttons, the finger menu's rows); also in
+-- the finger menu, BUTTON SIZE.
+---
+touch_size = 100
+
+-------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).
 --
 capture_mouse = true
