@@ -90,14 +90,22 @@ local function slop()
   return math.max(10, math.floor(math.min(w, h) / 50))
 end
 
+--! A screen point in a window's own coordinates (Window.childPoint: also a
+--! window drawn bigger, Window.zoomOf).
+local function childPoint(window, x, y)
+  local W = rawget(_G, "Window")
+  if W and W.childPoint then return W.childPoint(window, x, y) end
+  local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  return x - window.x * s, y - window.y * s
+end
+
 --! Is (x, y) on a window or room outline that takes a dragging finger as the
 --! mouse, rather than the map?
 function Touch.wantsMouse(ui, x, y)
   if ui.drag_mouse_move then return true end
   for _, window in ipairs(ui.windows or {}) do
     if window.visible ~= false then
-      local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if window:hitTest(x - window.x * s, y - window.y * s) then return true end
+      if window:hitTest(childPoint(window, x, y)) then return true end
       -- A room outline being drawn: a finger on it moves it.
       if window.phase == "walls" and window.blueprint_rect and window.blueprint_rect.w > 0 then
         local wx, wy = ui:ScreenToWorld(x, y)
@@ -120,8 +128,7 @@ function Touch.onTouchWindow(ui, x, y)
   if not ui or not x or not y then return false end
   for _, win in ipairs(ui.windows or {}) do
     if win.visible ~= false and ((bar and class.is(win, bar)) or (rotate and class.is(win, rotate))) then
-      local s = win.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if win:hitTest(x - win.x * s, y - win.y * s) then return true end
+      if win:hitTest(childPoint(win, x, y)) then return true end
     end
   end
   return false
@@ -294,6 +301,58 @@ function Touch.tick(app)
     return true
   end
   return false
+end
+
+--! How much bigger windows are drawn on a touch screen (Window.zoomOf):
+--! up to this many times, as far as the screen has room; 1 for the rest.
+--! The bottom bar as wide as the screen allows; pop-ups twice (Jan,
+--! 2026-12-21); the build, furnish and hire windows too ("in-game first").
+Touch.ZOOM = {
+  UIBottomPanel = 4,
+  UIInformation = 2, UIConfirmDialog = 2,
+  UIBuildRoom = 2, UIFurnishCorridor = 2, UIHireStaff = 2,
+}
+
+--! The zoom for a window (Window.zoom_policy): only on a touch screen, only
+--! windows of the game's own screen (not windows inside windows), in steps
+--! of a quarter, never bigger than fits the screen.
+function Touch.zoomFor(window)
+  local app = TheApp
+  if not app or not app.touch_seen or not app.ui or window.parent ~= app.ui then return 1 end
+  local want
+  for name, z in pairs(Touch.ZOOM) do
+    local cls = rawget(_G, name)
+    if cls and class.is(window, cls) then
+      want = z
+      break
+    end
+  end
+  if not want or not window.width or not window.height then return 1 end
+  local W, H = app.video:getRenderSize()
+  local s = window.apply_ui_scale and app.gfx:getUIScale() or 1
+  H = H - Touch.zoomReserve(window)
+  local fit = math.min(W * 0.98 / (window.width * s), H * 0.96 / (window.height * s))
+  local z = math.floor(math.min(want, fit) * 4) / 4
+  return z >= 1.25 and z or 1
+end
+
+--! Screen pixels at the bottom that a zoomed window keeps clear: the bottom
+--! bar's (as big as it is drawn), for every window but the bar.
+function Touch.zoomReserve(window)
+  local app = TheApp
+  local ui = app and app.ui
+  local panel = ui and ui.bottom_panel
+  if not app or not app.touch_seen or not panel or window == panel or panel.visible == false
+      or not panel.height then
+    return 0
+  end
+  local s = app.gfx:getUIScale()
+  return panel.height * s * (panel._zoom or 1)
+end
+
+if rawget(_G, "Window") then
+  Window.zoom_policy = Touch.zoomFor
+  Window.zoom_reserve = Touch.zoomReserve
 end
 
 return Touch

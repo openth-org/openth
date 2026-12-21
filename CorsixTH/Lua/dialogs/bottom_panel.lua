@@ -463,6 +463,15 @@ end
 
 function UIBottomPanel:showAdditionalButtons(x, y)
   local panels = self.additional_panels
+  -- A touch screen: always shown (Jan, 2026-12-21: "the charts are
+  -- inaccessible from the bottom menu, it's blacked out"). A finger does not
+  -- hover; its first tap showed them and pressed one unseen.
+  if TheApp.touch_seen then
+    if not panels[1].visible then
+      for _, panel in ipairs(panels) do panel.visible = true end
+    end
+    return
+  end
   if self:hitTest(x, y) then -- Inside the panel
     if not panels[1].visible then -- Are the buttons already shown?
       for _, panel in ipairs(panels) do
