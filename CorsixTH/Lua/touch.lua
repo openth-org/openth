@@ -158,6 +158,18 @@ end
 function Touch.heldObjectAt(ui, x, y)
   local cls = rawget(_G, "UIPlaceObjects")
   if not cls or not ui.ScreenToWorld then return nil end
+  -- A person being placed (dialogs/place_staff.lua), held over a tile: a
+  -- finger on it or a tile beside it.
+  local staff_cls = rawget(_G, "UIPlaceStaff")
+  for _, win in ipairs(ui.windows or {}) do
+    if staff_cls and class.is(win, staff_cls) and win.tile_x then
+      local wx, wy = ui:ScreenToWorld(x, y + 14)
+      if wx and math.abs(math.floor(wx) - win.tile_x) <= 1 and math.abs(math.floor(wy) - win.tile_y) <= 1 then
+        return win
+      end
+      return nil
+    end
+  end
   for _, win in ipairs(ui.windows or {}) do
     if class.is(win, cls) and win.place_objects and #(win.objects or {}) > 0 and
         win.object_cell_x and win.object_footprint and

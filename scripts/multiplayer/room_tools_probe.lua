@@ -325,6 +325,19 @@ local ok, err = pcall(function()
   if ui.screen_offset_x ~= off_bx or ui.screen_offset_y ~= off_by then fail("dragging the bought item moved the map") end
   if editor.object_cell_x == bx2 and editor.object_cell_y == by2 then fail("dragging the bought item did not move it") end
   placed = placed .. "; a bought item came into the room and a finger dragged it"
+  -- Another item picked from the list (as a tap on its row) comes onto the
+  -- map at once (ageekhere: "you click select the item it does not show").
+  if #editor.objects > 1 then
+    local other = editor.active_index == 1 and 2 or 1
+    editor.object_cell_x, editor.object_cell_y = nil, nil
+    editor.place_objects = true
+    editor:setActiveIndex(other)
+    local lx, ly = editor.object_cell_x, editor.object_cell_y
+    if not lx or lx < rect.x or lx >= rect.x + w or ly < rect.y or ly >= rect.y + h then
+      fail(("an item picked from the list is not on the map: %s,%s"):format(tostring(lx), tostring(ly)))
+    end
+    placed = placed .. "; an item picked from the list came onto the map"
+  end
 
   -- Cancelling a new room takes its size buttons with it, also when the
   -- editor only goes off the screen (multiplayer, mp_room_builder.hide).

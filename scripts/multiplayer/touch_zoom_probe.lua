@@ -173,11 +173,67 @@ local ok, err = pcall(function()
     win:close()
     tick(2)
   end
+  -- Placing staff with a finger (ageekhere, 2026-12-21): held like an object.
+  local profile = TheApp.world.available_staff.Nurse[1]
+  local placer = UIPlaceStaff(ui, profile, 0, 0)
+  ui:addWindow(placer)
+  tick(1)
+  local function screenOfTile(tx, ty)
+    local px, py = ui:WorldToScreen(tx + 0.5, ty + 0.5)
+    return px, py - 14
+  end
+  -- (A tile where a nurse may stand, near the screen's middle.)
+  local ox0, oy0 = placer.tile_x, placer.tile_y
+  local good
+  for r = 0, 15 do
+    for dy = -r, r do
+      for dx = -r, r do
+        if not good and math.max(math.abs(dx), math.abs(dy)) == r then
+          placer.tile_x, placer.tile_y = ox0 + dx, oy0 + dy
+          if placer:_isValidStaffPlacement() and (r >= 3) then good = {placer.tile_x, placer.tile_y} end
+        end
+      end
+    end
+  end
+  placer.tile_x, placer.tile_y = ox0, oy0
+  if not good then fail("no tile for a nurse near the middle") end
+  local staff_before = #ui.hospital.staff
+  -- A drag away from them moves the map only.
+  local off_x, off_y = ui.screen_offset_x, ui.screen_offset_y
+  local fx, fy = screenOfTile(ox0 - 4, oy0 + 4)
+  TheApp:onMouseDown(1, fx, fy, true)
+  for i = 1, 8 do TheApp:onMouseMove(fx + i * 12, fy + i * 4, 12, 4, true) end
+  TheApp:onMouseUp(1, fx + 96, fy + 32, true)
+  tick(3)
+  if ui.screen_offset_x == off_x and ui.screen_offset_y == off_y then fail("a drag off the nurse did not move the map") end
+  if placer.tile_x ~= ox0 or placer.tile_y ~= oy0 then fail("a drag off the nurse moved her") end
+  -- A first tap brings her, nobody hired yet; a tap on her hires her there.
+  tap(screenOfTile(good[1], good[2]))
+  if placer.tile_x ~= good[1] or placer.tile_y ~= good[2] then
+    fail(("a tap did not bring the nurse: %s,%s"):format(tostring(placer.tile_x), tostring(placer.tile_y)))
+  end
+  if #ui.hospital.staff ~= staff_before or placer.closed then fail("the first tap hired the nurse") end
+  shot("6-staff-held")
+  -- A drag on her moves her (the map stays).
+  off_x, off_y = ui.screen_offset_x, ui.screen_offset_y
+  local hx, hy = screenOfTile(good[1], good[2])
+  TheApp:onMouseDown(1, hx, hy, true)
+  for i = 1, 6 do TheApp:onMouseMove(hx + i * 10, hy + i * 5, 10, 5, true) end
+  TheApp:onMouseUp(1, hx + 60, hy + 30, true)
+  tick(1)
+  if ui.screen_offset_x ~= off_x or ui.screen_offset_y ~= off_y then fail("dragging the nurse moved the map") end
+  if placer.tile_x == good[1] and placer.tile_y == good[2] then fail("dragging the nurse did not move her") end
+  -- Back to a good tile with a tap, then a tap on her hires her.
+  tap(screenOfTile(good[1], good[2]))
+  tap(screenOfTile(good[1], good[2]))
+  if #ui.hospital.staff ~= staff_before + 1 then fail("a tap on the nurse did not hire her") end
+  local staffed = "a nurse held, dragged and placed by finger"
+
   -- A mouse player (no finger seen): nothing zoomed, the buttons on hover.
   TheApp.touch_seen = nil
   if Window.zoomOf(panel) ~= 1 then fail("bottom bar still zoomed without a touch screen") end
-  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s"):format(
-      zp, zi, paged, table.concat(sizes, ", ")))
+  print(("TOUCHZOOM OK: bottom bar x%.2f with its chart buttons (town map by finger); pop-up x%.2f closed by finger; %s; %s; %s"):format(
+      zp, zi, paged, table.concat(sizes, ", "), staffed))
 end)
 if not ok then fail(err) end
 os.exit(0)

@@ -266,21 +266,28 @@ function UIPlaceObjects:addObjects(object_list, pay_for)
 end
 
 --! Touch screens: an object to place that is not on the map yet (bought
---! while furnishing, or a new purchase) is put in the middle of its room,
---! or of the screen, so a finger can drag it at once (Touch.heldObjectAt).
+--! while furnishing, picked from the list, or a new purchase) is put where
+--! the object before it was, else in the middle of its room or of the
+--! screen, so a finger can drag it at once (Touch.heldObjectAt).
 --! A finger keeps the object where it is (Touch.objectStays), so it would
 --! wait unseen for a tap, and meanwhile a drag moved the map (ageekhere,
 --! 2026-12-21: "if you buy an extra item it unlocks the camera and you have
 --! to place the item in the room again").
 function UIPlaceObjects:_touchBringObject()
   local app = self.app
-  if not app.touch_seen or not self.place_objects or #self.objects == 0 or not self.ui.WorldToScreen then
+  if not app or not app.touch_seen or not self.place_objects or #self.objects == 0 or
+      not self.ui.WorldToScreen or self.active_index == 0 then
     return
   end
   if self.mpShownHere and not self:mpShownHere() then return end
   local room = self.room
   local sx, sy
-  if room and room.x and room.width then
+  local cx, cy = self.object_cell_x, self.object_cell_y
+  local in_room = cx and (not (room and room.x and room.width) or
+      (cx >= room.x and cx < room.x + room.width and cy >= room.y and cy < room.y + room.height))
+  if in_room then
+    sx, sy = self.ui:WorldToScreen(cx + 0.5, cy + 0.5)
+  elseif room and room.x and room.width then
     sx, sy = self.ui:WorldToScreen(room.x + room.width / 2, room.y + room.height / 2)
   else
     local w, h = app.video:getRenderSize()
@@ -460,6 +467,11 @@ function UIPlaceObjects:setActiveIndex(index)
     self.object_orientation = "west"
     self:nextOrientation()
   end
+  -- Touch screens: an object picked from the list comes onto the map at
+  -- once (ageekhere, 2026-12-21: "if you buy an item and you click select
+  -- the item it does not show"). Not while a tap on the map runs: that
+  -- tap places it (placing the one before brings the next one there).
+  if self.app and self.app.touch_seen and not self.app.touch_tap then self:_touchBringObject() end
 end
 
 local orient_mirror = {
