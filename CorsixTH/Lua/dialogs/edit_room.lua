@@ -1257,6 +1257,22 @@ function UIEditRoom:_enterWindowsPhase()
   end
 end
 
+--! Touch screens: furnishing starts with the room in the middle of the
+--! screen (ageekhere, 2026-12-21: "lock the camera to the center of the room
+--! while placing in room objects ... Still allow to zoom out or in for big
+--! rooms"; Jan: as suggested, without the lock). Once, when the objects
+--! phase starts: the map still moves and zooms as always.
+function UIEditRoom:_centreOnRoom()
+  if not TheApp.touch_seen or not self:mpShownHere() then return end
+  local rect = self.blueprint_rect
+  local ui = self.ui
+  if not rect or rect.w == 0 or rect.h == 0 or not ui.scrollMapTo then return end
+  local sx, sy = ui.app.map:WorldToScreen(rect.x + rect.w / 2, rect.y + rect.h / 2)
+  -- (A drag just before would glide on and carry the room off again.)
+  if ui.current_momentum then ui.current_momentum.x, ui.current_momentum.y = 0, 0 end
+  ui:scrollMapTo(sx, sy)
+end
+
 function UIEditRoom:_enterObjectsPhase()
   self.phase = "objects"
   self:_finishRoomFoundation()
@@ -1264,6 +1280,7 @@ function UIEditRoom:_enterObjectsPhase()
   self.ui:setCursor(self.ui.default_cursor)
   self.ui:tutorialStep(3, {11, 12}, 13)
   self.ui:setWorldHitTest(self.room)
+  self:_centreOnRoom()
   local confirm = self:checkEnableConfirm()
   if #self.room.room_info.objects_additional == 0 and confirm then
     self:confirm(true)

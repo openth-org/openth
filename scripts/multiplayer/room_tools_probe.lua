@@ -151,10 +151,18 @@ local ok, err = pcall(function()
 
   -- Furnishing: taps on the touch bar's Menu and on the rotate button are
   -- theirs; they place nothing (Jan, 2026-12-21: the object went under the
-  -- buttons instead).
+  -- buttons instead). It starts with the room in the middle of the screen
+  -- (ageekhere's idea, without a camera lock).
+  ui:scrollMap(-300, -200)
   editor:confirm()
   tick(2)
   if editor.phase ~= "objects" then fail("phase after windows " .. tostring(editor.phase)) end
+  local sw2, sh2 = TheApp.video:getRenderSize()
+  local cx, cy = ui:WorldToScreen(rect.x + w / 2, rect.y + h / 2)
+  if math.abs(cx - sw2 / 2) > sw2 / 10 or math.abs(cy - sh2 / 2) > sh2 / 10 then
+    fail(("room not in the middle when furnishing starts: %d,%d on %dx%d"):format(cx, cy, sw2, sh2))
+  end
+  local centred = ("room centred (%d,%d)"):format(math.floor(cx), math.floor(cy))
   local UITouchBar = cth_require("dialogs.touch_bar")
   local UITouchRotate = cth_require("dialogs.touch_rotate")
   local UITouchMenu = cth_require("dialogs.touch_menu")
@@ -191,11 +199,13 @@ local ok, err = pcall(function()
   local left0 = objects_left()
   local tile_x, tile_y = rect.x + math.floor(w / 2) + 0.5, rect.y + math.floor(h / 2) + 0.5
   local mx, my = ui:WorldToScreen(tile_x, tile_y)
+  local drag_ox, drag_oy = ui.screen_offset_x, ui.screen_offset_y
   TheApp:onMouseDown(1, mx, my, true)
   for i = 1, 8 do TheApp:onMouseMove(mx + i * 12, my + i * 4, 12, 4, true) end
   TheApp:onMouseUp(1, mx + 96, my + 32, true)
   tick(5)
   if objects_left() ~= left0 then fail("a drag put the object down") end
+  if ui.screen_offset_x == drag_ox and ui.screen_offset_y == drag_oy then fail("the map did not move: locked?") end
   if editor.object_cell_x ~= cell0x or editor.object_cell_y ~= cell0y then
     fail(("a drag moved the object: %s,%s -> %s,%s"):format(tostring(cell0x), tostring(cell0y),
         tostring(editor.object_cell_x), tostring(editor.object_cell_y)))
@@ -213,7 +223,7 @@ local ok, err = pcall(function()
   tick(1)
   if objects_left() ~= left0 - 1 then fail("the second tap did not put the object down") end
   shot("6-second-tap")
-  local placed = ("drag kept it, first tap moved it (%s), second put it down"):format(tostring(moved))
+  local placed = ("%s; drag kept it, first tap moved it (%s), second put it down"):format(centred, tostring(moved))
 
   -- Cancelling a new room takes its size buttons with it, also when the
   -- editor only goes off the screen (multiplayer, mp_room_builder.hide).
