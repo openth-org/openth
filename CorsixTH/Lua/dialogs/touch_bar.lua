@@ -30,8 +30,9 @@ local UIResizable = cth_require("dialogs.resizable")
 
 class "UITouchBar" (UIResizable)
 
----@type UITouchBar
-local UITouchBar = _G["UITouchBar"]
+---@class UITouchBar: UIResizable
+---@operator call: UITouchBar
+local UITouchBar = _G["UITouchBar"] ---@type UITouchBar
 
 local Touch = cth_require("touch")
 local col_button = Touch.colours.button

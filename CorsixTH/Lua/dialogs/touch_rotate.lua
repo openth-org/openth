@@ -32,8 +32,9 @@ local UIResizable = cth_require("dialogs.resizable")
 
 class "UITouchRotate" (UIResizable)
 
----@type UITouchRotate
-local UITouchRotate = _G["UITouchRotate"]
+---@class UITouchRotate: UIResizable
+---@operator call: UITouchRotate
+local UITouchRotate = _G["UITouchRotate"] ---@type UITouchRotate
 
 -- (Colours and sizes as the touch bar's, dialogs/touch_bar.lua.)
 local Touch = cth_require("touch")

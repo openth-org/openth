@@ -29,8 +29,9 @@ local UIResizable = cth_require("dialogs.resizable")
 
 class "UIRoomSize" (UIResizable)
 
----@type UIRoomSize
-local UIRoomSize = _G["UIRoomSize"]
+---@class UIRoomSize: UIResizable
+---@operator call: UIRoomSize
+local UIRoomSize = _G["UIRoomSize"] ---@type UIRoomSize
 
 local col_bg = {red = 154, green = 146, blue = 198}
 local col_button = {red = 84, green = 200, blue = 84}

@@ -31,8 +31,9 @@ local UITouchMenu = cth_require("dialogs.touch_menu")
 
 class "UITouchStartMenu" (UIMainMenu)
 
----@type UITouchStartMenu
-local UITouchStartMenu = _G["UITouchStartMenu"]
+---@class UITouchStartMenu: UIMainMenu
+---@operator call: UITouchStartMenu
+local UITouchStartMenu = _G["UITouchStartMenu"] ---@type UITouchStartMenu
 
 -- The finger menu's layout, drawing and taps (a UIMainMenu, not a
 -- UITouchMenu: App:idle and the lobby's return find the main menu by class).

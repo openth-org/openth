@@ -27,8 +27,9 @@ SOFTWARE. --]]
 --! the title turn the page when a menu has more rows than fit.
 class "UITouchMenu" (Window)
 
----@type UITouchMenu
-local UITouchMenu = _G["UITouchMenu"]
+---@class UITouchMenu: Window
+---@operator call: UITouchMenu
+local UITouchMenu = _G["UITouchMenu"] ---@type UITouchMenu
 
 -- The green of OpenTH's own main menu (dialogs/resizables/main_menu.lua,
 -- Argus's design; Jan, 2026-12-20: "the green color ... just the main menu").
