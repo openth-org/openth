@@ -310,7 +310,17 @@ function MultiplayerSession:requestSpeed(speed, confirmed)
     self.notify("Only the room owner changes the speed.")
     return true
   end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, self.max_speed) end
+  if speed ~= "Pause" then
+    speed = MultiplayerLobby.clampSpeed(speed, self.max_speed)
+    -- (The slow start holds the game at its phase's speed: slower or a
+    -- pause, yes; faster, no. The player is told how long still.)
+    local allowed = MultiplayerSession.allowedSpeed(self.world, speed, self.max_speed)
+    if allowed ~= speed then
+      self.notify(_S.multiplayer_window.slow_start_held:format(MultiplayerLobby.speedName(allowed),
+          MultiplayerSession.clock(MultiplayerSession.slowStartSecondsLeft(self.world) or 0)))
+      speed = allowed
+    end
+  end
   -- Commands: every peer changes speed at the same step (the lockstep
   -- steps depend on the speed below Normal, see World:_mpTick). Pausing and
   -- unpausing take effect at once; a new speed is put to the vote (unless
@@ -653,6 +663,7 @@ function MultiplayerSession:beforeStep()
     end
   end
   self:tickVote()
+  self:tickSlowStart()
   self:tickAuction()
   MultiplayerSession.sabotage.syncBombWindow(self, self.world)
   self:tickHold()
@@ -2367,7 +2378,7 @@ function handlers.set_speed(world, cmd)
   local session = TheApp.mp_session
   local speed = cmd.speed
   if speed ~= "Pause" and not known_speed(speed) then return false, "unknown speed" end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, session and session.max_speed) end
+  speed = MultiplayerSession.allowedSpeed(world, speed, session and session.max_speed)
   apply_speed(world, speed)
   if session and cmd.peer ~= session.peer_id then
     local name = session.peer_name and session.peer_name(cmd.peer) or "A player"
@@ -2501,6 +2512,135 @@ function MultiplayerSession:tickVote()
   self:syncVote(world)
 end
 
+--------------------------------------------------------------------------------
+-- Slow start, a game option ("slowstart"; ageekhere on Discord, Jan
+-- 2026-12-21): a new game runs at Slowest for five minutes, then at Slower
+-- for five more, and then goes on at Normal (or the room's fastest, if that
+-- is slower), so that everybody knows how much time they have to build.
+-- The minutes are play: they stand still while the game is paused, in a
+-- land auction or while it waits for somebody's briefing or report, and
+-- they are counted in steps, on every peer alike (as a vote's). Meanwhile
+-- nobody can go faster than the phase's speed (slower and pause, yes).
+-- Everybody is told SLOW_START_WARN_SECONDS before each change, and a box
+-- at the top of the screen shows the time left (UIMultiplayerSlowStart).
+-- The game keeps it in world.mp_slow_start: {phase, frames (world ticks of
+-- play in the phase), warned}, gone when the slow start is over.
+--------------------------------------------------------------------------------
+
+MultiplayerSession.SLOW_START = {
+  {speed = "Slowest", seconds = 300},
+  {speed = "Slower", seconds = 300},
+}
+MultiplayerSession.SLOW_START_AFTER = "Normal"
+MultiplayerSession.SLOW_START_WARN_SECONDS = 30
+local SLOW_START_TICK_MS = 18 -- a world tick
+
+local function slow_start_frames(seconds) return math.ceil(seconds * 1000 / SLOW_START_TICK_MS) end
+
+--! "2:41": minutes and seconds (the game's own string format knows %s and
+--! %d, not %02d).
+function MultiplayerSession.clock(seconds)
+  seconds = math.max(0, math.ceil(seconds))
+  return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+--! A new game with the slow start (MultiplayerLobby:_beginGame): the
+--! speed it starts at.
+function MultiplayerSession.startSlowStart(world)
+  world.mp_slow_start = {phase = 1, frames = 0}
+  return MultiplayerSession.SLOW_START[1].speed
+end
+
+--! The slow start's phase now ({speed, seconds}), or nil.
+local function slow_start_phase(world)
+  local slow = world and world.mp_slow_start
+  return slow and MultiplayerSession.SLOW_START[slow.phase]
+end
+
+--! The fastest speed the slow start allows now, or nil (none).
+function MultiplayerSession.slowStartCap(world)
+  local phase = slow_start_phase(world)
+  return phase and phase.speed
+end
+
+--! Seconds of play left in the slow start's phase, or nil (none).
+function MultiplayerSession.slowStartSecondsLeft(world)
+  local phase = slow_start_phase(world)
+  if not phase then return nil end
+  return math.max(0, phase.seconds - world.mp_slow_start.frames * SLOW_START_TICK_MS / 1000)
+end
+
+--! The speed after the slow start's phase: the next phase's, or Normal
+--! (capped at the room's fastest, `max_speed`).
+function MultiplayerSession.slowStartNext(world, max_speed)
+  local slow = world and world.mp_slow_start
+  local after = slow and MultiplayerSession.SLOW_START[slow.phase + 1]
+  return after and after.speed or MultiplayerLobby.clampSpeed(MultiplayerSession.SLOW_START_AFTER, max_speed)
+end
+
+--! `speed` as the game may run it: no faster than the room's fastest
+--! (`max_speed`) and the slow start's phase. "Pause" stays.
+function MultiplayerSession.allowedSpeed(world, speed, max_speed)
+  if speed == "Pause" then return speed end
+  speed = MultiplayerLobby.clampSpeed(speed, max_speed)
+  local cap = MultiplayerSession.slowStartCap(world)
+  if cap then speed = MultiplayerLobby.clampSpeed(speed, cap) end
+  return speed
+end
+
+--! Count the slow start's play (after every step's commands, on every peer):
+--! the warning before a change, and the change when a phase is over.
+function MultiplayerSession:tickSlowStart()
+  local world = self.world
+  local slow = world and world.mp_slow_start
+  if not slow then return end
+  local phase = MultiplayerSession.SLOW_START[slow.phase]
+  if not phase then
+    world.mp_slow_start = nil
+    self:syncSlowStart(world)
+    return
+  end
+  local speed = world.mp_speed or "Normal"
+  if speed ~= "Pause" and not world.mp_auction and not world.mp_hold then
+    slow.frames = slow.frames + (world._mpStepFrames and world:_mpStepFrames(speed) or 3)
+  end
+  local S = _S.multiplayer_window
+  local limit = slow_start_frames(phase.seconds)
+  local warn = MultiplayerSession.SLOW_START_WARN_SECONDS
+  if not slow.warned and slow.frames >= limit - slow_start_frames(warn) and slow.frames < limit then
+    slow.warned = true
+    self.notify(S.slow_start_warning:format(warn,
+        MultiplayerLobby.speedName(MultiplayerSession.slowStartNext(world, self.max_speed))))
+  end
+  if slow.frames >= limit then
+    local new_speed = MultiplayerSession.slowStartNext(world, self.max_speed)
+    slow.phase, slow.frames, slow.warned = slow.phase + 1, 0, nil
+    local after = MultiplayerSession.SLOW_START[slow.phase]
+    if not after then world.mp_slow_start = nil end
+    apply_speed(world, new_speed)
+    self.applied_this_step = true
+    self.log(string.format("slow start: phase %d over, speed %s", slow.phase - 1, new_speed))
+    local name = MultiplayerLobby.speedName(new_speed)
+    self.notify(after and S.slow_start_next:format(name, MultiplayerSession.clock(after.seconds)) or
+        S.slow_start_over:format(name))
+  end
+  self:syncSlowStart(world)
+end
+
+--! The box with the slow start's time left, while there is one (not for
+--! bots and the referee).
+function MultiplayerSession:syncSlowStart(world)
+  local ui = world and world.ui
+  local class_ = rawget(_G, "UIMultiplayerSlowStart")
+  if self.observer or self.abstains or not ui or not class_ or not ui.getWindow then return end
+  local box = ui:getWindow(class_)
+  if world.mp_slow_start and not box then
+    ui:addWindow(class_(ui))
+  elseif box and not world.mp_slow_start then
+    box:close()
+  end
+end
+
 --! Ask the others for a new speed: {speed, voters (the asker's count of
 --! players)}.
 function handlers.speed_vote(world, cmd)
@@ -2511,7 +2651,7 @@ function handlers.speed_vote(world, cmd)
   world.mp_vote_seq = (world.mp_vote_seq or 0) + 1
   world.mp_vote = {
     id = world.mp_vote_seq,
-    speed = MultiplayerLobby.clampSpeed(cmd.speed, session and session.max_speed),
+    speed = MultiplayerSession.allowedSpeed(world, cmd.speed, session and session.max_speed),
     peer = cmd.peer,
     voters = voters,
     need = math.floor(voters / 2) + 1, -- more than half

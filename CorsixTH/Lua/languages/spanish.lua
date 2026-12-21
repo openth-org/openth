@@ -3450,3 +3450,13 @@ tooltip.multiplayer_window.staff_shared = "Una lista para todos los hospitales: 
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "Tu hospital en esta partida guardada. Haz clic para elegir otro que no tenga ningún otro jugador"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Inicio lento: activado"
+multiplayer_window.slow_start_off = "Inicio lento: desactivado"
+multiplayer_window.slow_start_short = "inicio lento"
+multiplayer_window.slow_start_left = "Inicio lento: %s durante %s, luego %s"
+multiplayer_window.slow_start_held = "Inicio lento: la velocidad sigue en %s durante %s más."
+multiplayer_window.slow_start_warning = "Inicio lento: en %s segundos la velocidad sube a %s."
+multiplayer_window.slow_start_next = "Inicio lento: la velocidad ahora es %s, durante %s."
+multiplayer_window.slow_start_over = "El inicio lento ha terminado: la velocidad ahora es %s."
+tooltip.multiplayer_window.slow_start = "La partida empieza a la velocidad más lenta durante 5 minutos, luego va más lenta durante 5 minutos y después sigue a velocidad normal. Todos ven una cuenta atrás y reciben un aviso antes de cada cambio"

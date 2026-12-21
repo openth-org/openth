@@ -3931,3 +3931,13 @@ tooltip.multiplayer_window.staff_shared = "Yksi lista kaikille sairaaloille: kuk
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "Sairaalasi tässä tallennetussa pelissä. Valitse klikkaamalla toinen, jota kenelläkään muulla pelaajalla ei ole"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Hidas aloitus: päällä"
+multiplayer_window.slow_start_off = "Hidas aloitus: pois"
+multiplayer_window.slow_start_short = "hidas aloitus"
+multiplayer_window.slow_start_left = "Hidas aloitus: %s vielä %s, sitten %s"
+multiplayer_window.slow_start_held = "Hidas aloitus: nopeus pysyy tasolla %s vielä %s."
+multiplayer_window.slow_start_warning = "Hidas aloitus: %s sekunnin päästä nopeus nousee tasolle %s."
+multiplayer_window.slow_start_next = "Hidas aloitus: nopeus on nyt %s, ajaksi %s."
+multiplayer_window.slow_start_over = "Hidas aloitus on ohi: nopeus on nyt %s."
+tooltip.multiplayer_window.slow_start = "Peli alkaa hitaimmalla nopeudella 5 minuutiksi, kulkee sitten 5 minuuttia hitaammin ja jatkuu sen jälkeen normaalilla nopeudella. Kaikki näkevät lähtölaskennan ja saavat varoituksen ennen jokaista muutosta"

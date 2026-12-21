@@ -510,6 +510,99 @@ describe("MultiplayerSession speed votes", function()
     run_all(s, 3)
     assert.equal("Max speed", w[2].mp_vote.speed)
   end)
+
+  -- The slow start (a game option): Slowest, then Slower, then Normal.
+  local function slow_group(n, max_speed)
+    local s, w = make_group(n)
+    local told = {}
+    _G._S.menu_options_game_speed = {slowest = "  (%1%) SLOWEST  ", slower = "  (%1%) SLOWER  ",
+        normal = "  (%1%) NORMAL  "}
+    for _, key in ipairs({"slow_start_held", "slow_start_warning", "slow_start_next", "slow_start_over"}) do
+      _G._S.multiplayer_window[key] = key .. " %s %s"
+    end
+    _G._S.multiplayer_window.slow_start_over = "slow_start_over %s"
+    for i = 1, n do
+      w[i].mp_speed = MultiplayerSession.startSlowStart(w[i])
+      s[i].max_speed = max_speed or "Max speed"
+      told[i] = {}
+      s[i].notify = function(msg) told[i][#told[i] + 1] = msg end
+    end
+    return s, w, told
+  end
+  -- Steps of play in a phase of `seconds` (a step is 3 world ticks of 18 ms).
+  local function phase_steps(seconds) return math.ceil(math.ceil(seconds * 1000 / 18) / 3) end
+
+  it("starts slowly, warns, and speeds up after each phase", function()
+    local s, w, told = slow_group(2)
+    assert.equal("Slowest", w[1].mp_speed)
+    local limit = math.ceil(300 * 1000 / 18)
+    local warn_step = math.ceil((limit - math.ceil(30 * 1000 / 18)) / 3)
+    local end_step = phase_steps(300)
+    run_all(s, warn_step - 1)
+    assert.equal(0, #told[1])
+    run_all(s, 1)
+    assert.equal("slow_start_warning 30 SLOWER", told[1][1])
+    assert.equal("slow_start_warning 30 SLOWER", told[2][1])
+    run_all(s, end_step - warn_step - 1)
+    assert.equal("Slowest", w[2].mp_speed)
+    run_all(s, 1)
+    for i = 1, 2 do
+      assert.equal("Slower", w[i].mp_speed)
+      assert.equal(2, w[i].mp_slow_start.phase)
+      assert.equal("slow_start_next SLOWER 5:00", told[i][2])
+    end
+    run_all(s, phase_steps(300))
+    for i = 1, 2 do
+      assert.equal("Normal", w[i].mp_speed)
+      assert.is_nil(w[i].mp_slow_start)
+      assert.equal("slow_start_warning 30 NORMAL", told[i][3])
+      assert.equal("slow_start_over NORMAL", told[i][4])
+    end
+  end)
+
+  it("lets nobody go faster during the slow start, slower yes", function()
+    local s, w, told = slow_group(2)
+    assert.is_true(s[1]:requestSpeed("Normal"))
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_speed)
+    assert.is_nil(w[2].mp_vote) -- (nothing to vote on)
+    assert.equal("slow_start_held SLOWEST 5:00", told[1][1])
+    -- A set_speed command from elsewhere (a script, an older game) too.
+    s[2]:issue({kind = "set_speed", speed = "Max speed"})
+    run_all(s, 3)
+    assert.equal("Slowest", w[1].mp_speed)
+    -- In the second phase Slowest may be asked for (a vote).
+    w[1].mp_slow_start.frames, w[2].mp_slow_start.frames = 10 ^ 6, 10 ^ 6
+    run_all(s, 1)
+    assert.equal("Slower", w[1].mp_speed)
+    s[1]:requestSpeed("Slowest")
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_vote.speed)
+  end)
+
+  it("stands still while paused", function()
+    local s, w = slow_group(2)
+    run_all(s, 10)
+    local frames = w[1].mp_slow_start.frames
+    s[2]:requestSpeed("Pause")
+    run_all(s, 3)
+    local paused_at = w[1].mp_slow_start.frames
+    run_all(s, 1000)
+    assert.equal(paused_at, w[1].mp_slow_start.frames)
+    assert.equal(paused_at, w[2].mp_slow_start.frames)
+    assert.is_true(paused_at > frames)
+    s[1]:requestSpeed("Normal") -- unpauses at Slowest, the slow start's speed
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_speed)
+    assert.is_true(w[2].mp_slow_start.frames > paused_at)
+  end)
+
+  it("ends at the room's fastest when that is slower than Normal", function()
+    local s, w = slow_group(1, "Slower")
+    run_all(s, 2 * phase_steps(300))
+    assert.equal("Slower", w[1].mp_speed)
+    assert.is_nil(w[1].mp_slow_start)
+  end)
 end)
 
 describe("MultiplayerSession game options", function()

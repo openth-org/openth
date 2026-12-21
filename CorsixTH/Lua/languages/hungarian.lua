@@ -3388,3 +3388,13 @@ tooltip.multiplayer_window.staff_shared = "Egy lista minden kórháznak: aki els
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "A kórházad ebben a mentett játékban. Kattints, hogy másikat válassz, amely nincs más játékosnál"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Lassú kezdés: be"
+multiplayer_window.slow_start_off = "Lassú kezdés: ki"
+multiplayer_window.slow_start_short = "lassú kezdés"
+multiplayer_window.slow_start_left = "Lassú kezdés: %s még %s, utána %s"
+multiplayer_window.slow_start_held = "Lassú kezdés: a sebesség %s marad még %s."
+multiplayer_window.slow_start_warning = "Lassú kezdés: %s másodperc múlva a sebesség %s lesz."
+multiplayer_window.slow_start_next = "Lassú kezdés: a sebesség most %s, %s ideig."
+multiplayer_window.slow_start_over = "A lassú kezdésnek vége: a sebesség most %s."
+tooltip.multiplayer_window.slow_start = "A játék 5 percig a leglassabb sebességgel indul, aztán 5 percig lassabban megy, majd normál sebességgel folytatódik. Mindenki lát egy visszaszámlálást, és minden váltás előtt figyelmeztetést kap"

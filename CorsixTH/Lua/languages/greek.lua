@@ -4092,3 +4092,13 @@ tooltip.multiplayer_window.staff_shared = "Μία λίστα για όλα τα 
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s: %s"
 tooltip.multiplayer_window.colour_saved = "Το νοσοκομείο σας σε αυτό το αποθηκευμένο παιχνίδι. Κάντε κλικ για να επιλέξετε άλλο που δεν έχει κανένας άλλος παίκτης"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Αργή αρχή: ναι"
+multiplayer_window.slow_start_off = "Αργή αρχή: όχι"
+multiplayer_window.slow_start_short = "αργή αρχή"
+multiplayer_window.slow_start_left = "Αργή αρχή: %s για %s ακόμη, μετά %s"
+multiplayer_window.slow_start_held = "Αργή αρχή: η ταχύτητα μένει %s για %s ακόμη."
+multiplayer_window.slow_start_warning = "Αργή αρχή: σε %s δευτερόλεπτα η ταχύτητα ανεβαίνει σε %s."
+multiplayer_window.slow_start_next = "Αργή αρχή: η ταχύτητα είναι τώρα %s, για %s."
+multiplayer_window.slow_start_over = "Η αργή αρχή τελείωσε: η ταχύτητα είναι τώρα %s."
+tooltip.multiplayer_window.slow_start = "Το παιχνίδι ξεκινά στην πιο αργή ταχύτητα για 5 λεπτά, μετά τρέχει πιο αργά για 5 λεπτά και έπειτα συνεχίζει σε κανονική ταχύτητα. Όλοι βλέπουν αντίστροφη μέτρηση και ειδοποιούνται πριν από κάθε αλλαγή"

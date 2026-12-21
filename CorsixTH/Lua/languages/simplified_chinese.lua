@@ -4626,3 +4626,13 @@ tooltip.multiplayer_window.staff_shared = "所有医院共用一份名单：谁�
 -- OpenTH, 5 December 2026: picking a saved hospital (Argus)
 multiplayer_window.saved_hospital = "%s：%s"
 tooltip.multiplayer_window.colour_saved = "您在这个存档中的医院。点击选择另一家没有其他玩家的医院"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "慢速开局：开"
+multiplayer_window.slow_start_off = "慢速开局：关"
+multiplayer_window.slow_start_short = "慢速开局"
+multiplayer_window.slow_start_left = "慢速开局：%s 还剩 %s，然后 %s"
+multiplayer_window.slow_start_held = "慢速开局：速度保持 %s，还剩 %s。"
+multiplayer_window.slow_start_warning = "慢速开局：%s 秒后速度提升到 %s。"
+multiplayer_window.slow_start_next = "慢速开局：现在速度为 %s，持续 %s。"
+multiplayer_window.slow_start_over = "慢速开局结束：现在速度为 %s。"
+tooltip.multiplayer_window.slow_start = "游戏以最慢速度开始 5 分钟，接着以较慢速度进行 5 分钟，然后以正常速度继续。所有人都能看到倒计时，每次变速前都会收到提醒"

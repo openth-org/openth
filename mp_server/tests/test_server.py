@@ -331,6 +331,7 @@ def test_owner_turns_auctions_off(run):
         _, sb = await start(a, b)
         assert sb["auctions"] == "2" and sb["tricks"] == "0" and "sharing" not in sb
         assert "rats" not in sb  # the rat attack is off by default
+        assert "slowstart" not in sb  # and so is the slow start
         await a.close()
         await b.close()
     run(body)
@@ -349,6 +350,18 @@ def test_owner_allows_the_rat_attack(run):
         await b.expect("LOBBY", rats=1)
         _, sb = await start(a, b)
         assert sb["rats"] == "1"
+        await a.close()
+        await b.close()
+    run(body)
+
+
+def test_slow_start_starts_at_slowest(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        a.send(encode("OPTION", slowstart=1))
+        assert (await b.expect("LOBBY", slowstart=1))["room"] == "r1"
+        _, sb = await start(a, b)
+        assert sb["slowstart"] == "1" and sb["speed"] == "Slowest"
         await a.close()
         await b.close()
     run(body)

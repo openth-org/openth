@@ -956,6 +956,11 @@ MultiplayerLobby.OPTIONS = {
     {value = "1", label = "staff_own", tooltip = "staff_note"},
     {value = "2", label = "staff_shared", tooltip = "staff_shared", short = "staff_shared_short"},
   }},
+  -- A new game starts at Slowest for five minutes, then Slower for five,
+  -- then Normal, with a countdown everybody sees (MultiplayerSession.SLOW_START;
+  -- ageekhere on Discord, Jan 2026-12-21). Off by default.
+  {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
+    tooltip = "slow_start"},
 }
 
 --! The room owner removes a player from the room (the server answers KICKED to them).
@@ -2458,6 +2463,7 @@ function MultiplayerLobby:_beginGame(f)
   self:_addMultiplayerMenu(world.ui, f.mode)
   self:_attachChat(world.ui)
   world.mp_speed = f.speed or "Normal" -- the shared speed (set_speed commands)
+  if f.slowstart == "1" then world.mp_speed = MultiplayerSession.startSlowStart(world) end
   world.mp_hours = 0
   world:applySharedSpeed(world.mp_speed)
   self.log(string.format("multiplayer: playing as %s of %s, seed %s, delay %s, max speed %s",
