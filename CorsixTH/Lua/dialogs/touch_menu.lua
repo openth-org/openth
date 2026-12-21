@@ -287,7 +287,8 @@ end
 function UITouchMenu:draw(canvas, x, y)
   local c = self.colours
   local pad = self.pad
-  canvas:drawRect(c.back, x, y, self.width, self.height)
+  -- (The main menu for fingers lets its picture show: touch_start_menu.lua.)
+  if not self.see_through then canvas:drawRect(c.back, x, y, self.width, self.height) end
   local items = self:entries()
   -- The header: the menu's name, and its buttons.
   local buttons = self:headerButtons()

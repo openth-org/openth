@@ -37,7 +37,7 @@ local UITouchStartMenu = _G["UITouchStartMenu"]
 -- The finger menu's layout, drawing and taps (a UIMainMenu, not a
 -- UITouchMenu: App:idle and the lobby's return find the main menu by class).
 for _, name in ipairs({"onChangeResolution", "pages", "rowRect", "headerButtons",
-    "hitTest", "hitAt", "onMouseDown", "onMouseUp", "drawBox", "draw"}) do
+    "hitTest", "hitAt", "onMouseDown", "onMouseUp"}) do
   UITouchStartMenu[name] = UITouchMenu[name]
 end
 
@@ -63,9 +63,14 @@ function UITouchStartMenu:UITouchStartMenu(ui)
   self.default_button_sound = "selectx.wav"
   self.release_string = app:getOpenTHVersion()
   self.colours = {}
+  self.glass = {} -- (the same, see-through, over the menu's picture)
   for name, c in pairs(UITouchMenu.COLOURS) do
     self.colours[name] = app.video:mapRGB(c[1], c[2], c[3])
+    local alpha = (name == "icon" or name == "ticked") and 255 or 205
+    -- (Packed ARGB: the engine blends a colour with alpha, th_gfx_sdl.cpp.)
+    self.glass[name] = ((alpha * 256 + c[1]) * 256 + c[2]) * 256 + c[3]
   end
+  self.solid = self.colours
   self.path = {}
   self.page = 1
   self.root = self:_menus()
@@ -137,6 +142,32 @@ function UITouchStartMenu:headerButtons()
     if b.kind ~= "close" then out[#out + 1] = b end
   end
   return out
+end
+
+--! Over the main menu's picture (UI:setMenuBackground, as behind the list
+--! of buttons; Jan, 2026-12-21: "the background image that we have on the
+--! desktop") when there is one: the rows see-through, the picture in the
+--! gaps, a band behind the header so that it reads.
+function UITouchStartMenu:draw(canvas, x, y)
+  self.see_through = self.ui.background and true or false
+  self.colours = self.see_through and self.glass or self.solid
+  if self.see_through then
+    canvas:drawRect(self.glass.back, x, y, self.width, self.row_h - self.pad)
+  end
+  return UITouchMenu.draw(self, canvas, x, y)
+end
+
+--! A bevelled box, as the finger menu's, its edges side by side rather than
+--! drawn over each other (see-through colours would add up).
+function UITouchStartMenu:drawBox(canvas, x, y, w, h, face)
+  if not self.see_through then return UITouchMenu.drawBox(self, canvas, x, y, w, h, face) end
+  local c = self.colours
+  local e = math.max(2, math.floor(self.pad / 2))
+  canvas:drawRect(c.row_light, x, y, w - e, e)
+  canvas:drawRect(c.row_light, x, y + e, e, h - e * 2)
+  canvas:drawRect(c.row_dark, x + w - e, y, e, h)
+  canvas:drawRect(c.row_dark, x, y + h - e, w - e, e)
+  canvas:drawRect(face, x + e, y + e, w - e * 2, h - e * 2)
 end
 
 function UITouchStartMenu:goBack()
