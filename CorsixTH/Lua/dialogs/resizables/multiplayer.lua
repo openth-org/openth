@@ -635,9 +635,12 @@ function UIMultiplayer:_touchRoomRows(rows)
     local colour_btn = self.colour_buttons and self.colour_buttons[i]
     local colour
     if colour_btn and colour_btn.panel_for_sprite.visible ~= false then
+      -- (The colour's name beside a square of it: Jan, 2026-12-21, "a 'Blue'
+      -- text would be accompanied by a blue box".)
       local cp = colour_btn.panel_for_sprite
-      colour = {panel = cp, button = colour_btn, text = "", x = cp.x, y = cp.y, w = cp.w, h = cp.h,
-        fill = cp.colour}
+      local c = colour_btn.touch_colour
+      colour = {panel = cp, button = colour_btn, text = c and tostring(S.colour_names[c] or "") or "",
+        x = cp.x, y = cp.y, w = 60, h = cp.h, swatch = c and MultiplayerSession.colourRGB(c)}
     end
     -- (The assistant's button says "Assistant: yes", its column's caption
     -- being left out.)
@@ -653,7 +656,10 @@ function UIMultiplayer:_touchRoomRows(rows)
   for _, panel in ipairs(self.chat_panels or {}) do take(panel) end
   local lines = {}
   for _, line in ipairs(self.chat_rows or {}) do lines[#lines + 1] = tostring(line) end
-  out[#out + 1] = {span = 2, cells = {{text = "", lines = lines, x = 0, w = 1}}}
+  -- (Back through the chat: arrows and swipes on its box, touch_form.lua.)
+  local back = math.max(0, math.min(#lines - 1, self.touch_chat_back or 0))
+  out[#out + 1] = {span = 2, cells = {{text = "", lines = lines, x = 0, w = 1, back = back,
+    scroll = function(n) self.touch_chat_back = math.max(0, math.min(#lines - 1, back + n)) end}}}
   add({take(self.chat_box)})
   -- Anything else.
   for _, row in ipairs(rows) do
@@ -1241,6 +1247,7 @@ function UIMultiplayer:_updateRoom()
       local panel = colour_button.panel_for_sprite
       panel:setColour({red = rgb[1], green = rgb[2], blue = rgb[3]})
       panel.disabled_colour = panel.colour -- (the colour shows when fixed too)
+      colour_button.touch_colour = tonumber(p.colour) -- (its name, touch_form.lua)
       colour_button:setTooltip(S.colour_names[tonumber(p.colour)] .. ": " ..
           (pick and _S.tooltip.multiplayer_window.colour_saved or _S.tooltip.multiplayer_window.colour))
       team_button.panel_for_sprite:setLabel(S.team_button:format(tonumber(p.team) or 1))
@@ -1795,6 +1802,52 @@ end
 
 --! Choose choice `c` of option `i` (the buttons show it once the server's
 --! LOBBY says so).
+--! The finger form's rows (dialogs/touch_form.lua): an option with several
+--! choices is one row, its name and the choice now between arrows that step
+--! through them (Jan, 2026-12-21: "'Contested' does not fit into the button
+--! size ... one button with arrows to choose between the 3 available
+--! options").
+function UIMultiplayerRoomOptions:touchFormRows(rows)
+  local S = _S.multiplayer_window
+  local lobby = self.lobby
+  local may = lobby:isOwner() and lobby.room and lobby.room["continue"] ~= "1"
+  local option_of = {}
+  for i, btns in pairs(self.option_buttons) do
+    if btns[1] then
+      for _, b in ipairs(btns) do option_of[b.panel_for_sprite] = i end
+    end
+  end
+  local out = {}
+  for _, row in ipairs(rows) do
+    local i
+    for _, cell in ipairs(row.cells) do i = i or option_of[cell.panel] end
+    if i then
+      local option = MultiplayerLobby.OPTIONS[i]
+      local value = lobby:optionValue(option.name)
+      local now = 1
+      for c, choice in ipairs(option.choices) do
+        if choice.value == value then now = c end
+      end
+      local n = #option.choices
+      local caption
+      for _, cell in ipairs(row.cells) do
+        if not cell.button then caption = cell end
+      end
+      local function step(d)
+        return function() self:choose(i, (now - 1 + d) % n + 1) end
+      end
+      local cells = {caption or {text = S[option.caption], x = 0, w = 3}}
+      if may then cells[#cells + 1] = {text = "", arrow = "prev", x = 1, w = 1, action = step(-1)} end
+      cells[#cells + 1] = {text = S[option.choices[now].label], x = 2, w = 3}
+      if may then cells[#cells + 1] = {text = "", arrow = "next", x = 3, w = 1, action = step(1)} end
+      out[#out + 1] = {cells = cells}
+    else
+      out[#out + 1] = row
+    end
+  end
+  return out
+end
+
 function UIMultiplayerRoomOptions:choose(i, c)
   local lobby = self.lobby
   local option = MultiplayerLobby.OPTIONS[i]

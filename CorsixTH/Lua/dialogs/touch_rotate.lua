@@ -66,18 +66,33 @@ end
 
 function UITouchRotate:UITouchRotate(ui, place_window)
   local sizes = Touch.buttonSizes()
-  local button, margin = sizes.button, sizes.margin
+  local button, margin, f = sizes.button, sizes.margin, sizes.frame
   local size = margin * 2 + button
-  self:UIResizable(ui, size, size, Touch.colours.frame, true)
+  -- Under the touch bar it joins it: one frame round Menu, Chat and this,
+  -- the same gap between them (Jan, 2026-12-21: "It would be best if it was
+  -- linked to it ... with the grey border that those two buttons are
+  -- connected with").
+  self.joined = ui:getWindow(_G["UITouchBar"]) and true or nil
+  local top = self.joined and (sizes.gap - margin + f) or margin
+  local height = top + button + margin
+  self:UIResizable(ui, size, height, Touch.colours.frame, true)
   self.ui = ui
   self.resizable = false
   self.apart = sizes.apart
-  Touch.frameWindow(self, size, size, sizes)
+  if self.joined then
+    -- (No frame line at the top: the bar's bottom line is covered too.)
+    self:overrideMinSize(1, 1)
+    self:setSize(size, height)
+    self:setColour(Touch.colours.frame)
+    self:addBevelPanel(f, 0, size - 2 * f, height - f, Touch.colours.back)
+  else
+    Touch.frameWindow(self, size, height, sizes)
+  end
   self.place_window = place_window
   self.icon_colour = TheApp.video:mapRGB(col_icon.red, col_icon.green, col_icon.blue)
-  self:addBevelPanel(margin, margin, button, button, col_button)
+  self:addBevelPanel(margin, top, button, button, col_button)
     :makeButton(0, 0, button, button, nil, self.onRotate)
-  local face = self:addBevelPanel(margin, margin, button, button, col_button)
+  local face = self:addBevelPanel(margin, top, button, button, col_button)
   face.custom_draw = draw_icon
   -- Above its objects window or room editor, which is opened after it and
   -- would take its taps (Touch.onTouchWindow).
@@ -100,7 +115,10 @@ function UITouchRotate:follow()
   local pw = self.place_window
   local bar = self.ui:getWindow(_G["UITouchBar"])
   local x, y
-  if bar then
+  if bar and self.joined then
+    -- (Over the bar's bottom frame line: one frame round all three.)
+    x, y = bar.x, bar.y + bar.height - Touch.buttonSizes().frame
+  elseif bar then
     x, y = bar.x, bar.y + bar.height + (self.apart or 20)
   else
     x, y = math.max(0, pw.x - self.width - 4), pw.y

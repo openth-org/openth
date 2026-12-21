@@ -206,7 +206,10 @@ public class LauncherActivity extends Activity {
             return;
         }
         startActivity(new Intent(this, OpenTHActivity.class));
-        finish();
+        // (The game runs in a task of its own: this one goes from the recent
+        // apps too, else a card of it stays there after the game's Exit; Jan,
+        // 2026-12-21.)
+        finishAndRemoveTask();
     }
 
     /** Sets theme_hospital_install in config.txt (the game fills in the rest). */

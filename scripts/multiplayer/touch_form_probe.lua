@@ -301,9 +301,11 @@ local ok, err = pcall(function()
         locked = i % 3 == 0 and "1" or "0", build_ok = "1"}
     end
     lobby.lobby.rooms = fake
-    -- (No new list from the server meanwhile.)
+    -- (No new list from the server meanwhile: nothing read from it.)
     local refresh_was = lobby.next_rooms_refresh
     lobby.next_rooms_refresh = math.huge
+    local poll_was = lobby.lobby.poll
+    lobby.lobby.poll = function() end
     f.page = 1
     local per_page = #f:placed(f:entries())
     shot("18c-many-rooms")
@@ -320,6 +322,7 @@ local ok, err = pcall(function()
     counts[#counts + 1] = "14 rooms in " .. f:pages(f:entries()) .. " pages (" .. per_page .. " boxes on the first)"
     lobby.lobby.rooms = real_rooms
     lobby.next_rooms_refresh = refresh_was
+    lobby.lobby.poll = poll_was
     f.page = 1
     -- A room of our own.
     -- The level browser: the map beside the rows, a level by a tap, its
@@ -382,6 +385,19 @@ local ok, err = pcall(function()
     if not class.is(f:current(), UIMultiplayerRoomOptions) then fail("room options not shown by the form") end
     counts[#counts + 1] = "room options " .. checkSizes(f, "room options")
     shot("19b-room-options")
+    -- Land auctions: one row, the choice between arrows; ">" steps on.
+    local auction_was = lobby.lobby:optionValue("auctions")
+    local stepped = false
+    for _, p in ipairs(f:placed(f:entries())) do
+      if p.cell.arrow == "next" and not stepped then
+        tap(p.x + p.w / 2, p.y + p.h / 2)
+        stepped = true
+      end
+    end
+    if not stepped then fail("room options: no arrow to step a choice") end
+    tick(5)
+    local auction_now = lobby.lobby:optionValue("auctions")
+    if auction_now == auction_was then print("NOTE auctions unchanged locally (server answer pending): " .. tostring(auction_was)) end
     back()
     tick(2)
     if not f:current().closed and class.is(f:current(), UIMultiplayerRoomOptions) then

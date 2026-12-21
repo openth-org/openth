@@ -533,7 +533,10 @@ end
 function UIEditRoom:_placeQuickWindows()
   local rect = self.blueprint_rect
   local door = self.blueprint_door
-  local reach = self.room_type.swing_doors and 2 or 1
+  -- (Only the door's own tiles are left out: a window may stand right
+  -- beside a door, and setWindowBlueprint's check says where it may not.
+  -- Jan, 2026-12-21: "The windows are missing (1-2) next to the door".)
+  local reach = self.room_type.swing_doors and 1 or 0
   local function near_door(x, y, wall)
     if not door.wall or door.wall ~= wall then return false end
     if wall == "north" then

@@ -55,7 +55,7 @@ UITouchForm.CLASSES = {
 --! The game's windows shown this way in a game (Jan, 2026-12-21: rooms and
 --! the furnishing's + and - too small for a finger): build a room, buy
 --! furniture.
-UITouchForm.IN_GAME = {"UIBuildRoom", "UIFurnishCorridor"}
+UITouchForm.IN_GAME = {"UIBuildRoom", "UIFurnishCorridor", "UISaveGame", "UILoadGame"}
 
 --! Whether `window` is shown as a finger form: the touch controls on, a
 --! touch screen (a finger seen, or Android), and a window of one of the
@@ -289,6 +289,18 @@ function UITouchForm:entries()
     local root = dialog.control.tree_root
     local folder = self.folder or root
     local files = {}
+    -- Saving: the name to type and Save (gold) first; a saved game below is
+    -- a tap to save over it (Jan, 2026-12-21: "When I try saving the game,
+    -- the menu is super small").
+    local box = dialog.new_savegame_textbox
+    if box then
+      local shown = box:shownText()
+      files[#files + 1] = {cells = {
+        {panel = box.panel, textbox = box, text = tidy(shown ~= "" and shown or box.panel.label), x = 0, w = 3},
+        {text = tidy(_S.save_game_window.save_button), x = 1, w = 1, primary = true,
+          action = function() dialog:confirmName() end},
+      }}
+    end
     for _, node in ipairs(UITouchForm.filesIn(folder)) do
       -- (A saved game's name without its ".sav".)
       local name = tidy(node:getLabel())
@@ -431,25 +443,31 @@ function UITouchForm:placed(entries)
   -- One text size for the whole page (Jan, 2026-12-21: texts in other sizes
   -- side by side "looks very messy"): the biggest at which every box's text
   -- fits, on two lines where one is not enough.
+  -- (The same size on every page of the form: Jan, 2026-12-21, the level
+  -- browser's second page had bigger text than its first.)
   local mul = self.font_mul
-  local widths_of = {}
   while true do
     local font = self:fontOf(mul)
     local fits = true
-    for k, a in ipairs(mine) do
+    for _, a in ipairs(arranged) do
       local cells = a.row.cells
       local widths = self:cellWidths(cells, col_w - pad * (#cells - 1), font)
-      widths_of[k] = widths
       for i, cell in ipairs(cells) do
         if not cell.lines and not self:textFits(font, cell.text, widths[i], self.row_h * a.span - pad) then
           fits = false
+          break
         end
       end
+      if not fits then break end
     end
     if fits or mul == 1 then break end
     mul = mul - 1
   end
   self.page_mul = mul
+  local widths_of = {}
+  for k, a in ipairs(mine) do
+    widths_of[k] = self:cellWidths(a.row.cells, col_w - pad * (#a.row.cells - 1), self:fontOf(mul))
+  end
   for k, a in ipairs(mine) do
     local row = a.row
     local left = start + pad + a.col * (col_w + pad)
@@ -472,6 +490,11 @@ function UITouchForm:textFits(font, text, w, h)
   if font:sizeOf(text) <= room then return true end
   local _, line_h = font:sizeOf("A")
   if line_h * 2 > h then return false end
+  -- (Each word on a line of its own at the least: "Assistant:" in a narrow
+  -- box ran out of it.)
+  for word in tostring(text):gmatch("%S+") do
+    if font:sizeOf(word) > room then return false end
+  end
   local _, _, rows = font:sizeOf(text, room)
   return (rows or 3) <= 2
 end
@@ -495,15 +518,34 @@ end
 --! text needs at the row's size (when they all fit), the rest shared out as
 --! the window shares it (a label as long as "Autosave Frequency" stays big).
 function UITouchForm:cellWidths(cells, room, font)
-  local total, need, needed = 0, {}, 0
+  font = font or self.font
+  local total, need, least, needed = 0, {}, {}, 0
   for i, cell in ipairs(cells) do
     total = total + cell.w
-    need[i] = (font or self.font):sizeOf(cell.text) + self.pad * 4
+    need[i] = font:sizeOf(cell.text) + self.pad * 4 + (cell.arrow and self.row_h or 0) + (cell.swatch and math.floor(self.row_h * 0.5) + self.pad * 2 or 0)
+    -- (Its longest word: a box no narrower, else the word runs out of it.)
+    local word_w = 0
+    for word in tostring(cell.text):gmatch("%S+") do word_w = math.max(word_w, font:sizeOf(word)) end
+    least[i] = word_w + self.pad * 4 + (cell.swatch and math.floor(self.row_h * 0.5) + self.pad * 2 or 0)
     needed = needed + need[i]
   end
   local out = {}
   if needed > room then
-    for i, cell in ipairs(cells) do out[i] = math.floor(room * cell.w / total) end
+    -- Not all on one line: shared out as the texts need it, each at least
+    -- as wide as its longest word (the rest on a second line).
+    local spare, short = 0, 0
+    for i in ipairs(cells) do
+      local share = room * need[i] / needed
+      if share >= least[i] then spare = spare + share - least[i] else short = short + least[i] - share end
+    end
+    for i in ipairs(cells) do
+      local share = room * need[i] / needed
+      if share >= least[i] then
+        out[i] = math.floor(share - (share - least[i]) * math.min(1, short / math.max(1, spare)))
+      else
+        out[i] = least[i]
+      end
+    end
     return out
   end
   -- (Each box as the window has it, or wider when its text needs it; the
@@ -549,6 +591,7 @@ local function tappable(p)
   local cell = p.cell
   if cell.item then return not cell.disabled end
   if cell.pick or cell.node or cell.action then return true end
+  if cell.lines and cell.scroll then return true end
   if cell.textbox then return cell.textbox.enabled ~= false end
   return cell.button ~= nil and cell.button.enabled ~= false
 end
@@ -585,6 +628,12 @@ function UITouchForm:onMouseUp(button, x, y)
   -- A swipe up or down turns the page (Jan, 2026-12-21, of the lobby's
   -- rooms: "is there a scrolling button? It feels a bit hard to orientate").
   local sx, sy = x - (self.down_x or x), y - (self.down_y or y)
+  -- (A swipe on the chat's box goes back through its lines: down for older.)
+  if button == "left" and pressed and pressed.cell and pressed.cell.lines and pressed.cell.scroll and
+      math.abs(sy) > self:lineHeight() and math.abs(sy) > math.abs(sx) then
+    pressed.cell.scroll(math.floor(sy / self:lineHeight() + 0.5))
+    return true
+  end
   if button == "left" and math.abs(sy) > self.row_h and math.abs(sy) > math.abs(sx) then
     local pages = self:pages(entries)
     if pages > 1 then
@@ -617,6 +666,10 @@ function UITouchForm:onMouseUp(button, x, y)
   elseif cell.action then
     self.ui:playSound("selectx.wav")
     cell.action()
+  elseif cell.lines and cell.scroll then
+    -- A tap on the chat's top half: older lines; the bottom half: newer.
+    local step = math.max(1, self:linesFit(hit) - 1)
+    cell.scroll(y < hit.y + hit.h / 2 and step or -step)
   elseif cell.textbox then
     -- (Its button turns it on or off: the phone's keyboard comes up.)
     cell.textbox.button:handleClick("left")
@@ -630,6 +683,18 @@ function UITouchForm:onMouseUp(button, x, y)
     self.page = math.min(self.page, self:pages(self:entries()))
   end
   return true
+end
+
+--! A chat line's height in the page's text size.
+function UITouchForm:lineHeight()
+  local font = self:fontOf(self.page_mul or self.font_mul)
+  local _, line_h = font:sizeOf("A")
+  return math.max(1, line_h + math.floor(self.pad / 2))
+end
+
+--! How many chat lines a placed box shows.
+function UITouchForm:linesFit(p)
+  return math.max(1, math.floor((p.h - self.pad * 2) / self:lineHeight()))
 end
 
 --! Picks item `i` of the open list, as a click on it does; the window
@@ -801,6 +866,16 @@ local function draw_arrow(canvas, c, kind, x, y, w, h)
   local t = math.max(3, math.floor(h / 10))
   local cx, cy = x + math.floor(w / 2), y + math.floor(h / 2)
   local n = math.floor(h * 0.3)
+  if kind == "up" or kind == "down" then
+    -- (Up or down: the chat's arrows.)
+    local dir = kind == "down" and 1 or -1
+    for i = 0, n, math.max(1, math.floor(t / 2)) do
+      local ay = cy - dir * math.floor(n / 2) + dir * i
+      canvas:drawRect(c, cx - (n - i) - math.floor(t / 2), ay - math.floor(t / 2), t, t)
+      canvas:drawRect(c, cx + (n - i) - math.floor(t / 2), ay - math.floor(t / 2), t, t)
+    end
+    return
+  end
   local dir = kind == "next" and 1 or -1
   for i = 0, n, math.max(1, math.floor(t / 2)) do
     local ax = cx - dir * math.floor(n / 2) + dir * i
@@ -874,7 +949,21 @@ function UITouchForm:draw(canvas, x, y)
       self:drawBox(canvas, px, py, p.w, p.h, face)
       local text = cell.text
       if cell.textbox and cell.textbox.active and cell.textbox.cursor_state then text = text .. "_" end
-      if text ~= "" then self:drawText(canvas, text, px, py, p.w, p.h, cell.primary) end
+      -- (A colour's square before its name: a lobby place's colour.)
+      local tx = px
+      if cell.swatch then
+        local sq = math.floor(p.h * 0.5)
+        local rgb = cell.swatch
+        canvas:drawRect(c.row_dark, px + pad * 2 - 2, py + math.floor((p.h - sq) / 2) - 2, sq + 4, sq + 4)
+        canvas:drawRect(canvas:mapRGB(rgb[1], rgb[2], rgb[3]), px + pad * 2, py + math.floor((p.h - sq) / 2), sq, sq)
+        tx = px + sq + pad * 2
+      end
+      if text ~= "" then self:drawText(canvas, text, tx, py, p.w - (tx - px), p.h, cell.primary) end
+      -- (An arrow drawn, not written: the font has no "<" or ">".)
+      if cell.arrow then
+        local a = math.min(p.w, p.h)
+        draw_arrow(canvas, c.icon, cell.arrow, px + math.floor((p.w - a) / 2), py, a, p.h)
+      end
       if not tappable(p) then
         -- (Greyed: a setting that cannot change now.)
         canvas:drawRect(see_through and self.label_glass or self.label_back, px + pad, py + pad, p.w - pad * 2, p.h - pad * 2)
@@ -885,14 +974,22 @@ function UITouchForm:draw(canvas, x, y)
       -- fit, from the left, in the page's size.
       canvas:drawRect(see_through and self.label_glass or self.label_back, px, py, p.w, p.h)
       local font = self:fontOf(self.page_mul or self.font_mul)
-      local _, line_h = font:sizeOf("A")
-      line_h = math.max(1, line_h + math.floor(pad / 2))
-      local fit = math.max(1, math.floor((p.h - pad * 2) / line_h))
-      local first = math.max(1, #cell.lines - fit + 1)
+      local line_h = self:lineHeight()
+      local fit = self:linesFit(p)
+      -- (Scrolled back `back` lines from the newest; arrows on the right say
+      -- there is more above or below: a tap there, or a swipe, goes on.)
+      local last = math.max(0, #cell.lines - (cell.back or 0))
+      local first = math.max(1, last - fit + 1)
+      local arrow_w = cell.scroll and math.floor(self.row_h * 0.6) or 0
       local ly = py + pad
-      for i = first, #cell.lines do
-        font:draw(canvas, cell.lines[i], px + pad * 2, ly, p.w - pad * 4, line_h, "left")
+      for i = first, last do
+        font:draw(canvas, cell.lines[i], px + pad * 2, ly, p.w - pad * 4 - arrow_w, line_h, "left")
         ly = ly + line_h
+      end
+      if cell.scroll then
+        local ax = px + p.w - arrow_w - pad
+        if first > 1 then draw_arrow(canvas, c.icon, "up", ax, py + pad, arrow_w, arrow_w) end
+        if (cell.back or 0) > 0 then draw_arrow(canvas, c.icon, "down", ax, py + p.h - arrow_w - pad, arrow_w, arrow_w) end
       end
     else
       -- A label: dark, its text in the middle (after a colour's square: who

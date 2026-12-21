@@ -330,6 +330,24 @@ local ok, err = pcall(function()
   if #ui.hospital.staff ~= staff_before + 1 then fail("a tap on the nurse did not hire her") end
   local staffed = "a nurse held, dragged and placed by finger"
 
+  -- Saving: a finger page, the name and a gold Save first (Jan, 2026-12-21:
+  -- "When I try saving the game, the menu is super small").
+  do
+    local save = UISaveGame(ui)
+    ui:addWindow(save)
+    tick(1)
+    local form = save.touch_form
+    if not form then fail("save: not a finger page") end
+    local first = form:entries().rows[1]
+    if not first or not first.cells[1].textbox or not first.cells[2].primary then
+      fail("save: the first row is not the name with a gold Save")
+    end
+    shot("5b-save")
+    save:close()
+    tick(1)
+    if not form.closed then fail("save: its page stayed") end
+    sizes[#sizes + 1] = "save page"
+  end
   -- The chart screens: as big as the screen allows, and a big close button
   -- a finger hits (Jan, 2026-12-21: "the closure button is tiny").
   local charts = {}

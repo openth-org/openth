@@ -390,6 +390,11 @@ Touch.ZOOM = {
   UIBottomPanel = 4,
   UIInformation = 2, UIConfirmDialog = 2,
   UIBuildRoom = 2, UIFurnishCorridor = 2, UIHireStaff = 2,
+  -- A machine's, a person's and a patient's windows (Jan, 2026-12-21: "make
+  -- the default X larger"); the multiplayer chat and its line ("the chat
+  -- window is tiny ... should be doubled in size").
+  UIMachine = 2, UIStaff = 2, UIPatient = 2,
+  UIMultiplayerChat = 2, UIMultiplayerChatInput = 2,
   -- The chart screens (bank, graphs, staff...): as tall as the room above
   -- the bottom bar allows (Jan, 2026-12-21: "how could it be redone as a
   -- whole to make it more screen friendly").

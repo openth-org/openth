@@ -1213,6 +1213,13 @@ function UI:addWindow(window)
   -- The menus before a game, for fingers (dialogs/touch_form.lua).
   local form = rawget(_G, "UITouchForm")
   if form then form.wrap(self, window) end
+  -- A message over a finger menu (an error, "save over it?"): above it.
+  local confirm, info = rawget(_G, "UIConfirmDialog"), rawget(_G, "UIInformation")
+  if form and ((confirm and class.is(window, confirm)) or (info and class.is(window, info)))
+      and self:getWindow(form) then
+    window.on_top = true
+    self:sendToTop(window)
+  end
   -- A chart screen's big close button (dialogs/touch_close.lua).
   local close = rawget(_G, "UITouchClose")
   if close then close.wrap(self, window) end

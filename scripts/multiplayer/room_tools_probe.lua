@@ -150,8 +150,7 @@ local ok, err = pcall(function()
   shot("3-windows")
   if windows == 0 then fail("no windows went in") end
   -- Every wall tile that can have a window has one (Jan, 2026-12-21: "It
-  -- should add all the windows possible"), but the corners and the door's
-  -- neighbours.
+  -- should add all the windows possible"), but the corners and the door.
   local door_x = rect.x + math.floor(w / 2)
   local sides = {
     {"north", rect.x, rect.y, 1, 0, w}, {"south", rect.x, rect.y + h - 1, 1, 0, w},
@@ -161,7 +160,9 @@ local ok, err = pcall(function()
   for _, side in ipairs(sides) do
     for i = 1, side[6] - 2 do
       local x, y = side[2] + side[4] * i, side[3] + side[5] * i
-      if not (side[1] == "north" and math.abs(x - door_x) <= 1) then
+      -- (Beside the door too: Jan, 2026-12-21, "The windows are missing
+      -- (1-2) next to the door".)
+      if not (side[1] == "north" and x == door_x) then
         editor:setWindowBlueprint(x, y, side[1])
         if editor.blueprint_window.valid then missed = missed + 1 end
       end

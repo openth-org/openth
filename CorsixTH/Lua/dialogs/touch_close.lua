@@ -38,6 +38,12 @@ local UITouchClose = _G["UITouchClose"] ---@type UITouchClose
 --! controls on, a chart screen of the game's own screen.
 UITouchClose.CLASSES = {"UIFullscreen", "UIMachine", "UIStaff", "UIPatient", "UIHireStaff"}
 
+--! A button's width: a square, or three for a button with a sentence on
+--! it (a fax's answers).
+function UITouchClose:widthOf(a)
+  return a.wide and self.size * 3 or self.size
+end
+
 function UITouchClose.wanted(ui, window)
   local app = ui.app
   if window.parent ~= ui or app.config.touch_controls == false or window.touch_close then return false end
@@ -111,9 +117,18 @@ function UITouchClose:place()
     end
   end
   local column = count * size + (count - 1) * self.gap
+  local widest = size
+  for _, a in ipairs(self:actions()) do widest = math.max(widest, a.wide and size * 3 or size) end
+  if target and target.width then
+    -- (Room for the widest beside the window, else at the screen's edge.)
+    local s = TheApp.gfx:getUIScale()
+    local tx = target:getRealXY()
+    local right = tx + target.width * s * (target._zoom or 1)
+    x = right + pad + widest <= sw and right + pad or sw - widest - pad
+  end
   self.x = math.floor(x)
   self.y = math.max(0, math.min(math.floor(y + UITouchMenu.topInset(sh)), sh - column - pad))
-  self.width, self.height = size, column
+  self.width, self.height = widest, column
 end
 
 --! The button at (x, y) in the column, if any.
@@ -123,7 +138,8 @@ function UITouchClose:actionAt(x, y)
   local i = math.floor(y / step) + 1
   if y - (i - 1) * step >= self.size then return nil end
   local list = self:actions()
-  return list[i] and i or nil
+  if not list[i] or x >= self:widthOf(list[i]) then return nil end
+  return i
 end
 
 --! A button's place on the screen (for scripted tests): the cross, or the
@@ -184,10 +200,11 @@ function UITouchClose:draw(canvas, x, y)
   local n = math.floor(size * 0.28)
   for i, a in ipairs(self:actions()) do
     local px, py = x + self.x, y + self.y + (i - 1) * (size + self.gap)
+    local bw = self:widthOf(a)
     local face = self.pressed == i and self.light or (a.primary and self.gold or self.face)
-    canvas:drawRect(self.dark, px, py, size, size)
-    canvas:drawRect(self.light, px, py, size - e, size - e)
-    canvas:drawRect(face, px + e, py + e, size - e * 2, size - e * 2)
+    canvas:drawRect(self.dark, px, py, bw, size)
+    canvas:drawRect(self.light, px, py, bw - e, size - e)
+    canvas:drawRect(face, px + e, py + e, bw - e * 2, size - e * 2)
     local cx, cy = px + math.floor(size / 2), py + math.floor(size / 2)
     if a.kind == "close" then
       -- The cross, in squares (no font or picture needed).
@@ -210,7 +227,15 @@ function UITouchClose:draw(canvas, x, y)
         self.font = TheApp.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil,
             {apply_ui_scale = true, scale_mul = mul, ttf_shadow = true}, false)
       end
-      self.font:draw(canvas, UITouchMenu.tidy(a.text), px, py, size, size)
+      local text = UITouchMenu.tidy(a.text)
+      if a.wide then
+        -- (A sentence: on as many lines as the button holds.)
+        local _, text_h = self.font:sizeOf(text, bw - e * 4)
+        self.font:drawWrapped(canvas, text, px + e * 2, py + math.max(e, math.floor((size - (text_h or 0)) / 2)),
+            bw - e * 4, "center", 3)
+      else
+        self.font:draw(canvas, text, px, py, size, size)
+      end
     end
   end
 end

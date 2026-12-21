@@ -134,6 +134,21 @@ function UIFax:draw(canvas, x, y)
   end
 end
 
+--! The big buttons beside the fax on a touch screen (dialogs/touch_close.lua;
+--! Jan, 2026-12-21: "the fax options - they are quite close to each other -
+--! maybe below the X could be larger button options"): each answer it may
+--! take, its words on a wide button, above the cross.
+function UIFax:touchActions()
+  local out = {}
+  for i, c in ipairs(self.message.choices or {}) do
+    if c.enabled ~= false and c.choice ~= "disabled" then
+      out[#out + 1] = {kind = "choice" .. i, text = c.text, wide = true,
+        fn = function(fax) fax:buttonChoice(i) end}
+    end
+  end
+  return out
+end
+
 --! The player clicked a choice. In multiplayer every peer applies it at the
 --! same step (fax_choice command); the fax closes here meanwhile.
 function UIFax:buttonChoice(choice_number)

@@ -456,7 +456,10 @@ function UIMultiplayerLevels:touchFormRows(rows)
     local out = {}
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do
-        if cell.button == self.choose_button then out[#out + 1] = {cells = {cell}} end
+        if cell.button == self.choose_button then
+          cell.primary = true
+          out[#out + 1] = {cells = {cell}}
+        end
       end
     end
     return out
@@ -494,6 +497,8 @@ function UIMultiplayerLevels:touchFormRows(rows)
   end
   if #switch > 0 then out[#out + 1] = {cells = switch} end
   if players then out[#out + 1] = {cells = {players}} end
+  -- (Choose in gold: what to tap once a level is picked. Jan, 2026-12-21.)
+  if choose then choose.primary = true end
   out[#out + 1] = {cells = choose and {choose, details} or {details}}
   for i = 1, #levels, 2 do
     out[#out + 1] = {cells = {levels[i], levels[i + 1]}}
