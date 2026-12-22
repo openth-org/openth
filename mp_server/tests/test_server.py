@@ -2142,7 +2142,13 @@ def test_a_player_in_another_app_is_waited_for(run, monkeypatch):
     async def body(server, port):
         a, b = await two_players_in_room(port)
         a.send(encode("AWAY", on=1))
-        await asyncio.sleep(1.5)  # (three times SILENT_DROP, no PONG)
+        # Three times SILENT_DROP with no PONG from Alice (Bob answers his).
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            try:
+                await b.line(timeout=0.2)
+            except asyncio.TimeoutError:
+                pass
         assert sorted(p.name for p in server.rooms["r1"].players.values()) == ["Alice", "Bob"]
         # Back: the usual limit again.
         a.send(encode("AWAY", on=0))
