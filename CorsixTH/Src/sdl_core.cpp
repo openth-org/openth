@@ -340,7 +340,19 @@ void mainloop(lua_State* L) {
   lua_getfield(L, -1, "video");
   render_target* target = static_cast<render_target*>(lua_touserdata(L, -1));
 
-  while ((wait_error = SDL_WaitEvent(&e))) {
+  // The next event. In the background (Android) SDL's endless wait does not
+  // wake for the game's timer (its lifecycle wait blocks while the app is
+  // paused), so the game would stop: short waits instead, again and again.
+  auto next_event = [&in_background](SDL_Event* ev) -> bool {
+    while (in_background) {
+      if (SDL_WaitEventTimeout(ev, 50)) {
+        return true;
+      }
+    }
+    return SDL_WaitEvent(ev);
+  };
+
+  while ((wait_error = next_event(&e))) {
     bool do_frame = false;
     bool do_timer = false;
 
