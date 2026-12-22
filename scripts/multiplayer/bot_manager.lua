@@ -2656,10 +2656,18 @@ function M:plotAnswer(offer)
 end
 
 --! Do the most urgent project it can afford (one at a time, like a person).
-function M:doProject(s)
+function M:doProject(s, wishes_only)
   local bot = self.bot
   if s.day < self.next_project then return end
   local list = self:projects(s)
+  -- (Off its turn, M:requests: only what a team mate wished.)
+  if wishes_only then
+    local wished = {}
+    for _, p in ipairs(list) do
+      if self.wishes[p.key] then wished[#wished + 1] = p end
+    end
+    list = wished
+  end
   -- (Its character may keep more in the bank, borrow sooner or later, and
   -- build at its own pace: bot_personality.lua.)
   local reserve = math.max(RESERVE, self:knob("reserve", RESERVE))
@@ -5734,6 +5742,21 @@ end
 --------------------------------------------------------------------------------
 
 --! Called from Bot:think twice a second.
+--! Off its turn (Bot:hospitalTurn: another bot of its hospital runs it
+--! now), once a game day: only what somebody asked this bot for, so that
+--! nobody waits a month for it: staff for an ally (M:sendAskedStaff) and a
+--! team mate's wishes.
+function M:requests()
+  if not next(self.wishes) and not next(self.hire_for or {}) then return end
+  local day = self.bot:gameDay()
+  if day < (self.next_request or 0) then return end
+  self.next_request = day + 1
+  local s = self:assess()
+  self.s = s
+  if self:sendAskedStaff(s) or not next(self.wishes) then return end
+  self:doProject(s, true)
+end
+
 function M:think()
   local bot = self.bot
   local day = bot:gameDay()

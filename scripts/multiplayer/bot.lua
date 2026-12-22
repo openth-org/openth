@@ -918,13 +918,54 @@ function Bot:sharesWithPerson()
     local line = here and LINES.mate_back[1] or LINES.mate_away[1]
     log(here and "a team mate is back: they run the hospital's decisions again" or
         "the team mates are away: running the whole hospital")
-    for _, peer in ipairs(mates) do
+    -- (Only the bot whose turn it is says so: Bot:hospitalTurn. Edna and
+    -- Agnes both said "Welcome back" to Jan, eu2 2026-12-22.)
+    for _, peer in ipairs(self.off_turn and {} or mates) do
       local name = self:playerName(peer)
       local said = fill_in(line, {name = name or "friend"})
       self:say(said, typing(said), peer)
     end
   end
   return here
+end
+
+-- Game days a bot runs its hospital before the next bot of that hospital
+-- does (Bot:hospitalTurn); 0: every bot runs it at once, as before.
+local TURN_DAYS = tonumber(os.getenv("MP_BOT_TURN_DAYS") or "") or 30
+
+--! Is it this bot's turn to run its hospital? Bots of one hospital take
+--! turns, a game month each, in place order (Jan, eu2 2026-12-22: Clive
+--! and Dora both ran hospital 1 of a TRIAGE game; each planned on its own,
+--! so both put a bench on the same tile, hired for the same need and gave
+--! the same bonuses, and by month 5 it had $6,651, 17 staff and reputation
+--! 500 against $41,159, 10 staff and 620 for Bertie alone). The bot whose
+--! turn it is builds, hires, answers faxes and bids; the others finish a
+--! room of their own, chat, and do at once what somebody asked of them
+--! (Manager:requests). A bot that is not in the game any more is skipped,
+--! so a hospital never waits for one; every bot of the room counts the
+--! same way (peer order and the game's month), without asking the others.
+function Bot:hospitalTurn()
+  if TURN_DAYS <= 0 or not self.world then return true end
+  local session = TheApp.mp_session
+  local me = session and session.peer_id
+  local mine = self:hospitalIndex()
+  local bots = {}
+  for peer, h in pairs(self.lobby.peer_hospital or {}) do
+    if h == mine and peer ~= me then
+      local name, is_bot = self:playerName(peer)
+      if name and is_bot and self:inGame(peer) then bots[#bots + 1] = peer end
+    end
+  end
+  if #bots == 0 then return true end
+  bots[#bots + 1] = me
+  table.sort(bots)
+  local turn = bots[math.floor((self:gameDay() - 1) / TURN_DAYS) % #bots + 1]
+  if turn ~= self.turn_of then
+    self.turn_of = turn
+    log(turn == me and fmt("runs hospital %d now (%d bots take turns)", mine, #bots) or
+        fmt("%s runs hospital %d now; this bot finishes its own work", self:playerName(turn) or "?", mine))
+  end
+  return turn == me
 end
 
 --! This bot's place among the game's bots (1, 2, ...: by peer, the same
@@ -1158,10 +1199,12 @@ function Bot:onChat(f)
   -- An ally asks for one of its plots, with or without a number: its land
   -- decides (Manager:plotRequest; the model is not asked). In the team's
   -- chat only the bot named answers, or else the one that owns the plot
-  -- named, or has the most room (Bot:isPlotDonor).
+  -- named, or has the most room (Bot:isPlotDonor; of that hospital's bots
+  -- the one whose turn it is, Bot:hospitalTurn).
   local function plot_turn(plot)
     return named or (private and f.team ~= "1") or
-        (not self:namesOtherBot(text) and self:isPlotDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer], plot))
+        (not self:namesOtherBot(text) and self:isPlotDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer], plot) and
+            self:hospitalTurn())
   end
   if (private or named) and ally and self.world and is_plot_request(text) then
     local plot = parse_plot(text)
@@ -1171,10 +1214,12 @@ function Bot:onChat(f)
   -- An ally asks for money, with or without a sum: the bank decides (the
   -- model is not asked: it could promise what the bank cannot do).
   -- Asked in the team's chat, which every bot of the team gets, only the one
-  -- named answers, or else the one with the most money.
+  -- named answers, or else the one with the most money (of that hospital's
+  -- bots only the one whose turn it is, else each gave: Bot:hospitalTurn).
   local function money_turn()
     return named or (private and f.team ~= "1") or
-        (not self:namesOtherBot(text) and self:isBestDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer]))
+        (not self:namesOtherBot(text) and self:isBestDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer]) and
+            self:hospitalTurn())
   end
   if (private or named) and ally and self.world and is_money_request(text) then
     if money_turn() then self:answerMoneyRequest(peer, name, parse_amount(text), to) end
@@ -4950,10 +4995,13 @@ function Bot:think()
   local hospital = world.ui.hospital
   local plan = self.plan
   local day = self:gameDay()
-  if self:bidAtAuction() then return end
-  self:answerOffers()
+  -- (Several bots in one hospital take turns to run it.)
+  local turn = self:hospitalTurn()
+  self.off_turn = not turn
+  if turn and self:bidAtAuction() then return end
+  if turn then self:answerOffers() end
   self:plotWaitTick()
-  self:careForStaff(day)
+  if turn then self:careForStaff(day) end
   -- (Tests: wishes as if a team mate asked for them.)
   if self.manager and os.getenv("MP_BOT_WISHES") then
     self.test_wishes = self.test_wishes or {}
@@ -4973,7 +5021,7 @@ function Bot:think()
   end
   -- (A person sharing the hospital answers its emergencies, unless they let
   -- the bot answer faxes: Bot:mayDo.)
-  if not self.manager or self:mayDo("faxes") then self:answerEmergencies() end
+  if turn and (not self.manager or self:mayDo("faxes")) then self:answerEmergencies() end
 
   if day >= plan.greet and not plan.greeted then
     plan.greeted = true
@@ -5009,6 +5057,12 @@ function Bot:think()
     -- The smart brain: a room being furnished or edited first, then the
     -- manager.
     if self:furnishTick() or self:editTick() or self:takeUpLeftovers() then return end
+    if not turn then
+      -- (Who of the hospital's people is here, quietly; and what was asked.)
+      self:sharesWithPerson()
+      self.manager:requests()
+      return
+    end
     -- (Not when bots leave the building to the person sharing the hospital:
     -- the "helpers" game option.)
     local leaves_building = self:leavesBuilding()
@@ -5036,8 +5090,8 @@ function Bot:think()
     return
   end
 
-  -- A placed (won or out) racer does no more.
-  if hospital.mp_place then return end
+  -- A placed (won or out) racer does no more; nor a bot not on its turn.
+  if hospital.mp_place or not turn then return end
 
   if day >= plan.desk and #hospital:getReceptionDesks() == 0 then
     plan.desk = self:later(3)

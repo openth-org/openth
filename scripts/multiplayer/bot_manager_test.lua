@@ -734,6 +734,46 @@ do
 end
 print("projects ok")
 
+-- Two bots in one hospital take turns (Bot:hospitalTurn, Jan, eu2
+-- 2026-12-22). Off its turn a bot does only what a team mate wished
+-- (M:requests), not its own plans; without a wish not even an assessment.
+do
+  local ran = {}
+  local function project(key, score)
+    return {key = key, score = score, cost = 100, run = function()
+      ran[#ran + 1] = key
+      return true
+    end}
+  end
+  local assessed = 0
+  local m = setmetatable({bot = {later = function(_, d) return 100 + d end, gameDay = function() return 100 end},
+      next_project = 0, failed = {}, no_space = {}, boost = {}, wishes = {}, history = {}, bought_last = {},
+      rand = function(a) return a end, log = function() end, note = function() end,
+      noteSpent = function() end, objectCount = function() return 0 end, tellWisher = function() end,
+      sendAskedStaff = function() return false end}, M)
+  function m.assess()
+    assessed = assessed + 1
+    return {day = 100, balance = 50000, loan = 0, max_loan = 0, hosp = {}}
+  end
+  function m.projects()
+    return {project("buy:bench", 30), project("room:toilets", 20), project("hire:Nurse", 10)}
+  end
+  m:requests()
+  eq(assessed, 0, "off its turn, no wish: nothing assessed")
+  eq(#ran, 0, "off its turn, no wish: nothing done")
+  m.wishes["room:toilets"] = {until_day = 160, had = 0}
+  m:requests()
+  eq(table.concat(ran, ","), "room:toilets", "off its turn: only the wish")
+  eq(m.wishes["room:toilets"], nil, "the wish is done")
+  m:requests()
+  eq(#ran, 1, "the same day: nothing more")
+  -- On its turn the whole list as before.
+  ran, m.next_project = {}, 0
+  m:doProject({day = 101, balance = 50000, loan = 0, max_loan = 0, hosp = {}})
+  eq(table.concat(ran, ","), "buy:bench", "on its turn: its best project")
+end
+print("turns ok")
+
 -- Junior doctors (Argus, 2026-11-14): a GP's office gets a better doctor at
 -- the weekly look; from the 4th month any junior at work is replaced; a
 -- junior surgeon nobody can replace stays; one in the training room stays.
