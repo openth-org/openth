@@ -214,4 +214,42 @@ describe("Multiplayer room places", function()
     assert.are.same({}, window:swapPlaces())
     assert.are.same({1, 2, 3, 4}, window:rowPeers())
   end)
+
+  -- Jan, 2026-12-22: right clicks on the team buttons, one after another;
+  -- each new team moved players to other lines, so the next click changed
+  -- somebody else's team.
+  it("keeps the lines' order while they are clicked, and sorts them after", function()
+    local window, sent = room_window()
+    local now = 1000
+    local old_clock = MultiplayerSession.defaultClock
+    MultiplayerSession.defaultClock = function() return function() return now end end
+    local ok, err = pcall(function()
+      local line = {x = 20, y = 40, w = 300, h = 25}
+      window.player_panels = {line, {x = 20, y = 70, w = 300, h = 25}, {x = 20, y = 100, w = 300, h = 25}}
+      window.team_buttons = {{panel_for_sprite = {x = 430, y = 40, w = 70, h = 25}}}
+      -- The pointer far from the lines: the new order at once.
+      window.cursor_x, window.cursor_y = 10, 400
+      assert.are.same({4, 3, 1}, window:_heldRows({4, 3, 1}))
+      window.row_peer = {1, 3, 4}
+      -- A right click on line 3's team: Bert stays on line 3 (and Ann on 2)
+      -- although the sorted order would move him.
+      window:clickTeam(3, -1)
+      assert.are.same({"seat", nil, 1, "4"}, sent[1])
+      assert.are.same({1, 3, 4}, window:_heldRows({4, 3, 1}))
+      assert.is_true(window.rows_unsorted)
+      window.row_peer = {1, 3, 4}
+      -- A player who left goes, a new one comes after the rest.
+      assert.are.same({1, 4, 5}, window:_heldRows({5, 4, 1}))
+      -- Two seconds later with the pointer still on the lines: still held.
+      now = now + 2500
+      window.cursor_x, window.cursor_y = 100, 75
+      assert.are.same({1, 3, 4}, window:_heldRows({4, 3, 1}))
+      -- The pointer leaves: sorted.
+      window.cursor_x, window.cursor_y = 100, 300
+      assert.are.same({4, 3, 1}, window:_heldRows({4, 3, 1}))
+      assert.is_nil(window.rows_unsorted)
+    end)
+    MultiplayerSession.defaultClock = old_clock
+    assert(ok, err)
+  end)
 end)
