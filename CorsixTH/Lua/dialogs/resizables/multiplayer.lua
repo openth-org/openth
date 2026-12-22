@@ -313,17 +313,24 @@ function UIMultiplayer:_buildConnect()
   button(self, 20, 185 + extra, 180, S.connect, self.buttonConnect, T.connect)
   button(self, WIDTH - 200, 185 + extra, 180, S.back, self.close)
   local offer = self.pack_offer
+  -- The server's version: what to press now, so orange (Jan, 2026-12-22: "I
+  -- kept clicking on Connect and didn't notice the other button").
+  self.version_button = nil
   if offer and offer.how ~= "newer_game" then
     -- (The server's build, downloaded by the game, or one it has already.)
     local text = offer.how == "download" and
         S.get_version:format(UIMultiplayerDownload.megabytes(offer.size)) or S.switch_version
-    button(self, 20, 220 + extra, WIDTH - 40, text, self.buttonGetVersion,
-        offer.how == "download" and T.get_version or T.switch_version)
+    self.version_button = button(self, 20, 220 + extra, WIDTH - 40, text, self.buttonGetVersion,
+        offer.how == "download" and T.get_version or T.switch_version, UIMultiplayer.VERSION_COLOUR)
   elseif self.download then
     local release = self.download.release ~= "" and self.download.release or S.server_version
-    button(self, 20, 220 + extra, WIDTH - 40, S.download:format(release), self.buttonDownload, T.download)
+    self.version_button = button(self, 20, 220 + extra, WIDTH - 40, S.download:format(release),
+        self.buttonDownload, T.download, UIMultiplayer.VERSION_COLOUR)
   end
 end
+
+--! The server's-version button's colour: the finger pages' gold.
+UIMultiplayer.VERSION_COLOUR = {red = 200, green = 170, blue = 60}
 
 function UIMultiplayer:buttonDownload()
   openURL(self.download.url)
@@ -539,6 +546,15 @@ end
 --! chosen one lighter; a tap on it again joins it. Then the window's other
 --! rows (Join, Start new game...).
 function UIMultiplayer:touchFormRows(rows)
+  -- (Connect view: the server's-version button gold, as on the PC.)
+  local version = self.version_button and self.version_button.panel_for_sprite
+  if self.view == "connect" and version then
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.panel == version then cell.primary = true end
+      end
+    end
+  end
   if self.view == "room" and self.player_panels then return self:_touchRoomRows(rows) end
   if self.view ~= "rooms" or not self.room_rows then return rows end
   local own = {}

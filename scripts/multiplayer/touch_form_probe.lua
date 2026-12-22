@@ -273,6 +273,33 @@ local ok, err = pcall(function()
   if lobby.name_box.text ~= name_was .. "X" then fail("typed name not kept: " .. tostring(lobby.name_box.text)) end
   if #f:entries().rows < 3 then fail("after typing: the form's rows did not come back") end
   lobby.name_box:setText(name_was)
+  -- A server of another version: its "get the server's version" button gold
+  -- (Jan, 2026-12-22: he kept pressing Connect instead).
+  do
+    local offer_was, lobby_was = MultiplayerPack.offer, app.mp_lobby
+    MultiplayerPack.offer = function() return {how = "download", size = 41 * 1024 * 1024, build = "x"} end
+    app.mp_lobby = {state = "closed", error = {code = "build_mismatch"}, poll = function() end}
+    lobby:rebuild()
+    tick(2)
+    lobby = findWindow(ui, UIMultiplayer)
+    f = form()
+    local gold = false
+    for _, row in ipairs(f:entries().rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.primary and lobby.version_button and cell.panel == lobby.version_button.panel_for_sprite then
+          gold = true
+        end
+      end
+    end
+    if not gold then fail("the server's-version button is not gold") end
+    shot("17c-get-version")
+    MultiplayerPack.offer, app.mp_lobby = offer_was, lobby_was
+    lobby:rebuild()
+    tick(2)
+    lobby = findWindow(ui, UIMultiplayer)
+    f = form()
+    counts[#counts + 1] = "server's version gold"
+  end
   if os.getenv("MP_SERVER") then
     -- Connected to a server: its rooms, then a room of our own.
     tapCell(f, UITouchMenu.tidy(_S.multiplayer_window.connect):upper())
@@ -461,7 +488,7 @@ local ok, err = pcall(function()
     app.config.professor_menu = true
     ui:setMenuBackground()
     for i = #(ui.windows or {}), 1, -1 do
-      local win = ui.windows[i]
+      local win = ui.windows and ui.windows[i]
       if win and (win.modal_class == "main menu" or class.is(win, UITipOfTheDay)) then win:close() end
     end
     local prof = ui:openMainMenu()
