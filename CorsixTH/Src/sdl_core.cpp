@@ -42,6 +42,12 @@ SOFTWARE.
 namespace {
 
 int l_init(lua_State* L) {
+#ifdef SDL_PLATFORM_ANDROID
+  // The game goes on while the app is behind another one (see mainloop):
+  // set here, as the manifest's SDL_ENV entry came too late for SDL's
+  // events (found on the emulator: the loop still blocked when paused).
+  SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
+#endif
   Uint32 flags = 0;
   int i;
   int argc = lua_gettop(L);
@@ -335,6 +341,11 @@ void mainloop(lua_State* L) {
   // the manifest): a multiplayer game must go on for the others. Nothing is
   // drawn then; the screen is not ours.
   bool in_background = false;
+  // Android: no drawing from the moment the app loses focus (it is leaving
+  // the screen): a frame swapped while its surface goes away waits for it
+  // for ever, and the game's loop with it. (Found on the emulator: the
+  // background event was never reached.) Desktop windows keep drawing.
+  bool unfocused = false;
 
   lua_getglobal(L, "TheApp");
   lua_getfield(L, -1, "video");
@@ -343,8 +354,8 @@ void mainloop(lua_State* L) {
   // The next event. In the background (Android) SDL's endless wait does not
   // wake for the game's timer (its lifecycle wait blocks while the app is
   // paused), so the game would stop: short waits instead, again and again.
-  auto next_event = [&in_background](SDL_Event* ev) -> bool {
-    while (in_background) {
+  auto next_event = [&in_background, &unfocused](SDL_Event* ev) -> bool {
+    while (in_background || unfocused) {
       if (SDL_WaitEventTimeout(ev, 50)) {
         return true;
       }
@@ -447,12 +458,17 @@ void mainloop(lua_State* L) {
           nargs = 1;
           break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+          unfocused = false;
+          do_frame = true;
           last_dispatch = dispatch_active;
           push_app_dispatch(L, last_dispatch);
           lua_pushinteger(L, 1);
           nargs = 2;
           break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+#ifdef SDL_PLATFORM_ANDROID
+          unfocused = true;
+#endif
           last_dispatch = dispatch_active;
           push_app_dispatch(L, last_dispatch);
           lua_pushinteger(L, 0);
@@ -569,7 +585,7 @@ void mainloop(lua_State* L) {
       do_frame = do_frame || (lua_toboolean(L, -1) != 0);
       lua_pop(L, 2);
     }
-    if ((do_frame || !fps.limit_fps) && !in_background) {
+    if ((do_frame || !fps.limit_fps) && !in_background && !unfocused) {
       last_dispatch = dispatch_frame;
       do {
         if (fps.track_fps) {

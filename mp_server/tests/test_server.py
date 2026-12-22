@@ -2132,6 +2132,35 @@ def test_a_silent_connection_is_closed(run, monkeypatch):
     run(body)
 
 
+def test_a_player_in_another_app_is_waited_for(run, monkeypatch):
+    # (Jan, 2026-12-22: Android paused his game while he attached a
+    # screenshot; the server closed his connection after 20 s of silence.)
+    monkeypatch.setattr(srv, "SILENT_DROP", 0.5)
+    monkeypatch.setattr(srv, "AWAY_DROP", 60.0)
+    monkeypatch.setattr(srv, "PING_INTERVAL_LOBBY", 0.1)
+
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        a.send(encode("AWAY", on=1))
+        await asyncio.sleep(1.5)  # (three times SILENT_DROP, no PONG)
+        assert sorted(p.name for p in server.rooms["r1"].players.values()) == ["Alice", "Bob"]
+        # Back: the usual limit again.
+        a.send(encode("AWAY", on=0))
+        await b.expect("CHAT", text="Alice left")
+    run(body)
+
+
+def test_welcome_says_the_server_takes_away(run):
+    async def body(server, port):
+        r, w = await asyncio.open_connection("127.0.0.1", port)
+        w.write(encode("HELLO", proto=1, name="Ann", build="b1").encode() + b"\n")
+        line = (await asyncio.wait_for(r.readline(), 3)).decode().strip()
+        verb, f = decode(line)
+        assert verb == "WELCOME" and f.get("away") == "1"
+        w.close()
+    run(body)
+
+
 def test_a_returning_name_takes_its_silent_place_in_the_room(run, monkeypatch):
     monkeypatch.setattr(srv, "RECLAIM_SILENT", 0.2)
     monkeypatch.setattr(srv, "SILENT_DROP", 60.0)

@@ -520,6 +520,18 @@ end
 
 function MultiplayerLobby:refreshRooms() self:send("LIST") end
 
+--! The app is briefly behind another one (true; a phone pauses the game
+--! then) or back (false): the server waits longer for this player meanwhile
+--! instead of closing a silent connection (Jan, 2026-12-22: his room was
+--! gone after he attached a screenshot). Only to a server that takes it.
+function MultiplayerLobby:setAway(away)
+  if not self.server_takes_away or self.state == "closed" then return end
+  away = away and true or false
+  if away == (self.away or false) then return end
+  self.away = away
+  self:send("AWAY", {on = away and 1 or 0})
+end
+
 --!param opts (table) room, password, max, mode, level, difficulty, speed_control
 function MultiplayerLobby:createRoom(opts)
   self.error = nil
@@ -1070,6 +1082,8 @@ function MultiplayerLobby:_onWELCOME(f)
   self.state = "connected"
   self.player_id = tonumber(f.id)
   self.motd = f.motd
+  -- (The server takes AWAY: MultiplayerLobby:setAway.)
+  self.server_takes_away = f.away == "1"
   self:_changed("connected", f)
   self:refreshRooms()
 end
@@ -2181,6 +2195,13 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
         end, "mp_bot_chat")
   end
   menu:appendMenu(_S.multiplayer_window.menu_bot_chat, bot_chat)
+  -- The scoreboard in the bottom right corner, on this computer only (saved
+  -- in the config; off unless switched on: Jan, 2026-12-22).
+  local mp_scores = corsixth.require("mp_scores")
+  menu:appendCheckItem(_S.multiplayer_window.menu_scoreboard, mp_scores.boardOn(TheApp), function(item)
+    TheApp.config.multiplayer_scoreboard = item.checked
+    TheApp:saveConfig()
+  end, nil, function() return mp_scores.boardOn(TheApp) end)
   if MultiplayerLobby.isRace(mode) and not (world and world.mp_coop and world.mp_coop.tricks_off) then
     menu:appendItem(_S.multiplayer_window.menu_sabotage, function()
       local current = TheApp.ui

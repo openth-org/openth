@@ -1554,8 +1554,16 @@ function App:onMouseWheel(...)
   return self.ui:onMouseWheel(...)
 end
 
-function App:onWindowActive(...)
-  return self.ui:onWindowActive(...)
+function App:onWindowActive(gain, ...)
+  -- Android: losing focus means the app is leaving the screen, and Android
+  -- will pause the game; the multiplayer server is told, so it waits for
+  -- this player (MultiplayerLobby:setAway).
+  local menu = rawget(_G, "UITouchMenu")
+  if menu and menu.onAndroid and menu.onAndroid() then
+    local lobby = self.mp_lobby or (self.mp_session and self.mp_session.lobby)
+    if lobby and lobby.setAway then lobby:setAway(gain == 0) end
+  end
+  return self.ui:onWindowActive(gain, ...)
 end
 
 --- Window has been resized by the user.

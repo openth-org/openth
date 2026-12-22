@@ -150,6 +150,11 @@ DROP_WAIT = float(os.environ.get("CORSIXTH_MP_DROP_WAIT", "300"))
 # died without closing; his old self stayed in the room as its owner, and
 # he could not take his place back). 0: never.
 SILENT_DROP = float(os.environ.get("CORSIXTH_MP_SILENT_DROP", "20"))
+# ... unless the player said they are briefly in another app (AWAY on=1: a
+# phone's game is paused by Android while another app is in front; Jan,
+# 2026-12-22, his room was gone after he attached a screenshot): then it
+# waits this long for them. The game waits for them meanwhile.
+AWAY_DROP = float(os.environ.get("CORSIXTH_MP_AWAY_DROP", "180"))
 # Somebody joins a room under the name of a person in it whose connection
 # has been silent this long: it is them, back; they get that place at once.
 RECLAIM_SILENT = 5.0
@@ -302,6 +307,8 @@ class Player:
     rtt_samples: list[float] = field(default_factory=list)
     rtt_recent: list[tuple[float, float]] = field(default_factory=list)  # (time, ms)
     last_heard: float = field(default_factory=time.monotonic)
+    # In another app for a while (AWAY on=1): silence allowed up to AWAY_DROP.
+    away: bool = False
     pings: dict[int, float] = field(default_factory=dict)
     next_ping_id: int = 1
     last_step: int = 0
@@ -631,6 +638,14 @@ class Room:
         return fields
 
 
+def silent_limit(player: "Player") -> float:
+    """How long a person's connection may stay silent before it is closed (0:
+    for ever): longer while they said they are in another app (AWAY)."""
+    if SILENT_DROP <= 0:
+        return 0.0
+    return max(SILENT_DROP, AWAY_DROP) if player.away else SILENT_DROP
+
+
 class Server:
     def __init__(self, motd: str = "", max_connections: int = MAX_CONNECTIONS,
                  max_per_address: int = MAX_PER_ADDRESS,
@@ -840,9 +855,10 @@ class Server:
                 await asyncio.sleep(PING_INTERVAL_GAME if running else PING_INTERVAL_LOBBY)
                 if not player.name:
                     continue
-                if SILENT_DROP > 0 and not player.is_bot and not player.is_referee and \
-                        time.monotonic() - player.last_heard > SILENT_DROP:
-                    self._close_silent(player, f"nothing heard for {SILENT_DROP:g} s")
+                limit = silent_limit(player)
+                if limit > 0 and not player.is_bot and not player.is_referee and \
+                        time.monotonic() - player.last_heard > limit:
+                    self._close_silent(player, f"nothing heard for {limit:g} s")
                     return
                 pid = player.next_ping_id
                 player.next_ping_id += 1
@@ -949,8 +965,10 @@ class Server:
             player.other_data = f.get("data", "")
             log.info("player %d (%r) has Theme Hospital data %s (this server's %s): gets the "
                      "referee's game", player.pid, name, player.other_data, self.data_check.data)
+        # (away=1: this server takes AWAY; an older one would answer it with
+        # an error.)
         player.send(encode("WELCOME", proto=PROTOCOL_VERSION, id=player.pid,
-                           server=SERVER_VERSION, motd=self.motd or None))
+                           server=SERVER_VERSION, motd=self.motd or None, away=1))
         log.info("player %d is %r, build %s", player.pid, name, player.build)
         return True
 
@@ -1059,6 +1077,15 @@ class Server:
             del player.rtt_samples[:-20]
             player.rtt_recent.append((now, (now - sent) * 1000))
             player.rtt_recent = [(t, ms) for t, ms in player.rtt_recent if now - t <= RTT_WINDOW]
+
+    def _on_away(self, player: Player, f: dict[str, str]) -> None:
+        """AWAY on=1: the player's app is briefly behind another one (a phone);
+        on=0: back. Their silence is allowed for AWAY_DROP meanwhile."""
+        away = f.get("on") == "1"
+        if away != player.away:
+            log.info("player %d (%r) %s", player.pid, player.name,
+                     "is in another app for a while" if away else "is back")
+        player.away = away
 
     def _on_ping(self, player: Player, f: dict[str, str]) -> None:
         player.send(encode("PONG", id=f.get("id")))
