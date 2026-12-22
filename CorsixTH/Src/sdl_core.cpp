@@ -251,7 +251,22 @@ int l_stop_text_input(lua_State* L) {
   return 0;
 }
 
-constexpr std::array<luaL_Reg, 10> sdllib{
+// sdl.androidMessage(command, param): a message to the Android app's Java
+// side (SDL_SendAndroidMessage; OpenTHActivity.onUnhandledMessage), e.g. to
+// keep a multiplayer game running in the background. Elsewhere it does
+// nothing and returns false.
+int l_android_message(lua_State* L) {
+#ifdef SDL_PLATFORM_ANDROID
+  Uint32 command = static_cast<Uint32>(luaL_checkinteger(L, 1));
+  int param = static_cast<int>(luaL_optinteger(L, 2, 0));
+  lua_pushboolean(L, SDL_SendAndroidMessage(command, param));
+#else
+  lua_pushboolean(L, false);
+#endif
+  return 1;
+}
+
+constexpr std::array<luaL_Reg, 11> sdllib{
     {{"init", l_init},
      {"quit", l_quit},
      {"getTicks", l_get_ticks},
@@ -261,6 +276,7 @@ constexpr std::array<luaL_Reg, 10> sdllib{
      {"getFPS", l_get_fps},
      {"trackFPS", l_track_fps},
      {"limitFPS", l_limit_fps},
+     {"androidMessage", l_android_message},
      {nullptr, nullptr}}};
 
 void load_extra(lua_State* L, const char* name, lua_CFunction fn) {

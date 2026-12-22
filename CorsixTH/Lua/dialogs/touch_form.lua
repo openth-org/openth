@@ -956,10 +956,12 @@ function UITouchForm:draw(canvas, x, y)
       -- (A colour's square before its name: a lobby place's colour.)
       local tx = px
       if cell.swatch then
-        local sq = math.floor(p.h * 0.5)
+        -- (Alone, the square in the middle of its box.)
+        local sq = math.floor(math.min(p.h, p.w) * 0.5)
+        local sx = text == "" and px + math.floor((p.w - sq) / 2) or px + pad * 2
         local rgb = cell.swatch
-        canvas:drawRect(c.row_dark, px + pad * 2 - 2, py + math.floor((p.h - sq) / 2) - 2, sq + 4, sq + 4)
-        canvas:drawRect(canvas:mapRGB(rgb[1], rgb[2], rgb[3]), px + pad * 2, py + math.floor((p.h - sq) / 2), sq, sq)
+        canvas:drawRect(c.row_dark, sx - 2, py + math.floor((p.h - sq) / 2) - 2, sq + 4, sq + 4)
+        canvas:drawRect(canvas:mapRGB(rgb[1], rgb[2], rgb[3]), sx, py + math.floor((p.h - sq) / 2), sq, sq)
         tx = px + sq + pad * 2
       end
       if text ~= "" then self:drawText(canvas, text, tx, py, p.w - (tx - px), p.h, cell.primary) end

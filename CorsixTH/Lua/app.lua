@@ -1360,8 +1360,26 @@ function App:dispatch(evt_type, ...)
   end
 end
 
+--! Android: while this player is in a multiplayer room or game, the app
+--! keeps running behind other apps, with a notification saying so (Java's
+--! GameService; Jan, 2026-12-21: his room was gone after he switched apps to
+--! attach a screenshot). Told only when it changes.
+function App:keepRunningForMultiplayer()
+  local lobby = self.mp_lobby
+  local want = self.mp_session ~= nil or
+      (lobby ~= nil and (lobby.state == "in_room" or lobby.state == "in_game"))
+  if want == (self.android_keep_running or false) then return end
+  self.android_keep_running = want
+  local ok, sdl = pcall(require, "sdl")
+  -- (An older engine has no androidMessage: nothing to do.)
+  if ok and type(sdl) == "table" and sdl.androidMessage then
+    sdl.androidMessage(0x8001, want and 1 or 0)
+  end
+end
+
 function App:onTick(...)
   if self.audio.radio_on then self.audio:radioTick() end
+  self:keepRunningForMultiplayer()
   if self.touch then cth_require("touch").tick(self) end
   if (not self.moviePlayer.playing) then
     -- Multiplayer desync repair: save or load between game ticks.

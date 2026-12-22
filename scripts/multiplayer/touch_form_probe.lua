@@ -366,7 +366,35 @@ local ok, err = pcall(function()
     lobby:clickPlace(2)
     for _ = 1, 60 do tick(1) TheApp:drawFrame() end
     lobby.chat_rows = {"server: Bot Agnes joined", "janba: hello, ready when you are"}
+    -- (The assistants' column too, as in a room with bots on EU2.)
+    local room = lobby.lobby.room
+    local bots_was, free_was = room.bots, room.free
+    room.bots, room.free = "1", "1"
+    lobby:rebuild()
+    lobby = findWindow(ui, UIMultiplayer)
+    f = form()
+    TheApp:drawFrame()
+    shot("19e-room-assistants")
+    counts[#counts + 1] = "room text x" .. tostring(f.page_mul)
+    room.bots, room.free = bots_was, free_was
+    lobby:rebuild()
+    lobby = findWindow(ui, UIMultiplayer)
+    f = form()
     shot("19-room")
+    -- Taps in the room work (Jan, 2026-12-22: "When I click on the team
+    -- number or Assistant, nothing changes. I cannot even start it").
+    local team_before
+    for _, p in ipairs(f:placed(f:entries())) do
+      if p.cell.text:upper():find("^TEAM") and not team_before then team_before = p.cell.text end
+    end
+    tapCell(f, "TEAM")
+    for _ = 1, 60 do tick(1) TheApp:drawFrame() end
+    local team_after
+    for _, p in ipairs(f:placed(f:entries())) do
+      if p.cell.text:upper():find("^TEAM") and not team_after then team_after = p.cell.text end
+    end
+    print("DEBUG team", tostring(team_before), "->", tostring(team_after))
+    if team_before == team_after then fail("a tap on the team did not change it: " .. tostring(team_after)) end
     -- The room's map: who plays where beside it.
     lobby:buttonRoomMap()
     tick(2)

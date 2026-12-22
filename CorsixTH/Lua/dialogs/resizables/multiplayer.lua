@@ -635,12 +635,13 @@ function UIMultiplayer:_touchRoomRows(rows)
     local colour_btn = self.colour_buttons and self.colour_buttons[i]
     local colour
     if colour_btn and colour_btn.panel_for_sprite.visible ~= false then
-      -- (The colour's name beside a square of it: Jan, 2026-12-21, "a 'Blue'
-      -- text would be accompanied by a blue box".)
+      -- (Only a square of the colour, no name: room for bigger text. Jan,
+      -- 2026-12-22: "just have a small square with the color to save
+      -- space".)
       local cp = colour_btn.panel_for_sprite
       local c = colour_btn.touch_colour
-      colour = {panel = cp, button = colour_btn, text = c and tostring(S.colour_names[c] or "") or "",
-        x = cp.x, y = cp.y, w = 60, h = cp.h, swatch = c and MultiplayerSession.colourRGB(c)}
+      colour = {panel = cp, button = colour_btn, text = "", x = cp.x, y = cp.y, w = 30, h = cp.h,
+        swatch = c and MultiplayerSession.colourRGB(c)}
     end
     -- (The assistant's button says "Assistant: yes", its column's caption
     -- being left out.)

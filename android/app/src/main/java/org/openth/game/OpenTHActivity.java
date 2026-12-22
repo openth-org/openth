@@ -22,6 +22,9 @@ SOFTWARE.
 
 package org.openth.game;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.util.Log;
@@ -68,8 +71,29 @@ public class OpenTHActivity extends SDLActivity {
         }
     }
 
+    /** sdl.androidMessage: the game's messages to the Java side. */
+    private static final int MESSAGE_KEEP_RUNNING = 0x8001;
+
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command == MESSAGE_KEEP_RUNNING) {
+            // (A multiplayer room or game: kept running behind other apps,
+            // GameService; its notification may first need the player's yes.)
+            boolean on = (param instanceof Integer) && ((Integer) param) != 0;
+            if (on && Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+            }
+            GameService.set(this, on);
+            return true;
+        }
+        return super.onUnhandledMessage(command, param);
+    }
+
     @Override
     protected void onDestroy() {
+        GameService.set(this, false);
         super.onDestroy();
         if (mSDLMainFinished) {
             Log.v(TAG, "the game ended: the process ends too");

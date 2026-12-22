@@ -7,4 +7,7 @@
     <string name="copying">Copying Theme Hospital files: %1$d</string>
     <string name="not_th_folder">That folder has no Theme Hospital DATA folder in it. Choose the folder that holds DATA, LEVELS and SOUND.</string>
     <string name="unpack_failed">Something went wrong: %1$s</string>
+    <string name="game_channel">Multiplayer game</string>
+    <string name="game_running_title">OpenTH multiplayer game running</string>
+    <string name="game_running_text">Tap to go back to the game.</string>
 </resources>
