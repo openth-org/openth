@@ -4369,6 +4369,10 @@ multiplayer_window.slow_start_held = "慢速開局：速度維持 %s，還剩 %s
 multiplayer_window.slow_start_warning = "慢速開局：%s 秒後速度提升到 %s。"
 multiplayer_window.slow_start_next = "慢速開局：現在速度為 %s，持續 %s。"
 multiplayer_window.slow_start_over = "慢速開局結束：現在速度為 %s。"
+multiplayer_window.menu_scoreboard = "  計分板  "
+multiplayer_window.scores_header = "分數（1000：目標達成）"
+multiplayer_window.scores_title = "最終排名"
+multiplayer_window.scores_close = "關閉"
 tooltip.multiplayer_window.slow_start = "遊戲以最慢速度開始 5 分鐘，接著以較慢速度進行 5 分鐘，然後以正常速度繼續。所有人都能看到倒數計時，每次變速前都會收到提醒"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "觸控操作"

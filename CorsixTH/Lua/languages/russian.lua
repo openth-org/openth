@@ -5453,6 +5453,10 @@ multiplayer_window.slow_start_held = "Медленное начало: скор�
 multiplayer_window.slow_start_warning = "Медленное начало: через %s секунд скорость вырастет до «%s»."
 multiplayer_window.slow_start_next = "Медленное начало: скорость теперь «%s», на %s."
 multiplayer_window.slow_start_over = "Медленное начало закончилось: скорость теперь «%s»."
+multiplayer_window.menu_scoreboard = "  ТАБЛИЦА ОЧКОВ  "
+multiplayer_window.scores_header = "Очки (1000: цели выполнены)"
+multiplayer_window.scores_title = "Итоговая таблица"
+multiplayer_window.scores_close = "Закрыть"
 tooltip.multiplayer_window.slow_start = "Игра начинается на самой медленной скорости на 5 минут, затем 5 минут идёт медленнее, а потом продолжается на обычной скорости. Все видят обратный отсчёт и получают предупреждение перед каждой сменой"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Сенсорный ввод"

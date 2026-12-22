@@ -4101,6 +4101,10 @@ multiplayer_window.slow_start_held = "Αργή αρχή: η ταχύτητα μ�
 multiplayer_window.slow_start_warning = "Αργή αρχή: σε %s δευτερόλεπτα η ταχύτητα ανεβαίνει σε %s."
 multiplayer_window.slow_start_next = "Αργή αρχή: η ταχύτητα είναι τώρα %s, για %s."
 multiplayer_window.slow_start_over = "Η αργή αρχή τελείωσε: η ταχύτητα είναι τώρα %s."
+multiplayer_window.menu_scoreboard = "  ΠΙΝΑΚΑΣ ΒΑΘΜΟΛΟΓΙΑΣ  "
+multiplayer_window.scores_header = "Βαθμοί (1000: οι στόχοι επιτεύχθηκαν)"
+multiplayer_window.scores_title = "Τελική κατάταξη"
+multiplayer_window.scores_close = "Κλείσιμο"
 tooltip.multiplayer_window.slow_start = "Το παιχνίδι ξεκινά στην πιο αργή ταχύτητα για 5 λεπτά, μετά τρέχει πιο αργά για 5 λεπτά και έπειτα συνεχίζει σε κανονική ταχύτητα. Όλοι βλέπουν αντίστροφη μέτρηση και ειδοποιούνται πριν από κάθε αλλαγή"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Χειρισμός αφής"

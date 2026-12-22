@@ -2330,6 +2330,7 @@ function World:_mpRaceCheckOver()
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, nil, true)
   MultiplayerSession.startHold(self, "win", self.next_message_id)
   self.ui.bottom_panel:openLastMessage()
+  self:_mpShowFinalScores()
 end
 
 --! A race of teams: the teams in it (their numbers, 1-4), in order.
@@ -2511,6 +2512,15 @@ function World:_mpTeamRaceCheckOver()
     self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, hosp)
     if self.ui.hospital == hosp then self.ui.bottom_panel:openLastMessage() end
   end
+  self:_mpShowFinalScores()
+end
+
+--! Multiplayer: the race is over: the final standings in big letters in the
+--! middle of the screen (dialogs/resizables/multiplayer_scores.lua), on
+--! this screen only (nothing in the game changes).
+function World:_mpShowFinalScores()
+  local final = rawget(_G, "UIMultiplayerFinalScores")
+  if final then final.show(self) end
 end
 
 --! Multiplayer: the video for a player whose game ends ("win" or "lose").

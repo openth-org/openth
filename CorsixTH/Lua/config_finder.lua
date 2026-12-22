@@ -198,6 +198,7 @@ local function new_config_defaults()
     multiplayer_server = [[]],
     multiplayer_bot_chat = [[auto]],
     multiplayer_colour_tags = [[off]],
+    multiplayer_scoreboard = false,
   }
 end
 
@@ -905,7 +906,15 @@ param(config_values, 'multiplayer_bot_chat') .. '\n' .. [=[
 -- default: the patients' clothes show whose they are). Also in the game's
 -- MULTIPLAYER menu, PLAYER COLOURS.
 --]=] .. '\n' ..
-param(config_values, 'multiplayer_colour_tags') .. '\n'
+param(config_values, 'multiplayer_colour_tags') .. '\n' .. [=[
+
+-------------------------------------------------------------------------------
+-- The multiplayer scoreboard: each hospital's way to the level's goals (1000:
+-- every goal met), best first, in the bottom right corner during the game.
+-- false (the default) or true. Also in the game's MULTIPLAYER menu,
+-- SCOREBOARD. The final standings show at the end of a game either way.
+--]=] .. '\n' ..
+param(config_values, 'multiplayer_scoreboard') .. '\n'
 
   return table.concat(parts)
 end

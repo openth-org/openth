@@ -5356,6 +5356,10 @@ multiplayer_window.slow_start_held = "Pomalý začátek: rychlost zůstává %s 
 multiplayer_window.slow_start_warning = "Pomalý začátek: za %s sekund se rychlost zvýší na %s."
 multiplayer_window.slow_start_next = "Pomalý začátek: rychlost je teď %s, na %s."
 multiplayer_window.slow_start_over = "Pomalý začátek skončil: rychlost je teď %s."
+multiplayer_window.menu_scoreboard = "  TABULKA SKÓRE  "
+multiplayer_window.scores_header = "Skóre (1000: cíle splněny)"
+multiplayer_window.scores_title = "Konečné pořadí"
+multiplayer_window.scores_close = "Zavřít"
 tooltip.multiplayer_window.slow_start = "Hra začne nejpomalejší rychlostí na 5 minut, pak 5 minut běží pomaleji a potom pokračuje normální rychlostí. Všichni vidí odpočet a dostanou varování před každou změnou"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Dotykové ovládání"

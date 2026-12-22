@@ -3195,6 +3195,10 @@ multiplayer_window.slow_start_held = "スロースタート: 速度は %s のま
 multiplayer_window.slow_start_warning = "スロースタート: %s 秒後に速度が %s に上がります。"
 multiplayer_window.slow_start_next = "スロースタート: 速度は %s になりました(%s)。"
 multiplayer_window.slow_start_over = "スロースタート終了: 速度は %s になりました。"
+multiplayer_window.menu_scoreboard = "  スコアボード  "
+multiplayer_window.scores_header = "スコア（1000：目標達成）"
+multiplayer_window.scores_title = "最終順位"
+multiplayer_window.scores_close = "閉じる"
 tooltip.multiplayer_window.slow_start = "ゲームは最も遅い速度で5分間始まり、次の5分間は遅い速度で進み、その後は通常の速度で続きます。全員にカウントダウンが表示され、速度が変わる前に毎回お知らせがあります"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "タッチ操作"

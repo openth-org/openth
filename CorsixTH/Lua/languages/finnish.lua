@@ -3940,6 +3940,10 @@ multiplayer_window.slow_start_held = "Hidas aloitus: nopeus pysyy tasolla %s vie
 multiplayer_window.slow_start_warning = "Hidas aloitus: %s sekunnin päästä nopeus nousee tasolle %s."
 multiplayer_window.slow_start_next = "Hidas aloitus: nopeus on nyt %s, ajaksi %s."
 multiplayer_window.slow_start_over = "Hidas aloitus on ohi: nopeus on nyt %s."
+multiplayer_window.menu_scoreboard = "  PISTETAULU  "
+multiplayer_window.scores_header = "Pisteet (1000: tavoitteet täytetty)"
+multiplayer_window.scores_title = "Lopputulokset"
+multiplayer_window.scores_close = "Sulje"
 tooltip.multiplayer_window.slow_start = "Peli alkaa hitaimmalla nopeudella 5 minuutiksi, kulkee sitten 5 minuuttia hitaammin ja jatkuu sen jälkeen normaalilla nopeudella. Kaikki näkevät lähtölaskennan ja saavat varoituksen ennen jokaista muutosta"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Kosketusohjaus"

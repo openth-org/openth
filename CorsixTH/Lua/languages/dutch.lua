@@ -4313,6 +4313,10 @@ multiplayer_window.slow_start_held = "Langzame start: de snelheid blijft %s, nog
 multiplayer_window.slow_start_warning = "Langzame start: over %s seconden gaat de snelheid naar %s."
 multiplayer_window.slow_start_next = "Langzame start: de snelheid is nu %s, voor %s."
 multiplayer_window.slow_start_over = "De langzame start is voorbij: de snelheid is nu %s."
+multiplayer_window.menu_scoreboard = "  SCOREBORD  "
+multiplayer_window.scores_header = "Score (1000: doelen gehaald)"
+multiplayer_window.scores_title = "Eindstand"
+multiplayer_window.scores_close = "Sluiten"
 tooltip.multiplayer_window.slow_start = "Het spel begint 5 minuten op de langzaamste snelheid, loopt daarna 5 minuten langzamer en gaat dan verder op normale snelheid. Iedereen ziet een aftelling en krijgt een waarschuwing voor elke wijziging"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Aanraakbediening"

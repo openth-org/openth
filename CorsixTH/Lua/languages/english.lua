@@ -1117,6 +1117,10 @@ multiplayer_window = {
   menu_bot_chat_auto = "  NO SMALL TALK FROM 3 BOTS ON  ",
   menu_bot_chat_useful = "  NO SMALL TALK  ",
   menu_bot_chat_off = "  OFF  ",
+  menu_scoreboard = "  SCOREBOARD  ",
+  scores_header = "Score (1000: goals met)",
+  scores_title = "Final scores",
+  scores_close = "Close",
   -- What the bots in your hospital (your assistant) do; a tick for each job.
   menu_assistant = "  ASSISTANT  ",
   menu_assistant_build = "  BUILDS DEPARTMENTS  ",

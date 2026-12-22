@@ -2571,6 +2571,10 @@ multiplayer_window.slow_start_held = "Langsamer Start: Die Geschwindigkeit bleib
 multiplayer_window.slow_start_warning = "Langsamer Start: In %s Sekunden steigt die Geschwindigkeit auf %s."
 multiplayer_window.slow_start_next = "Langsamer Start: Die Geschwindigkeit ist jetzt %s, für %s."
 multiplayer_window.slow_start_over = "Der langsame Start ist vorbei: Die Geschwindigkeit ist jetzt %s."
+multiplayer_window.menu_scoreboard = "  PUNKTETAFEL  "
+multiplayer_window.scores_header = "Punkte (1000: Ziele erreicht)"
+multiplayer_window.scores_title = "Endstand"
+multiplayer_window.scores_close = "Schließen"
 tooltip.multiplayer_window.slow_start = "Das Spiel beginnt 5 Minuten lang mit der langsamsten Geschwindigkeit, läuft dann 5 Minuten langsamer und geht danach mit normaler Geschwindigkeit weiter. Alle sehen einen Countdown und werden vor jeder Änderung gewarnt"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Touch-Steuerung"

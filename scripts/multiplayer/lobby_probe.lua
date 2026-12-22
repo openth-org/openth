@@ -2005,6 +2005,13 @@ local function run()
           end
         elseif a == "shot" then
           shot(entry.arg)
+        elseif a == "finalscores" then
+          -- The final standings as at the end of a race (a picture of them;
+          -- dialogs/resizables/multiplayer_scores.lua), and the scores now.
+          rawget(_G, "UIMultiplayerFinalScores").show(world)
+          for _, row in ipairs(corsixth.require("mp_scores").standings(world)) do
+            log(string.format("UI: score %s %d", tostring(row.hospital.name), row.score))
+          end
         elseif a == "hotkeys" then
           -- The hotkey window on its in-game page (the multiplayer keys at
           -- its end), a picture, closed again.

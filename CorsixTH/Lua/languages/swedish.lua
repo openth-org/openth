@@ -1524,6 +1524,10 @@ multiplayer_window.slow_start_held = "Långsam start: hastigheten stannar på %s
 multiplayer_window.slow_start_warning = "Långsam start: om %s sekunder ökar hastigheten till %s."
 multiplayer_window.slow_start_next = "Långsam start: hastigheten är nu %s, i %s."
 multiplayer_window.slow_start_over = "Den långsamma starten är över: hastigheten är nu %s."
+multiplayer_window.menu_scoreboard = "  POÄNGTAVLA  "
+multiplayer_window.scores_header = "Poäng (1000: målen nådda)"
+multiplayer_window.scores_title = "Slutställning"
+multiplayer_window.scores_close = "Stäng"
 tooltip.multiplayer_window.slow_start = "Spelet börjar på den långsammaste hastigheten i 5 minuter, går sedan långsammare i 5 minuter och fortsätter därefter i normal hastighet. Alla ser en nedräkning och varnas före varje ändring"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Pekstyrning"

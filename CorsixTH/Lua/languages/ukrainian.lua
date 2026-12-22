@@ -5070,6 +5070,10 @@ multiplayer_window.slow_start_held = "Повільний початок: шви�
 multiplayer_window.slow_start_warning = "Повільний початок: через %s секунд швидкість зросте до «%s»."
 multiplayer_window.slow_start_next = "Повільний початок: тепер швидкість «%s», на %s."
 multiplayer_window.slow_start_over = "Повільний початок завершено: тепер швидкість «%s»."
+multiplayer_window.menu_scoreboard = "  ТАБЛИЦЯ ОЧОК  "
+multiplayer_window.scores_header = "Очки (1000: цілі виконано)"
+multiplayer_window.scores_title = "Підсумкова таблиця"
+multiplayer_window.scores_close = "Закрити"
 tooltip.multiplayer_window.slow_start = "Гра починається на найповільнішій швидкості на 5 хвилин, потім 5 хвилин іде повільніше, а далі триває на звичайній швидкості. Усі бачать зворотний відлік і отримують попередження перед кожною зміною"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Сенсорне керування"

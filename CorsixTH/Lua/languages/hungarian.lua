@@ -3397,6 +3397,10 @@ multiplayer_window.slow_start_held = "Lassú kezdés: a sebesség %s marad még 
 multiplayer_window.slow_start_warning = "Lassú kezdés: %s másodperc múlva a sebesség %s lesz."
 multiplayer_window.slow_start_next = "Lassú kezdés: a sebesség most %s, %s ideig."
 multiplayer_window.slow_start_over = "A lassú kezdésnek vége: a sebesség most %s."
+multiplayer_window.menu_scoreboard = "  PONTTÁBLA  "
+multiplayer_window.scores_header = "Pontszám (1000: célok teljesítve)"
+multiplayer_window.scores_title = "Végeredmény"
+multiplayer_window.scores_close = "Bezárás"
 tooltip.multiplayer_window.slow_start = "A játék 5 percig a leglassabb sebességgel indul, aztán 5 percig lassabban megy, majd normál sebességgel folytatódik. Mindenki lát egy visszaszámlálást, és minden váltás előtt figyelmeztetést kap"
 -- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
 accessibility_window.touch_controls = "Érintéses vezérlés"
