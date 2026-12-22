@@ -285,3 +285,51 @@ describe("The briefing hold", function()
     assert.is_nil(world.mp_hold)
   end)
 end)
+
+-- A bot that takes a place in the race at the year end: its fax holds
+-- nothing. It made the year's hold a win hold waiting for an answer to the
+-- bot's fax, and the person who had closed their report waited five minutes
+-- (ageekhere on eu2, 2026-12-21).
+describe("A bot's place in the race", function()
+  local function make()
+    return {hospitals = {{name = "A"}, {name = "BOT B"}, {name = "C"}},
+        mp_coop = {players = 3, bot_hospitals = {[2] = true}},
+        _mpStepFrames = function() return 1 end,
+        getHospitalIndex = function(self, h)
+          for i, x in ipairs(self.hospitals) do if x == h then return i end end
+        end}
+  end
+
+  it("does not turn the year's hold into a win hold", function()
+    local world = make()
+    local hold = MultiplayerSession.startHold(world, "year")
+    assert.same({[1] = true, [3] = true}, hold.waiting)
+    local limit = hold.limit
+    assert.equal(hold, MultiplayerSession.startHold(world, "win", 41, 2))
+    assert.equal("year", hold.kind)
+    assert.same({}, hold.msgs)
+    assert.equal(limit, hold.limit)
+    -- The people close their reports: the game goes on.
+    assert.is_true(handlers.hold_done(world, {hold = hold.id, hospital = 1}))
+    assert.is_true(handlers.hold_done(world, {hold = hold.id, hospital = 3}))
+    local ticking = setmetatable({world = world, log = function() end, syncHold = function() end},
+        {__index = MultiplayerSession})
+    ticking:tickHold()
+    assert.is_nil(world.mp_hold)
+  end)
+
+  it("starts no hold of its own", function()
+    local world = make()
+    assert.is_nil(MultiplayerSession.startHold(world, "win", 41, 2))
+    assert.is_nil(world.mp_hold)
+  end)
+
+  it("still holds for a person's place, with the year's report", function()
+    local world = make()
+    local hold = MultiplayerSession.startHold(world, "year")
+    MultiplayerSession.startHold(world, "win", 42, 3)
+    assert.equal("win", hold.kind)
+    assert.same({42}, hold.msgs)
+    assert.same({[1] = true, [3] = true}, hold.waiting)
+  end)
+end)

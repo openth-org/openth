@@ -5301,6 +5301,16 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
   local count = world.mp_coop and world.mp_coop.players or 1
   local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
   local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
+  local function waited(i)
+    local h = world.hospitals[i]
+    return h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i]
+  end
+  -- A win fax only for a hospital nobody waits for (a bot's place in the
+  -- race): nothing to hold for. At the year end it made the year's hold a
+  -- win hold that waited for an answer to the bot's fax, which never came:
+  -- the person who had closed their report sat in a still game for five
+  -- minutes (ageekhere, eu2, 2026-12-21).
+  if kind == "win" and only and not waited(only) then return world.mp_hold end
   local hold = world.mp_hold
   if not hold then
     world.mp_hold_count = (world.mp_hold_count or 0) + 1
@@ -5311,11 +5321,7 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
     hold.limit = math.max(hold.limit, auction_frames(MultiplayerSession.HOLD_SECONDS.win))
   end
   for i = 1, count do
-    local h = world.hospitals[i]
-    if h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i] and
-        (not only or only == i) then
-      hold.waiting[i] = true
-    end
+    if waited(i) and (not only or only == i) then hold.waiting[i] = true end
   end
   if msg_id then hold.msgs[#hold.msgs + 1] = msg_id end
   if next(hold.waiting) then world.mp_hold = hold end
