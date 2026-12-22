@@ -588,3 +588,12 @@ multiplayer_bot_chat = [[auto]]
 --
 multiplayer_colour_tags = [[off]]
 
+
+-------------------------------------------------------------------------------
+-- The multiplayer scoreboard: each hospital's way to the level's goals (1000:
+-- every goal met), best first, in the bottom right corner during the game.
+-- false (the default) or true. Also in the game's MULTIPLAYER menu,
+-- SCOREBOARD. The final standings show at the end of a game either way.
+--
+multiplayer_scoreboard = false
+
