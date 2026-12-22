@@ -80,10 +80,12 @@ from a signed test build) is left as it is.
 
 GitHub's Macs are sometimes all busy. GitHub then gives the signing job up
 after about 15 minutes ("The job was not acquired by Runner of type hosted
-even after multiple attempts"), and the workflow's `retry` job starts the
-workflow again for the same release, up to 8 times (about two hours). If all
-of them wait in vain, the last run fails with a message: then start it by
-hand as below.
+even after multiple attempts") and runs no other job of that run. So each
+signing run starts a watcher of its own (`sign-macos-watch.yml`, "macOS
+signing watch"), which waits for the signing run to end and then starts the
+workflow again for the same release, up to 16 times (about four hours). If
+all of them wait in vain, the last watcher fails with a message: then start
+the signing by hand as below.
 
 By hand (Actions > macOS signing > Run workflow, "Use workflow from" the
 release's tag; "publish" off keeps the signed zip only as an artifact), for
