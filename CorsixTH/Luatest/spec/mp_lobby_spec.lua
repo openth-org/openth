@@ -422,4 +422,40 @@ describe("MultiplayerLobby", function()
     rawset(_G, "_S", saved)
     assert(ok, err)
   end)
+
+  -- eu2 2026-12-23: one player had Fractured Bones for men and women; every
+  -- such patient put their game out of sync with the others'.
+  describe("the rules every player shares", function()
+    local function make_app()
+      return {
+        config = {grant_wage_increase = true, free_build_mode = false, player_name = "Boku",
+          disable_fractured_bones_females = false, alien_dna_only_by_emergency = false,
+          alien_dna_must_stand = false, alien_dna_can_knock_on_doors = true},
+        diseases = {alien_dna = {must_stand = false, only_emergency = false}},
+      }
+    end
+
+    it("are the same whatever a player has set, and theirs come back", function()
+      local lobby, app = make_lobby(), make_app()
+      lobby:shareRules(app, {grant_wage_increase = "0", free_build_mode = "0"})
+      assert.is_true(app.config.disable_fractured_bones_females)
+      assert.is_true(app.config.alien_dna_only_by_emergency)
+      assert.is_true(app.config.alien_dna_must_stand)
+      assert.is_false(app.config.alien_dna_can_knock_on_doors)
+      assert.is_false(app.config.grant_wage_increase)
+      assert.are.same({must_stand = true, only_emergency = true}, app.diseases.alien_dna)
+      assert.are.equal("Boku", app.config.player_name)
+      lobby:restoreRules(app)
+      assert.are.same(make_app(), app)
+      lobby:restoreRules(app) -- (nothing left to restore)
+      assert.are.same(make_app(), app)
+    end)
+
+    it("are the game's defaults", function()
+      local defaults = require("config_finder").config_defaults()
+      for name, value in pairs(MultiplayerLobby.PATIENT_RULES) do
+        assert.are.equal(defaults[name], value)
+      end
+    end)
+  end)
 end)
