@@ -325,6 +325,9 @@ sudo bash setup-referee-host.sh --release mp-stable-NEWNUMBER --motd "Welcome to
 
 ## 11. Bots that learn from your best players
 
+(Off unless you name players: the servers of openth.org no longer use it
+since December 2026, the bots build well enough without.)
+
 The bots can learn to build like the best players on your server: the size
 of each room, where every desk, bed and radiator goes, and, on a map and
 starting place such a player has played, their whole hospital (where each

@@ -40,7 +40,8 @@
 # Posted only when the release differs from the one this server ran before.
 #
 # Bots that learn from expert players (corsixth_mp/learn.py): --experts lists
-# their player names (kept from the last run; --experts none: nobody). While
+# their player names (kept from the last run; --experts none: nobody, which
+# is what the OpenTH servers use since 2026-12-23: off). While
 # one of them plays, the referee saves the game at every year's end and at
 # the game's end into /var/lib/openth/learn; every morning at 6:30 (Prague)
 # the bots learn from the new saves (hard bots build that way), and the
@@ -415,7 +416,13 @@ WantedBy=timers.target
 EOF
 systemctl daemon-reload
 systemctl enable --now openth-report.timer >/dev/null 2>&1
-systemctl enable --now openth-learn.timer >/dev/null 2>&1
+# (Learning is off unless somebody is named: Argus and Jan, 2026-12-23. What
+# the bots learnt before, learned.lua, stays and is still used.)
+if [[ -n "$EXPERTS" ]]; then
+  systemctl enable --now openth-learn.timer >/dev/null 2>&1
+else
+  systemctl disable --now openth-learn.timer >/dev/null 2>&1 || true
+fi
 systemctl enable --now openth-cleanup.timer >/dev/null 2>&1
 systemctl enable openth.service >/dev/null 2>&1
 systemctl restart openth.service
