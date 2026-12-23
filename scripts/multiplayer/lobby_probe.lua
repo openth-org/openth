@@ -703,6 +703,50 @@ local function run_lobby()
         return true
       end, 15)
     end
+    -- MP_TEAM_CLICKS=<n>: the host clicks every line's team button n times,
+    -- 2.5 s apart, and watches the lines: nobody may move to another line
+    -- (Jan, 2026-12-23: they did, two seconds after a click).
+    local team_clicks = tonumber(os.getenv("MP_TEAM_CLICKS") or "")
+    if team_clicks then
+      local win = lobby_window()
+      win:_updateRoom()
+      local function names()
+        local out = {}
+        for k = 1, #win.player_panels do
+          local p = win:rowPlayer(k)
+          if p then out[#out + 1] = p.name end
+        end
+        return table.concat(out, ", ")
+      end
+      local before, moved = names(), nil
+      local function watch(ms)
+        local clock = MultiplayerSession.defaultClock()
+        local till = clock() + ms
+        wait_for("the lines to stay", function()
+          if names() ~= before then moved = moved or names() end
+          return clock() >= till
+        end, 15)
+      end
+      for k = 1, #win.player_panels do
+        local p = win:rowPlayer(k)
+        for _ = 1, p and team_clicks or 0 do
+          local peer = tonumber(p.peer)
+          local want = tonumber(lobby.players[peer].team) % MultiplayerLobby.TEAMS + 1
+          win:clickTeam(k)
+          wait_for("a new team on line " .. k, function()
+            return tonumber(lobby.players[peer].team) == want
+          end, 15)
+          watch(2500)
+        end
+      end
+      log("UI: lines after " .. team_clicks .. " team clicks each: " .. names())
+      log("UI: LINES " .. (moved and ("MOVED: " .. before .. " -> " .. moved) or "STAYED"))
+      -- (One side again, as TRIAGE and other co-op levels need.)
+      for peer in pairs(lobby.players) do
+        lobby:setSeat(nil, 1, peer ~= tonumber(lobby.room.peer) and peer or nil)
+      end
+      watch(1000)
+    end
     -- MP_SWAP_TO=<n>: this player moves to hospital n from the menu on their
     -- own line (UIMultiplayer:swapPlaces; Jan, 2026-12-19: alone with bots
     -- he was always hospital 1), with pictures of the menu and the room.

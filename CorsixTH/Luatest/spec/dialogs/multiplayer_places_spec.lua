@@ -159,6 +159,7 @@ describe("Multiplayer room places", function()
     -- not the menu; Jan, 2026-12-19.)
     function lobby.mayAddAssistant() return true end
     function lobby.swapPlace(_, peer) sent[#sent + 1] = {"swap", peer} end
+    window.row_peer = nil -- (another room's lines)
     window.row_peer = window:rowPeers()
     local S = _S.multiplayer_window
     S.move_to_hospital = "Move to hospital %d (swap with %s)"
@@ -196,13 +197,13 @@ describe("Multiplayer room places", function()
     assert.is_nil(window.menu)
   end)
 
-  it("lists the lines in hospital order, and never a hospital a person shares", function()
+  it("moves nobody to another line after a swap, and never offers a hospital a person shares", function()
     local window = bots_room()
     local lobby = window.lobby
     -- Jan takes colour 3 (after the swap with Bertie): Bertie plays
     -- hospital 1, Agnes 2, Jan 3, Ann 4.
     lobby.players[1].colour, lobby.players[3].colour = "3", "1"
-    assert.are.same({3, 2, 1, 4}, window:rowPeers())
+    assert.are.same({1, 2, 3, 4}, window:rowPeers())
     -- Ann shares Agnes's hospital: Jan may only move to Bertie's.
     lobby.players[4].colour = "2"
     window.row_peer = window:rowPeers()
@@ -215,41 +216,40 @@ describe("Multiplayer room places", function()
     assert.are.same({1, 2, 3, 4}, window:rowPeers())
   end)
 
-  -- Jan, 2026-12-22: right clicks on the team buttons, one after another;
-  -- each new team moved players to other lines, so the next click changed
-  -- somebody else's team.
-  it("keeps the lines' order while they are clicked, and sorts them after", function()
+  -- Jan, 2026-12-22 and 2026-12-23: a click on a team button moved players
+  -- to other lines (at once, then two seconds later), so the next click
+  -- changed somebody else's team.
+  it("keeps every player on their line when teams and colours change", function()
     local window, sent = room_window()
-    local now = 1000
-    local old_clock = MultiplayerSession.defaultClock
-    MultiplayerSession.defaultClock = function() return function() return now end end
-    local ok, err = pcall(function()
-      local line = {x = 20, y = 40, w = 300, h = 25}
-      window.player_panels = {line, {x = 20, y = 70, w = 300, h = 25}, {x = 20, y = 100, w = 300, h = 25}}
-      window.team_buttons = {{panel_for_sprite = {x = 430, y = 40, w = 70, h = 25}}}
-      -- The pointer far from the lines: the new order at once.
-      window.cursor_x, window.cursor_y = 10, 400
-      assert.are.same({4, 3, 1}, window:_heldRows({4, 3, 1}))
-      window.row_peer = {1, 3, 4}
-      -- A right click on line 3's team: Bert stays on line 3 (and Ann on 2)
-      -- although the sorted order would move him.
-      window:clickTeam(3, -1)
-      assert.are.same({"seat", nil, 1, "4"}, sent[1])
-      assert.are.same({1, 3, 4}, window:_heldRows({4, 3, 1}))
-      assert.is_true(window.rows_unsorted)
-      window.row_peer = {1, 3, 4}
-      -- A player who left goes, a new one comes after the rest.
-      assert.are.same({1, 4, 5}, window:_heldRows({5, 4, 1}))
-      -- Two seconds later with the pointer still on the lines: still held.
-      now = now + 2500
-      window.cursor_x, window.cursor_y = 100, 75
-      assert.are.same({1, 3, 4}, window:_heldRows({4, 3, 1}))
-      -- The pointer leaves: sorted.
-      window.cursor_x, window.cursor_y = 100, 300
-      assert.are.same({4, 3, 1}, window:_heldRows({4, 3, 1}))
-      assert.is_nil(window.rows_unsorted)
-    end)
-    MultiplayerSession.defaultClock = old_clock
-    assert(ok, err)
+    local players = window.lobby.players
+    -- (A new room window: the place numbers, without the assistant.)
+    window.row_peer = nil
+    window.row_peer = window:rowPeers()
+    assert.are.same({1, 3, 4}, window.row_peer)
+    -- The bot's team, clicked round and round, always the same bot's.
+    for team = 1, 4 do
+      window:clickTeam(3)
+      assert.are.equal("4", sent[#sent][4])
+      players[4].team = tostring(team)
+      players[4].colour = tostring(5 - team)
+      window.row_peer = window:rowPeers()
+      assert.are.same({1, 3, 4}, window.row_peer)
+    end
+  end)
+
+  it("takes a player who left off the lines, and adds new ones after the rest", function()
+    local window = room_window()
+    local players = window.lobby.players
+    players[3] = nil
+    window.row_peer = window:rowPeers()
+    assert.are.same({1, 4}, window.row_peer)
+    -- (The server gives a new player the lowest free number.)
+    players[3] = {peer = "3", name = "Bot Clive", bot = "1", colour = "2", team = "1"}
+    players[5] = {peer = "5", name = "Eve", colour = "4", team = "1"}
+    window.row_peer = window:rowPeers()
+    assert.are.same({1, 4, 3, 5}, window.row_peer)
+    -- One who becomes an assistant has no line of their own.
+    players[3].assists = "1"
+    assert.are.same({1, 4, 5}, window:rowPeers())
   end)
 end)
