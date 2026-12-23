@@ -1237,7 +1237,16 @@ end
 
 function App:saveConfig()
   local conf_path = self.command_line["config-file"] or "config.txt"
-  require('config_finder').save_config(conf_path, self.config)
+  local config = self.config
+  -- (A multiplayer game plays by common rules, MultiplayerLobby:shareRules:
+  -- the file keeps the player's own.)
+  local lobby = self.mp_session and self.mp_session.lobby
+  if lobby and lobby.saved_config then
+    config = {}
+    for k, v in pairs(self.config) do config[k] = v end
+    for k, v in pairs(lobby.saved_config) do config[k] = v end
+  end
+  require('config_finder').save_config(conf_path, config)
 end
 
 --- Tries to open the given file or a file in OS's temp dir.
