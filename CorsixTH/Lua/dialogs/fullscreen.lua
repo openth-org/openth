@@ -70,6 +70,9 @@ function UIFullscreen:onChangeResolution()
   end
 
   self.x = math.floor((sw - self.width) / 2)
+  -- (Placed at its own size: a zoom on a touch screen moves it again when it
+  -- is next drawn, Window.zoomOf.)
+  self._zoom = nil
 
   -- NB: Bottom panel is 48 pixels high
   if sh > 480 + 48 then

@@ -42,6 +42,12 @@ SOFTWARE.
 namespace {
 
 int l_init(lua_State* L) {
+#ifdef SDL_PLATFORM_ANDROID
+  // The game goes on while the app is behind another one (see mainloop):
+  // set here, as the manifest's SDL_ENV entry came too late for SDL's
+  // events (found on the emulator: the loop still blocked when paused).
+  SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
+#endif
   Uint32 flags = 0;
   int i;
   int argc = lua_gettop(L);
@@ -251,7 +257,22 @@ int l_stop_text_input(lua_State* L) {
   return 0;
 }
 
-constexpr std::array<luaL_Reg, 10> sdllib{
+// sdl.androidMessage(command, param): a message to the Android app's Java
+// side (SDL_SendAndroidMessage; OpenTHActivity.onUnhandledMessage), e.g. to
+// keep a multiplayer game running in the background. Elsewhere it does
+// nothing and returns false.
+int l_android_message(lua_State* L) {
+#ifdef SDL_PLATFORM_ANDROID
+  Uint32 command = static_cast<Uint32>(luaL_checkinteger(L, 1));
+  int param = static_cast<int>(luaL_optinteger(L, 2, 0));
+  lua_pushboolean(L, SDL_SendAndroidMessage(command, param));
+#else
+  lua_pushboolean(L, false);
+#endif
+  return 1;
+}
+
+constexpr std::array<luaL_Reg, 11> sdllib{
     {{"init", l_init},
      {"quit", l_quit},
      {"getTicks", l_get_ticks},
@@ -261,6 +282,7 @@ constexpr std::array<luaL_Reg, 10> sdllib{
      {"getFPS", l_get_fps},
      {"trackFPS", l_track_fps},
      {"limitFPS", l_limit_fps},
+     {"androidMessage", l_android_message},
      {nullptr, nullptr}}};
 
 void load_extra(lua_State* L, const char* name, lua_CFunction fn) {
@@ -314,12 +336,34 @@ void mainloop(lua_State* L) {
 
   std::string_view last_dispatch;
   bool wait_error = false;
+  // Android: while the app is in the background (another app in front, the
+  // screen off) the game keeps running (SDL_ANDROID_BLOCK_ON_PAUSE is 0 in
+  // the manifest): a multiplayer game must go on for the others. Nothing is
+  // drawn then; the screen is not ours.
+  bool in_background = false;
+  // Android: no drawing from the moment the app loses focus (it is leaving
+  // the screen): a frame swapped while its surface goes away waits for it
+  // for ever, and the game's loop with it. (Found on the emulator: the
+  // background event was never reached.) Desktop windows keep drawing.
+  bool unfocused = false;
 
   lua_getglobal(L, "TheApp");
   lua_getfield(L, -1, "video");
   render_target* target = static_cast<render_target*>(lua_touserdata(L, -1));
 
-  while ((wait_error = SDL_WaitEvent(&e))) {
+  // The next event. In the background (Android) SDL's endless wait does not
+  // wake for the game's timer (its lifecycle wait blocks while the app is
+  // paused), so the game would stop: short waits instead, again and again.
+  auto next_event = [&in_background, &unfocused](SDL_Event* ev) -> bool {
+    while (in_background || unfocused) {
+      if (SDL_WaitEventTimeout(ev, 50)) {
+        return true;
+      }
+    }
+    return SDL_WaitEvent(ev);
+  };
+
+  while ((wait_error = next_event(&e))) {
     bool do_frame = false;
     bool do_timer = false;
 
@@ -365,7 +409,9 @@ void mainloop(lua_State* L) {
           lua_pushinteger(L, e.button.button);
           lua_pushnumber(L, e.button.x);
           lua_pushnumber(L, e.button.y);
-          nargs = 4;
+          // A finger on a touch screen (Lua's touch handling, touch.lua).
+          lua_pushboolean(L, e.button.which == SDL_TOUCH_MOUSEID);
+          nargs = 5;
           break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
           last_dispatch = dispatch_buttonup;
@@ -373,7 +419,8 @@ void mainloop(lua_State* L) {
           lua_pushinteger(L, e.button.button);
           lua_pushnumber(L, e.button.x);
           lua_pushnumber(L, e.button.y);
-          nargs = 4;
+          lua_pushboolean(L, e.button.which == SDL_TOUCH_MOUSEID);
+          nargs = 5;
           break;
         case SDL_EVENT_MOUSE_WHEEL:
           last_dispatch = dispatch_mousewheel;
@@ -391,7 +438,8 @@ void mainloop(lua_State* L) {
           lua_pushnumber(L, e.motion.y);
           lua_pushnumber(L, e.motion.xrel);
           lua_pushnumber(L, e.motion.yrel);
-          nargs = 5;
+          lua_pushboolean(L, e.motion.which == SDL_TOUCH_MOUSEID);
+          nargs = 6;
           break;
         case SDL_EVENT_PINCH_BEGIN:
           last_dispatch = dispatch_pinch_begin;
@@ -410,12 +458,17 @@ void mainloop(lua_State* L) {
           nargs = 1;
           break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+          unfocused = false;
+          do_frame = true;
           last_dispatch = dispatch_active;
           push_app_dispatch(L, last_dispatch);
           lua_pushinteger(L, 1);
           nargs = 2;
           break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+#ifdef SDL_PLATFORM_ANDROID
+          unfocused = true;
+#endif
           last_dispatch = dispatch_active;
           push_app_dispatch(L, last_dispatch);
           lua_pushinteger(L, 0);
@@ -464,6 +517,15 @@ void mainloop(lua_State* L) {
           last_dispatch = dispatch_window_restored;
           push_app_dispatch(L, last_dispatch);
           nargs = 1;
+          break;
+        case SDL_EVENT_DID_ENTER_BACKGROUND:
+          in_background = true;
+          nargs = 0;
+          break;
+        case SDL_EVENT_DID_ENTER_FOREGROUND:
+          in_background = false;
+          do_frame = true;
+          nargs = 0;
           break;
         case SDL_USEREVENT_MUSIC_OVER:
           last_dispatch = dispatch_music_over;
@@ -523,7 +585,7 @@ void mainloop(lua_State* L) {
       do_frame = do_frame || (lua_toboolean(L, -1) != 0);
       lua_pop(L, 2);
     }
-    if (do_frame || !fps.limit_fps) {
+    if ((do_frame || !fps.limit_fps) && !in_background && !unfocused) {
       last_dispatch = dispatch_frame;
       do {
         if (fps.track_fps) {

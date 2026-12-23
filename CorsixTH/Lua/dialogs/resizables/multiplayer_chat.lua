@@ -134,7 +134,8 @@ function UIMultiplayerChat:draw(canvas, x, y)
   end
   local ly = y + 28 * s -- below the menu bar
   -- (A long line wraps onto more rows, each on a bar as wide as its text.)
-  local max_w = math.min(560 * s, (TheApp.config.width or 640) - 40 * s)
+  -- (Drawn twice as big on a touch screen, Window.zoomOf: half as wide.)
+  local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - 40 * s)
   for _, line in ipairs(shown) do
     local c = line.colour
     for _, row in ipairs(self:_rows(line, max_w)) do
@@ -198,7 +199,13 @@ function UIMultiplayerChatInput:UIMultiplayerChatInput(ui)
   self.resizable = false
   self.on_top = true
   self.esc_closes = true
-  self:setPosition(10, -70) -- just above the bottom bar
+  -- Just above the bottom bar; on a touch screen at the top, where the
+  -- phone's keyboard does not cover it.
+  if TheApp.touch_seen then
+    self:setPosition(10, 10)
+  else
+    self:setPosition(10, -70)
+  end
   self.target_panel = self:addBevelPanel(8, 8, 110, 24, Colours.Caption)
   self.target_panel.lowered = true
   -- (A click does what Tab does: the box says who it is for, and players

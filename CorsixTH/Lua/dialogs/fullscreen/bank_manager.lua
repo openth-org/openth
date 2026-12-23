@@ -20,6 +20,7 @@ SOFTWARE. --]]
 
 local UIInformation = cth_require("dialogs.information")
 local UIFullscreen = cth_require("dialogs.fullscreen")
+local TH = require("TH")
 
 --! Bank manager (for loans / insurance companies) and bank statement fullscreen windows.
 class "UIBankManager" (UIFullscreen)
@@ -100,20 +101,24 @@ function UIBankManager:UIBankManager(ui)
   self:makeTooltip(_S.tooltip.bank_manager.interest_payment, 60, 300, 203, 352)
 
   local --[[persistable:insurance_tooltip_template]] function insurance_tooltip(i)
-    return --[[persistable:insurance_tooltip]] function()
+    return --[[persistable:insurance_tooltip]] function(x, y)
       if not self.graph.visible then
-        return _S.tooltip.bank_manager.insurance_owed:format(self.ui.hospital.insurance[i])
+        local name = self.ui.hospital.insurance[i]
+        return name and _S.tooltip.bank_manager.insurance_owed:format(name) or nil
       end
+      -- (The graph: the month under the mouse and its payment.)
+      return self:graphTooltip(x, y)
     end
   end
 
   self:makeDynamicTooltip(insurance_tooltip(1), 430, 128, 589, 180)
   self:makeDynamicTooltip(insurance_tooltip(2), 430, 188, 589, 240)
   self:makeDynamicTooltip(insurance_tooltip(3), 430, 248, 589, 300)
+  -- (Between those: the graph's months too.)
+  self:makeDynamicTooltip(insurance_tooltip(0), 430, 150, 589, 270)
 
   self:makeTooltip(_S.tooltip.bank_manager.inflation_rate, 430, 308, 589, 331)
   self:makeTooltip(_S.tooltip.bank_manager.interest_rate, 430, 337, 589, 360)
-  -- TODO: Add the graphs
 end
 
 --! Multiplayer co-op: ask another player for money (a game saved with the
@@ -325,6 +330,7 @@ function UIBankManager:draw(canvas, x, y)
     font:draw(canvas, _S.bank_manager.insurance_owed, x + 430 * s, y + 102 * s, 158 * s, 0)
     if self.graph.visible then
       font:draw(canvas, hospital.insurance[self.chosen_insurance], x + 430 * s, y + 132 * s, 158 * s, 0)
+      self:drawGraph(canvas, x, y)
     else
       font:draw(canvas, hospital.insurance[1], x + 430 * s, y + 132 * s, 158 * s, 0)
       font:draw(canvas, "$ ".. math.floor(sum(hospital.insurance_balance[1])), x + 430 * s, y + 162 * s, 100 * s, 0)
@@ -428,6 +434,8 @@ function UIBankManager:showGraph()
   for i = 1, 3 do
     self.graph_buttons[i].visible = false
     self.graph_buttons[i].enabled = false
+    -- (Their tooltips too: they showed over the graph and the back button.)
+    self.graph_buttons[i]:setVisible(false)
   end
 end
 
@@ -446,6 +454,106 @@ function UIBankManager:showGraph3()
   self:showGraph()
 end
 
+-- The graph of an insurance company (Bank02V's panel 1 at 417, 150: CorsixTH
+-- drew none until 2026-12-16; Jan: "the graphs do not work for the
+-- insurers"). Its axes meet at GRAPH_X, GRAPH_Y; a month every GRAPH_STEP
+-- pixels to the right of it (the twelve ticks), and GRAPH_ROWS lines
+-- GRAPH_STEP pixels apart above it. One point a month (Hospital:insuranceGraph):
+-- what the company paid in the nine months before this one (green, the money
+-- had), then what it owes, paid at the end of this month and the two after
+-- (blue, as its banknotes over the patients).
+local GRAPH_X, GRAPH_Y, GRAPH_STEP, GRAPH_ROWS, GRAPH_MONTHS = 455, 260, 10, 10, 12
+local GRAPH_PAID, GRAPH_OWED = {24, 128, 40}, {32, 72, 208}
+
+-- The lines drawn (made again from the hospital's numbers when they change;
+-- kept out of the window, which a saved game keeps).
+local graph_lines = setmetatable({}, {__mode = "k"})
+
+--! A round amount for one row of the graph, so that `top` fits in its
+--! rows: 100, 200, 250, 500, 1000 ...
+function UIBankManager.graphStep(top)
+  local base = 100
+  while true do
+    for _, f in ipairs({1, 2, 2.5, 5}) do
+      if base * f * GRAPH_ROWS >= top then return base * f end
+    end
+    base = base * 10
+  end
+end
+
+--! The graph's points for the chosen company, the amount of a row, the
+--! index of this month among them.
+function UIBankManager:graphPoints()
+  local points, now = self.ui.hospital:insuranceGraph(self.chosen_insurance)
+  local top = 0
+  for i = 1, GRAPH_MONTHS do top = math.max(top, points[i] or 0) end
+  return points, UIBankManager.graphStep(top), now
+end
+
+--! Draw the chosen company's graph (the window's corner at x, y on screen).
+function UIBankManager:drawGraph(canvas, x, y)
+  local s = TheApp.gfx:getUIScale()
+  local points, step, now = self:graphPoints()
+  local key = {self.chosen_insurance, s, step}
+  for i = 1, GRAPH_MONTHS do key[#key + 1] = points[i] and math.floor(points[i]) or "-" end
+  key = table.concat(key, ",")
+  local lines = graph_lines[self]
+  if not lines or lines.key ~= key then
+    local function line(rgb)
+      local l = TH.line()
+      l:setWidth(2 * s)
+      l:setColour(rgb[1], rgb[2], rgb[3], 255)
+      return l
+    end
+    lines = {key = key, paid = line(GRAPH_PAID), owed = line(GRAPH_OWED)}
+    local function at(i)
+      return (GRAPH_X + GRAPH_STEP * i) * s, (GRAPH_Y - points[i] / step * GRAPH_STEP) * s
+    end
+    local last
+    for i = 1, GRAPH_MONTHS do
+      if points[i] then
+        local l = i < now and lines.paid or lines.owed
+        if i == now and last == now - 1 then
+          -- (The blue goes on from the last green point.)
+          lines.owed:moveTo(at(last))
+          l:lineTo(at(i))
+        elseif last == i - 1 then
+          l:lineTo(at(i))
+        else
+          l:moveTo(at(i))
+        end
+        last = i
+      end
+    end
+    graph_lines[self] = lines
+  end
+  lines.paid:draw(canvas, x, y)
+  lines.owed:draw(canvas, x, y)
+  -- The amount of the top line, left of it.
+  if not self.small_font then
+    -- (The graphs window's small black font, in its own colours.)
+    self.small_font = TheApp.gfx:loadFontAndSpriteTable("QData", "Font00V", false,
+        TheApp.gfx:getPalette("Graph01V.pal"), { apply_ui_scale = true })
+  end
+  self.small_font:draw(canvas, "$" .. math.floor(step * GRAPH_ROWS), x + 419 * s,
+      y + (GRAPH_Y - GRAPH_STEP * GRAPH_ROWS - 3) * s, 33 * s, 0, "right")
+end
+
+--! The tooltip over the graph: the month under the mouse (x, y in the
+--! window, scaled) and what the company paid then or will pay.
+function UIBankManager:graphTooltip(x)
+  local s = TheApp.gfx:getUIScale()
+  local i = math.floor((x / s - GRAPH_X) / GRAPH_STEP + 0.5)
+  local name = self.ui.hospital.insurance[self.chosen_insurance]
+  if i < 1 or i > GRAPH_MONTHS then
+    return _S.tooltip.bank_manager.graph:format(name)
+  end
+  local points, _, now = self:graphPoints()
+  if not points[i] then return _S.tooltip.bank_manager.graph:format(name) end
+  local month = (self.ui.app.world:date():monthOfYear() - 1 + i - now) % 12 + 1
+  return _S.months[month] .. ": $" .. math.floor(points[i])
+end
+
 function UIBankManager:returnFromGraph()
   self.ui:playSound("selectx.wav")
   self.graph.visible = false
@@ -454,6 +562,7 @@ function UIBankManager:returnFromGraph()
   for i = 1, 3 do
     self.graph_buttons[i].enabled = true
     self.graph_buttons[i].visible = true
+    self.graph_buttons[i]:setVisible(true)
   end
 end
 

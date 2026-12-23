@@ -281,6 +281,11 @@ function UIBottomPanel:quit()
 end
 
 function UIBottomPanel:draw(canvas, x, y)
+  -- (A touch screen shows the chart buttons from the start, not only once a
+  -- finger has been on the bar: showAdditionalButtons.)
+  if TheApp.touch_seen and self.additional_panels and not self.additional_panels[1].visible then
+    self:showAdditionalButtons(0, 0)
+  end
   Window.draw(self, canvas, x, y)
 
   -- Draw balance with temporary offset in unicode languages
@@ -463,6 +468,15 @@ end
 
 function UIBottomPanel:showAdditionalButtons(x, y)
   local panels = self.additional_panels
+  -- A touch screen: always shown (Jan, 2026-12-21: "the charts are
+  -- inaccessible from the bottom menu, it's blacked out"). A finger does not
+  -- hover; its first tap showed them and pressed one unseen.
+  if TheApp.touch_seen then
+    if not panels[1].visible then
+      for _, panel in ipairs(panels) do panel.visible = true end
+    end
+    return
+  end
   if self:hitTest(x, y) then -- Inside the panel
     if not panels[1].visible then -- Are the buttons already shown?
       for _, panel in ipairs(panels) do

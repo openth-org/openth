@@ -291,6 +291,12 @@ function GameUI:draw(canvas)
   if app.mp_session and not markers_by_engine then
     MultiplayerSession.drawMarkers(self, canvas, dx, dy, zoom)
   end
+  if app.mp_session then
+    MultiplayerSession.drawHoldTint(self, canvas, scr_w, scr_h)
+    -- (The scoreboard, when this player has it on: under the windows.)
+    local scores = rawget(_G, "UIMultiplayerFinalScores")
+    if scores then scores.drawBoard(self, canvas, scr_w, scr_h) end
+  end
   Window.draw(self, canvas, 0, 0) -- NB: not calling UI.draw on purpose
   self:drawTooltip(canvas)
   -- Multiplayer: the map is there, the first step not yet (MultiplayerLobby.isStarting):
@@ -1553,7 +1559,12 @@ function GameUI:showBriefing()
   elseif self.app.world.map.level_intro then
     text = {self.app.world.map.level_intro}
   end
-  self:addWindow(UIInformation(self, text))
+  local window = UIInformation(self, text)
+  -- (Multiplayer: a new game stands still until it is closed,
+  -- MultiplayerSession:startBriefingHold.)
+  window.mp_briefing = true
+  self:addWindow(window)
+  return window
 end
 
 --! Offers a confirmation window to quit the game and return to main menu

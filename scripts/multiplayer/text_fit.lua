@@ -66,8 +66,6 @@ local list = {
   -- its map's name in "...".)
   {"choose_level_first", S.choose_level_first, 374},
   -- A place's menu is at most as wide as the place's line.
-  {"add_assistant", S.add_assistant, 374},
-  {"add_assistant_for", S.add_assistant_for:format("MATROFTT"), 374},
   {"remove_assistant", S.remove_assistant, 374},
   -- The connect view's server buttons (two to a row; EU2 alone on the
   -- second row has the whole row) and Discord button.
@@ -107,6 +105,7 @@ do
   room_list("bot_named", S.bot_named:format("Bot Florence", S.bot_kind_normal), 264)
   room_list("room_hint", S.room_hint, 374)
   room_list("specialists_need_teams", S.specialists_need_teams, 374)
+  room_list("triage_need_players", S.triage_need_players, 374)
   room_list("measuring", S.measuring, 374)
   for _, speed in ipairs({"Slowest", "Slower", "Normal", "Max speed", "And then some more"}) do
     room_list("recommendation " .. speed, S.recommendation:format(MultiplayerLobby.speedName(speed), "270"), 374)

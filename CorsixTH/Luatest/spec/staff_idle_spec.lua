@@ -42,6 +42,7 @@ describe("Staff:isIdle in the corridor", function()
   local function makeRoom(id)
     return {
       room_info = {id = id},
+      door = {tile_x = 10, tile_y = 19},
       getEntranceXY = function() return 10, 20 end,
     }
   end
@@ -70,6 +71,18 @@ describe("Staff:isIdle in the corridor", function()
     local room = makeRoom("training")
     local doctor = makeDoctor(room, {WalkAction(10, 20):setIsEntering(true)})
     assert.is_false(doctor:isIdle())
+  end)
+
+  it("is free when his last room's door is off the map (the room edited or deleted)", function()
+    -- (Its entrance cannot be looked up then: that stopped every game at the
+    -- end of a day, eu2 2026-12-13.)
+    local room = makeRoom("training")
+    room.door = {}
+    room.getEntranceXY = function() error("no door tile") end
+    local doctor = makeDoctor(room, {WalkAction(10, 20):setIsEntering(true)})
+    assert.is_true(doctor:isIdle())
+    room.door = nil
+    assert.is_true(doctor:isIdle())
   end)
 
   it("is free while walking into another room's door tile without entering", function()

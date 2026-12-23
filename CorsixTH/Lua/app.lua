@@ -50,6 +50,7 @@ function App:App()
   self.config = {}
   self.hotkeys = {}
   self.runtime_config = {}
+  self.touch = false -- a finger on a touch screen (touch.lua)
   self.key_modifiers = {}
   self.gfx = {}
   self.eventHandlers = {
@@ -1215,6 +1216,12 @@ function App:fixConfig()
         value = os.getenv("USER") or os.getenv("USERNAME")
       end
       value = value and value:match('^%s*(.*%S)') or ""
+      if (value:len() == 0 or value == "PLAYER") and TH.GetCompileOptions().os == "android" then
+        -- (A phone has no user name: a name of its own, not everybody's
+        -- PLAYER, also where PLAYER was saved before; changed in the
+        -- Multiplayer window. Jan, 2026-12-20.)
+        value = ("Player %03d"):format(os.time() % 1000)
+      end
       if value:len() == 0 then -- unless that is also empty
         value = "PLAYER"
       end
@@ -1353,8 +1360,27 @@ function App:dispatch(evt_type, ...)
   end
 end
 
+--! Android: while this player is in a multiplayer room or game, the app
+--! keeps running behind other apps, with a notification saying so (Java's
+--! GameService; Jan, 2026-12-21: his room was gone after he switched apps to
+--! attach a screenshot). Told only when it changes.
+function App:keepRunningForMultiplayer()
+  local lobby = self.mp_lobby
+  local want = self.mp_session ~= nil or
+      (lobby ~= nil and (lobby.state == "in_room" or lobby.state == "in_game"))
+  if want == (self.android_keep_running or false) then return end
+  self.android_keep_running = want
+  local ok, sdl = pcall(require, "sdl")
+  -- (An older engine has no androidMessage: nothing to do.)
+  if ok and type(sdl) == "table" and sdl.androidMessage then
+    sdl.androidMessage(0x8001, want and 1 or 0)
+  end
+end
+
 function App:onTick(...)
   if self.audio.radio_on then self.audio:radioTick() end
+  self:keepRunningForMultiplayer()
+  if self.touch then cth_require("touch").tick(self) end
   if (not self.moviePlayer.playing) then
     -- Multiplayer desync repair: save or load between game ticks.
     local session = self.mp_session
@@ -1450,8 +1476,37 @@ function App:getFPS()
   end
 end
 
-function App:onKeyDown(...)
-  return self.ui:onKeyDown(...)
+function App:onKeyDown(rawchar, ...)
+  -- Android's back button (trapped, android/app/src/main/AndroidManifest.xml:
+  -- else it ends the game). The finger menu open: back one menu; in a game
+  -- with no window Esc closes: the finger menu opens; else it is Esc.
+  if type(rawchar) == "string" and rawchar:lower() == "ac back" then
+    local ui = self.ui
+    local finger_menu = rawget(_G, "UITouchMenu")
+    local open = finger_menu and ui:getWindow(finger_menu)
+    if open then
+      open:goBack()
+      return true
+    end
+    local closable = false
+    for _, window in ipairs(ui.windows or {}) do
+      if window.esc_closes then closable = true end
+    end
+    -- The main menu for fingers (touch_start_menu.lua): back from Single
+    -- player, when no window over it closes first.
+    local start = rawget(_G, "UITouchStartMenu")
+    local start_menu = start and ui:getWindow(start)
+    if start_menu and not closable and #start_menu.path > 0 then
+      start_menu:goBack()
+      return true
+    end
+    if finger_menu and self.world and ui.menu_bar and not closable then
+      finger_menu.toggle(ui)
+      return true
+    end
+    rawchar = "Escape"
+  end
+  return self.ui:onKeyDown(rawchar, ...)
 end
 
 function App:onKeyUp(...)
@@ -1466,24 +1521,49 @@ function App:onTextInput(...)
   return self.ui:onTextInput(...)
 end
 
-function App:onMouseUp(...)
-  return self.ui:onMouseUp(...)
+-- (touch: the event comes from a finger on a touch screen, see touch.lua;
+-- with the touch controls off, config touch_controls = false, the finger is
+-- the mouse.)
+function App:onMouseUp(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  if touch or self.touch then
+    return cth_require("touch").up(self, code, x, y)
+  end
+  return self.ui:onMouseUp(code, x, y)
 end
 
-function App:onMouseDown(...)
-  return self.ui:onMouseDown(...)
+function App:onMouseDown(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  self.touch_input = touch and true or nil -- (the last pointer was a finger)
+  if touch then
+    return cth_require("touch").down(self, code, x, y)
+  end
+  return self.ui:onMouseDown(code, x, y)
 end
 
-function App:onMouseMove(...)
-  return self.ui:onMouseMove(...)
+function App:onMouseMove(x, y, dx, dy, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  self.touch_input = touch and true or nil
+  if touch then
+    return cth_require("touch").move(self, x, y, dx, dy)
+  end
+  return self.ui:onMouseMove(x, y, dx, dy)
 end
 
 function App:onMouseWheel(...)
   return self.ui:onMouseWheel(...)
 end
 
-function App:onWindowActive(...)
-  return self.ui:onWindowActive(...)
+function App:onWindowActive(gain, ...)
+  -- Android: losing focus means the app is leaving the screen, and Android
+  -- will pause the game; the multiplayer server is told, so it waits for
+  -- this player (MultiplayerLobby:setAway).
+  local menu = rawget(_G, "UITouchMenu")
+  if menu and menu.onAndroid and menu.onAndroid() then
+    local lobby = self.mp_lobby or (self.mp_session and self.mp_session.lobby)
+    if lobby and lobby.setAway then lobby:setAway(gain == 0) end
+  end
+  return self.ui:onWindowActive(gain, ...)
 end
 
 --- Window has been resized by the user.
@@ -1526,15 +1606,20 @@ function App:onSoundOver(...)
   return self.audio:onSoundPlayed(...)
 end
 
+-- (A touch screen's pinch goes to touch.lua: the map follows the fingers.
+-- Elsewhere, a trackpad's, the game's own zoom momentum.)
 function App:onPinchBegin(...)
+  if self.touch_seen then return cth_require("touch").pinchBegin(self) end
   return self.ui:onPinchBegin(...)
 end
 
 function App:onPinchUpdate(...)
+  if self.touch_seen then return cth_require("touch").pinchUpdate(self, ...) end
   return self.ui:onPinchUpdate(...)
 end
 
 function App:onPinchEnd(...)
+  if self.touch_seen then return cth_require("touch").pinchEnd(self) end
   return self.ui:onPinchEnd(...)
 end
 

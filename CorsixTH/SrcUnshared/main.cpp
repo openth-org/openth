@@ -95,6 +95,41 @@ void l_tracy_hook(lua_State* L, lua_Debug* ar) {
 
 #endif
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#include <pthread.h>
+#include <unistd.h>
+
+namespace {
+//! Android: stdout and stderr go nowhere, so copy them to the system log
+//! (adb logcat -s OpenTH), where the game's prints and errors can be read.
+int android_log_pipe[2];
+
+void* android_log_thread(void*) {
+  char buf[1024];
+  ssize_t n;
+  while ((n = read(android_log_pipe[0], buf, sizeof(buf) - 1)) > 0) {
+    if (buf[n - 1] == '\n') n--;
+    buf[n] = 0;
+    __android_log_write(ANDROID_LOG_INFO, "OpenTH", buf);
+  }
+  return nullptr;
+}
+
+void android_log_stdout() {
+  setvbuf(stdout, nullptr, _IOLBF, 0);
+  setvbuf(stderr, nullptr, _IONBF, 0);
+  if (pipe(android_log_pipe) != 0) return;
+  dup2(android_log_pipe[1], 1);
+  dup2(android_log_pipe[1], 2);
+  pthread_t thread;
+  if (pthread_create(&thread, nullptr, android_log_thread, nullptr) == 0) {
+    pthread_detach(thread);
+  }
+}
+}  // namespace
+#endif
+
 //! Program entry point
 /*!
     Prepares a Lua state for, and catches errors from, lua_init(). By
@@ -114,6 +149,9 @@ int main(int argc, char** argv) {
 
 #ifdef WITH_UPDATE_CHECK
   curl_global_init(CURL_GLOBAL_DEFAULT);
+#endif
+#ifdef __ANDROID__
+  android_log_stdout();
 #endif
 
   bool bRun = true;

@@ -13,8 +13,9 @@ name: macOS signing
 #   Only when the variable MACOS_SIGNING is "on". A zip whose app is notarized
 #   already (a stable release made from a signed test build) is left as it is.
 # - GitHub's Macs are sometimes all busy, and GitHub then gives the sign job
-#   up after about 15 minutes ("not acquired by Runner"). The retry job then
-#   starts this workflow again for the same release, up to 8 times.
+#   up after about 15 minutes ("not acquired by Runner"). The watcher
+#   (sign-macos-watch.yml, started by the watch job) then starts this
+#   workflow again for the same release, up to 16 times.
 # - By hand (Actions > macOS signing > Run workflow, "Use workflow from" the
 #   release's tag): the same for one release; with "publish" off the signed
 #   zip is only kept as this run's artifact.
@@ -149,7 +150,8 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
           app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
           "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
@@ -254,7 +256,8 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
           app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
           "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
@@ -304,43 +307,30 @@ jobs:
         if: always() && steps.setup.outputs.ready == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
-  retry:
+  watch:
     # When all of GitHub's macOS arm64 machines are busy, GitHub gives the
-    # sign job up after about 15 minutes: it ends "cancelled" with the
-    # annotation "The job was not acquired by Runner of type hosted even after
-    # multiple attempts". Then this starts the workflow again for the same
-    # release (it waits for this run to end, as both share the concurrency
-    # group), up to 8 times. A run somebody cancelled is not started again.
-    needs: [find, sign]
-    if: always() && github.event_name != 'push' && needs.sign.result == 'cancelled'
+    # sign job up after about 15 minutes with the annotation "The job was not
+    # acquired by Runner of type hosted even after multiple attempts", and it
+    # then runs no other job of this run: a retry job here that needed the
+    # sign job was skipped every time, whatever its condition (16-22 Dec
+    # 2026; it ran only in runs somebody cancelled). So this job starts
+    # sign-macos-watch.yml, a run of its own, which waits for this run to
+    # end and starts this workflow again for the same release when no Mac
+    # took the sign job, up to 16 times (about four hours).
+    if: github.event_name != 'push' && needs.find.outputs.needed == 'true'
+    needs: find
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
-      checks: read
-    env:
-      TAG: ${{ needs.find.outputs.tag }}
-      TRY: ${{ inputs.retry || 0 }}
-      PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
-      MAX_RETRIES: 8
     steps:
-      - name: Start again if no Mac took the sign job
+      - name: Start the watcher of this run
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find.outputs.tag }}
+          TRY: ${{ inputs.retry || 0 }}
+          PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
         run: |
-          job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.name == "sign") | .id')
-          notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message')
-          if ! printf '%s\n' "$notes" | grep -q "not acquired by Runner"; then
-            echo "The sign job was cancelled for another reason; not starting again"
-            printf '%s\n' "$notes"
-            exit 0
-          fi
-          if [ "$TRY" -ge "$MAX_RETRIES" ]; then
-            echo "::error::No Mac took the sign job of $TAG in $((TRY + 1)) runs; start it by hand (Actions > macOS signing > Run workflow from the tag)"
-            exit 1
-          fi
-          next=$((TRY + 1))
-          gh workflow run sign-macos.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" \
-            -f tag="$TAG" -f publish="$PUBLISH" -f retry="$next"
-          echo "No Mac took the sign job: started the signing of $TAG again (retry $next of $MAX_RETRIES)" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh workflow run sign-macos-watch.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" \
+            -f tag="$TAG" -f run="$GITHUB_RUN_ID" -f publish="$PUBLISH" -f retry="$TRY"
+          echo "Started the watcher of run $GITHUB_RUN_ID ($TAG, retry $TRY)" | tee -a "$GITHUB_STEP_SUMMARY"

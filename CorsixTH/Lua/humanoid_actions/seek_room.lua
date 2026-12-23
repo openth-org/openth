@@ -222,6 +222,9 @@ local function action_seek_room_start(action, humanoid)
     end
   end
 
+  -- (Multiplayer TRIAGE: the patient goes on to the hospital that has the
+  -- room for him, mp_triage.)
+  if humanoid.world.mp_triage and corsixth.require("mp_triage").seekRoom(action, humanoid) then return end
   -- check we can treat the patient - and just shortcut the processing
   local req = humanoid.hospital:checkDiseaseRequirements(humanoid.disease.id)
   if humanoid.diagnosed then

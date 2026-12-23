@@ -277,6 +277,18 @@ function UIHireStaff:draw(canvas, x, y)
   end
 end
 
+--! The big buttons beside the window on a touch screen (dialogs/touch_close.lua;
+--! Jan, 2026-12-21: "the 'Hire,' 'X' and the 'Next' button are right next to
+--! each other, it is easy to mis-click"): the person before, the next one,
+--! Hire (gold), and the cross under them, each well apart.
+function UIHireStaff:touchActions()
+  return {
+    {kind = "prev", fn = self.movePrevious},
+    {kind = "next", fn = self.moveNext},
+    {kind = "hire", text = _S.touch_controls.hire, primary = true, fn = self.hire},
+  }
+end
+
 function UIHireStaff:movePrevious()
   self:moveBy(-1)
   self.ui:tutorialStep(2, 4, 5)

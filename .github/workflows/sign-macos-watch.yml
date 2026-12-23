@@ -1,0 +1,93 @@
+---
+name: macOS signing watch
+
+# Started by the watch job of sign-macos.yml (macOS signing) for each run that
+# has a macOS zip to sign. It waits for that run to end. When GitHub gave its
+# sign job up because none of its Macs took it ("The job was not acquired by
+# Runner of type hosted even after multiple attempts"), it starts the signing
+# of the same release again, up to 16 times (about four hours). The signing
+# run cannot do that itself: after such a sign job GitHub runs no other job
+# of that run, whatever its condition. A run that somebody cancelled, or one
+# whose sign job ended in any other way, is left as it is.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the release being signed
+        required: true
+      run:
+        description: the id of the macOS signing run to watch
+        required: true
+      publish:
+        description: whether that run puts the signed zip on the release
+        type: boolean
+        default: true
+      retry:
+        description: how often this release's signing was started again already
+        type: number
+        default: 0
+  # (Only so that GitHub knows this workflow: it is not on the default
+  # branch, and GitHub starts a workflow_dispatch workflow from another
+  # branch or a tag only once it has run there. The push run does nothing.)
+  push:
+    branches:
+      - 'mp/team-hospitals'
+    paths:
+      - .github/workflows/sign-macos-watch.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign-macos-watch-${{ inputs.run }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # (The sign job may wait 15 minutes for a Mac, then take up to 120.)
+    timeout-minutes: 300
+    permissions:
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RUN: ${{ inputs.run }}
+      PUBLISH: ${{ inputs.publish }}
+      TRY: ${{ inputs.retry }}
+      MAX_RETRIES: 16
+    steps:
+      - name: Wait for the signing run to end
+        run: |
+          while :; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .status || echo unknown)
+            if [ "$status" = completed ]; then break; fi
+            sleep 60
+          done
+          echo "Run $RUN ended: $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .conclusion)"
+      - name: Start the signing again if no Mac took the sign job
+        run: |
+          job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" \
+            --jq '[.jobs[] | select(.name == "sign")][0] | "\(.id) \(.conclusion)"')
+          read -r id conclusion <<< "$job"
+          if [ -z "$id" ] || [ "$id" = null ]; then
+            echo "Run $RUN has no sign job; nothing to do"
+            exit 0
+          fi
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')
+          if ! printf '%s\n' "$notes" | grep -q "not acquired by Runner"; then
+            echo "The sign job of run $RUN ended $conclusion, not for want of a Mac; nothing to do"
+            printf '%s\n' "$notes"
+            exit 0
+          fi
+          if [ "$TRY" -ge "$MAX_RETRIES" ]; then
+            echo "::error::No Mac took the sign job of $TAG in $((TRY + 1)) runs; start it by hand (Actions > macOS signing > Run workflow from the tag)"
+            exit 1
+          fi
+          next=$((TRY + 1))
+          gh workflow run sign-macos.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" \
+            -f tag="$TAG" -f publish="$PUBLISH" -f retry="$next"
+          echo "No Mac took the sign job of run $RUN: started the signing of $TAG again (retry $next of $MAX_RETRIES)" | tee -a "$GITHUB_STEP_SUMMARY"

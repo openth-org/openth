@@ -264,6 +264,11 @@ end
 --  functions if there is one for this attribute.
 function EndConditions:getAttribute(hospital, attribute)
   local value
+  -- (Multiplayer TRIAGE: patients cured, the cure rate and the share who
+  -- died are the team's.)
+  local team = hospital.world and hospital.world.mp_triage and
+      corsixth.require("mp_triage").teamAttribute(hospital.world, attribute)
+  if team then return team end
   if get_custom_criteria[attribute] then
     value = get_custom_criteria[attribute](hospital)
   else

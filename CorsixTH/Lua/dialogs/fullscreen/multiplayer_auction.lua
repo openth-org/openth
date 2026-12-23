@@ -646,7 +646,7 @@ end
 --------------------------------------------------------------------------------
 
 --! While the game stands still for the others (MultiplayerSession.startHold):
---! the annual report or a win fax still open somewhere. It goes when the
+--! the briefing, the annual report or a win fax still open somewhere. It goes when the
 --! hold is over (MultiplayerSession:syncHold).
 class "UIMultiplayerHoldWait" (UIResizable)
 
@@ -689,7 +689,7 @@ function UIMultiplayerHoldWait:onTick()
       if hold.waiting[i] and world.hospitals[i] ~= mine then names[#names + 1] = world.hospitals[i].name end
     end
     local S = _S.multiplayer_window
-    local text = hold.kind == "year" and S.hold_year or S.hold_win
+    local text = hold.kind == "year" and S.hold_year or hold.kind == "brief" and S.hold_brief or S.hold_win
     local panel = self.text_panel
     panel:setLabel(text:format(table.concat(names, ", ")), nil, "center")
     -- One line: drawn in the middle of the panel; longer (several names)
@@ -699,6 +699,43 @@ function UIMultiplayerHoldWait:onTick()
     panel.wrap_text = (rows or 1) > 1
     local left = MultiplayerSession.holdSecondsLeft(hold)
     self.time_panel:setLabel(S.hold_left:format(UIMultiplayerHoldWait.clock(left)))
+  end
+  return UIResizable.onTick(self)
+end
+
+--------------------------------------------------------------------------------
+
+--! The slow start's countdown (MultiplayerSession.SLOW_START): a small box at
+--! the top of the screen that everybody sees, with the speed now, the time
+--! of play left at it and the speed after. It cannot be closed (it may be
+--! dragged aside); it goes when the slow start is over
+--! (MultiplayerSession:syncSlowStart).
+class "UIMultiplayerSlowStart" (UIResizable)
+
+---@class UIMultiplayerSlowStart: UIResizable
+---@operator call: UIMultiplayerSlowStart
+local UIMultiplayerSlowStart = _G["UIMultiplayerSlowStart"] ---@type UIMultiplayerSlowStart
+
+function UIMultiplayerSlowStart:UIMultiplayerSlowStart(ui)
+  self:UIResizable(ui, 340, 32, wait_col.bg)
+  self.esc_closes = false
+  self.resizable = false
+  -- (Under the menu bar, which comes down over the top edge.)
+  self:setDefaultPosition(0.5, 26)
+  self.panel = self:addBevelPanel(6, 5, 328, 22, wait_col.text)
+  self.panel.lowered = true
+  self:onTick()
+end
+
+function UIMultiplayerSlowStart:onTick()
+  local world = self.ui.app.world
+  local speed = MultiplayerSession.slowStartCap(world)
+  if speed then
+    local session = TheApp.mp_session
+    local left = MultiplayerSession.slowStartSecondsLeft(world)
+    local after = MultiplayerSession.slowStartNext(world, session and session.max_speed)
+    self.panel:setLabel(_S.multiplayer_window.slow_start_left:format(MultiplayerLobby.speedName(speed),
+        MultiplayerSession.clock(left), MultiplayerLobby.speedName(after)), nil, "center")
   end
   return UIResizable.onTick(self)
 end

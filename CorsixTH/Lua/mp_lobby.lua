@@ -520,6 +520,18 @@ end
 
 function MultiplayerLobby:refreshRooms() self:send("LIST") end
 
+--! The app is briefly behind another one (true; a phone pauses the game
+--! then) or back (false): the server waits longer for this player meanwhile
+--! instead of closing a silent connection (Jan, 2026-12-22: his room was
+--! gone after he attached a screenshot). Only to a server that takes it.
+function MultiplayerLobby:setAway(away)
+  if not self.server_takes_away or self.state == "closed" then return end
+  away = away and true or false
+  if away == (self.away or false) then return end
+  self.away = away
+  self:send("AWAY", {on = away and 1 or 0})
+end
+
 --!param opts (table) room, password, max, mode, level, difficulty, speed_control
 function MultiplayerLobby:createRoom(opts)
   self.error = nil
@@ -758,10 +770,11 @@ function MultiplayerLobby:startGame()
         text = _S.multiplayer_window.too_many_hospitals:format(most)}
     return
   end
-  -- (SPECIALISTS: three hospitals in co-op, mp_specialists.)
-  local problem = self:specialistsProblem()
+  -- (SPECIALISTS: three hospitals in co-op, mp_specialists; TRIAGE: three
+  -- to five, mp_triage.)
+  local problem, code = self:specialistsProblem()
   if problem then
-    self.error = {code = "specialists_need_teams", text = problem}
+    self.error = {code = code, text = problem}
     return
   end
   self:send("START")
@@ -774,11 +787,20 @@ function MultiplayerLobby.fixedTeamsLevel(level)
 end
 
 --! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
---! players are not three colours on one side (co-op): the error text; else nil.
+--! players are not three colours on one side (co-op), or of TRIAGE whose
+--! players are not three to five colours on one side: the error text and
+--! its code; else nil.
 function MultiplayerLobby:specialistsProblem()
   if not self.room or not self:isFreeRoom() then return nil end
-  if not MultiplayerLobby.fixedTeamsLevel(tonumber(self.room.level) or 1) then return nil end
-  return corsixth.require("mp_specialists").lobbyProblem(self.players)
+  local level = tonumber(self.room.level) or 1
+  local mp_levels = corsixth.require("mp_levels")
+  if level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)].scenario == "triage" then
+    local problem = corsixth.require("mp_triage").lobbyProblem(self.players)
+    return problem, problem and "triage_need_players" or nil
+  end
+  if not MultiplayerLobby.fixedTeamsLevel(level) then return nil end
+  local problem = corsixth.require("mp_specialists").lobbyProblem(self.players)
+  return problem, problem and "specialists_need_teams" or nil
 end
 
 --! A new game whose players have more colours than the level has room for
@@ -800,6 +822,41 @@ end
 function MultiplayerLobby:setSeat(colour, team, peer)
   self.error = nil
   self:send("SEAT", {colour = colour, team = team, peer = peer})
+end
+
+--! Take the bot `peer`'s place: its colour (the hospitals go in colour
+--! order) and team; the bots there take this player's (the server's SEAT
+--! swap). Jan, 2026-12-19: alone with bots he was always hospital 1.
+function MultiplayerLobby:swapPlace(peer)
+  self.error = nil
+  self:send("SEAT", {swap = peer})
+end
+
+--! Who plays which hospital if the room's game started now, the way the
+--! start works it out (MultiplayerLobby.layout): the layout, with `shared`
+--! when everybody plays one hospital (its mode), and the level. The map
+--! tiles a race of teams needs are read once per level and count.
+function MultiplayerLobby:roomLayout()
+  local level = tonumber(self.room and self.room.level) or 1
+  local peers, colour_of, team_of = {}, {}, {}
+  for peer, p in pairs(self.players or {}) do
+    peers[#peers + 1] = peer
+    colour_of[peer], team_of[peer] = tonumber(p.colour) or 1, tonumber(p.team) or 1
+  end
+  table.sort(peers)
+  local cache = self.room_tiles or {}
+  self.room_tiles = cache
+  local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
+    local key = level .. ":" .. count
+    if cache[key] == nil then
+      cache[key] = corsixth.require("mp_levels").hospitalTiles(TheApp, count, level) or false
+    end
+    return cache[key] or nil
+  end, level)
+  local mode = self.summary and self.summary.mode or layout.mode
+  layout.shared = not MultiplayerLobby.hospitalEach(mode)
+  layout.peers = peers
+  return layout, level
 end
 
 --! A continued game's saved hospitals, as the server lists them (LOBBY hn,
@@ -911,6 +968,11 @@ MultiplayerLobby.OPTIONS = {
     {value = "1", label = "staff_own", tooltip = "staff_note"},
     {value = "2", label = "staff_shared", tooltip = "staff_shared", short = "staff_shared_short"},
   }},
+  -- A new game starts at Slowest for five minutes, then Slower for five,
+  -- then Normal, with a countdown everybody sees (MultiplayerSession.SLOW_START;
+  -- ageekhere on Discord, Jan 2026-12-21). Off by default.
+  {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
+    tooltip = "slow_start"},
 }
 
 --! The room owner removes a player from the room (the server answers KICKED to them).
@@ -1020,6 +1082,8 @@ function MultiplayerLobby:_onWELCOME(f)
   self.state = "connected"
   self.player_id = tonumber(f.id)
   self.motd = f.motd
+  -- (The server takes AWAY: MultiplayerLobby:setAway.)
+  self.server_takes_away = f.away == "1"
   self:_changed("connected", f)
   self:refreshRooms()
 end
@@ -1118,8 +1182,14 @@ MultiplayerLobby.QUIET_BOTS = 3
 --!param f (table) the CHAT message
 --!param sender (table) the sender in the player list, or nil
 --!param bots (number) optional; how many bots the game has
-function MultiplayerLobby.chatShown(setting, f, sender, bots)
+--!param me (number) optional; this player's peer: a bot's answer to them
+--! (re=<peer>, or a private line to them) shows whatever the setting (Jan,
+--! eu2 2026-12-13: with BOT CHAT off he never saw Agnes's answers)
+function MultiplayerLobby.chatShown(setting, f, sender, bots, me)
   if not (sender and sender.bot == "1") then return true end
+  if me and f.banter ~= "1" and (tonumber(f.re) == me or (f.team ~= "1" and tonumber(f.to) == me)) then
+    return true
+  end
   if setting == "off" then return false end
   if setting == "every" then return true end
   if setting == "useful" or (bots or 0) >= MultiplayerLobby.QUIET_BOTS then return f.banter ~= "1" end
@@ -1306,7 +1376,7 @@ function MultiplayerLobby:_onCHAT(f)
     if text then f.text = text end
   end
   if not MultiplayerLobby.chatShown(config and config.multiplayer_bot_chat, f, self.players[tonumber(f.peer)],
-      self:botCount()) then
+      self:botCount(), tonumber(self.room and self.room.peer)) then
     return
   end
   self.chat[#self.chat + 1] = f
@@ -1990,12 +2060,12 @@ function MultiplayerLobby:_assistantMenu()
     local function now()
       local world, ui = TheApp.world, TheApp.ui
       if not (world and ui and ui.hospital) then return job.default end
-      if name == "build" and build_off() then return false end
+      if (name == "build" or name == "corridor") and build_off() then return false end
       return MultiplayerSession.assistantMay(world, ui.hospital, name)
     end
     jobs:appendCheckItem(_S.multiplayer_window["menu_assistant_" .. name], now(), function(item)
       local ui, session = TheApp.ui, TheApp.mp_session
-      if name == "build" and build_off() then
+      if (name == "build" or name == "corridor") and build_off() then
         item.checked = false
         ui:playSound("wrong2.wav")
         if ui.adviser then
@@ -2125,6 +2195,13 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
         end, "mp_bot_chat")
   end
   menu:appendMenu(_S.multiplayer_window.menu_bot_chat, bot_chat)
+  -- The scoreboard in the bottom right corner, on this computer only (saved
+  -- in the config; off unless switched on: Jan, 2026-12-22).
+  local mp_scores = corsixth.require("mp_scores")
+  menu:appendCheckItem(_S.multiplayer_window.menu_scoreboard, mp_scores.boardOn(TheApp), function(item)
+    TheApp.config.multiplayer_scoreboard = item.checked
+    TheApp:saveConfig()
+  end, nil, function() return mp_scores.boardOn(TheApp) end)
   if MultiplayerLobby.isRace(mode) and not (world and world.mp_coop and world.mp_coop.tricks_off) then
     menu:appendItem(_S.multiplayer_window.menu_sabotage, function()
       local current = TheApp.ui
@@ -2407,6 +2484,7 @@ function MultiplayerLobby:_beginGame(f)
   self:_addMultiplayerMenu(world.ui, f.mode)
   self:_attachChat(world.ui)
   world.mp_speed = f.speed or "Normal" -- the shared speed (set_speed commands)
+  if f.slowstart == "1" then world.mp_speed = MultiplayerSession.startSlowStart(world) end
   world.mp_hours = 0
   world:applySharedSpeed(world.mp_speed)
   self.log(string.format("multiplayer: playing as %s of %s, seed %s, delay %s, max speed %s",

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenTH</string>
+    <string name="preparing">Preparing the game files…</string>
+    <string name="need_files">OpenTH needs the files of the original Theme Hospital (GOG, EA or the CD).\n\nCopy your Theme Hospital folder onto this device, then choose it here. OpenTH makes its own copy.</string>
+    <string name="choose_folder">Choose the Theme Hospital folder</string>
+    <string name="copying">Copying Theme Hospital files: %1$d</string>
+    <string name="not_th_folder">That folder has no Theme Hospital DATA folder in it. Choose the folder that holds DATA, LEVELS and SOUND.</string>
+    <string name="unpack_failed">Something went wrong: %1$s</string>
+    <string name="game_channel">Multiplayer game</string>
+    <string name="game_running_title">OpenTH multiplayer game running</string>
+    <string name="game_running_text">Tap to go back to the game.</string>
+</resources>

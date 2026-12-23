@@ -310,7 +310,17 @@ function MultiplayerSession:requestSpeed(speed, confirmed)
     self.notify("Only the room owner changes the speed.")
     return true
   end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, self.max_speed) end
+  if speed ~= "Pause" then
+    speed = MultiplayerLobby.clampSpeed(speed, self.max_speed)
+    -- (The slow start holds the game at its phase's speed: slower or a
+    -- pause, yes; faster, no. The player is told how long still.)
+    local allowed = MultiplayerSession.allowedSpeed(self.world, speed, self.max_speed)
+    if allowed ~= speed then
+      self.notify(_S.multiplayer_window.slow_start_held:format(MultiplayerLobby.speedName(allowed),
+          MultiplayerSession.clock(MultiplayerSession.slowStartSecondsLeft(self.world) or 0)))
+      speed = allowed
+    end
+  end
   -- Commands: every peer changes speed at the same step (the lockstep
   -- steps depend on the speed below Normal, see World:_mpTick). Pausing and
   -- unpausing take effect at once; a new speed is put to the vote (unless
@@ -653,6 +663,7 @@ function MultiplayerSession:beforeStep()
     end
   end
   self:tickVote()
+  self:tickSlowStart()
   self:tickAuction()
   MultiplayerSession.sabotage.syncBombWindow(self, self.world)
   self:tickHold()
@@ -792,11 +803,21 @@ function MultiplayerSession:_tellRejected(cmd, why)
   if not text and why == "not on your team" then
     text = "Only your team mates can trade with you."
   end
+  -- (Offered once already: Jan offered a patient twice, eu2 2026-12-13.)
+  if not text and why == "already offered" then
+    text = "That is on offer already: wait for the answer."
+  end
   if not text and (why == "not enough money" or why == "loan limit") then
     text = "Not enough money for that."
   end
   if not text and cmd.kind == "sabotage" then
     text = _S.multiplayer_window.sabotage_refused:format(tostring(why))
+  end
+  -- (A script error: the long text with file names went into the player's
+  -- message list and ran out of its window, Argus 2026-12-13. The log has it.)
+  if not text and tostring(why):find("^error") then
+    self.log("rejected " .. tostring(cmd.kind) .. ": " .. tostring(why))
+    text = "That could not be done because of a game error (it is in the game's log)."
   end
   if not text and cmd.kind == "build_room" then
     text = "The room could not be built: " .. tostring(why) .. "."
@@ -2045,6 +2066,16 @@ function MultiplayerSession:_paintOutlines()
   end
 end
 
+--! The outlines shown, painted again: a room's try to build where somebody
+--! stands (build_room, room_rebuild) draws its editor's blue floor on the same
+--! tiles and clears it when it gives up for now, which wiped the waiting
+--! room's outline on every screen until that person had moved away (Argus,
+--! eu2 2026-12-13: "the blueprint disappears until that person moves away").
+function MultiplayerSession.repaintOutlines()
+  local session = TheApp and TheApp.mp_session
+  if session and session.world and session.remote_blueprints then session:_paintOutlines() end
+end
+
 --! Run fn() with the outlines of showRemoteBlueprint off the map: they are
 --! no part of the game, and a save would keep them there for good. The blue
 --! floors come back afterwards; the own outline's walls and waiting editor
@@ -2347,7 +2378,7 @@ function handlers.set_speed(world, cmd)
   local session = TheApp.mp_session
   local speed = cmd.speed
   if speed ~= "Pause" and not known_speed(speed) then return false, "unknown speed" end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, session and session.max_speed) end
+  speed = MultiplayerSession.allowedSpeed(world, speed, session and session.max_speed)
   apply_speed(world, speed)
   if session and cmd.peer ~= session.peer_id then
     local name = session.peer_name and session.peer_name(cmd.peer) or "A player"
@@ -2481,6 +2512,135 @@ function MultiplayerSession:tickVote()
   self:syncVote(world)
 end
 
+--------------------------------------------------------------------------------
+-- Slow start, a game option ("slowstart"; ageekhere on Discord, Jan
+-- 2026-12-21): a new game runs at Slowest for five minutes, then at Slower
+-- for five more, and then goes on at Normal (or the room's fastest, if that
+-- is slower), so that everybody knows how much time they have to build.
+-- The minutes are play: they stand still while the game is paused, in a
+-- land auction or while it waits for somebody's briefing or report, and
+-- they are counted in steps, on every peer alike (as a vote's). Meanwhile
+-- nobody can go faster than the phase's speed (slower and pause, yes).
+-- Everybody is told SLOW_START_WARN_SECONDS before each change, and a box
+-- at the top of the screen shows the time left (UIMultiplayerSlowStart).
+-- The game keeps it in world.mp_slow_start: {phase, frames (world ticks of
+-- play in the phase), warned}, gone when the slow start is over.
+--------------------------------------------------------------------------------
+
+MultiplayerSession.SLOW_START = {
+  {speed = "Slowest", seconds = 300},
+  {speed = "Slower", seconds = 300},
+}
+MultiplayerSession.SLOW_START_AFTER = "Normal"
+MultiplayerSession.SLOW_START_WARN_SECONDS = 30
+local SLOW_START_TICK_MS = 18 -- a world tick
+
+local function slow_start_frames(seconds) return math.ceil(seconds * 1000 / SLOW_START_TICK_MS) end
+
+--! "2:41": minutes and seconds (the game's own string format knows %s and
+--! %d, not %02d).
+function MultiplayerSession.clock(seconds)
+  seconds = math.max(0, math.ceil(seconds))
+  return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+--! A new game with the slow start (MultiplayerLobby:_beginGame): the
+--! speed it starts at.
+function MultiplayerSession.startSlowStart(world)
+  world.mp_slow_start = {phase = 1, frames = 0}
+  return MultiplayerSession.SLOW_START[1].speed
+end
+
+--! The slow start's phase now ({speed, seconds}), or nil.
+local function slow_start_phase(world)
+  local slow = world and world.mp_slow_start
+  return slow and MultiplayerSession.SLOW_START[slow.phase]
+end
+
+--! The fastest speed the slow start allows now, or nil (none).
+function MultiplayerSession.slowStartCap(world)
+  local phase = slow_start_phase(world)
+  return phase and phase.speed
+end
+
+--! Seconds of play left in the slow start's phase, or nil (none).
+function MultiplayerSession.slowStartSecondsLeft(world)
+  local phase = slow_start_phase(world)
+  if not phase then return nil end
+  return math.max(0, phase.seconds - world.mp_slow_start.frames * SLOW_START_TICK_MS / 1000)
+end
+
+--! The speed after the slow start's phase: the next phase's, or Normal
+--! (capped at the room's fastest, `max_speed`).
+function MultiplayerSession.slowStartNext(world, max_speed)
+  local slow = world and world.mp_slow_start
+  local after = slow and MultiplayerSession.SLOW_START[slow.phase + 1]
+  return after and after.speed or MultiplayerLobby.clampSpeed(MultiplayerSession.SLOW_START_AFTER, max_speed)
+end
+
+--! `speed` as the game may run it: no faster than the room's fastest
+--! (`max_speed`) and the slow start's phase. "Pause" stays.
+function MultiplayerSession.allowedSpeed(world, speed, max_speed)
+  if speed == "Pause" then return speed end
+  speed = MultiplayerLobby.clampSpeed(speed, max_speed)
+  local cap = MultiplayerSession.slowStartCap(world)
+  if cap then speed = MultiplayerLobby.clampSpeed(speed, cap) end
+  return speed
+end
+
+--! Count the slow start's play (after every step's commands, on every peer):
+--! the warning before a change, and the change when a phase is over.
+function MultiplayerSession:tickSlowStart()
+  local world = self.world
+  local slow = world and world.mp_slow_start
+  if not slow then return end
+  local phase = MultiplayerSession.SLOW_START[slow.phase]
+  if not phase then
+    world.mp_slow_start = nil
+    self:syncSlowStart(world)
+    return
+  end
+  local speed = world.mp_speed or "Normal"
+  if speed ~= "Pause" and not world.mp_auction and not world.mp_hold then
+    slow.frames = slow.frames + (world._mpStepFrames and world:_mpStepFrames(speed) or 3)
+  end
+  local S = _S.multiplayer_window
+  local limit = slow_start_frames(phase.seconds)
+  local warn = MultiplayerSession.SLOW_START_WARN_SECONDS
+  if not slow.warned and slow.frames >= limit - slow_start_frames(warn) and slow.frames < limit then
+    slow.warned = true
+    self.notify(S.slow_start_warning:format(warn,
+        MultiplayerLobby.speedName(MultiplayerSession.slowStartNext(world, self.max_speed))))
+  end
+  if slow.frames >= limit then
+    local new_speed = MultiplayerSession.slowStartNext(world, self.max_speed)
+    slow.phase, slow.frames, slow.warned = slow.phase + 1, 0, nil
+    local after = MultiplayerSession.SLOW_START[slow.phase]
+    if not after then world.mp_slow_start = nil end
+    apply_speed(world, new_speed)
+    self.applied_this_step = true
+    self.log(string.format("slow start: phase %d over, speed %s", slow.phase - 1, new_speed))
+    local name = MultiplayerLobby.speedName(new_speed)
+    self.notify(after and S.slow_start_next:format(name, MultiplayerSession.clock(after.seconds)) or
+        S.slow_start_over:format(name))
+  end
+  self:syncSlowStart(world)
+end
+
+--! The box with the slow start's time left, while there is one (not for
+--! bots and the referee).
+function MultiplayerSession:syncSlowStart(world)
+  local ui = world and world.ui
+  local class_ = rawget(_G, "UIMultiplayerSlowStart")
+  if self.observer or self.abstains or not ui or not class_ or not ui.getWindow then return end
+  local box = ui:getWindow(class_)
+  if world.mp_slow_start and not box then
+    ui:addWindow(class_(ui))
+  elseif box and not world.mp_slow_start then
+    box:close()
+  end
+end
+
 --! Ask the others for a new speed: {speed, voters (the asker's count of
 --! players)}.
 function handlers.speed_vote(world, cmd)
@@ -2491,7 +2651,7 @@ function handlers.speed_vote(world, cmd)
   world.mp_vote_seq = (world.mp_vote_seq or 0) + 1
   world.mp_vote = {
     id = world.mp_vote_seq,
-    speed = MultiplayerLobby.clampSpeed(cmd.speed, session and session.max_speed),
+    speed = MultiplayerSession.allowedSpeed(world, cmd.speed, session and session.max_speed),
     peer = cmd.peer,
     voters = voters,
     need = math.floor(voters / 2) + 1, -- more than half
@@ -2581,6 +2741,7 @@ function handlers.build_room(world, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry" -- the reserved outline stays visible meanwhile
   end
   local session = TheApp.mp_session
@@ -2709,6 +2870,7 @@ function handlers.room_rebuild(world, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry"
   end
   local session = TheApp.mp_session
@@ -3300,12 +3462,16 @@ end
 --! Can this patient be referred to another hospital? (They must be free to
 --! leave: not in a room, not leaving, not an infected patient. Emergency
 --! patients may go: they keep counting for their own hospital's emergency,
---! Hospital:emergencyOf.)
+--! Hospital:emergencyOf.) A vaccinated one may go too: an epidemic's end
+--! (declared, or the inspector's visit) vaccinates every infected patient
+--! but leaves them infected, and they stayed for good. In TRIAGE they waited
+--! at the front hospital to be sent on until they died (Jan, eu2
+--! 2026-12-19: 14 of them on 1 November).
 local function referable(patient)
   if patient.going_home or patient.going_to_die or patient.dead or patient.mp_in_transit then
     return false, "the patient is leaving"
   end
-  if patient.infected then return false, "infected patients stay" end
+  if patient.infected and not patient.vaccinated then return false, "infected patients stay" end
   if patient:getRoom() then return false, "the patient is in a room" end
   return true
 end
@@ -3348,7 +3514,13 @@ function MultiplayerSession.transferPatient(world, from, to, patient)
   patient.mp_in_transit = {to = world:getHospitalIndex(to), from = world:getHospitalIndex(from), x = x, y = y}
   patient:setDynamicInfoText(_S.multiplayer_window.patient_on_the_way:format(to.name))
   patient.speed = "transit" -- a long way (normal again on arrival)
-  patient:setNextAction(WalkAction(x, y):setMustHappen(true))
+  -- (World:_tickCoopTransfers waits for this walk, as for staff: a patient
+  -- on a bench is still getting up on the next tick, and without it was
+  -- taken as arrived there and then, the other hospital's patient on this
+  -- one's bench for good. Jan, eu2 2026-12-13.)
+  local walk = WalkAction(x, y):setMustHappen(true)
+  patient.mp_transfer_walk = walk
+  patient:setNextAction(walk)
   patient:queueAction(IdleAction())
   world.mp_transfers = world.mp_transfers or {}
   world.mp_transfers[#world.mp_transfers + 1] = patient
@@ -3367,8 +3539,15 @@ MultiplayerSession.REFERRAL_EXTRA = 1
 --! the reputation for the referral, on every peer at the same step.
 function MultiplayerSession.referralCured(world, hospital, patient)
   local by = world.hospitals[patient.mp_referred_by or 0]
-  patient.mp_referred_by = nil
+  local sent_on = patient.mp_sent_on
+  patient.mp_referred_by, patient.mp_sent_on = nil, nil
   if not by or by == hospital then return end
+  -- (TRIAGE sent them on by itself: a share of the price for the front
+  -- hospital, no reputation and no note for every patient; mp_triage.)
+  if sent_on then
+    corsixth.require("mp_triage").shareFee(world, hospital, by, patient)
+    return
+  end
   local S = _S.multiplayer_window
   MultiplayerSession.changeReputation(by, MultiplayerSession.REFERRAL_REPUTATION)
   MultiplayerSession.changeReputation(hospital, MultiplayerSession.REFERRAL_EXTRA)
@@ -3408,7 +3587,7 @@ MultiplayerSession.RESEARCH_PRICE_STEP = 500
 
 --! Item keys: "e:<object id>" equipment discovery, "d:<disease id>" drug
 --! improvement, "m:<object id>" machine improvement.
-local function research_item(from, to, key)
+local function research_item_any(from, to, key)
   local kind, id = tostring(key):match("^(%a):([%w_]+)$")
   local S = _S.multiplayer_window
   if kind == "e" or kind == "m" then
@@ -3431,6 +3610,14 @@ local function research_item(from, to, key)
     end
   end
   return nil
+end
+
+--! The item of key `key` if `to` may have it (TRIAGE: only what it could
+--! research itself, mp_triage.mayReceive).
+local function research_item(from, to, key)
+  local item = research_item_any(from, to, key)
+  if item and not corsixth.require("mp_triage").mayReceive(to, item) then return nil end
+  return item
 end
 
 --! Everything `from` could share with `to` now, in a fixed order.
@@ -3823,7 +4010,10 @@ end
 
 --! The jobs, in the menu's order, and whether each is on in a new game.
 MultiplayerSession.ASSISTANT_JOBS = {
-  {name = "build", default = true}, -- builds departments, furnishes the corridors
+  {name = "build", default = true}, -- builds departments
+  -- (Its own switch since 2026-12-13: Argus let his bot build rooms and
+  -- wanted to put the corridors' things down himself.)
+  {name = "corridor", default = true}, -- puts benches, plants, drinks machines and bins in the corridors
   {name = "hire", default = true}, -- hires doctors, nurses and handymen above 75% skill
   {name = "replace", default = false}, -- replaces staff with better ones from the list
   {name = "faxes", default = false}, -- answers faxes (emergencies, questions, offers)
@@ -3843,7 +4033,7 @@ end
 
 --! May the bots in `hospital` do `job` (a name in ASSISTANT_JOBS)?
 function MultiplayerSession.assistantMay(world, hospital, job)
-  if job == "build" and MultiplayerSession.assistantsBuildOff(world) then return false end
+  if (job == "build" or job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then return false end
   local set = hospital and hospital.mp_assistant
   if set and set[job] ~= nil then return set[job] end
   for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do
@@ -3860,7 +4050,7 @@ function handlers.assistant_job(world, cmd)
   for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do known = known or j.name == cmd.job end
   if not known then return false, "no such job" end
   local on = tonumber(cmd.on) == 1
-  if on and cmd.job == "build" and MultiplayerSession.assistantsBuildOff(world) then
+  if on and (cmd.job == "build" or cmd.job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then
     return false, "bots do not build in this game"
   end
   hospital.mp_assistant = hospital.mp_assistant or {}
@@ -5092,24 +5282,35 @@ end
 
 --------------------------------------------------------------------------------
 -- Holds: the game stands still for everybody (no game hours, as during an
--- auction) while the people read the annual report, or until a win fax is
--- answered. Every peer keeps stepping (World:_mpHoursForStep gives 0 hours),
+-- auction) while the people read the level's briefing at the start of a new
+-- game or the annual report, or until a win fax is answered. Every peer
+-- keeps stepping (World:_mpHoursForStep gives 0 hours),
 -- so nobody falls behind. A hold waits for every hospital a person plays
 -- (one of its players is enough), not for bots or players who left (also
 -- where their assistant bots play on), and ends after HOLD_SECONDS at the
 -- latest.
 --------------------------------------------------------------------------------
 
-MultiplayerSession.HOLD_SECONDS = {year = 180, win = 300}
+MultiplayerSession.HOLD_SECONDS = {brief = 180, year = 180, win = 300}
 
---! Start (or widen) a hold. kind "year" (it ends when each waiting
---! hospital's player closed the report: hold_done) or "win" (it ends when
+--! Start (or widen) a hold. kind "brief" or "year" (it ends when each waiting
+--! hospital's player closed the briefing or the report: hold_done) or "win" (it ends when
 --! the fax message msg_id is answered: a fax_choice command, so at the same
 --! step everywhere); only: just that hospital's player.
 function MultiplayerSession.startHold(world, kind, msg_id, only)
   local count = world.mp_coop and world.mp_coop.players or 1
   local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
   local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
+  local function waited(i)
+    local h = world.hospitals[i]
+    return h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i]
+  end
+  -- A win fax only for a hospital nobody waits for (a bot's place in the
+  -- race): nothing to hold for. At the year end it made the year's hold a
+  -- win hold that waited for an answer to the bot's fax, which never came:
+  -- the person who had closed their report sat in a still game for five
+  -- minutes (ageekhere, eu2, 2026-12-21).
+  if kind == "win" and only and not waited(only) then return world.mp_hold end
   local hold = world.mp_hold
   if not hold then
     world.mp_hold_count = (world.mp_hold_count or 0) + 1
@@ -5120,11 +5321,7 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
     hold.limit = math.max(hold.limit, auction_frames(MultiplayerSession.HOLD_SECONDS.win))
   end
   for i = 1, count do
-    local h = world.hospitals[i]
-    if h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i] and
-        (not only or only == i) then
-      hold.waiting[i] = true
-    end
+    if waited(i) and (not only or only == i) then hold.waiting[i] = true end
   end
   if msg_id then hold.msgs[#hold.msgs + 1] = msg_id end
   if next(hold.waiting) then world.mp_hold = hold end
@@ -5139,7 +5336,48 @@ function MultiplayerSession.holdSecondsLeft(hold)
   return math.max(0, math.ceil((hold.limit - hold.frames) * 18 / 1000))
 end
 
---! This player closed their annual report: {hold}.
+--! A new game stands still from its first step until the people have read
+--! the level's briefing (or for HOLD_SECONDS.brief), as at the year end: in
+--! the first minutes everything is urgent, so nobody read it, and Argus
+--! learnt what SPECIALISTS was about only later (2026-12-14). Once per game
+--! (world.mp_briefed, the same on every peer); not in a game continued from
+--! a save (its game hours are on).
+function MultiplayerSession:startBriefingHold(world)
+  if world.mp_briefed then return end
+  world.mp_briefed = true
+  self.applied_this_step = true -- (the state changed: a fingerprint)
+  if not world.mp_hold and (world.mp_hours or 0) == 0 and world:atStartDate() then
+    local hold = MultiplayerSession.startHold(world, "brief")
+    if hold then self.log(string.format("hold %d (brief) for the level's briefing", hold.id)) end
+  end
+end
+
+--! Is this player's briefing on the screen (GameUI:showBriefing)?
+function MultiplayerSession.briefingShown(ui)
+  for _, window in ipairs(ui and ui.windows or {}) do
+    if window.mp_briefing then return true end
+  end
+  return false
+end
+
+--! The colour of the hold tint: the pause filter's blue (51, 51, 255) at a
+--! quarter instead of a half (packed like canvas:mapRGB: alpha, blue, green,
+--! red from the top byte down).
+MultiplayerSession.HOLD_TINT = 64 * 0x1000000 + 255 * 0x10000 + 51 * 0x100 + 51
+
+--! While the game stands still for a hold (the briefing, the annual report, a
+--! win fax), the map gets a light blue tint, so it is clear that the game is
+--! not running (Jan, 2026-12-14). Drawn by GameUI:draw over the map and under
+--! the windows, so the briefing and the boxes stay easy to read. Not when the
+--! game is paused anyway: the engine's pause filter is on then.
+function MultiplayerSession.drawHoldTint(ui, canvas, width, height)
+  local world = ui and ui.app and ui.app.world
+  if world and world.mp_hold and world.user_actions_allowed then
+    canvas:drawRect(MultiplayerSession.HOLD_TINT, 0, 0, width, height)
+  end
+end
+
+--! This player closed their briefing or annual report: {hold}.
 function handlers.hold_done(world, cmd)
   local hold, hospital = world.mp_hold, hospital_of(world, cmd)
   if not hold or hold.id ~= tonumber(cmd.hold) or not hospital then return false, "nothing to wait for" end
@@ -5151,6 +5389,7 @@ end
 --! commands, on every peer).
 function MultiplayerSession:tickHold()
   local world = self.world
+  if world and not world.mp_briefed and world.atStartDate then self:startBriefingHold(world) end
   local hold = world and world.mp_hold
   if hold then
     -- (Nobody to wait for in a hospital whose player is away, or that only
@@ -5183,6 +5422,7 @@ function MultiplayerSession:syncHold(world)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
   local function reading()
+    if hold and hold.kind == "brief" then return MultiplayerSession.briefingShown(ui) end
     return (report_class and ui:getWindow(report_class)) or (fax_class and ui:getWindow(fax_class))
   end
   -- (Not for oneself only: this player's "done" is on its way. A fax the
@@ -5201,7 +5441,8 @@ function MultiplayerSession:syncHold(world)
         -- closes it (World:_annualReports opens it in the step the hold
         -- starts). Nobody can close it any more, so done, as closing it
         -- would say; else everybody waited out the countdown for "Waiting
-        -- on  to close the annual report" (tested 2026-11-29).
+        -- on  to close the annual report" (tested 2026-11-29). The
+        -- briefing: closed, so read (there is no other "done" for it).
         self:issue({kind = "hold_done", hold = hold.id})
         self.hold_done_sent = hold.id
       elseif self.hold_done_sent ~= hold.id then

@@ -138,11 +138,21 @@ describe("Multiplayer levels", function()
     assert.equal("net32", levels.levelId(3, 3))
     assert.equal("net42_6", levels.levelId(4, 6))
     -- (2 to 4 players; above the list the last level for any number of
-    -- players: 10 on map 0, not 11, SPECIALISTS, for three only, on map 2)
-    assert.equal("net20_10", levels.levelId(1, 12))
+    -- players: 10 on map 0, not 11, SPECIALISTS, for three only, on map 2,
+    -- nor 12, TRIAGE, for three to five)
+    assert.equal("net20_10", levels.levelId(1, 13))
     assert.equal("net32_11", levels.levelId(3, 11))
     assert.equal(3, levels.maxHospitals(11))
     assert.is_nil(levels.ownMap(levels.LEVELS[11], 3))
+    -- TRIAGE: its own map for three to five.
+    assert.equal(5, levels.maxHospitals(12))
+    assert.equal("net30_12", levels.levelId(3, 12))
+    assert.equal("net40_12", levels.levelId(4, 12))
+    assert.equal("net50_12", levels.levelId(5, 12))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 3))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 4))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 5))
+    assert.equal(3, levels.LEVELS[12].min_players)
     assert.equal("net33_7", levels.levelId(3, 7)) -- level 7 on map 3
     -- (with four players on a map of its own, Map:load)
     assert.equal("cutthroat4.map", levels.LEVELS[7].map_files[4])
@@ -261,6 +271,17 @@ describe("Multiplayer levels", function()
       assert.truthy(quakes[i].StartMonth > quakes[i - 1].EndMonth)
       assert.truthy(quakes[i].Severity > quakes[i - 1].Severity)
     end
+    -- TRIAGE: one every four months, in April, August and December, for
+    -- five years (warned on the 1st, the quake on the 13th: mp_triage).
+    config = {}
+    levels.apply(config, campaign, 12, 3)
+    quakes = config.quake_control
+    assert.equal(14, #quakes)
+    for i = 0, #quakes do
+      assert.equal(4 + 4 * i, quakes[i].StartMonth)
+      assert.equal(quakes[i].StartMonth, quakes[i].EndMonth)
+    end
+    assert.same({3, 4, 5}, {quakes[0].Severity, quakes[3].Severity, quakes[14].Severity})
   end)
 
   -- The level's random emergencies, and the May slack tongue ones apart.
@@ -851,3 +872,91 @@ describe("Multiplayer levels", function()
   end)
 end)
 
+
+-- SPECIALISTS: a ninth plot for Body, made as the original map loads
+-- (Jan, 2026-12-16; levels.MAP_PATCHES.specialists_body_plot).
+describe("The SPECIALISTS map patch", function()
+  local W = 128
+  local PLOTS = 34 + W * W * 8
+  -- A map with only what the patch checks for: Body's wing (plot 2) with
+  -- its east wall on tile 70, 80 and the road through the garden at 77, 71.
+  local function fake_map()
+    local bytes = {}
+    for i = 1, 163948 do bytes[i] = 0 end
+    local function tile(x, y) return 34 + (y * W + x) * 8 end
+    local function plot(x, y, p) bytes[PLOTS + 2 * (y * W + x) + 1] = p end
+    for y = 75, 86 do
+      plot(69, y, 2)
+      plot(70, y, 2)
+      bytes[tile(69, y) + 6] = 16
+      bytes[tile(70, y) + 5] = 113
+    end
+    bytes[tile(77, 71) + 3] = 4
+    local parts = {}
+    for i = 1, #bytes, 4096 do
+      parts[#parts + 1] = string.char((table.unpack or unpack)(bytes, i, math.min(i + 4095, #bytes)))
+    end
+    return table.concat(parts)
+  end
+  local function tile_of(data, x, y)
+    local at = 34 + (y * W + x) * 8
+    return {data:byte(at + 1, at + 8)}
+  end
+  local function plot_of(data, x, y)
+    local lo, hi = data:byte(PLOTS + 2 * (y * W + x) + 1, PLOTS + 2 * (y * W + x) + 2)
+    return lo + 256 * hi
+  end
+  local def
+  for _, d in ipairs(levels.LEVELS) do
+    if d.name == "SPECIALISTS" then def = d end
+  end
+
+  it("adds plot 12 beside Body's wing, which only Body touches", function()
+    local data = fake_map()
+    local out, patched = levels.patchMap(def, data)
+    assert.is_true(patched)
+    assert.equal(#data, #out)
+    local count = 0
+    for y = 0, W - 1 do
+      for x = 0, W - 1 do
+        if plot_of(out, x, y) == 12 then count = count + 1 end
+      end
+    end
+    assert.equal(238, count) -- 13 x 15 floor, the walls' outside, the paved strip
+    -- The floor: hospital, walkable, buildable; no wall towards Body (the
+    -- game puts a dividing wall there while the owners differ).
+    assert.same({0, 0, 17, 0, 0, 0, 0, 0}, tile_of(out, 70, 80))
+    assert.equal(12, plot_of(out, 70, 80))
+    assert.same({0, 0, 17, 120, 121, 0, 48, 0}, tile_of(out, 70, 72)) -- the corner
+    assert.equal(16, tile_of(out, 82, 80)[6]) -- by the east wall
+    assert.equal(0, tile_of(out, 69, 80)[6]) -- Body's side of the old wall
+    assert.equal(2, plot_of(out, 69, 80))
+    -- Walls: east and south on the outside tiles, all the plot's.
+    assert.equal(113, tile_of(out, 83, 72)[5])
+    assert.equal(12, plot_of(out, 83, 80))
+    assert.equal(112, tile_of(out, 70, 87)[4])
+    assert.equal(0, plot_of(out, 84, 80)) -- (a strip of grass towards Lab)
+    -- The garden road's mouth is kerb now: not walkable.
+    assert.equal(10, tile_of(out, 77, 70)[3])
+    assert.equal(1, tile_of(out, 77, 70)[6] % 2)
+  end)
+
+  it("leaves any other map alone, and changes nothing twice", function()
+    local data = fake_map()
+    -- Not the map's size; the garden road not there (another map for three).
+    local short = data:sub(1, 1000)
+    assert.equal(short, (levels.patchMap(def, short)))
+    local road = 34 + (71 * W + 77) * 8 + 3
+    local other = data:sub(1, road - 1) .. "\0" .. data:sub(road + 1)
+    local same, patched = levels.patchMap(def, other)
+    assert.is_false(patched)
+    assert.equal(other, same)
+    -- Patched once only; a level without a patch keeps its map.
+    local out = levels.patchMap(def, data)
+    local again
+    again, patched = levels.patchMap(def, out)
+    assert.is_false(patched)
+    assert.equal(out, again)
+    assert.is_false(select(2, levels.patchMap({name = "x"}, data)))
+  end)
+end)

@@ -83,6 +83,11 @@ if(APPLE)
 elseif(MSVC)
   add_executable(CorsixTH CorsixTH.rc)
   target_include_directories(CorsixTH PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+elseif(ANDROID)
+  # Android: the game is the native library "main" that SDL's Java activity
+  # loads (android/README.md).
+  add_library(CorsixTH SHARED "")
+  set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME main)
 else()
   add_executable(CorsixTH "")
 endif()
@@ -90,6 +95,8 @@ endif()
 # Report operating system in compile_opts.os
 if(WIN32)
   set(CORSIX_TH_OS "windows")
+elseif(ANDROID)
+  set(CORSIX_TH_OS "android")
 elseif(APPLE)
   set(CORSIX_TH_OS "macos")
 else()
@@ -122,7 +129,7 @@ if(SEARCH_LOCAL_DATADIRS)
 endif()
 target_link_libraries(CorsixTH PRIVATE CorsixTH_lib)
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
   set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME corsix-th)
 elseif(WIN32)
   # OpenTH (CorsixTH with network multiplayer): OpenTH.exe. The macOS app and
@@ -338,6 +345,23 @@ if(VCPKG_TARGET_TRIPLET AND WIN32)
       COMMAND ${CMAKE_COMMAND} -E copy "${LUASOCKET_ROOT}/share/lua/socket.lua" $<TARGET_FILE_DIR:CorsixTH>/socket.lua
     )
   endif()
+endif()
+
+# Android has no Lua C modules to load at runtime: LuaSocket is linked into
+# the game and preloaded (CORSIX_TH_LINK_LUASOCKET in main.cpp); its Lua files
+# go into the app with the game's own (android/build-native.sh).
+if(ANDROID AND VCPKG_TARGET_TRIPLET)
+  set(LUASOCKET_ROOT "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+  file(GLOB_RECURSE LUASOCKET_LIBS "${LUASOCKET_ROOT}/lib/*socket*.a" "${LUASOCKET_ROOT}/lib/*mime*.a")
+  if(LUASOCKET_LIBS)
+    message("  LuaSocket linked (multiplayer): ${LUASOCKET_LIBS}")
+    target_link_libraries(CorsixTH PRIVATE ${LUASOCKET_LIBS})
+    target_compile_definitions(CorsixTH PRIVATE CORSIX_TH_LINK_LUASOCKET)
+  endif()
+  target_link_libraries(CorsixTH PRIVATE log android)
+  # SDL is linked statically: keep its JNI_OnLoad, which registers the native
+  # methods of SDL's Java classes.
+  target_link_options(CorsixTH PRIVATE "-Wl,--undefined=JNI_OnLoad")
 endif()
 
 # Find libpng

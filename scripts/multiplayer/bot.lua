@@ -637,10 +637,12 @@ function Bot:thinking() return think_co ~= nil end
 --! or to = "team": to its team mates only in a race of teams, its allies in
 --! co-op (to everybody when it has none). `banter`: small talk (greetings, taunts, remarks
 --! nobody asked for), which players can hide (MULTIPLAYER > BOT CHAT), unlike
---! what a bot answers or tells its team mates.
-function Bot:say(text, delay, to, fn, banter)
+--! what a bot answers or tells its team mates. `re`: the peer it answers,
+--! whose game shows the line even with its BOT CHAT off (Jan, eu2
+--! 2026-12-13: he never saw Agnes's answers, his bot chat was off).
+function Bot:say(text, delay, to, fn, banter, re)
   self.outbox[#self.outbox + 1] = {at = self:now() + (fast and 0 or (delay or 2)), text = text, to = to, fn = fn,
-      banter = banter and 1 or nil, fields = text and chat_fields(text) or nil}
+      banter = banter and 1 or nil, fields = text and chat_fields(text) or nil, re = re}
 end
 
 --! A CHAT message: `base` and the fields that let each game show the line in
@@ -668,13 +670,14 @@ function Bot:flushOutbox()
         local mates = self.lobby:teamMates(self.world, TheApp.mp_session.peer_id)
         if #mates > 0 then
           self.lobby:send("CHAT", chat_message({text = entry.text, to = table.concat(mates, ","), team = 1,
-              banter = entry.banter}, entry))
+              banter = entry.banter, re = entry.re}, entry))
         else
-          self.lobby:send("CHAT", chat_message({text = entry.text, banter = entry.banter}, entry))
+          self.lobby:send("CHAT", chat_message({text = entry.text, banter = entry.banter, re = entry.re}, entry))
         end
         log("CHAT" .. (#mates > 0 and " (team): " or ": ") .. entry.text)
       elseif entry.text then
-        self.lobby:send("CHAT", chat_message({text = entry.text, to = entry.to, banter = entry.banter}, entry))
+        self.lobby:send("CHAT", chat_message({text = entry.text, to = entry.to, banter = entry.banter, re = entry.re},
+            entry))
         log("CHAT: " .. entry.text)
       end
     end
@@ -765,7 +768,11 @@ end
 -- A person sharing the hospital counts as away after this long without a
 -- command (both: real seconds and game days); the bot then runs everything
 -- until they give a command again.
-local AWAY_SECONDS, AWAY_DAYS = tonumber(os.getenv("MP_BOT_AWAY_SECONDS") or "") or 30, 7
+-- (3 minutes and 14 game days, and a line in the chat counts as being
+-- here: Agnes said "You seem to be away" to Jan six times while he played
+-- slowly and talked to the bots, eu2 2026-12-13; 30 s and 7 days before.)
+local AWAY_SECONDS = tonumber(os.getenv("MP_BOT_AWAY_SECONDS") or "") or 180
+local AWAY_DAYS = tonumber(os.getenv("MP_BOT_AWAY_DAYS") or "") or 14
 
 --! Is the player of `peer` in the game now (the server's list of the
 --! running game says connected)? Without that list: as if they were.
@@ -783,12 +790,13 @@ end
 --! their switches count again (Jan, 2026-11-28: Matroftt left early and his
 --! assistant Bertie, told not to build, built nothing for the rest of the
 --! game).
-function Bot:hospitalMates()
+function Bot:hospitalMates(index, own_peer)
   local session = TheApp.mp_session
-  local mine = self:hospitalIndex()
+  local mine = index or self:hospitalIndex()
+  local me = own_peer or (session and session.peer_id)
   local mates = {}
   for peer, h in pairs(self.lobby.peer_hospital or {}) do
-    if h == mine and peer ~= (session and session.peer_id) then
+    if h == mine and peer ~= me then
       local name, is_bot = self:playerName(peer)
       if name and not is_bot and self:inGame(peer) then mates[#mates + 1] = peer end
     end
@@ -817,6 +825,7 @@ end
 --! hiring as before, the rest while the person is away.)
 function Bot:mayDo(job)
   if job == "build" then return not self:leavesBuilding() end
+  if job == "corridor" and self:leavesBuilding() then return false end
   if #self:hospitalMates() == 0 then return true end
   local may = MultiplayerSession.assistantMay
   if may then return may(self.world, self.world.ui.hospital, job) end
@@ -846,6 +855,12 @@ function Bot:watchCommands()
   if not session or self.watched_session == session then return end
   self.watched_session = session
   local bot = self
+  -- (Its own hospital and place, as now: the hook runs between the steps,
+  -- not as this bot. In a room's one game for all its bots the session was
+  -- the first bot's then, and a room the person sharing another bot's
+  -- hospital took away went unnoticed: Jan, eu2 2026-12-19, his assistant
+  -- built the staff room he had removed again.)
+  local my_index, my_peer = self:hospitalIndex(), session.peer_id
   local before = session.beforeStep
   session.beforeStep = function(s)
     local n = s.step + 1
@@ -853,7 +868,7 @@ function Bot:watchCommands()
       if cmd.step == n and cmd.peer then
         bot.last_command = bot.last_command or {}
         bot.last_command[cmd.peer] = {time = bot:now(), day = bot.world and bot:gameDay() or 0}
-        if cmd.kind == "room_delete" then bot:noteMateRemoval(cmd) end
+        if cmd.kind == "room_delete" then bot:noteMateRemoval(cmd, my_index, my_peer) end
       end
     end
     return before(s)
@@ -863,10 +878,10 @@ end
 --! A person sharing the hospital takes a room away (room_delete, before it
 --! runs): the bot leaves that kind of room alone for a while
 --! (Manager:mateRemoved).
-function Bot:noteMateRemoval(cmd)
+function Bot:noteMateRemoval(cmd, index, own_peer)
   local world = self.world
   if not world then return end
-  for _, peer in ipairs(self:hospitalMates()) do
+  for _, peer in ipairs(self:hospitalMates(index, own_peer)) do
     if peer == cmd.peer then
       local id = tonumber(cmd.room)
       local rm = id and world.rooms[id]
@@ -903,13 +918,54 @@ function Bot:sharesWithPerson()
     local line = here and LINES.mate_back[1] or LINES.mate_away[1]
     log(here and "a team mate is back: they run the hospital's decisions again" or
         "the team mates are away: running the whole hospital")
-    for _, peer in ipairs(mates) do
+    -- (Only the bot whose turn it is says so: Bot:hospitalTurn. Edna and
+    -- Agnes both said "Welcome back" to Jan, eu2 2026-12-22.)
+    for _, peer in ipairs(self.off_turn and {} or mates) do
       local name = self:playerName(peer)
       local said = fill_in(line, {name = name or "friend"})
       self:say(said, typing(said), peer)
     end
   end
   return here
+end
+
+-- Game days a bot runs its hospital before the next bot of that hospital
+-- does (Bot:hospitalTurn); 0: every bot runs it at once, as before.
+local TURN_DAYS = tonumber(os.getenv("MP_BOT_TURN_DAYS") or "") or 30
+
+--! Is it this bot's turn to run its hospital? Bots of one hospital take
+--! turns, a game month each, in place order (Jan, eu2 2026-12-22: Clive
+--! and Dora both ran hospital 1 of a TRIAGE game; each planned on its own,
+--! so both put a bench on the same tile, hired for the same need and gave
+--! the same bonuses, and by month 5 it had $6,651, 17 staff and reputation
+--! 500 against $41,159, 10 staff and 620 for Bertie alone). The bot whose
+--! turn it is builds, hires, answers faxes and bids; the others finish a
+--! room of their own, chat, and do at once what somebody asked of them
+--! (Manager:requests). A bot that is not in the game any more is skipped,
+--! so a hospital never waits for one; every bot of the room counts the
+--! same way (peer order and the game's month), without asking the others.
+function Bot:hospitalTurn()
+  if TURN_DAYS <= 0 or not self.world then return true end
+  local session = TheApp.mp_session
+  local me = session and session.peer_id
+  local mine = self:hospitalIndex()
+  local bots = {}
+  for peer, h in pairs(self.lobby.peer_hospital or {}) do
+    if h == mine and peer ~= me then
+      local name, is_bot = self:playerName(peer)
+      if name and is_bot and self:inGame(peer) then bots[#bots + 1] = peer end
+    end
+  end
+  if #bots == 0 then return true end
+  bots[#bots + 1] = me
+  table.sort(bots)
+  local turn = bots[math.floor((self:gameDay() - 1) / TURN_DAYS) % #bots + 1]
+  if turn ~= self.turn_of then
+    self.turn_of = turn
+    log(turn == me and fmt("runs hospital %d now (%d bots take turns)", mine, #bots) or
+        fmt("%s runs hospital %d now; this bot finishes its own work", self:playerName(turn) or "?", mine))
+  end
+  return turn == me
 end
 
 --! This bot's place among the game's bots (1, 2, ...: by peer, the same
@@ -1076,6 +1132,11 @@ function Bot:onChat(f)
   local session = TheApp.mp_session
   if not session or not peer or peer == 0 or peer == session.peer_id then return end
   local name, is_bot = self:playerName(peer)
+  -- (A person who talks is here: Bot:sharesWithPerson.)
+  if name and not is_bot and self.world then
+    self.last_command = self.last_command or {}
+    self.last_command[peer] = {time = self:now(), day = self:gameDay()}
+  end
   -- Bots do not chat with each other; another bot's ask to it alone (help,
   -- Manager:askForNeeds) gets an answer and an offer (Manager:botRequest).
   if is_bot and name and f.to and self.manager then self.manager:botRequest(peer, name, f.text or "") end
@@ -1101,8 +1162,14 @@ function Bot:onChat(f)
   for _, p in pairs(self.lobby.players or {}) do
     if p.bot == "1" then bots = bots + 1 end
   end
+  -- (What people say to it, in its log: Clive's "Just ask me plainly"
+  -- could not be matched to the ask, eu2 2026-12-13.)
+  if private or named then log(fmt("heard %s: %s", name, text:sub(1, 200))) end
+  local asked_at = self:now()
   if private or named then
-    if self:now() - self.last_reply < (fast and 0.2 or 10) then return end
+    -- (A second ask soon after: answered too, not dropped. Jan asked Agnes
+    -- three times for a ward and two answers came, eu2 2026-12-13.)
+    if self:now() - self.last_reply < (fast and 0.2 or 3) then return end
   else
     if self:now() - self.last_reply < 180 or rand() > 0.15 / math.max(1, bots) then return end
   end
@@ -1126,16 +1193,18 @@ function Bot:onChat(f)
     local refusal = tone == "fiery" and kind == "money" and REPLIES.money.fiery or REPLIES.no_orders[tone]
     local reply = fill_in(pick(refusal), {name = name})
     log(fmt("refused a request from %s (not an ally)", name))
-    self:say(reply, typing(reply), to)
+    self:say(reply, typing(reply), to, nil, nil, peer)
     return
   end
   -- An ally asks for one of its plots, with or without a number: its land
   -- decides (Manager:plotRequest; the model is not asked). In the team's
   -- chat only the bot named answers, or else the one that owns the plot
-  -- named, or has the most room (Bot:isPlotDonor).
+  -- named, or has the most room (Bot:isPlotDonor; of that hospital's bots
+  -- the one whose turn it is, Bot:hospitalTurn).
   local function plot_turn(plot)
     return named or (private and f.team ~= "1") or
-        (not self:namesOtherBot(text) and self:isPlotDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer], plot))
+        (not self:namesOtherBot(text) and self:isPlotDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer], plot) and
+            self:hospitalTurn())
   end
   if (private or named) and ally and self.world and is_plot_request(text) then
     local plot = parse_plot(text)
@@ -1145,10 +1214,12 @@ function Bot:onChat(f)
   -- An ally asks for money, with or without a sum: the bank decides (the
   -- model is not asked: it could promise what the bank cannot do).
   -- Asked in the team's chat, which every bot of the team gets, only the one
-  -- named answers, or else the one with the most money.
+  -- named answers, or else the one with the most money (of that hospital's
+  -- bots only the one whose turn it is, else each gave: Bot:hospitalTurn).
   local function money_turn()
     return named or (private and f.team ~= "1") or
-        (not self:namesOtherBot(text) and self:isBestDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer]))
+        (not self:namesOtherBot(text) and self:isBestDonor(self.lobby.peer_hospital and self.lobby.peer_hospital[peer]) and
+            self:hospitalTurn())
   end
   if (private or named) and ally and self.world and is_money_request(text) then
     if money_turn() then self:answerMoneyRequest(peer, name, parse_amount(text), to) end
@@ -1184,11 +1255,14 @@ function Bot:onChat(f)
         if money_turn() then self:answerMoneyRequest(peer, name, amount, to) end
         return
       end
-      self:say(reply, typing(reply), to)
+      -- (The model's few seconds count as typing: the answer comes at
+      -- most about four seconds after the question, Jan 2026-12-13.)
+      local wait = math.max(0.5, math.min(typing(reply), 4) - (self:now() - asked_at))
+      self:say(reply, wait, to, nil, nil, peer)
     end)
     if asked then return end
   end
-  self:say(line, typing(line), to, nil, not (private or named))
+  self:say(line, typing(line), to, nil, not (private or named), (private or named) and peer or nil)
 end
 
 --------------------------------------------------------------------------------
@@ -1495,7 +1569,7 @@ function Bot:answerMoneyRequest(peer, name, amount, to)
       line = spent(fill_in(pick(LINES.gift_none), vars))
     end
   end
-  self:say(line, typing(line), to)
+  self:say(line, typing(line), to, nil, nil, peer)
 end
 
 -- A plot promised while somebody was on it is offered once nobody is, for at
@@ -1567,7 +1641,7 @@ function Bot:answerPlotRequest(peer, name, plot, to)
       self:offerPlot(v.plot, index, v.price)
     end
   end
-  self:say(line, typing(line), to)
+  self:say(line, typing(line), to, nil, nil, peer)
 end
 
 --! A plot promised while somebody was on it (Bot:answerPlotRequest): offered
@@ -3417,6 +3491,7 @@ function Bot:furnishTick()
     if step > job.since + 600 then
       log("furnishing: the " .. job.room_id .. " was not built")
       self.furnishing = nil
+      if self.manager then self.manager:roomFurnished(job.room_id, false) end
     end
     return true
   end
@@ -3476,16 +3551,38 @@ function Bot:furnishTick()
           job.spots and fmt(" (%d of its %d objects at the expert's places)", job.learned_placed or 0,
               job.total or 0) or ""))
       dlg:confirm()
+      if self.manager then self.manager:roomFurnished(job.room_id, true) end
     else
       log("furnishing: " .. job.room_id .. " cannot be finished; cancelled")
       dlg:cancel()
+      if self.manager then self.manager:roomFurnished(job.room_id, false) end
     end
     self.furnishing = nil
     return false
   end
   job.tried = job.tried or {}
-  job.total = job.total or count()
   local rm = dlg.room
+  if not job.total then
+    job.total = count()
+    job.first_qty = {}
+    for _, ob in ipairs(dlg.objects) do
+      job.first_qty[ob.object.id] = (job.first_qty[ob.object.id] or 0) + ob.qty
+    end
+  end
+  -- What the room needs goes down first, as many as it needs, then the
+  -- extras: the editor lists a ward's five beds before its desk, and four
+  -- beds left no place for the desk (three wards taken down again, eu2
+  -- 2026-12-13).
+  local idx = 1
+  local needs = rm and rm.room_info.objects_needed or {}
+  for i, ob in ipairs(dlg.objects) do
+    local id = ob.object.id
+    if needs[id] and (job.first_qty[id] or ob.qty) - ob.qty < needs[id] then
+      idx = i
+      break
+    end
+  end
+  o = dlg.objects[idx]
   -- The expert's layout (bot_learned.lua): each object where theirs stood,
   -- seen from the door; mirrored when this door is at the other end.
   if job.layout and job.spots == nil then
@@ -3522,7 +3619,7 @@ function Bot:furnishTick()
       job.tried[key] = true
       local ox, oy = Learned.origin(o.object, spot.dir, spot.tiles)
       if ox and o.object.orientations[spot.dir] then
-        dlg:setActiveIndex(1)
+        dlg:setActiveIndex(idx)
         dlg:setOrientation(spot.dir)
         dlg:setBlueprintCell(ox, oy)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(ox, oy) then
@@ -3558,7 +3655,7 @@ function Bot:furnishTick()
     for _, dir in ipairs({"north", "east", "south", "west"}) do
       local key = fmt("%s:%d,%d:%s", o.object.id, tx, ty, dir)
       if o.object.orientations[dir] and not job.tried[key] then
-        dlg:setActiveIndex(1)
+        dlg:setActiveIndex(idx)
         dlg:setOrientation(dir)
         dlg:setBlueprintCell(tx, ty)
         if dlg.object_blueprint_good and not world:anyHumanoidObscuringArea(tx, ty) then
@@ -3584,8 +3681,19 @@ function Bot:furnishTick()
     job.wait = step + session.delay + 3
     return true
   end
+  -- (Somebody walking through the new room takes the tiles for a while:
+  -- tried again a few times before giving up. Clive's X-ray room, eu2
+  -- 2026-12-13, was given up at once.)
+  job.blocked = (job.blocked or 0) + 1
+  if job.blocked <= 5 then
+    log(fmt("furnishing: no place for the %s now; trying again (%d)", o.object.id, job.blocked))
+    job.tried = {}
+    job.wait = step + 100
+    return true
+  end
   log("furnishing: no place for a needed " .. o.object.id .. "; cancelled")
   dlg:cancel()
+  if self.manager then self.manager:roomFurnished(job.room_id, false) end
   -- (Not this room type again for a while.)
   if self.manager then self.manager.failed["room:" .. job.room_id] = self:gameDay() + 20 end
   self.furnishing = nil
@@ -4155,6 +4263,17 @@ function Bot:buyCorridor(object_id, near_x, near_y)
     end
     return false
   end
+  -- A bench at an expert's spot stands well: its back to a wall, or beside
+  -- a bench facing the same way. (Jan, eu2 2026-12-19: Agnes's benches
+  -- stood alone in the middle of the corridor, every way round; the
+  -- experts' spots were taken as they came, rows across a wide corridor
+  -- too, which began with a bench on its own.)
+  local function stands_well(tx, ty, facing)
+    if object_id ~= "bench" then return true end
+    local f = front_of(facing)
+    if not f then return true end
+    return wall(tx - f[1], ty - f[2]) or in_row(tx, ty, facing)
+  end
   -- Patients standing on a spot do not rule it out: the command asks them to
   -- step aside (handlers.place_object). (Jan, 2026-11-13: a crowd by
   -- Agnes's GP stood on every free spot, so no bench went there, ever.)
@@ -4201,7 +4320,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
           not (next(given) and given[world.map.th:getCellFlags(ox, oy).parcelId]) then
         place:setOrientation(spot.dir)
         place:setBlueprintCell(ox, oy)
-        if place.object_blueprint_good and keeps_floor(ox, oy, spot.dir) then
+        if place.object_blueprint_good and keeps_floor(ox, oy, spot.dir) and stands_well(ox, oy, spot.dir) then
           x, y = ox, oy
           log(fmt("a %s where the expert had one: %d,%d facing %s", object_id, ox, oy, spot.dir))
         end
@@ -4235,7 +4354,7 @@ function Bot:buyCorridor(object_id, near_x, near_y)
           not (next(given) and given[world.map.th:getCellFlags(sp.x, sp.y).parcelId]) then
         place:setOrientation(sp.dir)
         place:setBlueprintCell(sp.x, sp.y)
-        if place.object_blueprint_good and keeps_floor(sp.x, sp.y, sp.dir) then
+        if place.object_blueprint_good and keeps_floor(sp.x, sp.y, sp.dir) and stands_well(sp.x, sp.y, sp.dir) then
           x, y = sp.x, sp.y
           log(fmt("a %s where the experts have one by a door: %d,%d facing %s (seen %d times)",
               object_id, sp.x, sp.y, sp.dir, sp.seen or 0))
@@ -4508,7 +4627,8 @@ function Bot:moveStaffInto(staff, target)
     end
   end
   if not best then return false end
-  log(fmt("sending %s into the %s at %d,%d", tostring(staff.profile and staff.profile:getFullName()),
+  log(fmt("sending %s into the %s at %d,%d",
+      (tostring(staff.profile and staff.profile:getFullName()):gsub("^<LocalisedString> Current value:", "")),
       target.room_info.id, best[1], best[2]))
   return session:issue({kind = "move_staff", staff = staff.mp_id, x = best[1], y = best[2]}) ~= false
 end
@@ -4751,10 +4871,11 @@ function Bot:attach(world)
       staff = day,
       extras = 1,
       extra_day = day,
-      -- The greeting some time in the second to fourth month of the game (or
-      -- of its time in a continued game), each bot at least 6 days after
-      -- the one before it (Bot:botRank).
-      greet = (month - 1) * 30 + 31 + (self:botRank() - 1) * 12 + rand(0, 6),
+      -- The greeting in its first days in the game, each bot a few days
+      -- after the one before it (Bot:botRank). (In the second to fourth
+      -- month before: "Hi all!" on day 37, 43 and 57 read odd, eu2
+      -- 2026-12-13.)
+      greet = day + 2 + (self:botRank() - 1) * 3 + rand(0, 2),
       -- The first dirty trick: in months 7 to 12 (easy 10 to 12, hard 4 to 6).
       -- (Its character may start sooner or later: bot_personality.lua.)
       trick = (month - 1) * 30 + math.floor(rand(unpack_args(TRICK_FIRST_DAYS[self.skill] or TRICK_FIRST_DAYS.normal)) *
@@ -4874,10 +4995,13 @@ function Bot:think()
   local hospital = world.ui.hospital
   local plan = self.plan
   local day = self:gameDay()
-  if self:bidAtAuction() then return end
-  self:answerOffers()
+  -- (Several bots in one hospital take turns to run it.)
+  local turn = self:hospitalTurn()
+  self.off_turn = not turn
+  if turn and self:bidAtAuction() then return end
+  if turn then self:answerOffers() end
   self:plotWaitTick()
-  self:careForStaff(day)
+  if turn then self:careForStaff(day) end
   -- (Tests: wishes as if a team mate asked for them.)
   if self.manager and os.getenv("MP_BOT_WISHES") then
     self.test_wishes = self.test_wishes or {}
@@ -4897,7 +5021,7 @@ function Bot:think()
   end
   -- (A person sharing the hospital answers its emergencies, unless they let
   -- the bot answer faxes: Bot:mayDo.)
-  if not self.manager or self:mayDo("faxes") then self:answerEmergencies() end
+  if turn and (not self.manager or self:mayDo("faxes")) then self:answerEmergencies() end
 
   if day >= plan.greet and not plan.greeted then
     plan.greeted = true
@@ -4933,6 +5057,12 @@ function Bot:think()
     -- The smart brain: a room being furnished or edited first, then the
     -- manager.
     if self:furnishTick() or self:editTick() or self:takeUpLeftovers() then return end
+    if not turn then
+      -- (Who of the hospital's people is here, quietly; and what was asked.)
+      self:sharesWithPerson()
+      self.manager:requests()
+      return
+    end
     -- (Not when bots leave the building to the person sharing the hospital:
     -- the "helpers" game option.)
     local leaves_building = self:leavesBuilding()
@@ -4960,8 +5090,8 @@ function Bot:think()
     return
   end
 
-  -- A placed (won or out) racer does no more.
-  if hospital.mp_place then return end
+  -- A placed (won or out) racer does no more; nor a bot not on its turn.
+  if hospital.mp_place or not turn then return end
 
   if day >= plan.desk and #hospital:getReceptionDesks() == 0 then
     plan.desk = self:later(3)
@@ -5236,6 +5366,21 @@ end
 local function run()
   assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
   assert(TheApp.good_install_folder, "Game data was not accepted")
+  -- Builds 44cc5cc1 to 7f6636be: dialogs/touch_rotate.lua, touch_bar.lua and
+  -- room_size.lua inherit UIResizable without requiring it. dialogs/ loads in
+  -- the folder's order, and on the server's disk they came before
+  -- resizable.lua, so they failed to load and every object a person placed
+  -- was rejected here (eu2, 2026-12-20). Load them again now that
+  -- UIResizable exists. (Outside the build id: players keep their download.)
+  for file, name in pairs({touch_rotate = "UITouchRotate", touch_bar = "UITouchBar",
+      room_size = "UIRoomSize"}) do
+    local cls = rawget(_G, name)
+    if cls and rawget(cls, name) == nil then
+      local path = TheApp:getFullPath({"Lua", "dialogs"}, true) .. file .. ".lua"
+      local ok, err = pcall(require("persist").dofile, path)
+      print("dialogs/" .. file .. ".lua loaded again: " .. (ok and "ok" or tostring(err)))
+    end
+  end
   load_modules()
   if os.getenv("MP_BOT_TESTS") == "1" then builder.register_handlers() end
 

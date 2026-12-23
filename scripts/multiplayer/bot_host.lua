@@ -639,6 +639,21 @@ end
 local function run()
   assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
   assert(TheApp.good_install_folder, "Game data was not accepted")
+  -- Builds 44cc5cc1 to 7f6636be: dialogs/touch_rotate.lua, touch_bar.lua and
+  -- room_size.lua inherit UIResizable without requiring it. dialogs/ loads in
+  -- the folder's order, and on the server's disk they came before
+  -- resizable.lua, so they failed to load and every object a person placed
+  -- was rejected here (eu2, 2026-12-20). Load them again now that
+  -- UIResizable exists. (Outside the build id: players keep their download.)
+  for file, name in pairs({touch_rotate = "UITouchRotate", touch_bar = "UITouchBar",
+      room_size = "UIRoomSize"}) do
+    local cls = rawget(_G, name)
+    if cls and rawget(cls, name) == nil then
+      local path = TheApp:getFullPath({"Lua", "dialogs"}, true) .. file .. ".lua"
+      local ok, err = pcall(require("persist").dofile, path)
+      print("dialogs/" .. file .. ".lua loaded again: " .. (ok and "ok" or tostring(err)))
+    end
+  end
   socket = require("socket")
   corsixth.require("mp_lobby")
   corsixth.require("mp_session")

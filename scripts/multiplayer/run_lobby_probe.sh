@@ -461,7 +461,12 @@ def bot_logs(root):
 def result(n):
     m = re.search(r'RESULT: (.*)', log(n)); return m.group(1) if m else 'no result'
 def applied(n):
-    return [l for l in log(n).splitlines() if re.search(r'multiplayer: step \d+: peer', l)]
+    # (Not the "done" for the level's briefing a new game waits for at its
+    # start, 2026-12-14: every player sends one.)
+    lines = log(n).splitlines()
+    over = next((i for i, l in enumerate(lines) if re.search(r'hold \d+ \(brief\) over', l)), -1)
+    return [l for i, l in enumerate(lines) if re.search(r'multiplayer: step \d+: peer', l)
+            and not (i < over and ' hold_done ' in l)]
 def is_ok(line):
     # (A fax answer is logged with what it answered: "-> ok (emergency: accept_emergency)".)
     return re.search(r'-> ok( \(.*\))?$', line) is not None
@@ -840,8 +845,8 @@ fail |= not ok29
 if not ok29: bad.append("ok29")
 
 lv30 = re.search(r"UI: levels listed \[(.*?)\]; map drawn: (\w+); shared level 3: (.*?); chosen: level (\d+), room name kept: (\w+)", log('kai'))
-ok30 = bool(lv30 and len(lv30.group(1).split(' | ')) == 11
-            and lv30.group(1).endswith('CUTTHROAT | MOUNT EVEREST | TEAM TOWN | CROSSROADS | SPECIALISTS')
+ok30 = bool(lv30 and len(lv30.group(1).split(' | ')) == 12
+            and lv30.group(1).endswith('CUTTHROAT | MOUNT EVEREST | TEAM TOWN | CROSSROADS | SPECIALISTS | TRIAGE')
             and lv30.group(2) == 'true' and lv30.group(3) == 'LARGECHESTER' and lv30.groups()[3:] == ('6', 'true'))
 print(f"30. Level browser:          {lv30.groups() if lv30 else '-'}")
 fail |= not ok30
@@ -878,8 +883,11 @@ if not ok33: bad.append("ok33")
 # The year end waits for everybody's annual report.
 closed35 = {n: re.findall(r'UI: closed the annual report at step (\d+) \(game hours (\d+)\)', log(n))
             for n in ('wes', 'xan')}
-box35 = re.findall(r'UI: hold box at step (\d+) \(game hours (\d+)\): (.*)', log('xan'))
-gone35 = re.findall(r'UI: hold box gone at step (\d+) \(game hours (\d+)\)(?: \| (.*))?', log('xan'))
+# (The year's box only: a new game waits for the briefing first, a step or two here.)
+box35 = [b for b in re.findall(r'UI: hold box at step (\d+) \(game hours (\d+)\): (.*)', log('xan'))
+         if 'annual report' in b[2]]
+gone35 = [g for g in re.findall(r'UI: hold box gone at step (\d+) \(game hours (\d+)\)(?: \| (.*))?', log('xan'))
+          if box35 and int(g[0]) > int(box35[0][0])]
 # (The box says when the game goes on by itself, three minutes at most, and
 # counts down: "The game goes on in 2:58 at the latest.")
 def clock35(text):

@@ -131,6 +131,13 @@ function UIEditRoom:_mpDeleteUnbuilt()
 end
 
 function UIEditRoom:close(...)
+  -- The size buttons go with the outline (onTick no longer runs once the
+  -- editor is closed: cancelled rooms left them open, Jan 2026-12-21). If
+  -- the editor stays open after all, the next tick brings them back.
+  if self.size_window then
+    if not self.size_window.closed then self.size_window:close() end
+    self.size_window = nil
+  end
   if self.phase == "mp_waiting" then
     -- Its drawing is off the map already (_mpWaitForBuild).
     self.phase = "closed"
@@ -421,6 +428,143 @@ function UIEditRoom:onTick()
   local UIFurnishCorridor = cth_require("dialogs.furnish_corridor")
   UIFurnishCorridor.onTick(self)
   self:_checkIsWaitingHumanoidsToLeaveArea()
+  self:_syncQuickRoom()
+end
+
+--! Quick rooms (config quick_rooms_on): a new room starts at its minimum size
+--! in the middle of the screen, size buttons (dialogs/room_size.lua) stay
+--! next to the room's window while the outline is drawn, and windows go in
+--! once the door is placed. Jan, 2026-12-19, for touch screens: building a
+--! room without dragging.
+--! Only for a room a person opens from the build window (UIBuildRoom sets
+--! quick_rooms): bots and test scripts open the editor directly and draw
+--! the room themselves.
+function UIEditRoom:_quickRooms()
+  return self.quick_rooms and UIEditRoom.quickRoomsOn(self.ui.app.config)
+end
+
+--! Are quick rooms on? By default only on Android (Jan, 2026-12-21, after
+--! Argus asked whether the size buttons belong in the desktop game):
+--! quick_rooms_on = [[android]]; true turns them on everywhere, false off.
+--! (A new setting: config files from 19-21 December say quick_rooms = true,
+--! the old default, which is no longer read.)
+--!param config (table) The game's settings (App.config).
+function UIEditRoom.quickRoomsOn(config)
+  local on = config and config.quick_rooms_on
+  if on == true or on == false then return on end
+  return require("TH").GetCompileOptions().os == "android"
+end
+
+--! Opens or closes the size buttons with the outline phase; places the first
+--! outline of a new room.
+function UIEditRoom:_syncQuickRoom()
+  local want = self.phase == "walls" and not self.closed and self:_quickRooms() and self:mpShownHere()
+  if want and self.blueprint_rect.w == 0 and not self.quick_room_placed then
+    self.quick_room_placed = true
+    self:_placeStartOutline()
+  end
+  if want then
+    if not self.size_window or self.size_window.closed then
+      local UIRoomSize = cth_require("dialogs.room_size")
+      self.size_window = UIRoomSize(self.ui, self)
+      self.ui:addWindow(self.size_window)
+    end
+  elseif self.size_window then
+    if not self.size_window.closed then self.size_window:close() end
+    self.size_window = nil
+  end
+end
+
+--! The room's smallest outline, in the middle of the screen, or the nearest
+--! place around it where it can be built.
+function UIEditRoom:_placeStartOutline()
+  local size = self.room_type.minimum_size
+  local w, h = TheApp.video:getRenderSize()
+  local wx, wy = self.ui:ScreenToWorld(w / 2, h / 2)
+  local x0 = math.floor(wx) - math.floor(size / 2)
+  local y0 = math.floor(wy) - math.floor(size / 2)
+  -- (Multiplayer: only the place found goes to the other players.)
+  self.quick_searching = true
+  local found = false
+  for r = 0, 12 do
+    for dy = -r, r do
+      for dx = -r, r do
+        if not found and math.max(math.abs(dx), math.abs(dy)) == r then
+          self:setBlueprintRect(x0 + dx, y0 + dy, size, size)
+          found = self.confirm_button.enabled
+        end
+      end
+    end
+  end
+  if not found then self:setBlueprintRect(x0, y0, size, size) end
+  self.quick_searching = nil
+  local rect = self.blueprint_rect
+  if MultiplayerSession.actionsAreCommands() then
+    TheApp.mp_session:showBlueprint({room = self.room_type.id, x = rect.x, y = rect.y, w = rect.w, h = rect.h})
+  end
+end
+
+--! One tile longer or shorter along a wall direction (size buttons).
+--!param axis (string) "x": the walls that run down to the right on screen;
+--!  "y": those that run down to the left.
+--!param delta (int) +1 or -1; never below the room's minimum size.
+function UIEditRoom:resizeBlueprint(axis, delta)
+  if self.phase ~= "walls" then return end
+  local rect = self.blueprint_rect
+  if rect.w == 0 or rect.h == 0 then
+    self:_placeStartOutline()
+    return
+  end
+  local min = self.room_type.minimum_size
+  local w, h = rect.w, rect.h
+  if axis == "x" then
+    w = math.max(min, w + delta)
+  else
+    h = math.max(min, h + delta)
+  end
+  self:setBlueprintRect(rect.x, rect.y, w, h)
+end
+
+--! Quick rooms: a window on every tile of each wall that can have one, not
+--! in a corner and not beside the door (Jan, 2026-12-21: "It should add all
+--! the windows possible for that room"; every other tile left a small room
+--! against other walls with one). The player can still take windows away
+--! before confirming.
+function UIEditRoom:_placeQuickWindows()
+  local rect = self.blueprint_rect
+  local door = self.blueprint_door
+  -- (Only the door's own tiles are left out: a window may stand right
+  -- beside a door, and setWindowBlueprint's check says where it may not.
+  -- Jan, 2026-12-21: "The windows are missing (1-2) next to the door".)
+  local reach = self.room_type.swing_doors and 1 or 0
+  local function near_door(x, y, wall)
+    if not door.wall or door.wall ~= wall then return false end
+    if wall == "north" then
+      return door.y == y and math.abs(door.x - x) <= reach
+    end
+    return door.x == x and math.abs(door.y - y) <= reach
+  end
+  local sides = {
+    -- {wall, first cell, step, length, normalised offset}
+    {"north", rect.x, rect.y, 1, 0, rect.w, 0, 0},
+    {"south", rect.x, rect.y + rect.h - 1, 1, 0, rect.w, 0, 1},
+    {"west", rect.x, rect.y, 0, 1, rect.h, 0, 0},
+    {"east", rect.x + rect.w - 1, rect.y, 0, 1, rect.h, 1, 0},
+  }
+  for _, side in ipairs(sides) do
+    local wall, x0, y0, sx, sy, len, nx, ny = side[1], side[2], side[3], side[4], side[5], side[6], side[7], side[8]
+    local norm_wall = (wall == "south" or wall == "north") and "north" or "west"
+    for i = 1, len - 2 do
+      local x, y = x0 + sx * i, y0 + sy * i
+      if not near_door(x + nx, y + ny, norm_wall) then
+        self:setWindowBlueprint(x, y, wall)
+        if self.blueprint_window.valid then
+          self.blueprint_window = {} -- keep it, as a click does
+        end
+      end
+    end
+  end
+  self:setWindowBlueprint(nil, nil, nil) -- no red preview left behind
 end
 
 function UIEditRoom:_checkIsWaitingHumanoidsToLeaveArea()
@@ -719,6 +863,7 @@ end
 
 function UIEditRoom:returnToWallPhase(early)
   self.phase = "walls"
+  self.quick_windows_done = nil -- new walls: quick rooms puts windows in again
   self.ui:tutorialStep(3, {9, 10, 11, 12}, 4)
   self:_setCellFlagsOnBlueprint({avoidTile = false})
   if not early then
@@ -1121,6 +1266,26 @@ function UIEditRoom:_enterWindowsPhase()
   self.ui:tutorialStep(3, {9, 10}, 11)
   self.desc_text = _S.place_objects_window.place_windows
   self.confirm_button:enable(true)
+  if self:_quickRooms() and self:mpShownHere() and not self.quick_windows_done then
+    self.quick_windows_done = true
+    self:_placeQuickWindows()
+  end
+end
+
+--! Touch screens: furnishing starts with the room in the middle of the
+--! screen (ageekhere, 2026-12-21: "lock the camera to the center of the room
+--! while placing in room objects ... Still allow to zoom out or in for big
+--! rooms"; Jan: as suggested, without the lock). Once, when the objects
+--! phase starts: the map still moves and zooms as always.
+function UIEditRoom:_centreOnRoom()
+  if not TheApp.touch_seen or not self:mpShownHere() then return end
+  local rect = self.blueprint_rect
+  local ui = self.ui
+  if not rect or rect.w == 0 or rect.h == 0 or not ui.scrollMapTo then return end
+  local sx, sy = ui.app.map:WorldToScreen(rect.x + rect.w / 2, rect.y + rect.h / 2)
+  -- (A drag just before would glide on and carry the room off again.)
+  if ui.current_momentum then ui.current_momentum.x, ui.current_momentum.y = 0, 0 end
+  ui:scrollMapTo(sx, sy)
 end
 
 function UIEditRoom:_enterObjectsPhase()
@@ -1130,6 +1295,7 @@ function UIEditRoom:_enterObjectsPhase()
   self.ui:setCursor(self.ui.default_cursor)
   self.ui:tutorialStep(3, {11, 12}, 13)
   self.ui:setWorldHitTest(self.room)
+  self:_centreOnRoom()
   local confirm = self:checkEnableConfirm()
   if #self.room.room_info.objects_additional == 0 and confirm then
     self:confirm(true)
@@ -1250,7 +1416,14 @@ function UIEditRoom:onLeftButtonDown(x, y)
   elseif self.phase == "door" then
     self:placeDoorBlueprint()
   elseif self.phase == "windows" then
-    self:placeWindowBlueprint()
+    local bw = self.blueprint_window
+    if TheApp.touch_seen and not bw.anim then
+      -- Touch screens: a tap on a window takes it away (a tap on a bare
+      -- wall puts one in), as there is no handy right click.
+      self:tryRemoveWindowFromWall(x, y)
+    else
+      self:placeWindowBlueprint()
+    end
   end
 end
 
@@ -1258,7 +1431,10 @@ end
 --!param x coordinate
 --!param y coordinate
 function UIEditRoom:tryRemoveWindowFromWall(x, y)
-  local cell_x, cell_y, wall_dir = self:screenToWall(self.x + x, self.y + y)
+  -- (x, y come from onMouseDown: relative to the window at the UI scale, as
+  -- in onLeftButtonDown. Unscaled, a UI scale above 1 missed the window.)
+  local s = TheApp.gfx:getUIScale()
+  local cell_x, cell_y, wall_dir = self:screenToWall(self.x * s + x, self.y * s + y)
   if not cell_x then
     return
   end
@@ -1361,7 +1537,7 @@ function UIEditRoom:setBlueprintRect(x, y, w, h)
   rect.h = h
   -- In multiplayer the other players see the outline as a reserved area.
   if MultiplayerSession.actionsAreCommands() and self.phase ~= "closed" and
-      (not self.room or self.phase == "walls") then
+      (not self.room or self.phase == "walls") and not self.quick_searching then
     TheApp.mp_session:showBlueprint(w > 0 and h > 0 and
         {room = self.room_type.id, x = x, y = y, w = w, h = h} or nil)
   end
@@ -1682,6 +1858,10 @@ function UIEditRoom:onCursorWorldPositionChange(x, y)
   -- (Multiplayer: another player's editor, unseen here, does not follow this
   -- machine's mouse: no cursor, door or window of it under this mouse.)
   if not self:mpShownHere() then return repaint end
+  -- (Nor a door or window under a finger on the touch bar.)
+  if TheApp.touch_seen and cth_require("touch").onTouchWindow(self.ui, self.ui.cursor_x, self.ui.cursor_y) then
+    return repaint
+  end
 
   local ui = self.ui
 
@@ -1697,7 +1877,11 @@ function UIEditRoom:onCursorWorldPositionChange(x, y)
   if self.phase == "walls" then
     local rect = self.blueprint_rect
     if not self.mouse_down_x then
-      if wx > rect.x and wx < rect.x + rect.w - 1 and wy > rect.y and wy < rect.y + rect.h - 1 then
+      local inside = wx >= rect.x and wx < rect.x + rect.w and wy >= rect.y and wy < rect.y + rect.h
+      if (wx > rect.x and wx < rect.x + rect.w - 1 and wy > rect.y and wy < rect.y + rect.h - 1) or
+          (inside and TheApp.touch and self.size_window) then
+        -- (A finger anywhere on the outline moves it: the size buttons
+        -- resize it on a touch screen.)
         -- inside blueprint, non-border -> move blueprint
         ui:setCursor(ui.app.gfx:loadMainCursor("move_room"))
         self.move_rect = true

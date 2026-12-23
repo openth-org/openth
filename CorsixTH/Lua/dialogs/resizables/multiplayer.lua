@@ -313,17 +313,24 @@ function UIMultiplayer:_buildConnect()
   button(self, 20, 185 + extra, 180, S.connect, self.buttonConnect, T.connect)
   button(self, WIDTH - 200, 185 + extra, 180, S.back, self.close)
   local offer = self.pack_offer
+  -- The server's version: what to press now, so orange (Jan, 2026-12-22: "I
+  -- kept clicking on Connect and didn't notice the other button").
+  self.version_button = nil
   if offer and offer.how ~= "newer_game" then
     -- (The server's build, downloaded by the game, or one it has already.)
     local text = offer.how == "download" and
         S.get_version:format(UIMultiplayerDownload.megabytes(offer.size)) or S.switch_version
-    button(self, 20, 220 + extra, WIDTH - 40, text, self.buttonGetVersion,
-        offer.how == "download" and T.get_version or T.switch_version)
+    self.version_button = button(self, 20, 220 + extra, WIDTH - 40, text, self.buttonGetVersion,
+        offer.how == "download" and T.get_version or T.switch_version, UIMultiplayer.VERSION_COLOUR)
   elseif self.download then
     local release = self.download.release ~= "" and self.download.release or S.server_version
-    button(self, 20, 220 + extra, WIDTH - 40, S.download:format(release), self.buttonDownload, T.download)
+    self.version_button = button(self, 20, 220 + extra, WIDTH - 40, S.download:format(release),
+        self.buttonDownload, T.download, UIMultiplayer.VERSION_COLOUR)
   end
 end
+
+--! The server's-version button's colour: the finger pages' gold.
+UIMultiplayer.VERSION_COLOUR = {red = 200, green = 170, blue = 60}
 
 function UIMultiplayer:buttonDownload()
   openURL(self.download.url)
@@ -512,6 +519,176 @@ end
 
 --! Show the lobby's room list in the rows (from the scrollbar's place). The
 --! selected room stays selected if it is still there.
+--! A room's line in the list: the mode's name (nil for a running game) and
+--! a function making the line from the room's and the mode's names (each
+--! maybe shortened to fit).
+function UIMultiplayer.roomLineParts(r)
+  local S = _S.multiplayer_window
+  local flags = (r.locked == "1" and S.locked or "") .. (r.build_ok == "0" and S.other_build or "")
+  if r.state == "running" then
+    -- A running game: how many places a newcomer may take, and its level
+    -- (the places view names the mode; players and "saved game" left out).
+    local places = r.places and S.running_places:format(tonumber(r.places) or 0) or S.running_flag
+    return nil, function(name)
+      return name .. "   " .. places .. "   " .. S.level:format(tonumber(r.level) or 1) .. flags
+    end
+  end
+  -- (The mode's name as plain text, to be shortened.)
+  local mode = tostring(MultiplayerLobby.modeLabel(r.mode)):gsub("^<LocalisedString> Current value:", "")
+  return mode, function(name, mode_text)
+    return S.room_line:format(name, tonumber(r.players) or 0, tonumber(r.max) or 0,
+        mode_text, r.level or "?", flags .. (r["continue"] == "1" and S.saved_flag or ""))
+  end
+end
+
+--! The finger form's rows for the rooms view (dialogs/touch_form.lua): every
+--! room a row of its own (the window shows a few with a scrollbar), the
+--! chosen one lighter; a tap on it again joins it. Then the window's other
+--! rows (Join, Start new game...).
+function UIMultiplayer:touchFormRows(rows)
+  -- (Connect view: the server's-version button gold, as on the PC.)
+  local version = self.version_button and self.version_button.panel_for_sprite
+  if self.view == "connect" and version then
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.panel == version then cell.primary = true end
+      end
+    end
+  end
+  if self.view == "room" and self.player_panels then return self:_touchRoomRows(rows) end
+  if self.view ~= "rooms" or not self.room_rows then return rows end
+  local own = {}
+  for _, btn in ipairs(self.room_rows) do own[btn.panel_for_sprite] = true end
+  local out = {}
+  local rooms = self.lobby.rooms or {}
+  for i, r in ipairs(rooms) do
+    local mode, make = UIMultiplayer.roomLineParts(r)
+    out[#out + 1] = {wide = true, cells = {{text = tostring(make(r.room, mode)), x = 0, w = 1,
+      on = r.room == self.selected_room,
+      action = function()
+        if r.room == self.selected_room then
+          self:buttonJoin()
+        else
+          self:selectRoom(i, true)
+          self.rooms_shown = nil
+          self:_updateRooms()
+        end
+      end}}}
+  end
+  if #rooms == 0 then
+    out[1] = {cells = {{text = tostring(_S.multiplayer_window.no_rooms), x = 0, w = 1}}}
+  end
+  for _, row in ipairs(rows) do
+    local cells = {}
+    for _, cell in ipairs(row.cells) do
+      if not own[cell.panel] then cells[#cells + 1] = cell end
+    end
+    if #cells > 0 then
+      row.cells = cells
+      out[#out + 1] = row
+    end
+  end
+  return out
+end
+
+--! The finger form's rows for a room (Jan, 2026-12-21: "it is not clear
+--! what to do, the 'Start game' button should be bold"; "The chat area
+--! should be one box"): Start game (or Ready) first and gold, with Leave,
+--! Game options and the map; a row for each place (who, colour, team,
+--! assistant); what the room plays, the speed and the hint; the chat's last
+--! lines in one box and the line to type in. Anything else the window shows
+--! comes after.
+function UIMultiplayer:_touchRoomRows(rows)
+  local S = _S.multiplayer_window
+  local cell_of, used = {}, {}
+  local title
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if cell.panel then cell_of[cell.panel] = cell end
+      -- (The captions at the top: the room's name is the form's title; the
+      -- assistants' column needs none.)
+      if cell.y and cell.y < 30 and not cell.button and not cell.textbox then
+        used[cell] = true
+        if not title or cell.w > title.w then title = cell end
+      end
+    end
+  end
+  local function take(btn_or_panel)
+    if not btn_or_panel then return nil end
+    local panel = btn_or_panel.panel_for_sprite or btn_or_panel.panel or btn_or_panel
+    local cell = cell_of[panel]
+    if cell and not used[cell] then
+      used[cell] = true
+      return cell
+    end
+    return nil
+  end
+  local function by_click(fn)
+    for _, btn in ipairs(self.buttons) do
+      if btn.on_click == fn and btn.panel_for_sprite.visible ~= false then return take(btn) end
+    end
+    return nil
+  end
+  local out = {}
+  local function add(cells, extra)
+    local list = {}
+    for _, cell in ipairs(cells) do list[#list + 1] = cell end
+    if #list > 0 then
+      local row = {cells = list}
+      for k, v in pairs(extra or {}) do row[k] = v end
+      out[#out + 1] = row
+    end
+  end
+  -- The room's own steps.
+  local start = take(self.start_button)
+  if start then start.primary = true end
+  local ready = not start and take(self.ready_button)
+  if ready then ready.primary = true end
+  add({start or ready, by_click(self.buttonLeave)})
+  add({by_click(self.buttonOptions), by_click(self.buttonRoomMap)})
+  -- The places.
+  for i, panel in ipairs(self.player_panels) do
+    local colour_btn = self.colour_buttons and self.colour_buttons[i]
+    local colour
+    if colour_btn and colour_btn.panel_for_sprite.visible ~= false then
+      -- (Only a square of the colour, no name: room for bigger text. Jan,
+      -- 2026-12-22: "just have a small square with the color to save
+      -- space".)
+      local cp = colour_btn.panel_for_sprite
+      local c = colour_btn.touch_colour
+      colour = {panel = cp, button = colour_btn, text = "", x = cp.x, y = cp.y, w = 30, h = cp.h,
+        swatch = c and MultiplayerSession.colourRGB(c)}
+    end
+    -- (The assistant's button says "Assistant: yes", its column's caption
+    -- being left out.)
+    local side = take(self.side_buttons and self.side_buttons[i])
+    if side and side.text ~= "" then side.text = tostring(S.assistants_caption) .. ": " .. side.text end
+    add({take(self.place_buttons[i]) or take(panel), colour, take(self.team_buttons and self.team_buttons[i]), side})
+  end
+  -- (What the room plays heads the second column.)
+  add({take(self.mode_panel)})
+  add({take(self.summary_panel)})
+  add({take(self.hint_panel)})
+  -- The chat: one box (no gaps between its lines: they take no taps).
+  for _, panel in ipairs(self.chat_panels or {}) do take(panel) end
+  local lines = {}
+  for _, line in ipairs(self.chat_rows or {}) do lines[#lines + 1] = tostring(line) end
+  -- (Back through the chat: arrows and swipes on its box, touch_form.lua.)
+  local back = math.max(0, math.min(#lines - 1, self.touch_chat_back or 0))
+  out[#out + 1] = {span = 2, cells = {{text = "", lines = lines, x = 0, w = 1, back = back,
+    scroll = function(n) self.touch_chat_back = math.max(0, math.min(#lines - 1, back + n)) end}}}
+  add({take(self.chat_box)})
+  -- Anything else.
+  for _, row in ipairs(rows) do
+    local rest = {}
+    for _, cell in ipairs(row.cells) do
+      if not used[cell] then rest[#rest + 1] = cell end
+    end
+    add(rest)
+  end
+  return out, title and title.text
+end
+
 function UIMultiplayer:_updateRooms()
   local S = _S.multiplayer_window
   local rooms = self.lobby.rooms
@@ -551,22 +728,8 @@ function UIMultiplayer:_updateRooms()
   end
   for i = 1, math.min(ROOM_ROWS, #rooms - first + 1) do
     local r = rooms[first + i - 1]
-    local flags = (r.locked == "1" and S.locked or "") .. (r.build_ok == "0" and S.other_build or "")
-    if r.state == "running" then
-      -- A running game: how many places a newcomer may take, and its level
-      -- (the places view names the mode; players and "saved game" left out).
-      local places = r.places and S.running_places:format(tonumber(r.places) or 0) or S.running_flag
-      lines[i] = fitted(r.room, nil, function(name)
-        return name .. "   " .. places .. "   " .. S.level:format(tonumber(r.level) or 1) .. flags
-      end)
-    else
-      -- (The mode's name as plain text, to be shortened.)
-      local mode = tostring(MultiplayerLobby.modeLabel(r.mode)):gsub("^<LocalisedString> Current value:", "")
-      lines[i] = fitted(r.room, mode, function(name, mode_text)
-        return S.room_line:format(name, tonumber(r.players) or 0, tonumber(r.max) or 0,
-            mode_text, r.level or "?", flags .. (r["continue"] == "1" and S.saved_flag or ""))
-      end)
-    end
+    local mode, make = UIMultiplayer.roomLineParts(r)
+    lines[i] = fitted(r.room, mode, make)
   end
   -- (Labels are localised strings: compared by their text.)
   local shown = {first .. "/" .. #rooms}
@@ -1008,6 +1171,74 @@ function UIMultiplayer:onMouseWheel(x, y)
   return true
 end
 
+--! The places' lines: the people and the bots in their place number order
+--! (assistants beside their person, in the column; the empty places follow);
+--! in a new game with a hospital each in hospital order first, so that line
+--! 1 plays hospital 1, TRIAGE's front (Jan, 2026-12-19). A list of peers.
+function UIMultiplayer:rowPeers()
+  local lobby = self.lobby
+  local rows = {}
+  for peer, p in pairs(lobby.players) do
+    if not p.assists then rows[#rows + 1] = peer end
+  end
+  local layout = lobby:isFreeRoom() and lobby:roomLayout()
+  local order = layout and not layout.shared and layout.peer_hospital or {}
+  table.sort(rows, function(a, b)
+    local ha, hb = order[a] or 0, order[b] or 0
+    if ha ~= hb then return ha < hb end
+    return a < b
+  end)
+  return rows
+end
+
+--! The places' lines keep their order while the pointer is on them, and
+--! for two seconds after a click on one (a finger leaves no pointer there):
+--! a new team or colour can move a player to another line, and the next
+--! click then hit somebody else (Jan, 2026-12-22). A player gone leaves
+--! their line, a new one comes after the rest; the lines sort again once
+--! the pointer leaves them. A list of peers.
+function UIMultiplayer:_heldRows(sorted)
+  local shown = self.row_peer
+  self.rows_unsorted = nil
+  if not shown or not self:_rowsHeld() then return sorted end
+  local here, rows, seen = {}, {}, {}
+  for _, peer in ipairs(sorted) do here[peer] = true end
+  for _, peer in ipairs(shown) do
+    if here[peer] then
+      rows[#rows + 1] = peer
+      seen[peer] = true
+    end
+  end
+  for _, peer in ipairs(sorted) do
+    if not seen[peer] then rows[#rows + 1] = peer end
+  end
+  for i, peer in ipairs(rows) do
+    if sorted[i] ~= peer then self.rows_unsorted = true end
+  end
+  return rows
+end
+
+--! Is the pointer on the places' lines (or was one clicked just now)?
+function UIMultiplayer:_rowsHeld()
+  if self.rows_held_until and MultiplayerSession.defaultClock()() < self.rows_held_until then
+    return true
+  end
+  local lines = self.player_panels
+  local first, last = lines and lines[1], lines and lines[#lines]
+  local x, y = self.cursor_x, self.cursor_y
+  if not first or not x or not y then return false end
+  local s = first.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  local right = self.side_panels and self.side_panels[1] or
+      (self.team_buttons[1] and self.team_buttons[1].panel_for_sprite) or first
+  return x >= first.x * s and x <= (right.x + right.w) * s and
+      y >= first.y * s and y <= (last.y + last.h) * s
+end
+
+--! A click on a place's line: its order stays a little (see _heldRows).
+function UIMultiplayer:_holdRows()
+  self.rows_held_until = MultiplayerSession.defaultClock()() + 2000
+end
+
 function UIMultiplayer:_updateRoom()
   local S = _S.multiplayer_window
   local lobby = self.lobby
@@ -1021,13 +1252,7 @@ function UIMultiplayer:_updateRoom()
   -- every bot's name, or (one too long for its line) after none.
   local scale = TheApp.gfx:getUIScale()
   local hint = bots and S.bot_remove or nil
-  -- The places' lines: the people and the bots in their place number order
-  -- (assistants beside their person, in the column), then the empty ones.
-  local rows = {}
-  for peer, p in pairs(lobby.players) do
-    if not p.assists then rows[#rows + 1] = peer end
-  end
-  table.sort(rows)
+  local rows = self:_heldRows(self:rowPeers())
   self.row_peer = rows
   -- (Bots starting for a place, not assistants starting.)
   local helpers = 0
@@ -1065,9 +1290,13 @@ function UIMultiplayer:_updateRoom()
       self.add_lines[i] = true
     end
     self.player_panels[i]:setLabel(text)
+    -- (One's own line: the menu moves to a hospital a bot plays. An
+    -- assistant is added in the column beside it, not in the menu: Jan,
+    -- 2026-12-19.)
+    local mine = p and p.bot ~= "1" and tonumber(p.peer) == tonumber(lobby.room.peer)
     self.place_buttons[i]:setTooltip(p and p.bot == "1" and bots and
         _S.tooltip.multiplayer_window.bot_level or
-        p and p.bot ~= "1" and lobby:mayAddAssistant(p.peer) and _S.tooltip.multiplayer_window.add_assistant or nil)
+        mine and #self:swapPlaces() > 0 and _S.tooltip.multiplayer_window.move_hospital or nil)
     -- (Only one's own, and the host the bots' too, in a new game: UIMultiplayer.maySeat.)
     local seated = p ~= nil and tonumber(p.colour) ~= nil
     local may = seated and self:maySeat(p)
@@ -1083,6 +1312,7 @@ function UIMultiplayer:_updateRoom()
       local panel = colour_button.panel_for_sprite
       panel:setColour({red = rgb[1], green = rgb[2], blue = rgb[3]})
       panel.disabled_colour = panel.colour -- (the colour shows when fixed too)
+      colour_button.touch_colour = tonumber(p.colour) -- (its name, touch_form.lua)
       colour_button:setTooltip(S.colour_names[tonumber(p.colour)] .. ": " ..
           (pick and _S.tooltip.multiplayer_window.colour_saved or _S.tooltip.multiplayer_window.colour))
       team_button.panel_for_sprite:setLabel(S.team_button:format(tonumber(p.team) or 1))
@@ -1180,6 +1410,7 @@ end
 --! A click in the assistants' column: add one (this player's own line, or
 --! the host's on anybody's), or send one away (its person or the host).
 function UIMultiplayer:clickSide(i)
+  self:_holdRows()
   local entry = self.side_entry and self.side_entry[i]
   if not entry then return end
   if entry.add then
@@ -1209,6 +1440,7 @@ end
 --! empty place or takes a bot away. (The server knows players by their peer
 --! number, not by their line: assistants have one but no line of their own.)
 function UIMultiplayer:clickPlace(i)
+  self:_holdRows()
   local lobby = self.lobby
   local p = self:rowPlayer(i)
   -- (A second click on a person within half a second: the menu.)
@@ -1243,11 +1475,54 @@ function UIMultiplayer:buttonOptions()
   options:setPosition(math.max(0, math.floor((self.width - options.width) / 2)), 80)
 end
 
+--! The hospitals a person may move to in a new game with a hospital each:
+--! every other one only bots play, or (`bot`, a peer) that bot's. Each
+--! {text, peer}: the bot whose place they take (MultiplayerLobby:swapPlace).
+--! Jan, 2026-12-19: alone with bots he was always hospital 1, TRIAGE's
+--! front, and a bot's colour shared its hospital.
+function UIMultiplayer:swapPlaces(bot)
+  local lobby, S = self.lobby, _S.multiplayer_window
+  local me = lobby.players[tonumber(lobby.room.peer)]
+  if not (me and lobby:isFreeRoom()) or me.bot == "1" or me.assists then return {} end
+  local layout = lobby:roomLayout()
+  if layout.shared then return {} end
+  local hospital = layout.peer_hospital
+  local bots_of, person = {}, {}
+  for _, peer in ipairs(layout.peers) do
+    local p, index = lobby.players[peer], hospital[peer]
+    if index and not p.assists then
+      if p.bot == "1" then
+        bots_of[index] = bots_of[index] or {}
+        local list = bots_of[index]
+        list[#list + 1] = peer
+      else
+        person[index] = true
+      end
+    end
+  end
+  local places = {}
+  for index = 1, layout.count do
+    local list = bots_of[index]
+    if list and not person[index] and (not bot or hospital[bot] == index) then
+      local names
+      for _, peer in ipairs(list) do
+        local name = lobby.players[peer].name or "?"
+        names = names and (names .. ", " .. name) or name
+      end
+      places[#places + 1] = {text = S.move_to_hospital:format(index, names), peer = list[1]}
+    end
+  end
+  return places
+end
+
 --! The menu on a place's line. A bot's: its level (easy, normal, hard: Jan,
 --! 2026-11-12), for the host; an assistant's: sending it away, for its
---! person too. A person's: an assistant for their hospital (their own, the
---! host anybody's: Argus, 2026-11-15), and for the host removing them.
+--! person too; and moving to its hospital (UIMultiplayer:swapPlaces). A
+--! person's: for the host removing them, and on one's own line moving to
+--! another hospital. (No assistant: the column beside the line adds one,
+--! Jan, 2026-12-19: the menu's "Add an assistant" was the same twice.)
 function UIMultiplayer:playerMenu(i)
+  self:_holdRows()
   local lobby = self.lobby
   local p = self:rowPlayer(i)
   if not p then return end
@@ -1269,11 +1544,16 @@ function UIMultiplayer:playerMenu(i)
       items[#items + 1] = {text = S.remove_assistant}
       actions[#actions + 1] = function() lobby:removeBot(peer) end
     end
+    for _, place in ipairs(self:swapPlaces(tonumber(peer))) do
+      items[#items + 1] = {text = place.text}
+      actions[#actions + 1] = function() lobby:swapPlace(place.peer) end
+    end
   else
-    if lobby:mayAddAssistant(peer) then
-      local mine = tonumber(peer) == tonumber(lobby.room.peer)
-      items[#items + 1] = {text = mine and S.add_assistant or S.add_assistant_for:format(p.name)}
-      actions[#actions + 1] = function() lobby:addAssistant(peer) end
+    if tonumber(peer) == tonumber(lobby.room.peer) then
+      for _, place in ipairs(self:swapPlaces()) do
+        items[#items + 1] = {text = place.text}
+        actions[#actions + 1] = function() lobby:swapPlace(place.peer) end
+      end
     end
     if lobby:isOwner() and tonumber(peer) ~= tonumber(lobby.room.peer) then
       items[#items + 1] = {text = S.kick_player:format(p.name)}
@@ -1365,6 +1645,7 @@ end
 --! Change the colour or team of `p` (one's own, or a bot's: maySeat).
 function UIMultiplayer:_seat(p, colour, team)
   if not self:maySeat(p) then return end
+  self:_holdRows()
   if p.peer == self.lobby.room.peer then
     self.lobby:setSeat(colour, team)
   else
@@ -1377,6 +1658,7 @@ end
 --! there, not by clicking through the colours: on the way that joined other
 --! players' hospitals and took their teams (3 December 2026).
 function UIMultiplayer:clickColour(i)
+  self:_holdRows()
   local lobby, S = self.lobby, _S.multiplayer_window
   local p = self:rowPlayer(i)
   if self:mayPickSaved(p) then return self:savedHospitalMenu(i, p) end
@@ -1406,6 +1688,7 @@ end
 --! their own for it: the server moves nobody else.)
 --!param step (number) optional: -1 for the team before
 function UIMultiplayer:clickTeam(i, step)
+  self:_holdRows()
   local p = self:rowPlayer(i)
   if not self:maySeat(p) then return end
   local n = MultiplayerLobby.TEAMS
@@ -1485,6 +1768,10 @@ function UIMultiplayer:onTick()
         if self.switch_in then status = _S.multiplayer_window.version_starting end
       end
       if status then self:setStatus(status) end
+    end
+    -- The places' lines sort again once they are no longer held.
+    if self.view == "room" and self.rows_unsorted and not self:_rowsHeld() then
+      self:_updateRoom()
     end
     -- The room list keeps itself up to date.
     if self.view == "rooms" and self.next_rooms_refresh then
@@ -1590,6 +1877,52 @@ end
 
 --! Choose choice `c` of option `i` (the buttons show it once the server's
 --! LOBBY says so).
+--! The finger form's rows (dialogs/touch_form.lua): an option with several
+--! choices is one row, its name and the choice now between arrows that step
+--! through them (Jan, 2026-12-21: "'Contested' does not fit into the button
+--! size ... one button with arrows to choose between the 3 available
+--! options").
+function UIMultiplayerRoomOptions:touchFormRows(rows)
+  local S = _S.multiplayer_window
+  local lobby = self.lobby
+  local may = lobby:isOwner() and lobby.room and lobby.room["continue"] ~= "1"
+  local option_of = {}
+  for i, btns in pairs(self.option_buttons) do
+    if btns[1] then
+      for _, b in ipairs(btns) do option_of[b.panel_for_sprite] = i end
+    end
+  end
+  local out = {}
+  for _, row in ipairs(rows) do
+    local i
+    for _, cell in ipairs(row.cells) do i = i or option_of[cell.panel] end
+    if i then
+      local option = MultiplayerLobby.OPTIONS[i]
+      local value = lobby:optionValue(option.name)
+      local now = 1
+      for c, choice in ipairs(option.choices) do
+        if choice.value == value then now = c end
+      end
+      local n = #option.choices
+      local caption
+      for _, cell in ipairs(row.cells) do
+        if not cell.button then caption = cell end
+      end
+      local function step(d)
+        return function() self:choose(i, (now - 1 + d) % n + 1) end
+      end
+      local cells = {caption or {text = S[option.caption], x = 0, w = 3}}
+      if may then cells[#cells + 1] = {text = "", arrow = "prev", x = 1, w = 1, action = step(-1)} end
+      cells[#cells + 1] = {text = S[option.choices[now].label], x = 2, w = 3}
+      if may then cells[#cells + 1] = {text = "", arrow = "next", x = 3, w = 1, action = step(1)} end
+      out[#out + 1] = {cells = cells}
+    else
+      out[#out + 1] = row
+    end
+  end
+  return out
+end
+
 function UIMultiplayerRoomOptions:choose(i, c)
   local lobby = self.lobby
   local option = MultiplayerLobby.OPTIONS[i]

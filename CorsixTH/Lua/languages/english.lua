@@ -462,8 +462,18 @@ multiplayer_window = {
   staff_own = "Own lists",
   staff_shared = "One list",
   staff_shared_short = "one staff list",
+  -- The slow start (MultiplayerSession.SLOW_START); the speeds are the speed menu's names.
+  slow_start_on = "Slow start time: on",
+  slow_start_off = "Slow start time: off",
+  slow_start_short = "slow start",
+  slow_start_left = "Slow start: %s for %s, then %s",
+  slow_start_held = "Slow start: the speed stays at %s for another %s.",
+  slow_start_warning = "Slow start: in %s seconds the speed goes up to %s.",
+  slow_start_next = "Slow start: the speed is now %s, for %s.",
+  slow_start_over = "The slow start is over: the speed is now %s.",
   too_many_hospitals = "This level fits %d hospitals: share colours",
   specialists_need_teams = "This level needs 3 hospitals in co-op: add bots",
+  triage_need_players = "This level needs 3 to 5 hospitals in co-op: add bots",
   team_button = "Team %d",
   room_hint = "Same colour: one hospital. Same team: you win together.",
   room_map = "Map",
@@ -536,9 +546,8 @@ multiplayer_window = {
   trade_offered = "Offered. They join you if the other player accepts.",
   loading = "LOADING...",
   kick_player = "Remove %s from the room",
-  add_assistant = "Add an assistant (a bot in my hospital)",
-  add_assistant_for = "Add an assistant for %s",
   remove_assistant = "Send the assistant away",
+  move_to_hospital = "Move to hospital %d (swap with %s)",
   assistant_named = "%s (%s's assistant)",
   assistants_caption = "Assistant",
   assistant_yes = "yes",
@@ -546,6 +555,7 @@ multiplayer_window = {
   add_assistant_short = "+ Add assistant",
   assistant_starting = "starting...",
   hold_year = "Waiting on %s to close the annual report...",
+  hold_brief = "Waiting on %s to close the briefing...",
   hold_win = "Waiting on %s to answer the fax...",
   hold_left = "The game goes on in %s at the latest.",
   game_options = "Game options",
@@ -989,13 +999,20 @@ multiplayer_window = {
   level_intro_8 = "Team Town, Matroftt's map, is made for two against two: the four hospitals stand in pairs in the middle of town, team mates side by side, with plenty of land for sale on every side. Put friends on the same team and race the other pair. To win, each hospital needs a reputation of 650, $100,000 in the bank, 200 patients cured, a cure rate of 50 per cent and the hospital value shown in the Progress Report. With two or three players it is played on another town's map.",
   level_intro_9 = "Crossroads, Matroftt's map, has room for eight: the town is laid out in three rows of three, with eight hospitals already walled in around four small plots for sale in the middle, where the paths cross. The four corner hospitals are a little bigger. With four players or fewer only the corners are taken and the other hospitals are for sale too. Patients walk in from every edge of town. To win, each hospital needs a reputation of 650, $150,000 in the bank, 300 patients cured, a cure rate of 55 per cent and the hospital value shown in the Progress Report.",
   level_intro_everest = "Mount Everest. Six districts lie at the foot of the highest mountain in the world, three north of the old town square and three south of it, all laid out alike. Each player starts with a hospital in a district; the five smaller buildings round it are for sale, and so are four big buildings beside the square and the four houses on it, so expect to bid against your neighbours for land. The mountain is restless: an earthquake shakes the valley every four months for the first four years, a little harder each year, so keep your handymen busy. Each one sets off avalanches on the slopes: for ten days after the main shock injured climbers come down to every hospital, more after a stronger quake, so make room in your waiting areas. When the earthquakes are over, the climbing season brings about a hundred extra patients each April and October. Hire consultants while you can. The valley's Medical University will not last the first year, and from the second year to the end of the third only junior doctors look for work; a training room makes the difference. Rooms and research go as far as level 9 of the campaign: everything but the DNA fixer and the jelly vat. To win, each hospital needs a reputation of 800, $400,000 in the bank, 1,000 patients cured, a cure rate of 60 per cent and the hospital value shown in the Progress Report. With two to four players the corner districts are taken and the other start hospitals are for sale too.",
-  level_intro_specialists = "Specialists is a game for three hospitals that work together, side by side in one street. Every hospital has a role. Mind hires psychiatrists, Body hires surgeons and Lab hires researchers; doctors without a specialty and all other staff are for everybody. The rooms that need research are dealt out over the roles, so each hospital researches only its own and gets the others from its team mates. Send each other research and specialists, and refer the patients you cannot treat. Improving what you already have is always allowed. From west to east the hospitals are Mind, Body and Lab, in the order of the players' colours; everybody hears their role on the first day. The game needs all three hospitals in co-op: fill the empty places with bots. You win together when all three hospitals have a reputation of 700, $200,000 in the bank, 600 patients cured, a cure rate of 55 per cent and the hospital value shown in the Progress Report.",
+  level_intro_specialists = "Specialists is a game for three hospitals that work together, side by side in one street. Every hospital has a role. Mind hires psychiatrists, Body hires surgeons and Lab hires researchers; doctors without a specialty and all other staff are for everybody. The rooms that need research are dealt out over the roles, so each hospital researches only its own and gets the others from its team mates. Send each other research and specialists, and refer the patients you cannot treat. Improving what you already have is always allowed. From west to east the hospitals are Mind, Body and Lab, in the order of the players' colours; everybody hears their role on the first day. The game needs all three hospitals in co-op: fill the empty places with bots. You win together when all three hospitals have a reputation of 700, $200,000 in the bank, 300 patients cured, a cure rate of 55 per cent and the hospital value shown in the Progress Report.",
   specialists_role_mind = "Mind (psychiatrists)",
   specialists_role_body = "Body (surgeons)",
   specialists_role_lab = "Lab (researchers)",
   specialists_your_role = "You are the %s hospital of your team. Only you can research these rooms: %s. You cannot hire the other specialists: ask your team mates for them, and send them what they need.",
   specialists_team = "Your team: %s. Trade research and staff with them, and refer the patients you cannot treat.",
   specialists_not_yours = "Only the %s hospital of your team can research this. Ask your team mate for it.",
+  level_intro_triage = "Triage is a game for three to five hospitals that work together on one campus. The front hospital by the main road gets every new patient. It builds the GP's offices and the diagnosis rooms, hires doctors without a specialty, and cures nobody: once a patient is diagnosed, he walks over by himself to a back hospital that has the room for his cure. The back hospitals stand on two sides: psychiatry's in the west, surgery's in the east. Patients cured and the cure rate count for the whole team: 150 patients cured for every hospital and a cure rate of 55 per cent. Each hospital also needs a reputation of 700, $150,000 in the bank and the hospital value shown in the Progress Report. The front hospital cures nobody, so its reputation does not rise by itself: the others can give it some of theirs. Earthquakes strike in April, August and December, around the 13th: each one sends 70 to 80 injured to the front hospital at once, and a small tremor warns of it 12 days before.",
+  triage_you_front = "You are the front hospital: every new patient comes to you. Build GP's offices and diagnosis rooms, and no treatment rooms, and hire doctors without a specialty: once diagnosed, each patient goes on by himself to the hospital that cures him.",
+  triage_you_back = "You are a back hospital. Patients come to you diagnosed, from the front hospital. You cure in these rooms: %s. Build them, and the staff room and toilets.",
+  triage_your_twin = "%s cures the same diseases as you: each patient goes to whichever of you has the room and fewer patients.",
+  triage_quake = "An earthquake! %d injured are on their way to the front hospital, %s.",
+  triage_going = "Going to %s",
+  triage_not_yours = "Your hospital does not build the rooms this is for: another hospital of your team does.",
   level_everest_season = "The climbing season has begun! About %d climbers are coming down the mountain to every hospital this month, on top of the usual patients.",
   level_everest_avalanche = "The earthquake has set off avalanches on the mountain! About %d injured climbers are coming down to every hospital over the next ten days, on top of the usual patients.",
   level_everest_university_warning = "Terrible news: the valley's Medical University has collapsed. No more doctors will graduate for a long time, and from the new year only junior doctors will be looking for work in every hospital. Hire the consultants and specialists you need now, and build a training room.",
@@ -1100,9 +1117,14 @@ multiplayer_window = {
   menu_bot_chat_auto = "  NO SMALL TALK FROM 3 BOTS ON  ",
   menu_bot_chat_useful = "  NO SMALL TALK  ",
   menu_bot_chat_off = "  OFF  ",
+  menu_scoreboard = "  SCOREBOARD  ",
+  scores_header = "Score (1000: goals met)",
+  scores_title = "Final scores",
+  scores_close = "Close",
   -- What the bots in your hospital (your assistant) do; a tick for each job.
   menu_assistant = "  ASSISTANT  ",
   menu_assistant_build = "  BUILDS DEPARTMENTS  ",
+  menu_assistant_corridor = "  FURNISHES THE CORRIDORS  ",
   menu_assistant_hire = "  HIRES STAFF (ABOVE 75%)  ",
   menu_assistant_replace = "  REPLACES STAFF WITH BETTER ONES  ",
   menu_assistant_faxes = "  ANSWERS FAXES  ",
@@ -1154,7 +1176,7 @@ multiplayer_window = {
 
 tooltip.multiplayer_window = {
   save_name = "The save's name. Your name and the game date are added to it.",
-  add_assistant = "Right click: an assistant, a bot that helps in this hospital and takes no place",
+  move_hospital = "Right click: move to a hospital a bot plays",
   add_assistant_button = "Add an assistant: a bot that helps in this hospital and takes no place",
   assistant = "A bot that helps in this hospital",
   assistant_mine = "Your assistant. Click: send it away",
@@ -1202,6 +1224,7 @@ tooltip.multiplayer_window = {
   staff_note = "Each month every hospital gets the same people to hire, under other names, so hiring takes nobody away from another hospital.",
   staff = "Where the hospitals hire their staff",
   staff_shared = "One list for all hospitals: whoever hires somebody first gets them, the others see the next one",
+  slow_start = "The game starts at the slowest speed for 5 minutes, then runs at the slower speed for 5 minutes and then continues at normal speed. Everybody sees a countdown and is warned before each change",
   level = "Choose the level in a list with its goals and a map. One shared hospital plays the campaign's levels; several hospitals play the multiplayer levels (1 to 8, a higher number plays level 8). Level 6 is Emergency!: emergencies four times a month in the first year, then epidemics; level 7 is Cutthroat, made for a competitive race: dirty tricks month by month, job fairs, race emergencies and earthquakes; level 8 is Team Town, Matroftt's map made for two against two",
   players = "How many players the room is for",
   ready = "Tell the host you are ready to start",
@@ -1647,6 +1670,8 @@ accessibility_window = {
   scroll_speed = "Scroll Speed",
   shift_scroll_speed = "Shift Scroll Speed",
   zoom_speed = "Zoom Speed",
+  touch_controls = "Touch Controls",
+  quick_rooms_on = "Quick Rooms",
 }
 
 tooltip.accessibility_window = {
@@ -1661,6 +1686,8 @@ tooltip.accessibility_window = {
   cancel_shift_scrollspeed = "Return without changing the shift scroll speed.",
   apply_zoomspeed = "Apply the entered zoom speed.",
   cancel_zoomspeed = "Return without changing the zoom speed.",
+  touch_controls = "On: a finger on a touch screen gets its own controls (a tap clicks, a long press is a right click, a drag moves the map, bigger buttons and a menu bar). Off: a finger works like the mouse.",
+  quick_rooms_on = "On: a new room starts at its smallest size in the middle of the screen, with - and + buttons for its size, and windows go in once the door is placed. Off: you draw the room with the mouse, as in the original game. On by default only on Android.",
 }
 
 handyman_window = {
@@ -2378,6 +2405,9 @@ bot_chat = {
         "{name}, the {what} has no room to go yet. Land first, then the {what}.",
         "No floor left for the {what}, {name}. I'll get some land and try again.",
         "{name}, my land is full. The {what} waits until I have more floor."},
+    wish_room_failed = {"{name}, the {what} did not work out: its furniture did not fit. I'll try again in a few weeks.",
+        "Sorry {name}, the {what} came down again: not everything fit in. I'll try again later.",
+        "{name}, no luck with the {what} this time: the furniture did not fit. Another try soon."},
     wish_no_money = {"{name}, the {what} has to wait a little: not enough money yet.",
         "Sorry {name}, I can't afford the {what} just yet.",
         "The {what} costs more than I have, {name}. I'll build it as soon as the money is there.",
@@ -3000,3 +3030,15 @@ tooltip.radio_window = {
 }
 tooltip.jukebox.radio = "Internet radio: choose a station"
 tooltip.jukebox.radio_toggle = "Internet radio on or off"
+
+-- Touch screens (the Android build): the finger menu (dialogs/touch_menu.lua)
+-- and what the adviser says in the first game (dialogs/touch_bar.lua).
+touch_controls = {
+  menu = "MENU",
+  size = "BUTTON SIZE",
+  single_player = "Single player",
+  size_menu = "Button size", -- (the main menu's, in its own case)
+  level_details = "About this level", -- (the level's goals and briefing, on a finger screen)
+  hire = "Hire", -- (the hire window's big button on a touch screen)
+  hint = "Drag a finger over the map to move around; pinch with two fingers to zoom. A tap clicks; hold a finger still for a right click. The buttons at the left open the menu and the chat. Tap or drag an object where it should go, then tap it to put it down.",
+}

@@ -85,6 +85,7 @@
 --   MP_SHOW_LEVELS    host: before creating the room, the level browser: level 7 on the
 --                     map for 4 players, the shared hospital's level 3, then level 6 chosen
 --   MP_SHOT_LEVEL     with MP_SHOW_LEVELS: also a picture of that level's page
+--   MP_SHOT_PLAYERS   with MP_SHOT_LEVEL: for that many players
 --   MP_SHOT_MAPS      with MP_SHOW_LEVELS: "<players>:<level>,<level>,...": a picture of
 --                     each level's map for that many players ("map-<players>-<level>")
 --   MP_UI_COMMANDS    optional file; every line added to it while the game
@@ -231,6 +232,7 @@ local shots_taken = {}
 -- The doctor "senddeskdoctor" sent (for "staffwhere").
 local sent_desk_doctor
 local report_seen, hold_box_logged, hold_time_shown -- (the annual report; the box while the game waits, its time line)
+local briefing_seen -- (the step the level's briefing was first seen)
 local filming -- see the "film" action
 local held_room -- see the "holdroom" action
 local moved_from -- where the last object moved by "moveobject" stood
@@ -246,10 +248,12 @@ local function shot(what, keep_info)
   shots_taken[what] = true
   -- Close information popups so the map (or the main menu, under a test
   -- machine's warning about missing movies) is visible.
+  -- (Not the level's briefing a test keeps open: MP_KEEP_BRIEFING.)
+  local keep_briefing = (tonumber(os.getenv("MP_KEEP_BRIEFING") or "") or 0) > 0
   if not keep_info then
     for i = #TheApp.ui.windows, 1, -1 do
       local win = TheApp.ui.windows[i]
-      if class.is(win, UIInformation) then win:close() end
+      if class.is(win, UIInformation) and not (keep_briefing and win.mp_briefing) then win:close() end
     end
   end
   -- (Twice: a screenshot shows the frame before the last one drawn.)
@@ -490,6 +494,12 @@ local function run_lobby()
       local extra = tonumber(os.getenv("MP_SHOT_LEVEL") or "")
       if extra then
         lv:select(extra)
+        -- (MP_SHOT_PLAYERS=n: its map for n players.)
+        local want = tonumber(os.getenv("MP_SHOT_PLAYERS") or "")
+        for _ = 1, 8 do
+          if not want or lv.players == want then break end
+          lv:buttonPlayers(1)
+        end
         tick()
         shot("levels-" .. extra)
         lv:scroll(4)
@@ -578,7 +588,9 @@ local function run_lobby()
       log(string.format("UI: game option %s=%s", option, value))
     end
     pick_team(lobby)
-    add_assistant(lobby)
+    -- (MP_ASSISTANT_LAST=1: the assistant after the other bots, so that it
+    -- does not run the room's one game for its bots.)
+    if os.getenv("MP_ASSISTANT_LAST") ~= "1" then add_assistant(lobby) end
     -- Bots: click the first empty place, once per bot, as a person would.
     local add_bots = tonumber(os.getenv("MP_ADD_BOTS") or "0")
     for k = 1, add_bots do
@@ -608,6 +620,7 @@ local function run_lobby()
         for _, p in pairs(lobby.players) do if p.bot == "1" and p.ready == "1" then bots = bots + 1 end end
         return bots >= add_bots
       end, 60)
+      if os.getenv("MP_ASSISTANT_LAST") == "1" then add_assistant(lobby) end
       -- MP_BOT_LEVELS: "peer:level,...": the host gives those bots that level
       -- (easy, normal, hard; a new bot is a hard one), "all:level" every bot
       -- (the menu on a bot's line, UIMultiplayer:playerMenu).
@@ -690,6 +703,50 @@ local function run_lobby()
         return true
       end, 15)
     end
+    -- MP_SWAP_TO=<n>: this player moves to hospital n from the menu on their
+    -- own line (UIMultiplayer:swapPlaces; Jan, 2026-12-19: alone with bots
+    -- he was always hospital 1), with pictures of the menu and the room.
+    local swap_to = tonumber(os.getenv("MP_SWAP_TO") or "")
+    if swap_to then
+      local win, me = lobby_window(), tonumber(lobby.room.peer)
+      win:_updateRoom()
+      local function lines()
+        local out = {}
+        for k = 1, #win.player_panels do
+          local p = win:rowPlayer(k)
+          out[k] = plain_text(win.player_panels[k].label or "") ..
+              (p and p.colour and string.format(" [colour %s]", p.colour) or "")
+        end
+        return table.concat(out, " | ")
+      end
+      log("UI: room lines before the move: " .. lines())
+      local my_line
+      for k = 1, #win.player_panels do
+        local p = win:rowPlayer(k)
+        if p and tonumber(p.peer) == me then my_line = k end
+      end
+      win:playerMenu(my_line)
+      local items, pick = {}, nil
+      for k, panel in ipairs(win.player_dropdown and win.player_dropdown.item_panels or {}) do
+        items[k] = plain_text(panel.label or "")
+      end
+      for k, place in ipairs(win:swapPlaces()) do
+        if place.text:find("%f[%d]" .. swap_to .. "%f[%D]") and not pick then pick = k end
+      end
+      log("UI: menu on my line: " .. table.concat(items, " | "))
+      shot("swap-menu")
+      if not pick then error("no hospital " .. swap_to .. " in the menu on my line") end
+      local before = lobby.players[me].colour
+      -- (The places come first in the menu on one's own line.)
+      win.player_dropdown:selectItem(pick)
+      wait_for("my new place", function()
+        return lobby.players[me] and lobby.players[me].colour ~= before
+      end, 15)
+      win = lobby_window()
+      win:_updateRoom()
+      log("UI: room lines after the move: " .. lines())
+      shot("lobby-swapped")
+    end
     log("UI: room seats " .. seats_text(lobby) .. " (" .. tostring(lobby.summary.mode) .. ")")
     shot("lobby-room-host")
     -- (MP_SHOT_STATUS=1: the room's message line with an error on it, as
@@ -737,6 +794,11 @@ local function run_lobby()
     -- the menu's "remove" (UIMultiplayer:playerMenu), then stops.
     local kick = tonumber(os.getenv("MP_KICK") or "")
     if kick then
+      -- (Give the other player time to draw the room's chat and map first:
+      -- kicked while doing so, lev's probe hit a room that was gone, 19 Dec
+      -- 2026. Only the probe draws the room by hand like that.)
+      local chat_t = socket.gettime() + 5
+      wait_for("the other player's room chat", function() return socket.gettime() > chat_t end, 10)
       local win = lobby_window()
       win:clickPlace(kick)
       win:clickPlace(kick)
@@ -971,6 +1033,10 @@ local function run()
     -- Playing with a person: their game has no test setup, so neither has this.
     builder.register_handlers()
     if world.mp_coop then builder.hospital = world.ui.hospital end -- this player's own
+    if world.mp_coop then
+      log(string.format("START: playing hospital %d of %d (%s)", world:getHospitalIndex(world.ui.hospital),
+          #world.hospitals, tostring(world.ui.hospital.name)))
+    end
   else
     -- The same test setup runs on every peer (and on the server's referee).
     desk_x, desk_y = builder.start_game(world, session, scenario, log)
@@ -1203,6 +1269,23 @@ local function run()
       quit = true
     end
     if draw_every > 0 and ticks % draw_every == 0 then TheApp:drawFrame() end
+    -- The level's briefing of a new game (it stands still until everybody
+    -- has closed it): closed at once (MP_KEEP_BRIEFING: after that many
+    -- steps), as a person who knows the level would.
+    for i = #TheApp.ui.windows, 1, -1 do
+      local win = TheApp.ui.windows[i]
+      if win.mp_briefing then
+        briefing_seen = briefing_seen or session.step
+        local keep = tonumber(os.getenv("MP_KEEP_BRIEFING") or "") or 0
+        if keep > 0 and session.step - briefing_seen >= 5 then shot("briefing", true) end
+        if session.step - briefing_seen >= keep then
+          log(string.format("UI: closed the briefing at step %d (game hours %d)", session.step,
+              world.mp_hours or 0))
+          win:close()
+          briefing_seen = nil
+        end
+      end
+    end
     -- The annual report: closed at once (MP_KEEP_REPORT: after that many
     -- steps), and the box of a game that waits for the others, logged.
     local report = TheApp.ui:getWindow(UIAnnualReport)
@@ -1834,6 +1917,23 @@ local function run()
                 st.user_of and st.user_of.object_type.id or "-", tostring(action and action.name),
                 tostring(st.mp_in_transit ~= nil)))
           end
+        elseif a == "casebookodd" then
+          -- The casebook opened on a disease this hospital does not list (as
+          -- from a patient or a fax), then its keys: up, down, price up and
+          -- down, and one frame drawn.
+          local ok, err = pcall(function()
+            local w = UICasebook(world.ui, entry.arg ~= "" and entry.arg or "no_such_disease")
+            world.ui:addWindow(w)
+            w:scrollUp()
+            w:scrollDown()
+            w:increasePay()
+            w:decreasePay()
+            shot("casebook-odd")
+            log("UI: casebook opened on an unknown disease shows " .. tostring(w.selected_disease) ..
+                " (" .. tostring(w.selected_index) .. " of " .. #w.names_sorted .. ")")
+            w:close()
+          end)
+          if not ok then log("UI: casebook ERROR " .. tostring(err)) end
         elseif a == "loan" or a == "priceup" or a == "research" or a == "heatup" then
           -- Hospital settings through their real windows.
           local w
@@ -1905,6 +2005,13 @@ local function run()
           end
         elseif a == "shot" then
           shot(entry.arg)
+        elseif a == "finalscores" then
+          -- The final standings as at the end of a race (a picture of them;
+          -- dialogs/resizables/multiplayer_scores.lua), and the scores now.
+          rawget(_G, "UIMultiplayerFinalScores").show(world)
+          for _, row in ipairs(corsixth.require("mp_scores").standings(world)) do
+            log(string.format("UI: score %s %d", tostring(row.hospital.name), row.score))
+          end
         elseif a == "hotkeys" then
           -- The hotkey window on its in-game page (the multiplayer keys at
           -- its end), a picture, closed again.
@@ -1934,6 +2041,31 @@ local function run()
             win:close()
           else
             log("UI: no " .. entry.arg .. " for the staff window")
+          end
+        elseif a == "matestaff" then
+          -- A team mate's first doctor's staff window, with its ask icon (a
+          -- screenshot), and what a click on the icon opens.
+          local member
+          for _, h in ipairs(world.hospitals) do
+            if h ~= world.ui.hospital and not member then
+              for _, st in ipairs(h.staff) do
+                if not member and st.humanoid_class == "Doctor" then member = st end
+              end
+            end
+          end
+          if member then
+            local win = UIStaff(world.ui, member)
+            world.ui:addWindow(win)
+            shot("matestaff")
+            win:askForStaff()
+            local confirm = world.ui:getWindow(UIConfirmDialog)
+            if confirm then shot("matestaff-ask") end
+            log(string.format("UI: a team mate's staff window at step %d: ask asks first: %s", session.step,
+                tostring(confirm ~= nil)))
+            if confirm then confirm:close() end
+            win:close()
+          else
+            log("UI: no team mate's doctor for the staff window")
           end
         elseif a == "lookroom" then
           -- Centre the view on this hospital's newest room.
@@ -2747,6 +2879,23 @@ local function run()
             tip_shot("build-button-tip", bar.x + 225, bar.y + 25)
           end
           win:close()
+        elseif a == "deleteroomcmd" then
+          -- "deleteroomcmd:gp": a room_delete command for this hospital's
+          -- first room of that kind, as removing it sends one. (Refused
+          -- unless it is being edited; a bot sharing the hospital notes it
+          -- all the same: Bot:noteMateRemoval.)
+          local kind, found = entry.arg or "gp", nil
+          for _, rm in pairs(world.rooms) do
+            if rm.hospital == world.ui.hospital and rm.room_info.id == kind and (not found or rm.id < found.id) then
+              found = rm
+            end
+          end
+          if found then
+            TheApp.mp_session:issue({kind = "room_delete", room = found.id})
+            log("UI: room_delete sent for " .. kind .. " #" .. found.id)
+          else
+            log("UI: no " .. kind .. " to delete")
+          end
         elseif a == "assistantmenu" then
           -- A picture of the MULTIPLAYER menu with its ASSISTANT list open,
           -- as the mouse opens them (and of the build button's count).
@@ -3396,6 +3545,27 @@ local function run()
               log(string.format("UI: frozen %s #%s at %d,%d", st.humanoid_class, tostring(st.mp_id), st.tile_x or -1, st.tile_y or -1))
             end
           end
+        elseif a == "buyplot" and entry.arg:match("^%d+$") then
+          -- buyplot:<n>: ask for plot n (logs who may buy it, and its side).
+          local th, hospital = world.map.th, world.ui.hospital
+          local plot = tonumber(entry.arg)
+          local may = {}
+          for index, h in ipairs(world.hospitals) do
+            if th:isParcelPurchasable(plot, h:getPlayerIndex()) then may[#may + 1] = index end
+          end
+          log(string.format("UI: buying plot %d for hospital %d at step %d: $%d, %d tiles, side %s, may buy: %s",
+              plot, world:getHospitalIndex(hospital), session.step, world.map:getParcelPrice(plot),
+              th:getParcelTileCount(plot), tostring(world.mp_coop and MultiplayerSession.plotSide(world, plot)),
+              table.concat(may, ",")))
+          TheApp.mp_session:issue({kind = "buy_plot", plot = plot})
+        elseif a == "plotowner" and entry.arg:match("^%d+,%d+,%d+$") then
+          -- plotowner:<plot>,<x>,<y>: log the plot's owner and the walls on tile x, y.
+          local plot, x, y = entry.arg:match("^(%d+),(%d+),(%d+)$")
+          local th = world.map.th
+          local floor, north, west = th:getCell(tonumber(x), tonumber(y))
+          log(string.format("UI: plot %s owner %d at step %d; tile %s,%s: floor %s, north wall %s, west wall %s, %s",
+              plot, th:getPlotOwner(tonumber(plot)), session.step, x, y, tostring(floor), tostring(north),
+              tostring(west), th:getCellFlags(tonumber(x), tonumber(y)).passable and "walkable" or "not walkable"))
         elseif a == "buyplot" then
           -- Town map: buy the plot this hospital can buy that has the most
           -- objects waiting on it (entrance doors), as a click there does.
@@ -3449,12 +3619,18 @@ local function run()
           -- movestaff: right-click the first member of staff of that class,
           -- then click a free tile in one of this hospital's rooms (as a
           -- person does); "Doctor:research": the first one not in a room of
-          -- that kind yet, into one. whereis: log where they are and in which room.
-          local want_class, want_room = entry.arg:match("^(%a+):?([%w_]*)$")
+          -- that kind yet, into one; "Doctor:training:consultant": only one
+          -- with that skill (consultant, junior, surgeon ...). whereis: log
+          -- where they are and in which room.
+          local want_class, want_room, want_skill = entry.arg:match("^(%a+):?([%w_]*):?(%a*)$")
+          local function skilled(s2)
+            local v = want_skill == "" or s2.profile["is_" .. want_skill]
+            return v ~= nil and v ~= 0 and v ~= false
+          end
           local st
           for _, s2 in ipairs(world.ui.hospital.staff) do
             local r2 = s2.tile_x and s2:getRoom()
-            if not st and s2.humanoid_class == want_class and not s2.fired and s2.tile_x and
+            if not st and s2.humanoid_class == want_class and not s2.fired and s2.tile_x and skilled(s2) and
                 (want_room == "" or not (r2 and r2.room_info.id == want_room)) then st = s2 end
           end
           if not st then
@@ -3468,8 +3644,13 @@ local function run()
             builder.mouse_click(world.ui, st.tile_x, st.tile_y, "right")
             local win = world.ui:getWindow(UIPlaceStaff)
             if not win then
-              -- (A walking sprite is not always on its tile: click them directly.)
-              log("UI: the right click missed the " .. entry.arg .. "; clicking them directly")
+              -- (A walking sprite is not always on its tile: click them directly.
+              -- A right click on an object there picks it up: put it back, as
+              -- undo does; closed otherwise, it is sold.)
+              local picked = world.ui:getWindow(UIPlaceObjects)
+              if picked then picked:close(true) end
+              log("UI: the right click missed the " .. entry.arg .. "; clicking them directly" ..
+                  (picked and " (an object picked up instead was put back)" or ""))
               st:onClick(world.ui, "right")
               win = world.ui:getWindow(UIPlaceStaff)
             end

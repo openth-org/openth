@@ -51,8 +51,23 @@ function UIPlaceStaff:UIPlaceStaff(ui, profile, x, y)
   local _, ghost = ui.app.gfx:getPalette("MPalette.dat")
   local grey_scale = self.world.anims.Alt32_GreyScale
   self.world.anims:setAnimationGhostPalette(idle_anim, ghost, grey_scale)
-  self:onCursorWorldPositionChange(x, y)
+  if ui.app.touch_seen then
+    -- Touch screens: in the middle of the screen (the cursor is where the
+    -- hire button was), held like an object being placed: a tap brings them,
+    -- a tap on them puts them down, a drag on them moves them (ageekhere,
+    -- 2026-12-21: "placing staff has the same free camera issue").
+    local w, h = ui.app.video:getRenderSize()
+    x, y = w / 2, h / 2
+  end
+  self:setTileAt(x, y)
   self:Window()
+end
+
+--! Holds the person over the tile under a screen point.
+function UIPlaceStaff:setTileAt(x, y)
+  x, y = self.ui:ScreenToWorld(x, y + 14)
+  self.tile_x = math_floor(x)
+  self.tile_y = math_floor(y)
 end
 
 function UIPlaceStaff:close()
@@ -96,9 +111,15 @@ function UIPlaceStaff:close()
 end
 
 function UIPlaceStaff:onCursorWorldPositionChange(x, y)
-  x, y = self.ui:ScreenToWorld(x, y + 14)
-  self.tile_x = math_floor(x)
-  self.tile_y = math_floor(y)
+  local app = self.ui.app
+  if app.touch_seen then
+    -- A finger: they move only with a tap or a drag that started on them
+    -- (Touch.objectStays); where they were before a tap decides whether it
+    -- puts them down (onMouseUp).
+    if cth_require("touch").objectStays(app) then return end
+    if app.touch_tap == true then self.tap_from_x, self.tap_from_y = self.tile_x, self.tile_y end
+  end
+  self:setTileAt(x, y)
 end
 
 local flag_cache = {}
@@ -161,6 +182,12 @@ function UIPlaceStaff:onMouseUp(button, x, y)
       return true
     elseif button == "left" then
       self:onMouseMove(x, y)
+      -- A finger's first tap only brought them here; a tap on them (or the
+      -- same spot again) puts them down.
+      local app = self.ui.app
+      if app.touch_tap == true and (self.tap_from_x ~= self.tile_x or self.tap_from_y ~= self.tile_y) then
+        return true
+      end
       if self:_isValidStaffPlacement() then
         -- Multiplayer: no command goes out while the games are being put
         -- back in sync (MultiplayerSession:issue only says to wait), so the

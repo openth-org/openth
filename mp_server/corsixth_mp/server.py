@@ -133,6 +133,10 @@ BOT_DEFAULT_LEVEL = "normal"
 # that plays their hospital under their name until somebody takes the place
 # (after this many seconds: a dropped connection usually comes back first).
 STAND_IN_DELAY = float(os.environ.get("CORSIXTH_MP_STAND_IN_DELAY", "20"))
+# Somebody who took a bot's place and leaves within this many seconds gives it
+# back to that bot, under the bot's own name (a newcomer who looked in for
+# half a minute left their name on Jan's game, eu2 2026-12-19).
+BOT_RETURN_WITHIN = float(os.environ.get("CORSIXTH_MP_BOT_RETURN_WITHIN", "300"))
 # Nobody plays any more: the bots stop and the room closes (Jan, 2026-11-12:
 # empty rooms stayed in the list). CORSIXTH_MP_EMPTY_WAIT > 0: the referee
 # holds the game that many seconds for somebody to come back first.
@@ -146,6 +150,11 @@ DROP_WAIT = float(os.environ.get("CORSIXTH_MP_DROP_WAIT", "300"))
 # died without closing; his old self stayed in the room as its owner, and
 # he could not take his place back). 0: never.
 SILENT_DROP = float(os.environ.get("CORSIXTH_MP_SILENT_DROP", "20"))
+# ... unless the player said they are briefly in another app (AWAY on=1: a
+# phone's game is paused by Android while another app is in front; Jan,
+# 2026-12-22, his room was gone after he attached a screenshot): then it
+# waits this long for them. The game waits for them meanwhile.
+AWAY_DROP = float(os.environ.get("CORSIXTH_MP_AWAY_DROP", "180"))
 # Somebody joins a room under the name of a person in it whose connection
 # has been silent this long: it is them, back; they get that place at once.
 RECLAIM_SILENT = 5.0
@@ -168,7 +177,9 @@ START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPE
 # patients come (2: twice a single player hospital's, the default since
 # 4 December 2026 (Jan); 1 as many; 4 four times, as before:
 # World:_prepareSpawnDates) and the staff to hire (1: every hospital a list
-# of its own with the same people, 2: one list for all: World:staffPool).
+# of its own with the same people, 2: one list for all: World:staffPool)
+# and the slow start (0 off, 1 on: five minutes at Slowest, five at Slower,
+# then Normal, MultiplayerSession.SLOW_START; Jan, 2026-12-21).
 # The first value is the default; any other is sent as <name>=<value> in
 # LOBBY and START, and those of ALWAYS_SENT always are (a game of another
 # default, or a test server's: CORSIXTH_MP_PATIENTS, still plays the same).
@@ -176,7 +187,7 @@ _PATIENTS = os.environ.get("CORSIXTH_MP_PATIENTS", "2")
 GAME_OPTIONS = {"auctions": ("1", "2", "0"), "tricks": ("1", "0", "2"), "sharing": ("1", "0"),
                 "helpers": ("1", "0"), "rats": ("0", "1"),
                 "patients": (_PATIENTS,) + tuple(v for v in ("2", "1", "4") if v != _PATIENTS),
-                "staff": ("1", "2")}
+                "staff": ("1", "2"), "slowstart": ("0", "1")}
 ALWAYS_SENT = ("patients", "staff")
 
 
@@ -296,6 +307,8 @@ class Player:
     rtt_samples: list[float] = field(default_factory=list)
     rtt_recent: list[tuple[float, float]] = field(default_factory=list)  # (time, ms)
     last_heard: float = field(default_factory=time.monotonic)
+    # In another app for a while (AWAY on=1): silence allowed up to AWAY_DROP.
+    away: bool = False
     pings: dict[int, float] = field(default_factory=dict)
     next_ping_id: int = 1
     last_step: int = 0
@@ -479,6 +492,10 @@ class Room:
     # when nobody plays (EMPTY_WAIT; when the game was last played).
     bot_seats: set[int] = field(default_factory=set)
     bot_levels: dict[int, str] = field(default_factory=dict)  # place -> easy/hard (else normal)
+    # The room's own bot of a place a newcomer took (name, level, when): when
+    # the newcomer leaves soon (BOT_RETURN_WITHIN), that bot plays it again
+    # under its own name, not a stand-in under theirs (Jan, 2026-12-20).
+    seat_bots: dict[int, tuple[str, str, float]] = field(default_factory=dict)
     rejoin_queue: list[int] = field(default_factory=list)
     reviving: set[str] = field(default_factory=set)
     empty_since: float | None = None
@@ -619,6 +636,14 @@ class Room:
             if i <= len(self.seat_teams):
                 fields[f"ht{i}"] = self.seat_teams[i - 1]
         return fields
+
+
+def silent_limit(player: "Player") -> float:
+    """How long a person's connection may stay silent before it is closed (0:
+    for ever): longer while they said they are in another app (AWAY)."""
+    if SILENT_DROP <= 0:
+        return 0.0
+    return max(SILENT_DROP, AWAY_DROP) if player.away else SILENT_DROP
 
 
 class Server:
@@ -830,9 +855,10 @@ class Server:
                 await asyncio.sleep(PING_INTERVAL_GAME if running else PING_INTERVAL_LOBBY)
                 if not player.name:
                     continue
-                if SILENT_DROP > 0 and not player.is_bot and not player.is_referee and \
-                        time.monotonic() - player.last_heard > SILENT_DROP:
-                    self._close_silent(player, f"nothing heard for {SILENT_DROP:g} s")
+                limit = silent_limit(player)
+                if limit > 0 and not player.is_bot and not player.is_referee and \
+                        time.monotonic() - player.last_heard > limit:
+                    self._close_silent(player, f"nothing heard for {limit:g} s")
                     return
                 pid = player.next_ping_id
                 player.next_ping_id += 1
@@ -939,8 +965,10 @@ class Server:
             player.other_data = f.get("data", "")
             log.info("player %d (%r) has Theme Hospital data %s (this server's %s): gets the "
                      "referee's game", player.pid, name, player.other_data, self.data_check.data)
+        # (away=1: this server takes AWAY; an older one would answer it with
+        # an error.)
         player.send(encode("WELCOME", proto=PROTOCOL_VERSION, id=player.pid,
-                           server=SERVER_VERSION, motd=self.motd or None))
+                           server=SERVER_VERSION, motd=self.motd or None, away=1))
         log.info("player %d is %r, build %s", player.pid, name, player.build)
         return True
 
@@ -1049,6 +1077,15 @@ class Server:
             del player.rtt_samples[:-20]
             player.rtt_recent.append((now, (now - sent) * 1000))
             player.rtt_recent = [(t, ms) for t, ms in player.rtt_recent if now - t <= RTT_WINDOW]
+
+    def _on_away(self, player: Player, f: dict[str, str]) -> None:
+        """AWAY on=1: the player's app is briefly behind another one (a phone);
+        on=0: back. Their silence is allowed for AWAY_DROP meanwhile."""
+        away = f.get("on") == "1"
+        if away != player.away:
+            log.info("player %d (%r) %s", player.pid, player.name,
+                     "is in another app for a while" if away else "is back")
+        player.away = away
 
     def _on_ping(self, player: Player, f: dict[str, str]) -> None:
         player.send(encode("PONG", id=f.get("id")))
@@ -1200,11 +1237,18 @@ class Server:
     def _start_peers(room: Room) -> list[int]:
         return [int(p) for p in str(room.start_fields.get("peers", "")).split(",") if p.isdigit()]
 
+    @staticmethod
+    def _assistant_peers(room: Room) -> set[int]:
+        """The places of a running game's assistants (START's assists)."""
+        return {int(p) for p in str(room.start_fields.get("assists", "")).split(",") if p.isdigit()}
+
     def _seat_states(self, room: Room) -> list[dict[str, object]]:
         """Each place of a running game (the peers it started with): who has
         it (state on: a person, bot: the room's own bot, standin: a bot for
         the person named, left: nobody), its colour and team, and a bot's
-        level (easy, hard; none for a normal one)."""
+        level (easy, hard; none for a normal one). Not an assistant's: it
+        plays its person's hospital, so nobody else may take it (a stranger
+        took Jan's assistant's on eu2, 2026-12-19)."""
         def pairs(key: str) -> dict[int, int]:
             out = {}
             for part in str(room.start_fields.get(key, "")).split(","):
@@ -1215,7 +1259,10 @@ class Server:
         colours, teams, saved = pairs("colours"), pairs("teams"), pairs("seats")
         pending = {e[2]: e for e in room.bots_pending.values() if e[2] is not None}
         out = []
+        assistants = self._assistant_peers(room)
         for peer in self._start_peers(room):
+            if peer in assistants:
+                continue
             pl = room.players.get(peer)
             level = None
             if pl is not None:
@@ -1281,6 +1328,11 @@ class Server:
         takes place `peer` of a running game: a bot playing it leaves, and
         the newcomer gets the game's start and then the referee's game."""
         occupant = room.players.get(peer)
+        if not player.is_bot and occupant is not None and occupant.is_bot and \
+                not occupant.stand_in and peer in room.bot_seats:
+            room.seat_bots[peer] = (occupant.name, room.bot_levels.get(peer, "normal"), time.time())
+        elif player.is_bot and peer in room.bot_seats:
+            room.seat_bots.pop(peer, None)  # (its own bot is back)
         if occupant is not None:
             occupant.replaced = True
             self._leave_room(occupant)
@@ -1403,7 +1455,26 @@ class Server:
             log.info("room %r: no stand-in for place %d (%r): %r plays on", room.name, peer, name,
                      helper.name)
             return
-        self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
+        self._spawn_place_bot(room, peer, name)
+
+    def _spawn_place_bot(self, room: Room, peer: int, name: str) -> str | None:
+        """A bot for a place nobody plays: the room's own bot that played it
+        before a newcomer took it and soon left (its name and level again),
+        else a stand-in under the name of the person who left (or the room's
+        own bot)."""
+        own = room.seat_bots.pop(peer, None)
+        if own is not None and time.time() - own[2] < BOT_RETURN_WITHIN:
+            room.bot_seats.add(peer)
+            if own[1] != "normal":
+                room.bot_levels[peer] = own[1]
+            self._set_bots_field(room)
+            token = self._spawn_seat_bot(room, peer, own[0], stand_in=False)
+            if token is None:
+                room.bot_seats.discard(peer)
+                room.bot_levels.pop(peer, None)
+                self._set_bots_field(room)
+            return token
+        return self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
 
     def _revive_bots(self, room: Room) -> None:
         """Somebody came back to a running game nobody played: the bots come
@@ -1413,7 +1484,7 @@ class Server:
             if peer in room.players:
                 continue
             name = room.left_names.get(peer, f"Player {peer}")
-            token = self._spawn_seat_bot(room, peer, name, stand_in=peer not in room.bot_seats)
+            token = self._spawn_place_bot(room, peer, name)
             if token is not None:
                 room.reviving.add(token)
 
@@ -1553,6 +1624,9 @@ class Server:
                 return
             self._error(player, "locked", "A saved game keeps its colours and teams")
             return
+        if f.get("swap"):
+            self._swap_places(player, room, f["swap"])
+            return
         who = player
         if f.get("peer"):
             who = room.players.get(int(f["peer"])) if f["peer"].isdigit() else None
@@ -1593,6 +1667,37 @@ class Server:
                  who.team, room.current_mode())
         self._send_lobby(room)
 
+    def _swap_places(self, player: Player, room: Room, swap: str) -> None:
+        """SEAT swap=<peer>: a person takes a bot's place, its colour (the
+        hospital: the hospitals go in colour order) and its team, and the
+        bots there take the person's (with their assistant, should they have
+        one). Jan, 2026-12-19: alone with bots he was always hospital 1,
+        TRIAGE's front; a colour of a bot's shared its hospital instead. Never
+        a place a person plays (the players of 3 December 2026 kept changing
+        each other's)."""
+        if player.is_bot or player.assistant_of:
+            self._error(player, "not_person", "Only a person swaps places")
+            return
+        target = room.players.get(int(swap)) if swap.isdigit() else None
+        if target is None or not target.is_bot or target.assistant_of:
+            self._error(player, "not_bot", "That player is not a bot")
+            return
+        if target.colour == player.colour:
+            return  # (their hospital already)
+        theirs = [p for p in room.players.values() if p.colour == target.colour and not p.assistant_of]
+        if any(not p.is_bot for p in theirs):
+            self._error(player, "seat_taken", "Somebody plays that place")
+            return
+        mine = [player] + [p for p in room.players.values() if p.assistant_of == player.peer]
+        colour, team = player.colour, player.team
+        for p in mine:
+            p.colour, p.team = target.colour, target.team
+        for p in theirs:
+            p.colour, p.team = colour, team
+        log.info("room %r: %r takes the place of %r: colour %d, team %d (%s)", room.name, player.name,
+                 target.name, player.colour, player.team, room.current_mode())
+        self._send_lobby(room)
+
     def _choose_saved_seat(self, player: Player, room: Room, index: int) -> None:
         """A continued game: a person picks the saved hospital they play
         (SEAT hospital=<n>), one that no other person fills already (as many
@@ -1630,6 +1735,12 @@ class Server:
         # values (v_*, w_*), so that each game shows it in its own language;
         # the text stays English for older games and for other bots.
         extra.update(_chat_line_fields(f))
+        # A bot's answer names the player it answers (re=<peer>): that
+        # player's game shows it even with its BOT CHAT off (Jan, eu2
+        # 2026-12-13: he never saw Agnes's answers). Only from bots.
+        re_peer = f.get("re", "")
+        if player.is_bot and re_peer.isdigit() and int(re_peer) in room.players:
+            extra["re"] = int(re_peer)
         if f.get("team") == "1":
             # A team line (a race of teams; in co-op the allies): the sender's
             # team mates, as the sender's game knows them (to=<peer>,<peer>...),
@@ -2074,6 +2185,10 @@ class Server:
         room.state = "running"
         room.pace = room.current_pacing()
         room.speed = pacing.start_speed(room.pace.max_speed, START_SPEED)
+        if room.options.get("slowstart") == "1":
+            # (The game itself keeps the slow start and changes the speed:
+            # the players' set_speed commands are what the room hears.)
+            room.speed = pacing.SPEED_NAMES[0]
         room.seed = random.SystemRandom().randrange(1, 2**31 - 1)
         peers = ",".join(str(n) for n in sorted(room.players))
         log.info("room %r starts: seed %d, delay %d, max speed %s, peers %s", room.name,

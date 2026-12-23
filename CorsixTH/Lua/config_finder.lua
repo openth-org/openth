@@ -146,6 +146,10 @@ local function new_config_defaults()
     music_volume = 0.5,
     radio_on = false,
     prevent_edge_scrolling = false,
+    quick_rooms_on = "android",
+    touch_controls = true,
+    touch_hint = true,
+    touch_size = 100,
     capture_mouse = true,
     right_mouse_scrolling = false,
     adviser_disabled = false,
@@ -194,6 +198,7 @@ local function new_config_defaults()
     multiplayer_server = [[]],
     multiplayer_bot_chat = [[auto]],
     multiplayer_colour_tags = [[off]],
+    multiplayer_scoreboard = false,
   }
 end
 
@@ -452,6 +457,38 @@ param(config_values, 'radio_on') .. [=[
 -- Edge scrolling: By default enabled (prevent_edge_scrolling = false).
 --]=] .. '\n' ..
 param(config_values, 'prevent_edge_scrolling') .. [=[
+
+-------------------------------------------------------------------------------
+-- Quick rooms: a new room starts at its smallest size in the middle of the
+-- screen, with - and + buttons for each wall direction, and windows go into
+-- its walls once the door is placed (they can still be changed before
+-- confirming). Drawing an outline works as before.
+-- [[android]] (the default): on only on Android. true: on everywhere.
+-- false: off everywhere. Also in Settings > Accessibility.
+--]=] .. '\n' ..
+param(config_values, 'quick_rooms_on') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch controls: a finger on a touch screen gets its own controls (a tap
+-- clicks, a long press is a right click, a drag moves the map, bigger buttons
+-- and a menu bar). touch_controls = false: a finger works like the mouse.
+-- Also in Settings > Accessibility.
+--]=] .. '\n' ..
+param(config_values, 'touch_controls') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch hint: the first game on a touch screen, the adviser says how the
+-- fingers work (moving the map, zooming, right clicks, the menu); then this
+-- turns false by itself.
+---]=] .. '\n' ..
+param(config_values, 'touch_hint') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch size: how big the touch controls are, in percent (the buttons at the
+-- left, the rotate and room size buttons, the finger menu's rows); also in
+-- the finger menu, BUTTON SIZE.
+---]=] .. '\n' ..
+param(config_values, 'touch_size') .. [=[
 
 -------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).
@@ -869,7 +906,15 @@ param(config_values, 'multiplayer_bot_chat') .. '\n' .. [=[
 -- default: the patients' clothes show whose they are). Also in the game's
 -- MULTIPLAYER menu, PLAYER COLOURS.
 --]=] .. '\n' ..
-param(config_values, 'multiplayer_colour_tags') .. '\n'
+param(config_values, 'multiplayer_colour_tags') .. '\n' .. [=[
+
+-------------------------------------------------------------------------------
+-- The multiplayer scoreboard: each hospital's way to the level's goals (1000:
+-- every goal met), best first, in the bottom right corner during the game.
+-- false (the default) or true. Also in the game's MULTIPLAYER menu,
+-- SCOREBOARD. The final standings show at the end of a game either way.
+--]=] .. '\n' ..
+param(config_values, 'multiplayer_scoreboard') .. '\n'
 
   return table.concat(parts)
 end

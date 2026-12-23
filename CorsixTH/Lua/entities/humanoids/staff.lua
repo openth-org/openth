@@ -644,8 +644,13 @@ function Staff:isIdle()
     -- free staff. A multiplayer bot's training room, edited for a plant,
     -- left 22 doctors wandering beside six GP's offices with nobody in them,
     -- Argus 2026-11-30.)
+    -- (Only while that room has a door on the map: one being edited or
+    -- deleted has none, and its entrance could not be looked up, which
+    -- stopped every game at the end of the day: eu2, 2026-12-13.)
     room = self.last_room
-    if room and (room.room_info.id == "training" or room.room_info.id == "research") then
+    local door = room and room.door
+    if door and door.tile_x and door.tile_y and
+        (room.room_info.id == "training" or room.room_info.id == "research") then
       local x, y = room:getEntranceXY(true)
       for _, action in ipairs(self.action_queue or {}) do
         if action.name == "walk" and action.is_entering and action.x == x and action.y == y then

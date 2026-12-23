@@ -142,6 +142,11 @@ function Window:setPosition(x, y)
   -- which the drawing functions refuse.
   self.x = math.floor(x)
   self.y = math.floor(y)
+  -- The place just set is for the window at its own size: a zoomed window
+  -- (Window.zoomOf) is moved for its zoom again when next drawn. Without
+  -- this a change of screen size (Android's system bars, the keyboard)
+  -- put the zoomed bottom bar below the screen (Jan, 2026-12-21).
+  self._zoom = nil
 end
 
 -- Sets the window's default onscreen position and onscreen position.
@@ -1612,9 +1617,58 @@ end
 
 -- Return the X and Y coordinates of the window as drawn on
 -- the screen after factoring in the ui_scale.
+--[[ Zoom: touch screens draw some windows bigger than the UI scale makes
+them (Window.zoom_policy, touch.lua): pop-ups twice, the bottom bar as
+wide as the screen allows (Jan, 2026-12-21: "dialog pop ups are hard to
+choose and even read.. Ideally, they would be at least twice as large,
+including the closing button"; "make the menu at the bottom larger? There
+is space"). The window is drawn with the canvas scaled (canvas:scale) and
+its clicks are divided by the same, so its sizes, fonts and saved state
+stay as they are; its place is moved so that it keeps its spot (centred,
+at the bottom...) at the bigger size, and moved back when the zoom goes. ]]
+Window.zoom_policy = nil -- function(window): zoom (1 or more)
+Window.zoom_reserve = nil -- function(window): screen pixels kept free at the bottom
+Window.touch_snap = nil -- function(window, x, y): a tap beside a small button moved onto it (touch.lua)
+
+--! The zoom of a window (1: none), its place kept right for it.
+function Window.zoomOf(window)
+  local policy = Window.zoom_policy
+  local z = policy and policy(window) or 1
+  local was = window._zoom or 1
+  if was ~= z then Window._rezoom(window, was, z) end
+  return z
+end
+
+--! Moves a window for a new zoom so that it keeps where it was on the
+--! screen in proportion (left, centred, right; top...).
+function Window._rezoom(window, from, to)
+  local W, H = TheApp.video:getRenderSize()
+  local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  local function place(pos, size, full)
+    local free_from = full / (s * from) - size
+    local free_to = full / (s * to) - size
+    local f = free_from > 0 and pos / free_from or 0
+    return math.max(0, math.floor(math.min(1, math.max(0, f)) * math.max(0, free_to) + 0.5))
+  end
+  -- (The bottom bar's height stays free below other windows.)
+  local reserve = Window.zoom_reserve and Window.zoom_reserve(window) or 0
+  if window.x and window.width then window.x = place(window.x, window.width, W) end
+  if window.y and window.height then window.y = place(window.y, window.height, H - reserve) end
+  window._zoom = to ~= 1 and to or nil
+end
+
+--! A point of this window's parent in the child window's own coordinates.
+local function childPoint(window, x, y)
+  local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  local z = Window.zoomOf(window)
+  return (x - window.x * s * z) / z, (y - window.y * s * z) / z
+end
+Window.childPoint = childPoint
+
 function Window:getRealXY()
   local s = self.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-  return self.x * s, self.y * s
+  local z = self._zoom or 1
+  return self.x * s * z, self.y * s * z
 end
 
 function Window:draw(canvas, x, y)
@@ -1652,8 +1706,15 @@ function Window:draw(canvas, x, y)
   if self.windows then
     local windows = self.windows
     for i = #windows, 1, -1 do
-      if windows[i].visible then
-        windows[i]:draw(canvas, x, y)
+      local window = windows[i]
+      if window.visible then
+        local z = Window.zoomOf(window)
+        if z ~= 1 and canvas:scale(z) then
+          window:draw(canvas, x / z, y / z)
+          canvas:scale(1)
+        else
+          window:draw(canvas, x, y)
+        end
       end
     end
   end
@@ -1732,8 +1793,7 @@ function Window:hitTest(x, y)
   end
   if self.windows then
     for _, child in ipairs(self.windows) do
-      local s = child.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if child:hitTest(x - child.x * s, y - child.y * s) then
+      if child:hitTest(childPoint(child, x, y)) then
         return true
       end
     end
@@ -1746,11 +1806,20 @@ function Window:onMouseDown(button, x, y)
   if not self.visible then return false end
   if self.windows then
     for _, window in ipairs(self.windows) do
-      local ws = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if window:onMouseDown(button, x - window.x * ws, y - window.y * ws) then
+      local cx, cy = childPoint(window, x, y)
+      if window:onMouseDown(button, cx, cy) then
         repaint = true
         break
       end
+    end
+  end
+  -- (A finger just beside a chart screen's small button: on it, touch.lua.)
+  self.touch_snapped = nil
+  if not repaint and button == "left" and Window.touch_snap then
+    local sx, sy = Window.touch_snap(self, x, y)
+    if sx then
+      x, y = sx, sy
+      self.touch_snapped = {sx, sy}
     end
   end
   if not repaint and (button == "left" or button == "right") then
@@ -1831,8 +1900,8 @@ function Window:onMouseUp(button, x, y)
 
   if self.windows then
     for _, window in ipairs(self.windows) do
-      local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if window:onMouseUp(button, x - window.x * s, y - window.y * s) then
+      local cx, cy = childPoint(window, x, y)
+      if window:onMouseUp(button, cx, cy) then
         repaint = true
         break -- Click has been handled. No need to look any further.
       end
@@ -1841,6 +1910,10 @@ function Window:onMouseUp(button, x, y)
 
   if button == "left" or button == "right" then
     local btn = self.active_button
+    if self.touch_snapped then
+      x, y = self.touch_snapped[1], self.touch_snapped[2]
+      self.touch_snapped = nil
+    end
     if btn then
       local bs = btn.panel_for_sprite.apply_ui_scale and TheApp.gfx:getUIScale() or 1
       btn.panel_for_sprite.sprite_index = btn.sprite_index_normal
@@ -1972,8 +2045,9 @@ function Window:onMouseMove(x, y, dx, dy)
 
   if self.windows then
     for _, window in ipairs(self.windows) do
-      local s = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if window:onMouseMove(x - window.x * s, y - window.y * s, dx, dy) then
+      local cx, cy = childPoint(window, x, y)
+      local z = window._zoom or 1
+      if window:onMouseMove(cx, cy, dx / z, dy / z) then
         repaint = true
       end
     end
@@ -2217,9 +2291,13 @@ function Window:getTooltipAt(x, y)
   end
   if self.windows then
     for _, window in ipairs(self.windows) do
-      local ws = window.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-      if window:hitTest(x - window.x * ws, y - window.y * ws) then
-        local tooltip = window:getTooltipAt(x - window.x * ws, y - window.y * ws)
+      local cx, cy = childPoint(window, x, y)
+      if window:hitTest(cx, cy) then
+        local tooltip = window:getTooltipAt(cx, cy)
+        if tooltip and window._zoom then
+          -- (A zoomed window's tooltip goes where the cursor is.)
+          tooltip.x, tooltip.y = nil, nil
+        end
         -- (The child placed it from its own corner, which is relative to
         -- this window: add this window's place on the screen too.)
         if tooltip and tooltip.x and tooltip.y then

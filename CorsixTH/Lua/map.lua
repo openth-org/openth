@@ -233,6 +233,17 @@ function Map:load(level, difficulty, level_name, map_file, level_intro, map_edit
     local own_map = mp_levels.ownMap(def, players)
     data, errors = self:getRawData(own_map and (self.app.level_dir .. own_map) or ("LEVEL.L" .. digits))
     if not data then return nil, errors end
+    -- (An original map a level changes, in memory: mp_levels.patchMap.)
+    if not own_map and def.map_patch then
+      local patched
+      data, patched = mp_levels.patchMap(def, data)
+      if patched then
+        self.thData = data
+      else
+        print("Multiplayer: the map of level " .. tostring(def.name) .. " is not the expected one; its changes (" ..
+            def.map_patch .. ") are left out")
+      end
+    end
     _, objects = self.th:load(data)
     if self.th:getPlayerCount() > players then self.th:setPlayerCount(players) end
     local sam_digits = math.min(players, 4) .. digits:sub(2)
