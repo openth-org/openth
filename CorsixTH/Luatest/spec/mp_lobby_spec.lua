@@ -189,7 +189,7 @@ describe("MultiplayerLobby", function()
     -- Hidden lines do not reach the chat list.
     local saved, saved_chat = _G.TheApp, rawget(_G, "UIMultiplayerChat")
     _G.TheApp = {config = {multiplayer_bot_chat = "useful"}}
-    rawset(_G, "UIMultiplayerChat", {colourOf = function(_, bot) return bot and "grey" or "blue" end})
+    rawset(_G, "UIMultiplayerChat", {colourOf = function(_, is_bot) return is_bot and "grey" or "blue" end})
     local lobby, t = make_lobby()
     t.inbox = {"WELCOME id=1 proto=1",
       "JOINED difficulty=full level=2 max=3 mode=coop owner=1 peer=1 room=r",
