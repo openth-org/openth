@@ -1105,16 +1105,23 @@ function Humanoid:unregisterRoomBuildCallback(callback)
   self.build_callbacks[callback] = nil
 end
 
-function Humanoid:notifyNewRoom(room)
-  for callback, _ in pairs(self.build_callbacks) do
-    callback(room)
+-- Calls every callback in the set `callbacks`. One may register a new callback
+-- or take one away meanwhile, which pairs() does not allow ("invalid key to
+-- 'next'"): a new one is not called, one taken away before its turn neither.
+local function callEach(callbacks, value)
+  local list = {}
+  for callback in pairs(callbacks) do list[#list + 1] = callback end
+  for _, callback in ipairs(list) do
+    if callbacks[callback] then callback(value) end
   end
 end
 
+function Humanoid:notifyNewRoom(room)
+  callEach(self.build_callbacks, room)
+end
+
 function Humanoid:notifyOfStaffChange(staff)
-  for callback, _ in pairs(self.staff_change_callbacks) do
-    callback(staff)
-  end
+  callEach(self.staff_change_callbacks, staff)
 end
 
 -- Registers a new remove callback for this humanoid.

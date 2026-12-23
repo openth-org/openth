@@ -3269,7 +3269,11 @@ function MultiplayerSession:finishGame()
   -- The win or lose video, as in single player; back to the lobby after it
   -- (a server hangs up on a connection that says nothing for 15 seconds).
   local movies = back_to_lobby and app.moviePlayer
-  if movies and request.movie == "win" then
+  if movies and movies.playing then
+    -- (Somebody else answered while this player's video still plays: to its
+    -- end, and then to the lobby.)
+    movies:letGo(reconnect)
+  elseif movies and request.movie == "win" then
     movies:playWinLevelMovie(reconnect, request.letter)
   elseif movies and request.movie == "lose" then
     movies:playLoseMovie(reconnect)
@@ -3286,6 +3290,8 @@ function MultiplayerSession:checkPendingMovie(app)
   self.pending_movie = nil
   local fax = self.pending_movie_fax
   self.pending_movie_fax = nil
+  local question = self.pending_movie_question
+  self.pending_movie_question = nil
   -- The fax that goes with it, once the video is over (at once without one),
   -- unless it was answered on the video's letter.
   local answered = false
@@ -3305,16 +3311,46 @@ function MultiplayerSession:checkPendingMovie(app)
     local letter = ui and MultiplayerSession.winLetter(message, ui.hospital)
     local choose
     if letter and type(message.choices) == "table" and #message.choices == 2 then
-      letter[#letter] = _S.multiplayer_window.race_won_question
+      letter[#letter] = question or _S.multiplayer_window.race_won_question
       choose = function(choice)
         answered = true
+        self.movie_fax = nil
         self:issue({kind = "fax_choice", msg = fax, choice = choice})
       end
     end
+    self.movie_fax = fax
     app.moviePlayer:playWinLevelMovie(open_fax, letter, choose)
   else
     open_fax()
   end
+end
+
+--! A win for everybody (co-op, one shared hospital), in the step it happens:
+--! the winning video at once on every player's screen (Jan, 2026-12-23: a
+--! team that chose to keep playing never saw it), with the fax `mp_id` on its
+--! letter, as at a race's win (World:_mpPlaceFax); without a video the fax.
+function MultiplayerSession.showWin(world, mp_id)
+  local session = TheApp.mp_session
+  -- (Kept in the game: not again when they leave, nor after a load.)
+  for _, hosp in ipairs(world.hospitals) do hosp.mp_win_video_shown = true end
+  if session and not session.observer then
+    session.pending_movie = "win"
+    session.pending_movie_fax = mp_id
+    session.pending_movie_question = _S.multiplayer_window.team_won_question
+  else
+    world.ui.bottom_panel:openLastMessage()
+  end
+end
+
+--! Each tick while a video plays over the game: the fax on its letter has
+--! been answered by somebody else (the first answer counts for everybody),
+--! so the letter has nothing left to ask.
+function MultiplayerSession:checkMovieAnswered(app)
+  local fax = self.movie_fax
+  local panel = fax and app.ui and app.ui.bottom_panel
+  if not panel or panel:findMessageIcon(fax) then return end
+  self.movie_fax = nil
+  app.moviePlayer:letGo()
 end
 
 --------------------------------------------------------------------------------
@@ -5422,6 +5458,9 @@ function MultiplayerSession:syncHold(world)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
   local function reading()
+    -- (The win video over the game: its letter is the fax.)
+    local movies = rawget(_G, "TheApp") and TheApp.moviePlayer
+    if movies and movies.playing then return true end
     if hold and hold.kind == "brief" then return MultiplayerSession.briefingShown(ui) end
     return (report_class and ui:getWindow(report_class)) or (fax_class and ui:getWindow(fax_class))
   end

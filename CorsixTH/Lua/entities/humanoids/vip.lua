@@ -369,7 +369,8 @@ function Vip:setVIPRating()
     end
 
     -- Check the visitor to patient cure ratio
-    local cure_diff = self.hospital.num_cured - self.enter_cures
+    -- (Multiplayer TRIAGE: for the front hospital the patients it sent on.)
+    local cure_diff = corsixth.require("mp_triage").vipCures(self.hospital) - self.enter_cures
     if cure_diff ~= 0 then -- no cures are bad
       local cure_ratio = patients_this_visit / cure_diff
       local cure_ratio_rangemap = {

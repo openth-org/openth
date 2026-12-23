@@ -55,7 +55,8 @@ function UIWatch:UIWatch(ui, count_type, hospital)
   self.hospital = hospital or ui.hospital
   self.width = 39
   self.height = 79
-  self:setDefaultPosition(20, -100)
+  -- (Clear of the mini-map, when that is on.)
+  self:setDefaultPosition(cth_require("minimap").watchPlace(ui))
   self.panel_sprites = app.gfx:loadSpriteTable("Data", "Watch01V", true)
   self.epidemic = false
   self.count_type = count_type

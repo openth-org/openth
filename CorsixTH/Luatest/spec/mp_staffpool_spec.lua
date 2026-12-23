@@ -124,6 +124,30 @@ describe("Multiplayer hiring list per hospital", function()
     assert.equal("CORLEY", w:staffPool(h2).Doctor[1].name)
   end)
 
+  it("always offers a handyman, but not more than the level says in single player", function()
+    local saved_profile = _G.StaffProfile
+    _G.StaffProfile = function(_, class) return {humanoid_class = class, randomise = function() end} end
+    _G._S.staff_class = {}
+    local function counts(fields, month)
+      local w = setmetatable({map = {level_config = {staff_levels = {
+        [0] = {Month = 0, Doctors = 10, Nurses = 7, Handymen = 2, Receptionists = 6},
+        {Month = 18, Doctors = 6, Nurses = 5, Handymen = 0, Receptionists = 0},
+      }}}}, {__index = World})
+      for k, v in pairs(fields) do w[k] = v end
+      w:makeAvailableStaff(month)
+      local a = w.available_staff
+      return {#a.Doctor, #a.Nurse, #a.Handyman, #a.Receptionist}
+    end
+    local ok, err = pcall(function()
+      assert.same({6, 5, 1, 0}, counts({mp_coop = {players = 8}, app = {}}, 36))
+      assert.same({6, 5, 1, 0}, counts({app = {mp_session = {}}}, 36)) -- (one shared hospital)
+      assert.same({10, 7, 2, 6}, counts({mp_coop = {players = 8}, app = {}}, 1))
+      assert.same({6, 5, 0, 0}, counts({app = {}}, 36)) -- (single player)
+    end)
+    _G.StaffProfile = saved_profile
+    assert(ok, err)
+  end)
+
   it("keeps the one world list in single player", function()
     local w, h1 = world(nil)
     assert.equal(w.available_staff, w:staffPool(h1))

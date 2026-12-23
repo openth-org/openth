@@ -96,7 +96,10 @@ local destroyMovie = function(me)
   end
   if me.holding_bg_music then
     -- If possible we want to continue playing music where we were
-    me.audio:pauseBackgroundTrack()
+    -- (it can be gone: a multiplayer game goes on under its win video)
+    if me.audio.background_music and me.audio.background_paused then
+      me.audio:pauseBackgroundTrack()
+    end
     me.holding_bg_music = false
   end
   if me.sound then
@@ -105,6 +108,7 @@ local destroyMovie = function(me)
   end
   me.refresh_overlay = nil
   me.win_letter = nil
+  me.letter_held = nil
   me.frame_rect = nil
   me.playing = false
   me.movie_over = false
@@ -355,8 +359,28 @@ function MoviePlayer:playWinLevelMovie(callback, paragraphs, choose)
     if not held_at or pts > held_at + 40 then
       player:togglePause()
       held_at = pts
+      player.letter_held = true
     end
     letter:draw(player.video, x, y, scale)
+  end
+end
+
+--- The letter the movie ends with has nothing left to ask (another player
+--- answered): the movie plays on to its end and closes by itself, or at once
+--- if it is already held on the letter.
+--- @param callback (function?) what to do after it, instead of what was given with it
+function MoviePlayer:letGo(callback)
+  if not self.playing then
+    if callback then callback() end
+    return
+  end
+  if callback then self.callback_on_destroy_movie = callback end
+  self.win_letter = nil
+  self.refresh_overlay = nil
+  if self.letter_held or not self.wait_for_over then
+    self:stop()
+  else
+    self.wait_for_stop = false
   end
 end
 

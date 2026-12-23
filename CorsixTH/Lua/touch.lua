@@ -132,6 +132,7 @@ end
 --! mouse, rather than the map?
 function Touch.wantsMouse(ui, x, y)
   if ui.drag_mouse_move then return true end
+  if ui.bottom_panel and cth_require("minimap").hit(ui, x, y) then return true end
   for _, window in ipairs(ui.windows or {}) do
     if window.visible ~= false then
       if window:hitTest(childPoint(window, x, y)) then return true end

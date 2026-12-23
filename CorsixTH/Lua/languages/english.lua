@@ -174,6 +174,7 @@ menu_options = {
   jukebox = "  (%1%) JUKEBOX  ",
   lock_windows = "  LOCK WINDOWS  ",
   edge_scrolling = "  EDGE SCROLLING  ",
+  minimap = "  MINI-MAP  ",
   capture_mouse = "  CAPTURE MOUSE  ",
   adviser_disabled = "  (%1%) ADVISER  ",
   warmth_colors = "  WARMTH COLOURS  ",
@@ -827,6 +828,9 @@ multiplayer_window = {
     "Every hospital has reached this level's goals: the team has won the level.",
     "Go back to the lobby, or keep playing?",
   },
+  -- The question on the winning video's letter: its tick goes back to the
+  -- lobby, its cross plays on.
+  team_won_question = "Do you want to go back to the lobby?",
   team_lost = "%s still failed this level's goals at the end of the year, so the team has lost the level.",
   shared_won = "Moving on to the next level is not available in multiplayer.",
   not_in_multiplayer = "Not in a multiplayer game: it would change the game on your computer only, and every player's game must stay the same.",
@@ -1006,7 +1010,7 @@ multiplayer_window = {
   specialists_your_role = "You are the %s hospital of your team. Only you can research these rooms: %s. You cannot hire the other specialists: ask your team mates for them, and send them what they need.",
   specialists_team = "Your team: %s. Trade research and staff with them, and refer the patients you cannot treat.",
   specialists_not_yours = "Only the %s hospital of your team can research this. Ask your team mate for it.",
-  level_intro_triage = "Triage is a game for three to five hospitals that work together on one campus. The front hospital by the main road gets every new patient. It builds the GP's offices and the diagnosis rooms, hires doctors without a specialty, and cures nobody: once a patient is diagnosed, he walks over by himself to a back hospital that has the room for his cure. The back hospitals stand on two sides: psychiatry's in the west, surgery's in the east. Patients cured and the cure rate count for the whole team: 150 patients cured for every hospital and a cure rate of 55 per cent. Each hospital also needs a reputation of 700, $150,000 in the bank and the hospital value shown in the Progress Report. The front hospital cures nobody, so its reputation does not rise by itself: the others can give it some of theirs. Earthquakes strike in April, August and December, around the 13th: each one sends 70 to 80 injured to the front hospital at once, and a small tremor warns of it 12 days before.",
+  level_intro_triage = "Triage is a game for three to five hospitals that work together on one campus. The front hospital by the main road gets every new patient. It builds the GP's offices and the diagnosis rooms, hires doctors without a specialty, and cures nobody: once a patient is diagnosed, he walks over by himself to a back hospital that has the room for his cure. The back hospitals stand on two sides: psychiatry's in the west, surgery's in the east. Patients cured and the cure rate count for the whole team: 150 patients cured for every hospital and a cure rate of 55 per cent. Each hospital also needs a reputation of 700, $150,000 in the bank and the hospital value shown in the Progress Report. The front hospital cures nobody, so its reputation does not rise by itself: the others can give it some of theirs. Earthquakes strike in April, August and December, around the 13th: each one sends 70 to 80 injured to the front hospital at once, and a small tremor warns of it 12 days before. Every earthquake brings 5 per cent more injured than the one before.",
   triage_you_front = "You are the front hospital: every new patient comes to you. Build GP's offices and diagnosis rooms, and no treatment rooms, and hire doctors without a specialty: once diagnosed, each patient goes on by himself to the hospital that cures him.",
   triage_you_back = "You are a back hospital. Patients come to you diagnosed, from the front hospital. You cure in these rooms: %s. Build them, and the staff room and toilets.",
   triage_your_twin = "%s cures the same diseases as you: each patient goes to whichever of you has the room and fewer patients.",

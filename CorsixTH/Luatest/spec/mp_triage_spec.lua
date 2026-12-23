@@ -273,6 +273,21 @@ describe("Multiplayer TRIAGE", function()
     assert.is_nil(triage.teamAttribute({mp_coop = {players = 3}}, "num_cured"))
   end)
 
+  it("judges the front hospital's year by the team's cures", function()
+    local world = world_of(3)
+    local h = world.hospitals
+    h[1].num_cured_ty, h[1].num_deaths_this_year, h[1].not_cured_ty = 0, 3, 4
+    h[2].num_cured_ty, h[2].num_deaths_this_year, h[2].not_cured_ty = 40, 2, 0
+    h[3].num_cured_ty, h[3].num_deaths_this_year, h[3].not_cured_ty = 25, 1, 1
+    assert.same({65, 6, 5}, {triage.yearFigures(h[1])})
+    -- The back hospitals their own, and every hospital on other levels.
+    assert.is_nil(triage.yearFigures(h[2]))
+    assert.is_nil(triage.yearFigures(h[3]))
+    world.mp_triage = nil
+    assert.is_nil(triage.yearFigures(h[1]))
+    assert.is_nil(triage.yearFigures({num_cured_ty = 5}))
+  end)
+
   it("pays the front hospital a share of the price of a cure it sent on", function()
     _G._S.transactions = {cure_colon = "Cure:"}
     local world = world_of(3)
@@ -394,6 +409,34 @@ describe("Multiplayer TRIAGE", function()
     assert.equal(3, other.start_day)
   end)
 
+  it("brings 5 % more injured with every earthquake", function()
+    assert.equal(75, triage.quakeCount(75, 4)) -- April, the first
+    assert.equal(79, triage.quakeCount(75, 8))
+    assert.equal(83, triage.quakeCount(75, 12))
+    assert.equal(87, triage.quakeCount(75, 16)) -- April of the second year
+    assert.equal(148, triage.quakeCount(75, 60)) -- the fifth year's last
+    assert.equal(75, triage.quakeCount(75, 2)) -- (never fewer)
+  end)
+
+  it("sends no VIP to a hospital without patients, and counts those the front hospital sent on", function()
+    local world = world_of(3)
+    local h = world.hospitals
+    h[2].num_visitors = triage.VIP_PATIENTS - 1
+    assert.is_false(triage.mayHaveVip(h[2]))
+    h[2].num_visitors = triage.VIP_PATIENTS
+    assert.is_true(triage.mayHaveVip(h[2]))
+    h[1].num_cured, h[2].num_cured = 0, 7
+    assert.equal(0, triage.vipCures(h[1]))
+    world.mp_triage.passed_on = 12
+    assert.equal(12, triage.vipCures(h[1]))
+    assert.equal(7, triage.vipCures(h[2]))
+    -- Other levels: as always.
+    world.mp_triage = nil
+    h[1].num_visitors = 0
+    assert.is_true(triage.mayHaveVip(h[1]))
+    assert.equal(0, triage.vipCures(h[1]))
+  end)
+
   it("sends an earthquake's injured to the front hospital over two days, and tells everybody", function()
     _G._S.multiplayer_window.triage_quake = "Quake: %d for %s"
     local world = world_of(4)
@@ -404,6 +447,7 @@ describe("Multiplayer TRIAGE", function()
       function hosp.giveAdvice(_, msg) told[#told + 1] = i .. " " .. msg[1].text end
     end
     function world.spawnPatient(_, hosp) spawned[#spawned + 1] = hosp end
+    world.game_date = {monthOfGame = function() return 4 end}
     triage.quakeStrikes(world)
     local count = world.mp_triage_influx.total
     assert.is_true(count >= triage.QUAKE_PATIENTS[1] and count <= triage.QUAKE_PATIENTS[2])

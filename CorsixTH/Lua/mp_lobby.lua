@@ -2297,6 +2297,52 @@ function MultiplayerLobby.showLoadingNow(app)
   end)
 end
 
+-- Each player's own settings (Customise) that decide who the patients are and
+-- what they do. In a multiplayer game everybody plays with the defaults: on
+-- eu2 2026-12-23 one player had Fractured Bones for men and women, and every
+-- such patient put their game out of sync with the others'.
+MultiplayerLobby.PATIENT_RULES = {
+  disable_fractured_bones_females = true,
+  alien_dna_only_by_emergency = true,
+  alien_dna_must_stand = true,
+  alien_dna_can_knock_on_doors = false,
+}
+
+--! The alien patients' rules are copied from the settings when the game
+--! starts (diseases/alien_dna.lua): copy them again after a change.
+local function apply_alien_rules(app)
+  local alien = app.diseases and app.diseases.alien_dna
+  if not alien then return end
+  alien.must_stand = app.config.alien_dna_must_stand
+  alien.only_emergency = app.config.alien_dna_only_by_emergency
+end
+
+--! Play by the server's settings and the common patient rules until
+--! restoreRules; the player's own are kept in `saved_config`.
+--!param f (table) The server's START.
+function MultiplayerLobby:shareRules(app, f)
+  local config = app.config
+  self.saved_config = {
+    grant_wage_increase = config.grant_wage_increase,
+    free_build_mode = config.free_build_mode,
+  }
+  config.grant_wage_increase = f.grant_wage_increase == "1"
+  config.free_build_mode = f.free_build_mode == "1"
+  for name, value in pairs(MultiplayerLobby.PATIENT_RULES) do
+    self.saved_config[name] = config[name]
+    config[name] = value
+  end
+  apply_alien_rules(app)
+end
+
+--! The game ended: the player's own settings again.
+function MultiplayerLobby:restoreRules(app)
+  if not self.saved_config then return end
+  for k, v in pairs(self.saved_config) do app.config[k] = v end
+  self.saved_config = nil
+  apply_alien_rules(app)
+end
+
 function MultiplayerLobby:_beginGame(f)
   local app = TheApp
   app.mp_starting_ms = nil
@@ -2317,12 +2363,7 @@ function MultiplayerLobby:_beginGame(f)
   end
   -- Gameplay settings come from the server so every peer simulates the
   -- same rules (handover README, lesson 4). Restored when the game ends.
-  self.saved_config = {
-    grant_wage_increase = app.config.grant_wage_increase,
-    free_build_mode = app.config.free_build_mode,
-  }
-  app.config.grant_wage_increase = f.grant_wage_increase == "1"
-  app.config.free_build_mode = f.free_build_mode == "1"
+  self:shareRules(app, f)
 
   local my_index = 1
   -- A new game: each player's colour (their hospital) and team decide the
@@ -2498,10 +2539,7 @@ function MultiplayerLobby:_endSession()
     app.mp_session = nil
     MultiplayerSession.traceRandomDraws(false)
   end
-  if self.saved_config and app then
-    for k, v in pairs(self.saved_config) do app.config[k] = v end
-    self.saved_config = nil
-  end
+  if app then self:restoreRules(app) end
   if self.restore_order then
     self.restore_order()
     self.restore_order = nil

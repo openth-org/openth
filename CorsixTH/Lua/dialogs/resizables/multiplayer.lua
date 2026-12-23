@@ -1172,71 +1172,29 @@ function UIMultiplayer:onMouseWheel(x, y)
 end
 
 --! The places' lines: the people and the bots in their place number order
---! (assistants beside their person, in the column; the empty places follow);
---! in a new game with a hospital each in hospital order first, so that line
---! 1 plays hospital 1, TRIAGE's front (Jan, 2026-12-19). A list of peers.
+--! (assistants beside their person, in the column; the empty places follow).
+--! A line shown stays where it is: a new team or colour moves nobody to
+--! another line, a player gone leaves theirs, a new one comes after the
+--! rest. (The lines went in hospital order before, and a team change moved
+--! players to other lines, under the next click: Jan, 2026-12-22, and again
+--! 2026-12-23, when they moved two seconds after it. The room's map shows
+--! who plays which hospital.) A list of peers.
 function UIMultiplayer:rowPeers()
-  local lobby = self.lobby
-  local rows = {}
-  for peer, p in pairs(lobby.players) do
-    if not p.assists then rows[#rows + 1] = peer end
-  end
-  local layout = lobby:isFreeRoom() and lobby:roomLayout()
-  local order = layout and not layout.shared and layout.peer_hospital or {}
-  table.sort(rows, function(a, b)
-    local ha, hb = order[a] or 0, order[b] or 0
-    if ha ~= hb then return ha < hb end
-    return a < b
-  end)
-  return rows
-end
-
---! The places' lines keep their order while the pointer is on them, and
---! for two seconds after a click on one (a finger leaves no pointer there):
---! a new team or colour can move a player to another line, and the next
---! click then hit somebody else (Jan, 2026-12-22). A player gone leaves
---! their line, a new one comes after the rest; the lines sort again once
---! the pointer leaves them. A list of peers.
-function UIMultiplayer:_heldRows(sorted)
-  local shown = self.row_peer
-  self.rows_unsorted = nil
-  if not shown or not self:_rowsHeld() then return sorted end
-  local here, rows, seen = {}, {}, {}
-  for _, peer in ipairs(sorted) do here[peer] = true end
-  for _, peer in ipairs(shown) do
-    if here[peer] then
+  local rows, seen, new = {}, {}, {}
+  local players = self.lobby.players
+  for _, peer in ipairs(self.row_peer or {}) do
+    local p = players[peer]
+    if p and not p.assists then
       rows[#rows + 1] = peer
       seen[peer] = true
     end
   end
-  for _, peer in ipairs(sorted) do
-    if not seen[peer] then rows[#rows + 1] = peer end
+  for peer, p in pairs(players) do
+    if not p.assists and not seen[peer] then new[#new + 1] = peer end
   end
-  for i, peer in ipairs(rows) do
-    if sorted[i] ~= peer then self.rows_unsorted = true end
-  end
+  table.sort(new)
+  for _, peer in ipairs(new) do rows[#rows + 1] = peer end
   return rows
-end
-
---! Is the pointer on the places' lines (or was one clicked just now)?
-function UIMultiplayer:_rowsHeld()
-  if self.rows_held_until and MultiplayerSession.defaultClock()() < self.rows_held_until then
-    return true
-  end
-  local lines = self.player_panels
-  local first, last = lines and lines[1], lines and lines[#lines]
-  local x, y = self.cursor_x, self.cursor_y
-  if not first or not x or not y then return false end
-  local s = first.apply_ui_scale and TheApp.gfx:getUIScale() or 1
-  local right = self.side_panels and self.side_panels[1] or
-      (self.team_buttons[1] and self.team_buttons[1].panel_for_sprite) or first
-  return x >= first.x * s and x <= (right.x + right.w) * s and
-      y >= first.y * s and y <= (last.y + last.h) * s
-end
-
---! A click on a place's line: its order stays a little (see _heldRows).
-function UIMultiplayer:_holdRows()
-  self.rows_held_until = MultiplayerSession.defaultClock()() + 2000
 end
 
 function UIMultiplayer:_updateRoom()
@@ -1252,8 +1210,7 @@ function UIMultiplayer:_updateRoom()
   -- every bot's name, or (one too long for its line) after none.
   local scale = TheApp.gfx:getUIScale()
   local hint = bots and S.bot_remove or nil
-  local rows = self:_heldRows(self:rowPeers())
-  self.row_peer = rows
+  self.row_peer = self:rowPeers()
   -- (Bots starting for a place, not assistants starting.)
   local helpers = 0
   for _, p in pairs(lobby.players) do
@@ -1410,7 +1367,6 @@ end
 --! A click in the assistants' column: add one (this player's own line, or
 --! the host's on anybody's), or send one away (its person or the host).
 function UIMultiplayer:clickSide(i)
-  self:_holdRows()
   local entry = self.side_entry and self.side_entry[i]
   if not entry then return end
   if entry.add then
@@ -1440,7 +1396,6 @@ end
 --! empty place or takes a bot away. (The server knows players by their peer
 --! number, not by their line: assistants have one but no line of their own.)
 function UIMultiplayer:clickPlace(i)
-  self:_holdRows()
   local lobby = self.lobby
   local p = self:rowPlayer(i)
   -- (A second click on a person within half a second: the menu.)
@@ -1522,7 +1477,6 @@ end
 --! another hospital. (No assistant: the column beside the line adds one,
 --! Jan, 2026-12-19: the menu's "Add an assistant" was the same twice.)
 function UIMultiplayer:playerMenu(i)
-  self:_holdRows()
   local lobby = self.lobby
   local p = self:rowPlayer(i)
   if not p then return end
@@ -1645,7 +1599,6 @@ end
 --! Change the colour or team of `p` (one's own, or a bot's: maySeat).
 function UIMultiplayer:_seat(p, colour, team)
   if not self:maySeat(p) then return end
-  self:_holdRows()
   if p.peer == self.lobby.room.peer then
     self.lobby:setSeat(colour, team)
   else
@@ -1658,7 +1611,6 @@ end
 --! there, not by clicking through the colours: on the way that joined other
 --! players' hospitals and took their teams (3 December 2026).
 function UIMultiplayer:clickColour(i)
-  self:_holdRows()
   local lobby, S = self.lobby, _S.multiplayer_window
   local p = self:rowPlayer(i)
   if self:mayPickSaved(p) then return self:savedHospitalMenu(i, p) end
@@ -1688,7 +1640,6 @@ end
 --! their own for it: the server moves nobody else.)
 --!param step (number) optional: -1 for the team before
 function UIMultiplayer:clickTeam(i, step)
-  self:_holdRows()
   local p = self:rowPlayer(i)
   if not self:maySeat(p) then return end
   local n = MultiplayerLobby.TEAMS
@@ -1768,10 +1719,6 @@ function UIMultiplayer:onTick()
         if self.switch_in then status = _S.multiplayer_window.version_starting end
       end
       if status then self:setStatus(status) end
-    end
-    -- The places' lines sort again once they are no longer held.
-    if self.view == "room" and self.rows_unsorted and not self:_rowsHeld() then
-      self:_updateRoom()
     end
     -- The room list keeps itself up to date.
     if self.view == "rooms" and self.next_rooms_refresh then

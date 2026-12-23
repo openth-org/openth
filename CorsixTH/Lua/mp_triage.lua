@@ -255,6 +255,29 @@ function M.mayHaveEmergency(hospital)
   return not plan or indexOf(world, hospital) ~= plan.front
 end
 
+--! Patients a hospital must have had before a VIP comes (M.mayHaveVip).
+M.VIP_PATIENTS = 10
+
+--! May a VIP visit `hospital` yet (World:onEndDay's turns)? Not before it has
+--! had some patients: a back hospital's first ones arrive weeks after the
+--! front hospital's, and a VIP found nobody cured there (Jan, eu2 2026-12-23:
+--! 10 of 15 for a hospital with everything in order).
+function M.mayHaveVip(hospital)
+  local world = hospital and hospital.world
+  return not M.settings(world) or (hospital.num_visitors or 0) >= M.VIP_PATIENTS
+end
+
+--! The patients a VIP counts as cured at `hospital` (Vip:setVIPRating, World:
+--! spawnVIP): the front hospital, which cures nobody itself, is judged by
+--! those it diagnosed and sent on.
+function M.vipCures(hospital)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  local cured = hospital.num_cured or 0
+  if not plan or indexOf(world, hospital) ~= plan.front then return cured end
+  return cured + (plan.passed_on or 0)
+end
+
 --! May `hospital` have an epidemic (Hospital:addToEpidemic)? Not the front
 --! hospital: it hires no nurses, so it could neither vaccinate nor cover one
 --! up (Jan, eu2 2026-12-19). A back hospital may: a patient it takes on
@@ -355,6 +378,13 @@ end
 M.QUAKE_WARNING_DAY = 1
 --! How many injured a quake sends to the front hospital (at least, at most).
 M.QUAKE_PATIENTS = {70, 80}
+--! ... and how many more each quake brings than the one before: 5 % (Jan,
+--! 2026-12-23: "getting more brutal over time"; about twice as many after
+--! five years).
+M.QUAKE_GROWTH = 1.05
+--! The first quake's month of the game and the months from one to the next
+--! (mp_levels, triage_quakes).
+M.QUAKE_FIRST_MONTH, M.QUAKE_MONTHS = 4, 4
 --! Over how many ticks (game hours) they arrive: about two days.
 M.QUAKE_TICKS = 100
 
@@ -365,13 +395,24 @@ function M.planQuake(earthquake)
   earthquake.start_day = M.QUAKE_WARNING_DAY
 end
 
+--! `count` injured of the first quake, grown to those of a quake in month
+--! `month` of the game (1 = the first January). By the date, not counted, so
+--! that games already running have it right too; multiplied step by step, the
+--! same on every computer.
+function M.quakeCount(count, month)
+  local before = math.floor((month - M.QUAKE_FIRST_MONTH) / M.QUAKE_MONTHS)
+  for _ = 1, before do count = count * M.QUAKE_GROWTH end
+  return math.floor(count + 0.5)
+end
+
 --! An earthquake's main quake begins (Earthquake:tick): the injured set off
 --! for the front hospital, M.QUAKE_TICKS ticks for all of them (M.tick), and
 --! everybody hears how many.
 function M.quakeStrikes(world)
   local plan = M.settings(world)
   if not plan then return end
-  local count = math.random(M.QUAKE_PATIENTS[1], M.QUAKE_PATIENTS[2])
+  local count = M.quakeCount(math.random(M.QUAKE_PATIENTS[1], M.QUAKE_PATIENTS[2]),
+      world.game_date:monthOfGame())
   world.mp_triage_influx = {total = count, done = 0, ticks = 0}
   local front = world.hospitals[plan.front]
   local text = _S.multiplayer_window.triage_quake
@@ -504,6 +545,7 @@ function M.seekRoom(action, patient)
   local plan = M.settings(world)
   plan.sent = plan.sent or {}
   plan.sent[there] = (plan.sent[there] or 0) + 1
+  if indexOf(world, patient.hospital) == plan.front then plan.passed_on = (plan.passed_on or 0) + 1 end
   patient.hospital:removeMessage(patient)
   patient:setDynamicInfoText(_S.multiplayer_window.triage_going:format(world.hospitals[there].name))
   patient:queueAction(IdleAction(), 1)
@@ -581,6 +623,27 @@ function M.arrived(to, patient)
   local ReputationAccount = corsixth.require("reputation")
   to:reputationEvent(ReputationAccount.event_patient_diagnosed, disease)
   to:reputationEvent(ReputationAccount.event_patient_registered, disease)
+end
+
+--! The patients cured, the deaths and the patients not cured of this year that
+--! hospital `hospital`'s annual report judges its cures by (UIAnnualReport): the
+--! whole team's for the front hospital, which cures nobody itself, or nil: the hospital's own (the other
+--! hospitals, and outside TRIAGE). (Argus, eu2 2026-12-23: fined $3000 for
+--! being "less effective at curing patients than any other".)
+function M.yearFigures(hospital)
+  local world = hospital and hospital.world
+  local plan = M.settings(world)
+  if not plan or indexOf(world, hospital) ~= plan.front then return nil end
+  local cured, deaths, left = 0, 0, 0
+  for index = 1, world.mp_coop.players do
+    local h = world.hospitals[index]
+    if h then
+      cured = cured + (h.num_cured_ty or 0)
+      deaths = deaths + (h.num_deaths_this_year or 0)
+      left = left + (h.not_cured_ty or 0)
+    end
+  end
+  return cured, deaths, left
 end
 
 --! The team's goals (EndConditions:getAttribute): patients cured, the cure

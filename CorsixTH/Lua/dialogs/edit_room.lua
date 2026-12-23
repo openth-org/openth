@@ -1241,7 +1241,15 @@ end
 function UIEditRoom:_checkCanBuildRoomHere()
   local build_allowed = false
 
-  -- make tiles impassable
+  -- make tiles impassable, those that are not already
+  local map = self.ui.app.map.th
+  local rect = self.blueprint_rect
+  local flags, blocked = {}, {}
+  for y = rect.y, rect.y + rect.h - 1 do
+    for x = rect.x, rect.x + rect.w - 1 do
+      if map:getCellFlags(x, y, flags).passable then blocked[#blocked + 1] = {x, y} end
+    end
+  end
   self:_setCellFlagsOnBlueprint({passable = false})
 
   -- check if all adjacent tiles of the rooms are still connected
@@ -1255,8 +1263,13 @@ function UIEditRoom:_checkCanBuildRoomHere()
     build_allowed = true
   end
 
-  -- make tiles passable back
-  self:_setCellFlagsOnBlueprint({passable = true})
+  -- Make those tiles passable again, and only those. (Multiplayer: a team mate
+  -- may have put an object into the outline while this player drew it. All
+  -- tiles made passable, that object no longer stood in anybody's way in this
+  -- player's game only: a desync, eu2 2026-12-23, a bot's plant.)
+  for _, tile in ipairs(blocked) do
+    map:setCellFlags(tile[1], tile[2], {passable = true})
+  end
 
   return build_allowed
 end

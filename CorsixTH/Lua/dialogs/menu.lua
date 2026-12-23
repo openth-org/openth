@@ -684,6 +684,15 @@ local function display_options(menu)
     nil,
     function() return not app.config.prevent_edge_scrolling end)
 
+  -- The mini-map (minimap.lua)
+  menu:appendCheckItem(_S.menu_options.minimap, app.config.minimap ~= false,
+    function(item)
+      app.config.minimap = item.checked
+      app:saveConfig()
+    end,
+    nil,
+    function() return app.config.minimap ~= false end)
+
   -- Mouse capture
   menu:appendCheckItem(_S.menu_options.capture_mouse,
     app.config.capture_mouse,

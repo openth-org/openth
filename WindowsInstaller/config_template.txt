@@ -139,6 +139,13 @@ radio_on = false
 prevent_edge_scrolling = false
 
 -------------------------------------------------------------------------------
+-- The mini-map in the bottom left corner during a game: drag on it to move
+-- over the map. true (the default) or false. Also in the game's OPTIONS menu,
+-- MINI-MAP.
+--
+minimap = true
+
+-------------------------------------------------------------------------------
 -- Quick rooms: a new room starts at its smallest size in the middle of the
 -- screen, with - and + buttons for each wall direction, and windows go into
 -- its walls once the door is placed (they can still be changed before

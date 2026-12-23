@@ -77,4 +77,26 @@ describe("The level won movie", function()
     assert.is_nil(movie.win_letter)
     assert.is_nil(movie.refresh_overlay)
   end)
+
+  it("plays on to its end when another player answers its letter", function()
+    local movie, stopped = winMovie()
+    movie:playWinLevelMovie(nil, {"Dear player"}, function() end)
+    movie.wait_for_over, movie.wait_for_stop = true, true
+    local after
+    movie:letGo(function() after = true end)
+    assert.is_nil(movie.win_letter)
+    assert.is_false(movie.wait_for_stop) -- (it closes by itself)
+    assert.is_false(stopped())
+    assert.is_nil(after)
+    movie.callback_on_destroy_movie()
+    assert.is_true(after)
+  end)
+
+  it("ends at once if it is held on the letter by then", function()
+    local movie, stopped = winMovie()
+    movie:playWinLevelMovie(nil, {"Dear player"}, function() end)
+    movie.wait_for_over, movie.letter_held = true, true
+    movie:letGo()
+    assert.is_true(stopped())
+  end)
 end)

@@ -677,7 +677,7 @@ function World:spawnVIP(name, hospital)
   vip.name = name
   vip.enter_deaths = hospital.num_deaths
   vip.enter_visitors = hospital.num_visitors
-  vip.enter_cures = hospital.num_cured
+  vip.enter_cures = corsixth.require("mp_triage").vipCures(hospital)
   vip.enter_patients = #hospital.patients
   -- VIP's room visit chance is 50% if total rooms in hospital is less than 80 (makes a math.random with 0 and 1 possibilities).
   -- Else decided by total rooms / 40 (0, 1, 2 [33%]; 0, 1, 2, 3 [25%] etc)
@@ -723,6 +723,13 @@ function World:makeAvailableStaff(month)
       assert(ind >= 0, "Staff amount " .. info.conf .. " not existent (should at least be given by base_config).")
       num = cfg_staff_levels[ind][info.conf]
       ind = ind - 1
+    end
+    -- Multiplayer: always a handyman to hire. The original multiplayer map 0
+    -- (CROSSROADS, TEAM TOWN) offers none from month 18 on, so a hospital that
+    -- lost its last one could never have another (Jan, 2026-12-23). Here and
+    -- not in the level's settings, which a saved game keeps.
+    if num < 1 and info.class == "Handyman" and (self.mp_coop or self.app and self.app.mp_session) then
+      num = 1
     end
 
     local StaffProfile = _G["StaffProfile"] ---@type StaffProfile
@@ -1727,8 +1734,13 @@ function World:onEndDay()
   --check if it's time for a VIP visit
   if self.game_date:isSameDay(self.next_vip_date) then
     -- Multiplayer co-op: the players' hospitals take turns.
-    local vip_hospital = self.mp_coop and self:_coopTurn("vip") or local_hospital
-    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) then
+    -- (TRIAGE: not to a hospital that has had hardly any patients yet,
+    -- mp_triage.mayHaveVip.)
+    local triage = self.mp_triage and corsixth.require("mp_triage")
+    local vip_hospital = self.mp_coop and
+        self:_coopTurn("vip", triage and function(h) return not triage.mayHaveVip(h) end) or local_hospital
+    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) and
+        not (triage and not triage.mayHaveVip(vip_hospital)) then
       vip_hospital:createVip()
     else
       self.next_vip_date = self:_generateNextVipDate()
@@ -2587,7 +2599,7 @@ function World:_mpTeamWon()
   -- the single player value 0 would answer it at once.)
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, nil, true)
   MultiplayerSession.startHold(self, "win", self.next_message_id)
-  self.ui.bottom_panel:openLastMessage()
+  MultiplayerSession.showWin(self, self.next_message_id)
 end
 
 --- Process that the given player number won the game.
@@ -2614,7 +2626,7 @@ function World:winGame(player_no)
     self.hospitals[player_no].game_won = true
     self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, callback)
     MultiplayerSession.startHold(self, "win", self.next_message_id)
-    self.ui.bottom_panel:openLastMessage()
+    MultiplayerSession.showWin(self, self.next_message_id)
     return
   end
   if player_no == 1 then -- Player won. TODO: Needs to be changed for multiplayer
