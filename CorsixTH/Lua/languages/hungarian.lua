@@ -3397,6 +3397,7 @@ multiplayer_window.slow_start_held = "Lassú kezdés: a sebesség %s marad még 
 multiplayer_window.slow_start_warning = "Lassú kezdés: %s másodperc múlva a sebesség %s lesz."
 multiplayer_window.slow_start_next = "Lassú kezdés: a sebesség most %s, %s ideig."
 multiplayer_window.slow_start_over = "A lassú kezdésnek vége: a sebesség most %s."
+menu_options.minimap = "  MINITÉRKÉP  "
 multiplayer_window.menu_scoreboard = "  PONTTÁBLA  "
 multiplayer_window.scores_header = "Pontszám (1000: célok teljesítve)"
 multiplayer_window.scores_title = "Végeredmény"

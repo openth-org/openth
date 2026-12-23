@@ -174,6 +174,7 @@ menu_options = {
   jukebox = "  (%1%) JUKEBOX  ",
   lock_windows = "  LOCK WINDOWS  ",
   edge_scrolling = "  EDGE SCROLLING  ",
+  minimap = "  MINI-MAP  ",
   capture_mouse = "  CAPTURE MOUSE  ",
   adviser_disabled = "  (%1%) ADVISER  ",
   warmth_colors = "  WARMTH COLOURS  ",

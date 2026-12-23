@@ -5070,6 +5070,7 @@ multiplayer_window.slow_start_held = "Повільний початок: шви�
 multiplayer_window.slow_start_warning = "Повільний початок: через %s секунд швидкість зросте до «%s»."
 multiplayer_window.slow_start_next = "Повільний початок: тепер швидкість «%s», на %s."
 multiplayer_window.slow_start_over = "Повільний початок завершено: тепер швидкість «%s»."
+menu_options.minimap = "  МІНІКАРТА  "
 multiplayer_window.menu_scoreboard = "  ТАБЛИЦЯ ОЧОК  "
 multiplayer_window.scores_header = "Очки (1000: цілі виконано)"
 multiplayer_window.scores_title = "Підсумкова таблиця"

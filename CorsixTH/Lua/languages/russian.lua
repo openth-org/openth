@@ -5453,6 +5453,7 @@ multiplayer_window.slow_start_held = "Медленное начало: скор�
 multiplayer_window.slow_start_warning = "Медленное начало: через %s секунд скорость вырастет до «%s»."
 multiplayer_window.slow_start_next = "Медленное начало: скорость теперь «%s», на %s."
 multiplayer_window.slow_start_over = "Медленное начало закончилось: скорость теперь «%s»."
+menu_options.minimap = "  МИНИ-КАРТА  "
 multiplayer_window.menu_scoreboard = "  ТАБЛИЦА ОЧКОВ  "
 multiplayer_window.scores_header = "Очки (1000: цели выполнены)"
 multiplayer_window.scores_title = "Итоговая таблица"

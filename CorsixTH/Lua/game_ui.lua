@@ -21,6 +21,7 @@ SOFTWARE. --]]
 cth_require("ui")
 cth_require("announcer")
 local Window = cth_require("window")
+local Minimap = cth_require("minimap")
 
 local UI = _G['UI'] ---@type UI
 
@@ -297,6 +298,7 @@ function GameUI:draw(canvas)
     local scores = rawget(_G, "UIMultiplayerFinalScores")
     if scores then scores.drawBoard(self, canvas, scr_w, scr_h) end
   end
+  Minimap.draw(self, canvas)
   Window.draw(self, canvas, 0, 0) -- NB: not calling UI.draw on purpose
   self:drawTooltip(canvas)
   -- Multiplayer: the map is there, the first step not yet (MultiplayerLobby.isStarting):
@@ -666,7 +668,7 @@ function GameUI:overWindow(x, y)
       return true
     end
   end
-  return false
+  return Minimap.hit(self, x, y)
 end
 
 local UpdateCursorPosition = TH.cursor.setPosition
@@ -678,6 +680,7 @@ local highlight_x, highlight_y
 function GameUI:onWindowActive(gain)
   if gain == 0 then
     self.tick_scroll_amount_mouse = false
+    Minimap.letGo()
   end
   UI.onWindowActive(self, gain)
 end
@@ -696,6 +699,7 @@ function GameUI:onMouseMove(x, y, dx, dy)
 
   self.cursor_x = x
   self.cursor_y = y
+  if Minimap.move(self, x, y) then return true end
   if self:onCursorWorldPositionChange() or self.simulated_cursor then
     repaint = true
   end
@@ -787,7 +791,17 @@ function GameUI:onMouseMove(x, y, dx, dy)
   return repaint
 end
 
+function GameUI:onMouseDown(code, x, y)
+  -- (The mini-map's clicks reach neither the map nor an object or room being
+  -- placed; the click that catches the mouse again is not its.)
+  if not self.mouse_released and not self.app.moviePlayer.playing and Minimap.down(self, code, x, y) then
+    return true
+  end
+  return UI.onMouseDown(self, code, x, y)
+end
+
 function GameUI:onMouseUp(code, x, y)
+  if Minimap.up(code) then return true end
   if self.app.moviePlayer.playing or self.movie_click then
     return UI.onMouseUp(self, code, x, y)
   end

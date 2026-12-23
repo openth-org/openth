@@ -3300,6 +3300,7 @@ multiplayer_window.slow_start_held = "느린 시작: 속도는 %s 그대로입�
 multiplayer_window.slow_start_warning = "느린 시작: %s초 후 속도가 %s(으)로 올라갑니다."
 multiplayer_window.slow_start_next = "느린 시작: 이제 속도는 %s입니다 (%s 동안)."
 multiplayer_window.slow_start_over = "느린 시작이 끝났습니다: 이제 속도는 %s입니다."
+menu_options.minimap = "  미니맵  "
 multiplayer_window.menu_scoreboard = "  점수판  "
 multiplayer_window.scores_header = "점수 (1000: 목표 달성)"
 multiplayer_window.scores_title = "최종 순위"

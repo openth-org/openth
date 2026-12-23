@@ -3347,6 +3347,7 @@ multiplayer_window.slow_start_held = "Début lent : la vitesse reste à %s encor
 multiplayer_window.slow_start_warning = "Début lent : dans %s secondes, la vitesse passe à %s."
 multiplayer_window.slow_start_next = "Début lent : la vitesse est maintenant %s, pour %s."
 multiplayer_window.slow_start_over = "Le début lent est terminé : la vitesse est maintenant %s."
+menu_options.minimap = "  MINI-CARTE  "
 multiplayer_window.menu_scoreboard = "  TABLEAU DES SCORES  "
 multiplayer_window.scores_header = "Score (1000 : objectifs atteints)"
 multiplayer_window.scores_title = "Classement final"

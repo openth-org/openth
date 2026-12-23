@@ -4101,6 +4101,7 @@ multiplayer_window.slow_start_held = "Αργή αρχή: η ταχύτητα μ�
 multiplayer_window.slow_start_warning = "Αργή αρχή: σε %s δευτερόλεπτα η ταχύτητα ανεβαίνει σε %s."
 multiplayer_window.slow_start_next = "Αργή αρχή: η ταχύτητα είναι τώρα %s, για %s."
 multiplayer_window.slow_start_over = "Η αργή αρχή τελείωσε: η ταχύτητα είναι τώρα %s."
+menu_options.minimap = "  ΜΙΝΙ ΧΑΡΤΗΣ  "
 multiplayer_window.menu_scoreboard = "  ΠΙΝΑΚΑΣ ΒΑΘΜΟΛΟΓΙΑΣ  "
 multiplayer_window.scores_header = "Βαθμοί (1000: οι στόχοι επιτεύχθηκαν)"
 multiplayer_window.scores_title = "Τελική κατάταξη"

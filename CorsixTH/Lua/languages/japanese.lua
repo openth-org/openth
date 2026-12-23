@@ -3195,6 +3195,7 @@ multiplayer_window.slow_start_held = "スロースタート: 速度は %s のま
 multiplayer_window.slow_start_warning = "スロースタート: %s 秒後に速度が %s に上がります。"
 multiplayer_window.slow_start_next = "スロースタート: 速度は %s になりました(%s)。"
 multiplayer_window.slow_start_over = "スロースタート終了: 速度は %s になりました。"
+menu_options.minimap = "  ミニマップ  "
 multiplayer_window.menu_scoreboard = "  スコアボード  "
 multiplayer_window.scores_header = "スコア（1000：目標達成）"
 multiplayer_window.scores_title = "最終順位"

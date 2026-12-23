@@ -5356,6 +5356,7 @@ multiplayer_window.slow_start_held = "Pomalý začátek: rychlost zůstává %s 
 multiplayer_window.slow_start_warning = "Pomalý začátek: za %s sekund se rychlost zvýší na %s."
 multiplayer_window.slow_start_next = "Pomalý začátek: rychlost je teď %s, na %s."
 multiplayer_window.slow_start_over = "Pomalý začátek skončil: rychlost je teď %s."
+menu_options.minimap = "  MINIMAPA  "
 multiplayer_window.menu_scoreboard = "  TABULKA SKÓRE  "
 multiplayer_window.scores_header = "Skóre (1000: cíle splněny)"
 multiplayer_window.scores_title = "Konečné pořadí"

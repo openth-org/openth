@@ -3940,6 +3940,7 @@ multiplayer_window.slow_start_held = "Hidas aloitus: nopeus pysyy tasolla %s vie
 multiplayer_window.slow_start_warning = "Hidas aloitus: %s sekunnin päästä nopeus nousee tasolle %s."
 multiplayer_window.slow_start_next = "Hidas aloitus: nopeus on nyt %s, ajaksi %s."
 multiplayer_window.slow_start_over = "Hidas aloitus on ohi: nopeus on nyt %s."
+menu_options.minimap = "  PIENOISKARTTA  "
 multiplayer_window.menu_scoreboard = "  PISTETAULU  "
 multiplayer_window.scores_header = "Pisteet (1000: tavoitteet täytetty)"
 multiplayer_window.scores_title = "Lopputulokset"

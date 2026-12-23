@@ -4369,6 +4369,7 @@ multiplayer_window.slow_start_held = "慢速開局：速度維持 %s，還剩 %s
 multiplayer_window.slow_start_warning = "慢速開局：%s 秒後速度提升到 %s。"
 multiplayer_window.slow_start_next = "慢速開局：現在速度為 %s，持續 %s。"
 multiplayer_window.slow_start_over = "慢速開局結束：現在速度為 %s。"
+menu_options.minimap = "  小地圖  "
 multiplayer_window.menu_scoreboard = "  計分板  "
 multiplayer_window.scores_header = "分數（1000：目標達成）"
 multiplayer_window.scores_title = "最終排名"

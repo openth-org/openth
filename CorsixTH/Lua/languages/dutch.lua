@@ -4313,6 +4313,7 @@ multiplayer_window.slow_start_held = "Langzame start: de snelheid blijft %s, nog
 multiplayer_window.slow_start_warning = "Langzame start: over %s seconden gaat de snelheid naar %s."
 multiplayer_window.slow_start_next = "Langzame start: de snelheid is nu %s, voor %s."
 multiplayer_window.slow_start_over = "De langzame start is voorbij: de snelheid is nu %s."
+menu_options.minimap = "  MINIKAART  "
 multiplayer_window.menu_scoreboard = "  SCOREBORD  "
 multiplayer_window.scores_header = "Score (1000: doelen gehaald)"
 multiplayer_window.scores_title = "Eindstand"

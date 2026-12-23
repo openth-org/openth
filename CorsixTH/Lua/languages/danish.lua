@@ -4199,6 +4199,7 @@ multiplayer_window.slow_start_held = "Langsom start: hastigheden bliver på %s i
 multiplayer_window.slow_start_warning = "Langsom start: om %s sekunder stiger hastigheden til %s."
 multiplayer_window.slow_start_next = "Langsom start: hastigheden er nu %s, i %s."
 multiplayer_window.slow_start_over = "Den langsomme start er slut: hastigheden er nu %s."
+menu_options.minimap = "  MINIKORT  "
 multiplayer_window.menu_scoreboard = "  POINTTAVLE  "
 multiplayer_window.scores_header = "Point (1000: målene nået)"
 multiplayer_window.scores_title = "Slutstilling"

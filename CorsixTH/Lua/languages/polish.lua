@@ -4030,6 +4030,7 @@ multiplayer_window.slow_start_held = "Powolny start: prędkość zostaje %s jesz
 multiplayer_window.slow_start_warning = "Powolny start: za %s sekund prędkość wzrośnie do %s."
 multiplayer_window.slow_start_next = "Powolny start: prędkość to teraz %s, przez %s."
 multiplayer_window.slow_start_over = "Powolny start się skończył: prędkość to teraz %s."
+menu_options.minimap = "  MINIMAPA  "
 multiplayer_window.menu_scoreboard = "  TABELA WYNIKÓW  "
 multiplayer_window.scores_header = "Wynik (1000: cele osiągnięte)"
 multiplayer_window.scores_title = "Klasyfikacja końcowa"
