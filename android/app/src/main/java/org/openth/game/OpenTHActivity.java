@@ -24,10 +24,17 @@ package org.openth.game;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.system.Os;
 import android.util.Log;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 
 import org.libsdl.app.SDLActivity;
 
@@ -53,6 +60,106 @@ public class OpenTHActivity extends SDLActivity {
             Log.e(TAG, "setenv failed", e);
         }
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 30 && mLayout != null) {
+            mLayout.setOnApplyWindowInsetsListener((view, insets) -> {
+                checkBars(insets);
+                return view.onApplyWindowInsets(insets);
+            });
+            hideBars();
+        }
+    }
+
+    // The system bars (status bar, navigation bar). The game has the whole
+    // screen. SDL asks for that at the start, and hides bars that come back
+    // only in some cases: on a phone the status bar stayed, and the bottom of
+    // the picture, with the buttons there, was cut off (Jan, 2026-12-23, moto
+    // g32; what brought the bar back there is not known). So: the window never
+    // makes room for the bars by itself, bars that show are hidden again, and
+    // if they stay all the same, the game gets the space beside them. (Android
+    // 11 and later; before that, SDL's own way.)
+
+    /** Time before bars that show are hidden (again), in ms. */
+    private static final int HIDE_BARS_AFTER = 500;
+    /** Tries to hide them before the game makes room for them. */
+    private static final int HIDE_BARS_TRIES = 3;
+    private final Handler barsHandler = new Handler(Looper.getMainLooper());
+    private int barsTries = 0;
+
+    private final Runnable hideBarsAgain = () -> {
+        if (isFinishing() || isDestroyed() || !hasWindowFocus() || mLayout == null) {
+            return;
+        }
+        barsTries++;
+        hideBars();
+        WindowInsets insets = mLayout.getRootWindowInsets();
+        if (insets != null) {
+            checkBars(insets);
+        }
+    };
+
+    private void hideBars() {
+        if (Build.VERSION.SDK_INT < 30) {
+            return;
+        }
+        Window window = getWindow();
+        WindowManager.LayoutParams attrs = window.getAttributes();
+        if (attrs.layoutInDisplayCutoutMode
+                != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
+            attrs.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            window.setAttributes(attrs);
+        }
+        window.setDecorFitsSystemWindows(false);
+        WindowInsetsController bars = window.getDecorView().getWindowInsetsController();
+        if (bars != null) {
+            bars.setSystemBarsBehavior(
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsets.Type.systemBars());
+        }
+    }
+
+    /** Do bars show, though they should not? (A swipe's passing bars are not
+     * told to the app, so they do not count.) */
+    private void checkBars(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < 30 || mLayout == null) {
+            return;
+        }
+        if (insets.isVisible(WindowInsets.Type.ime())) {
+            // (The keyboard may bring the navigation bar: not ours to hide.)
+            barsHandler.removeCallbacks(hideBarsAgain);
+            return;
+        }
+        boolean shown = insets.isVisible(WindowInsets.Type.statusBars())
+                || insets.isVisible(WindowInsets.Type.navigationBars());
+        if (!shown) {
+            barsHandler.removeCallbacks(hideBarsAgain);
+            barsTries = 0;
+            mLayout.setPadding(0, 0, 0, 0);
+            return;
+        }
+        if (barsTries >= HIDE_BARS_TRIES) {
+            // They stay: the game beside them (the surface gets the new size,
+            // and the game with it). Another try when the app gets the focus.
+            Insets space = insets.getInsets(WindowInsets.Type.systemBars());
+            mLayout.setPadding(space.left, space.top, space.right, space.bottom);
+        } else if (hasWindowFocus()) {
+            barsHandler.removeCallbacks(hideBarsAgain);
+            barsHandler.postDelayed(hideBarsAgain, HIDE_BARS_AFTER);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && Build.VERSION.SDK_INT >= 30 && mLayout != null) {
+            // Back from another app, a question of Android's or the shade.
+            barsTries = 0;
+            hideBars();
+            WindowInsets insets = mLayout.getRootWindowInsets();
+            if (insets != null) {
+                checkBars(insets);
+            }
+        }
     }
 
     /**
@@ -93,6 +200,7 @@ public class OpenTHActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        barsHandler.removeCallbacks(hideBarsAgain);
         GameService.set(this, false);
         super.onDestroy();
         if (mSDLMainFinished) {
