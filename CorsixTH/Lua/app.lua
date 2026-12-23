@@ -1390,16 +1390,24 @@ function App:onTick(...)
   if self.audio.radio_on then self.audio:radioTick() end
   self:keepRunningForMultiplayer()
   if self.touch then cth_require("touch").tick(self) end
-  if (not self.moviePlayer.playing) then
+  -- (A video during a multiplayer game, a win's: the game goes on under it.
+  -- It answered nothing before, so the others waited for this player, and
+  -- the server closed the connection after 20 seconds on the letter.)
+  local movie = self.moviePlayer.playing
+  if not movie or (self.mp_session and self.world) then
     -- Multiplayer desync repair: save or load between game ticks.
     local session = self.mp_session
     -- Rejoining: no world yet to read the network, so read it here.
     if session and not self.world then session:poll() end
     if session and self.world then
       session:checkStall(self.world)
-      session:checkMapClicks(self.world)
-      session:checkDesyncNotice()
-      session:checkPendingMovie(self)
+      if movie then
+        session:checkMovieAnswered(self)
+      else
+        session:checkMapClicks(self.world)
+        session:checkDesyncNotice()
+        session:checkPendingMovie(self)
+      end
     end
     if session and session.lobby and (session.load_data or
         (session.save_at and session.step >= session.save_at) or
@@ -1409,7 +1417,10 @@ function App:onTick(...)
     if self.world then
       self.world:onTick(...)
     end
-    if session then
+    if movie then
+      -- (The screen is the video's.)
+      return true
+    elseif session then
       -- In multiplayer an error in the screen's own tick (sounds, adviser,
       -- scrolling) must not stop this game, and with it everybody's: the
       -- tick handler would be disconnected. Report it and carry on.

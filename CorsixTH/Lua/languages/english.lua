@@ -828,6 +828,9 @@ multiplayer_window = {
     "Every hospital has reached this level's goals: the team has won the level.",
     "Go back to the lobby, or keep playing?",
   },
+  -- The question on the winning video's letter: its tick goes back to the
+  -- lobby, its cross plays on.
+  team_won_question = "Do you want to go back to the lobby?",
   team_lost = "%s still failed this level's goals at the end of the year, so the team has lost the level.",
   shared_won = "Moving on to the next level is not available in multiplayer.",
   not_in_multiplayer = "Not in a multiplayer game: it would change the game on your computer only, and every player's game must stay the same.",

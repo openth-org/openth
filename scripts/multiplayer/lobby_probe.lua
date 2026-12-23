@@ -26,6 +26,10 @@
 --   MP_STEPS          game hours to play                 (default 1500)
 --   MP_FAST           1: one lockstep step per tick, whatever the speed (test
 --                     only, default 1); 0: steps at the game's own pace
+--   MP_WIN_LETTER     <n>:<seconds>: with movies = true in the config, answer
+--                     the win video's letter with button n (1 the tick, 2 the
+--                     cross, 0 not at all) that long after the video starts;
+--                     needs MP_REALTIME
 --   MP_REALTIME       1: tick every 18 ms like the real game (default: as fast
 --                     as possible)
 --   MP_UI_SCRIPT      ";"-separated "hour:action[:arg]":
@@ -175,6 +179,7 @@ local socket
 -- fast as possible.
 local realtime = os.getenv("MP_REALTIME") == "1"
 local next_tick
+local watch_movie -- (MP_WIN_LETTER, below)
 local function tick()
   if realtime then
     local now = socket.gettime()
@@ -182,6 +187,7 @@ local function tick()
     next_tick = math.max(now, next_tick or now) + 0.018
   end
   TheApp:onTick()
+  if watch_movie then watch_movie() end
 end
 
 -- Tick the menus until cond() is true (or fail after `seconds`).
@@ -262,6 +268,50 @@ local function shot(what, keep_info)
   local path = shot_dir .. "/" .. name .. "-" .. what .. ".png"
   local ok, err = TheApp.video:takeScreenshot(path)
   log(ok and ("SHOT " .. path) or ("SHOT FAILED " .. tostring(err)))
+end
+
+-- MP_WIN_LETTER: a person at the win video. This loop gets no SDL events, so
+-- the engine's "movie over" is told here: its length is up, or it was stopped.
+if os.getenv("MP_WIN_LETTER") then
+  local choice, seconds = os.getenv("MP_WIN_LETTER"):match("^(%d):([%d.]+)$")
+  choice, seconds = tonumber(choice), tonumber(seconds)
+  local started, stopped, clicked, over
+  watch_movie = function()
+    local movie = TheApp.moviePlayer
+    local session = TheApp.mp_session
+    local step = session and session.step or -1
+    local now = socket.gettime()
+    if not movie.playing then
+      if started then
+        log(string.format("UI: the win video is over at step %d after %.1f s, in the %s", step, now - started,
+            TheApp.world and "game" or "main menu"))
+        started = nil
+      end
+      return
+    end
+    if not started then
+      started, stopped, clicked, over = now, false, false, false
+      log(string.format("UI: the win video starts at step %d (%.0f ms long)", step, movie.movie_length))
+      local stop = movie.stop
+      movie.stop = function(...) stopped = true; movie.stop = nil; return stop(...) end
+    end
+    TheApp:drawFrame()
+    local letter = movie.win_letter
+    if letter and letter.shown and letter.typed then shot("win-letter", true) end
+    if letter and letter.shown and choice > 0 and not clicked and now - started >= seconds then
+      clicked = true
+      log(string.format("UI: letter answered with %d at step %d", choice, step))
+      local at = choice == 1 and 390 or 340
+      local x, y = letter.x + (at + 20) * letter.vs, letter.y + 421 * letter.vs
+      letter.typed = true
+      movie:onMouseDown("left", x, y)
+      movie:onMouseUp("left", x, y)
+    end
+    if not over and (stopped or (not movie.letter_held and (now - started) * 1000 > movie.movie_length + 300)) then
+      over = true
+      TheApp:onMovieOver()
+    end
+  end
 end
 
 --! A picture with the tooltip of the screen point (x, y, unscaled UI units)
@@ -422,6 +472,11 @@ local function room_chat(lobby)
 end
 
 local function run_lobby()
+  -- (With movies on: the professor walks to his chart first, skipped here.)
+  if TheApp.moviePlayer.playing then
+    TheApp.moviePlayer:stop()
+    TheApp:onMovieOver()
+  end
   local menu = assert(TheApp.ui:getWindow(UIMainMenu), "no main menu")
   shot("main-menu")
   if shot_dir then

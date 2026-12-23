@@ -2599,7 +2599,7 @@ function World:_mpTeamWon()
   -- the single player value 0 would answer it at once.)
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, nil, true)
   MultiplayerSession.startHold(self, "win", self.next_message_id)
-  self.ui.bottom_panel:openLastMessage()
+  MultiplayerSession.showWin(self, self.next_message_id)
 end
 
 --- Process that the given player number won the game.
@@ -2626,7 +2626,7 @@ function World:winGame(player_no)
     self.hospitals[player_no].game_won = true
     self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, callback)
     MultiplayerSession.startHold(self, "win", self.next_message_id)
-    self.ui.bottom_panel:openLastMessage()
+    MultiplayerSession.showWin(self, self.next_message_id)
     return
   end
   if player_no == 1 then -- Player won. TODO: Needs to be changed for multiplayer

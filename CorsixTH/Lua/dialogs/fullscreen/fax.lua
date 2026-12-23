@@ -331,7 +331,10 @@ function UIFax:choice(choice_number)
       -- (The fax's words, without its question, on the win video's letter.)
       local world = self.ui.app.world
       local own = world:getUIHospital()
-      TheApp.mp_session:finish({_S.multiplayer_window.level_won_end}, world:mpEndMovie(own),
+      -- (The win video came with the win, not again now.)
+      local movie = world:mpEndMovie(own)
+      if movie == "win" and (TheApp.mp_session.win_movie_shown or own.mp_win_video_shown) then movie = nil end
+      TheApp.mp_session:finish({_S.multiplayer_window.level_won_end}, movie,
           MultiplayerSession.winLetter(self.message, own, true))
     else
       self.ui.app.moviePlayer:playWinMovie()
