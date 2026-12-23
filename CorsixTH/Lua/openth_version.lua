@@ -32,4 +32,4 @@ SOFTWARE. --]]
 --! build that should become the next stable. Keep the line below exactly in
 --! this form: CMake looks for return "<major>.<minor>.<patch>".
 
-return "1.9.0"
+return "1.10.0"
