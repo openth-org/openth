@@ -677,7 +677,7 @@ function World:spawnVIP(name, hospital)
   vip.name = name
   vip.enter_deaths = hospital.num_deaths
   vip.enter_visitors = hospital.num_visitors
-  vip.enter_cures = hospital.num_cured
+  vip.enter_cures = corsixth.require("mp_triage").vipCures(hospital)
   vip.enter_patients = #hospital.patients
   -- VIP's room visit chance is 50% if total rooms in hospital is less than 80 (makes a math.random with 0 and 1 possibilities).
   -- Else decided by total rooms / 40 (0, 1, 2 [33%]; 0, 1, 2, 3 [25%] etc)
@@ -1734,8 +1734,13 @@ function World:onEndDay()
   --check if it's time for a VIP visit
   if self.game_date:isSameDay(self.next_vip_date) then
     -- Multiplayer co-op: the players' hospitals take turns.
-    local vip_hospital = self.mp_coop and self:_coopTurn("vip") or local_hospital
-    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) then
+    -- (TRIAGE: not to a hospital that has had hardly any patients yet,
+    -- mp_triage.mayHaveVip.)
+    local triage = self.mp_triage and corsixth.require("mp_triage")
+    local vip_hospital = self.mp_coop and
+        self:_coopTurn("vip", triage and function(h) return not triage.mayHaveVip(h) end) or local_hospital
+    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) and
+        not (triage and not triage.mayHaveVip(vip_hospital)) then
       vip_hospital:createVip()
     else
       self.next_vip_date = self:_generateNextVipDate()

@@ -184,7 +184,15 @@ function UIAnnualReport:checkTrophiesAndAwards(world)
   local level_config = world.map.level_config
   local prices = level_config and level_config.awards_trophies or nil
 
-  local anybody_cured = hosp.num_cured_ty > 1
+  -- The year's cures, and the deaths and the patients not cured they are set
+  -- against. (Multiplayer level TRIAGE: the team's for the front hospital,
+  -- which cures nobody itself.)
+  local cured_ty, cure_deaths, not_cured_ty = corsixth.require("mp_triage").yearFigures(hosp)
+  cured_ty = cured_ty or hosp.num_cured_ty
+  cure_deaths = cure_deaths or hosp.num_deaths_this_year
+  not_cured_ty = not_cured_ty or hosp.not_cured_ty
+
+  local anybody_cured = cured_ty > 1
 
   -- Check CuresAward so that we know the new config settings are available
   if prices and prices.TrophyMayorBonus then
@@ -219,7 +227,7 @@ function UIAnnualReport:checkTrophiesAndAwards(world)
       self.won_amount = self.won_amount + prices.TrophyReputationBonus
     end
     -- Everyone treated successfully, no deaths, or around a 100% Cure rate in the year
-    if anybody_cured and hosp.num_deaths_this_year == 0 and hosp.not_cured_ty == 0 then
+    if anybody_cured and cure_deaths == 0 and not_cured_ty == 0 then
       -- Bonus
       self:addTrophy(_S.trophy_room.all_cured.trophies[math.random(1, 2)], "money", prices.TrophyAllCuredBonus)
       self.won_amount = self.won_amount + prices.TrophyAllCuredBonus
@@ -227,7 +235,7 @@ function UIAnnualReport:checkTrophiesAndAwards(world)
       -- Bonus
       self:addTrophy(_S.trophy_room.no_deaths.trophies[math.random(1, 3)], "money", prices.TrophyDeathBonus)
       self.won_amount = self.won_amount + prices.TrophyDeathBonus
-    elseif anybody_cured and hosp.num_cured_ty > (hosp.not_cured_ty * 0.9) then
+    elseif anybody_cured and cured_ty > (not_cured_ty * 0.9) then
       -- Bonus
       self:addTrophy(_S.trophy_room.many_cured.trophies[math.random(1, 3)], "money", prices.TrophyCuresBonus)
       self.won_amount = self.won_amount + prices.TrophyCuresBonus
@@ -264,18 +272,18 @@ function UIAnnualReport:checkTrophiesAndAwards(world)
     -- Should these next few be linked so that you can only get one or should you get more than one if you met the targets?
 
     -- Cures
-    if anybody_cured and hosp.num_cured_ty > prices.CuresAward then
+    if anybody_cured and cured_ty > prices.CuresAward then
       -- Bonus
       self:addAward(_S.trophy_room.many_cured.awards[math.random(1, 2)], "money", prices.CuresBonus)
       self.award_won_amount = self.award_won_amount + prices.CuresBonus
-    elseif hosp.num_cured_ty < prices.CuresPoor then
+    elseif cured_ty < prices.CuresPoor then
       -- Penalty
       self:addAward(_S.trophy_room.many_cured.penalty[math.random(1, 2)], "money", prices.CuresPenalty)
       self.award_won_amount = self.award_won_amount + prices.CuresPenalty
     end
 
     -- Deaths
-    if anybody_cured and hosp.num_deaths_this_year == 0 and hosp.not_cured_ty == 0 then
+    if anybody_cured and cure_deaths == 0 and not_cured_ty == 0 then
       -- Bonus
       self:addAward(_S.trophy_room.no_deaths.awards[1], "money", prices.AllCuresBonus)
       self.award_won_amount = self.award_won_amount + prices.AllCuresBonus
@@ -292,8 +300,8 @@ function UIAnnualReport:checkTrophiesAndAwards(world)
     -- Cures V Deaths
     -- This value is not really a ratio since the level files cannot contain decimal values.
     local cure_ratio = 100
-    if hosp.num_deaths_this_year > 0 then
-      cure_ratio = hosp.num_cured_ty / hosp.num_deaths_this_year
+    if cure_deaths > 0 then
+      cure_ratio = cured_ty / cure_deaths
     end
     if anybody_cured and cure_ratio > prices.CuresVDeathsAward then
       -- Bonus
