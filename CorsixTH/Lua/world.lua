@@ -724,6 +724,13 @@ function World:makeAvailableStaff(month)
       num = cfg_staff_levels[ind][info.conf]
       ind = ind - 1
     end
+    -- Multiplayer: always a handyman to hire. The original multiplayer map 0
+    -- (CROSSROADS, TEAM TOWN) offers none from month 18 on, so a hospital that
+    -- lost its last one could never have another (Jan, 2026-12-23). Here and
+    -- not in the level's settings, which a saved game keeps.
+    if num < 1 and info.class == "Handyman" and (self.mp_coop or self.app and self.app.mp_session) then
+      num = 1
+    end
 
     local StaffProfile = _G["StaffProfile"] ---@type StaffProfile
     local group = {}
