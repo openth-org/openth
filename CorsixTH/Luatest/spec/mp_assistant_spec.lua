@@ -284,6 +284,46 @@ describe("The briefing hold", function()
     s:tickHold()
     assert.is_nil(world.mp_hold)
   end)
+
+  -- Argus, 2026-12-23: who is ready and who still reads; the first X says
+  -- "ready" and the briefing stays open while others read.
+  it("lets a player who is ready read on, and names who is ready", function()
+    local s, world, issued, shown = setup(true)
+    shown[1] = {mp_briefing = true}
+    s:tickHold()
+    local ui = world.ui
+    ui.app = {world = world}
+    local saved = rawget(_G, "TheApp")
+    rawset(_G, "TheApp", {mp_session = s})
+    local mine = world.hospitals[1]
+    local ready, waiting = MultiplayerSession.holdNames(world, mine, false)
+    assert.same({}, ready)
+    assert.same({"A", "B"}, waiting)
+    assert.is_false(MultiplayerSession.keepReading(ui, "year")) -- (another window)
+    assert.is_true(MultiplayerSession.keepReading(ui, "brief"))
+    assert.equal(1, #issued)
+    assert.equal("hold_done", issued[1].kind)
+    ready, waiting = MultiplayerSession.holdNames(world, mine, true)
+    assert.same({"A"}, ready)
+    assert.same({"B"}, waiting)
+    -- The second X closes it.
+    assert.is_false(MultiplayerSession.keepReading(ui, "brief"))
+    assert.equal(1, #issued)
+    rawset(_G, "TheApp", saved)
+  end)
+
+  it("closes at the first X when nobody else reads", function()
+    local s, world, issued, shown = setup(true)
+    shown[1] = {mp_briefing = true}
+    s:tickHold()
+    world.mp_hold.waiting[2] = nil
+    world.ui.app = {world = world}
+    local saved = rawget(_G, "TheApp")
+    rawset(_G, "TheApp", {mp_session = s})
+    assert.is_false(MultiplayerSession.keepReading(world.ui, "brief"))
+    assert.equal(1, #issued)
+    rawset(_G, "TheApp", saved)
+  end)
 end)
 
 -- A bot that takes a place in the race at the year end: its fax holds

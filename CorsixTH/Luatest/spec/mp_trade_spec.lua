@@ -674,10 +674,17 @@ describe("Asking an ally for one of their staff", function()
     end)
   end)
 
-  it("asks only a team mate, and only for one of the hospital asked", function()
+  it("asks a rival only for money, and only for one of the hospital asked", function()
     with_app(function()
-      local world = make(true)
+      local world, a, _, _, queued = make(true)
+      a.balance = 5000
       local ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("a rival pays at least $1,000", why)
+      assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 2000}))
+      assert.equal(2000, queued[1].message.mp_offer.price)
+      world.mpMayTrade = function() return false end
+      ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 2000})
       assert.is_false(ok)
       assert.equal("not on your team", why)
       world = make(false)
@@ -763,6 +770,99 @@ describe("Asking an ally for one of their staff", function()
       end)
       MultiplayerSession.transferStaff = old_transfer
       if not ok then error(err, 0) end
+    end)
+  end)
+end)
+
+-- Bots asked for research in the chat (Argus, 2026-12-23): now by fax.
+describe("Asking another player for their research", function()
+  local old_app
+  local function make(rivals)
+    local x_ray = {id = "x_ray", name = "X-Ray", thob = 27}
+    local function hosp(name, known)
+      local h = {name = name, balance = 10000, disease_casebook = {}, found = {}}
+      h.research = {research_progress = {[x_ray] = {discovered = known}}}
+      function h.research.discoverObject(_, object)
+        h.found[#h.found + 1] = object.id
+        h.research.research_progress[object].discovered = true
+      end
+      function h.spendMoney(self, n) self.balance = self.balance - n end
+      function h.receiveMoney(self, n) self.balance = self.balance + n end
+      return h
+    end
+    local a, b = hosp("A", false), hosp("B", true)
+    local icons = {}
+    local panel = {
+      queueMessage = function(_, kind, message, _, _, default, _, to)
+        icons[#icons + 1] = {kind = kind, message = message, default = default, to = to}
+      end,
+      allMessageIcons = function() return icons end}
+    local world = {hospitals = {a, b}, mp_coop = {}, ui = {bottom_panel = panel}, app = {},
+        mpMayTrade = function(_, x, y) return x ~= y end,
+        mpRivals = function() return rivals end}
+    function world.getHospitalIndex(_, h) return h == a and 1 or 2 end
+    old_app = rawget(_G, "TheApp")
+    rawset(_G, "TheApp", {objects = {x_ray = x_ray}})
+    return world, a, b, icons
+  end
+  local function in_game(rivals, fn)
+    with_texts(function()
+      local ok, err = pcall(fn, make(rivals))
+      rawset(_G, "TheApp", old_app)
+      if not ok then error(err, 0) end
+    end)
+  end
+  local ask = {hospital = 1, to = 2, items = "e:x_ray", price = 2500}
+
+  it("sends a fax, one at a time for the same research; nobody answering means no", function()
+    in_game(true, function(world, _, b, icons)
+      assert.is_true(handlers.ask_research(world, ask))
+      assert.equal(1, #icons)
+      assert.equal("mp_research", icons[1].kind)
+      assert.equal(b, icons[1].to)
+      assert.equal("mp_offer_decline", icons[1].message.choices[icons[1].default].choice)
+      assert.is_true(icons[1].message.mp_offer.ask)
+      local ok, why = handlers.ask_research(world, ask)
+      assert.is_false(ok)
+      assert.equal("already asked", why)
+    end)
+  end)
+
+  it("moves money and research only when they say yes", function()
+    in_game(true, function(world, a, b, icons)
+      assert.is_true(handlers.ask_research(world, ask))
+      MultiplayerSession.resolveOffer(world, icons[1].message.mp_offer, false)
+      assert.equal(10000, a.balance)
+      assert.same({}, a.found)
+      MultiplayerSession.resolveOffer(world, icons[1].message.mp_offer, true)
+      assert.equal(7500, a.balance)
+      assert.equal(12500, b.balance)
+      assert.same({"x_ray"}, a.found)
+      assert.same({}, b.found)
+    end)
+  end)
+
+  it("needs a rival's price, the money, and something they have", function()
+    in_game(true, function(world, a, _, icons)
+      local function refused(cmd, reason)
+        local ok, why = handlers.ask_research(world, cmd)
+        assert.is_false(ok)
+        assert.equal(reason, why)
+      end
+      refused({hospital = 1, to = 2, items = "e:x_ray", price = 0}, "a rival pays at least $1,000")
+      refused({hospital = 2, to = 1, items = "e:x_ray", price = 2500}, "nothing to share")
+      a.balance = 100
+      refused(ask, "not enough money")
+      assert.equal(0, #icons)
+    end)
+  end)
+
+  it("asks an ally for it free", function()
+    in_game(false, function(world, a, _, icons)
+      assert.is_true(handlers.ask_research(world, {hospital = 1, to = 2, items = "e:x_ray", price = 0}))
+      MultiplayerSession.resolveOffer(world, icons[1].message.mp_offer, true)
+      assert.equal(10000, a.balance)
+      assert.same({"x_ray"}, a.found)
     end)
   end)
 end)

@@ -488,6 +488,12 @@ end
 --! Overridden close function. The game should be unpaused again when closing the dialog.
 function UIAnnualReport:close()
   local TheApp = _G["TheApp"] ---@type App
+  -- (Multiplayer: the first X says "ready", and it can be read on while the
+  -- others read theirs.)
+  if TheApp.mp_session and self.hospital == self.ui.hospital and
+      MultiplayerSession.keepReading(self.ui, "year") then
+    return
+  end
   if TheApp.world:getUIHospital().game_won then
     TheApp.video:setBlueFilterActive(false)
   end
@@ -501,7 +507,7 @@ function UIAnnualReport:close()
   local session, world = TheApp.mp_session, TheApp.world
   local hold = world and world.mp_hold
   if session and hold and hold.kind == "year" and not session.observer and not session.abstains and
-      self.hospital == world.ui.hospital then
+      session.hold_done_sent ~= hold.id and self.hospital == world.ui.hospital then
     session:issue({kind = "hold_done", hold = hold.id})
     session.hold_done_sent = hold.id -- (not "waiting for" oneself meanwhile)
   end

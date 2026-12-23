@@ -182,6 +182,14 @@ menu_options = {
   twentyfour_hour_clock = "  24 HOUR CLOCK  "
 }
 
+menu_options_minimap = {
+  show = "  SHOW  ",
+  bottom_left = "  BOTTOM LEFT  ",
+  top_left = "  TOP LEFT  ",
+  top_right = "  TOP RIGHT  ",
+  bottom_right = "  BOTTOM RIGHT  ",
+}
+
 menu_options_game_speed = {
   pause               = "  (%1%) PAUSE  ",
   slowest             = "  (%1%) SLOWEST  ",
@@ -555,8 +563,10 @@ multiplayer_window = {
   assistant_no = "no",
   add_assistant_short = "+ Add assistant",
   assistant_starting = "starting...",
-  hold_year = "Waiting on %s to close the annual report...",
-  hold_brief = "Waiting on %s to close the briefing...",
+  hold_ready = "Ready: %s",
+  hold_reading = "Still reading: %s",
+  hold_press_x = "Click the X when you are ready.",
+  hold_read_on = "You are ready. You can read on.",
   hold_win = "Waiting on %s to answer the fax...",
   hold_left = "The game goes on in %s at the latest.",
   game_options = "Game options",
@@ -719,6 +729,15 @@ multiplayer_window = {
   research_item_drug = "Drug: %s",
   research_item_machine = "Improved %s",
   research_and_more = "and %d more",
+  -- Research asked for (handlers.ask_research): the request in the fax window
+  ask_research_line = "%s would like to buy this research from you:",
+  ask_research_free_line = "%s asks you to share this research, free of charge:",
+  ask_research_price_line = "THEY PAY YOU: $%d, as soon as you accept.",
+  ask_research_sell = "I SELL this research knowledge for $%d",
+  ask_research_share = "I SHARE this research knowledge",
+  ask_research_keep = "I KEEP this research knowledge",
+  ask_research_sent_note = "You asked %s for research. Waiting for their answer.",
+  ask_research_declined_note = "%s keeps their research.",
   research_offer_line = "%s wants to share the following research with you:",
   research_price_line = "PRICE: $%d. You pay it only if you accept.",
   research_free_line = "FREE: there is no charge for this transfer.",
@@ -1139,6 +1158,11 @@ multiplayer_window = {
   menu_assistant_heating = "  ADJUSTS THE HEATING  ",
   assistant_no_building = "The game options of this game say that bots do not build in a player's hospital.",
   menu_chat = "  SEND A MESSAGE (%1%)  ",
+  menu_chat_history = "  CHAT HISTORY  ",
+  chat_history_caption = "Chat history",
+  chat_history_all = "All messages",
+  chat_history_players = "Players only",
+  chat_history_empty = "Nobody has written anything yet.",
   menu_players = "  PLAYERS  ",
   menu_sabotage = "  DIRTY TRICKS  ",
   -- Player list (in game)

@@ -66,6 +66,7 @@ local function game(month)
   world.endconditions = {
     win_goals = {{reputation = {win_value = 600, max_min = 1}, balance = {win_value = 50000, max_min = 1}}},
     getAttribute = function(_, hospital, name) return hospital[name] end,
+    goalAttribute = function(_, hospital, name) return hospital[name] end,
   }
   local shape = {{600, 50000}, {540, 40000}, {480, 30000}, {300, 10000}}
   for i = 1, 4 do

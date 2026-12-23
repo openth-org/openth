@@ -147,6 +147,7 @@ local function new_config_defaults()
     radio_on = false,
     prevent_edge_scrolling = false,
     minimap = true,
+    minimap_place = [[bottom_left]],
     quick_rooms_on = "android",
     touch_controls = true,
     touch_hint = true,
@@ -460,11 +461,17 @@ param(config_values, 'radio_on') .. [=[
 param(config_values, 'prevent_edge_scrolling') .. [=[
 
 -------------------------------------------------------------------------------
--- The mini-map in the bottom left corner during a game: drag on it to move
--- over the map. true (the default) or false. Also in the game's OPTIONS menu,
--- MINI-MAP.
+-- The mini-map during a game: drag on it to move over the map. true (the
+-- default) or false. Also in the game's OPTIONS menu, MINI-MAP.
 --]=] .. '\n' ..
 param(config_values, 'minimap') .. [=[
+
+-------------------------------------------------------------------------------
+-- Where the mini-map is: [[bottom_left]] (the default), [[top_left]],
+-- [[top_right]], [[bottom_right]], or where it was dragged by its top: how
+-- far it is from the left and the top of the screen, as [[0.5 0.25]].
+--]=] .. '\n' ..
+param(config_values, 'minimap_place') .. [=[
 
 -------------------------------------------------------------------------------
 -- Quick rooms: a new room starts at its smallest size in the middle of the

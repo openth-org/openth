@@ -135,7 +135,8 @@ for that, the rules new code must follow, and what is still missing.
   the bank manager's "Ask a player" until 2026-11-13), $500 to $50,000; a
   message of type `mp_money` (coin icon) answered in the fax window; paying
   is checked again when answered (`resolve_money`).
-- **Research sharing** (done on `mp/research-sharing`): `offer_research`
+- **Research sharing** (done on `mp/research-sharing`; `ask_research` is the
+  other way round, a fax that asks for it): `offer_research`
   {to, items, price} offers equipment discoveries (`e:<object>`), drug
   improvements (`d:<disease>`) and machine improvements (`m:<object>`) that
   the receiver lacks, for $0 to $20,000. It is a message of type

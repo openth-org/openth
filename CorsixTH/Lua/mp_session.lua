@@ -1601,7 +1601,7 @@ function MultiplayerSession.goalProgress(world, hospital)
   local sum = 0
   for _, name in ipairs(names) do
     local crit = goals[name]
-    local value = ec:getAttribute(hospital, name) or 0
+    local value = ec:goalAttribute(hospital, name) or 0
     local target = crit.win_value or 0
     local p
     if crit.max_min == 1 then
@@ -3451,19 +3451,20 @@ function handlers.offer_staff(world, cmd)
   return create_offer(world, "staff", from, to, staff, price)
 end
 
---! Ask a team mate for one of their staff: {to (the hospital asked), staff
+--! Ask another player for one of their staff: {to (the hospital asked), staff
 --! (entity id, theirs), cat (the kind wanted: Surgeon, Psychiatrist,
 --! Researcher, Consultant), room (optional: the room type id they are
 --! for)}. The other way round from an offer: the message goes to the
---! hospital asked, and on "send" the member of staff goes over for free
---! (MultiplayerSession.resolveOffer). A bot asks for the least senior one
+--! hospital asked, and on "send" the member of staff goes over, free or for
+--! `price` (MultiplayerSession.resolveOffer); a rival is offered at least
+--! RIVAL_MIN_PRICE (Argus, 2026-12-23: bots asked rivals in the chat). A bot asks for the least senior one
 --! who can do the job (Jan, 2026-12-12: allied bots never asked for the
 --! specialists they were missing).
 function handlers.ask_staff(world, cmd)
   local S = _S.multiplayer_window
   local from, to = world.hospitals[cmd.hospital or 1], world.hospitals[cmd.to or 0]
   if not from or not to or from == to then return false, "no such hospital" end
-  if not world:mpMayTrade(from, to) or world:mpRivals(from, to) then return false, "not on your team" end
+  if not world:mpMayTrade(from, to) then return false, "not on your team" end
   local staff = find_staff(world, to, {staff = cmd.staff})
   if not staff or staff.mp_in_transit then return false, "no such staff member" end
   if staff.mp_offer then return false, "already offered" end
@@ -3471,6 +3472,9 @@ function handlers.ask_staff(world, cmd)
   -- staff window's ask, UIStaffManagement:askForStaff. Bots ask for free.)
   local price = math.floor(tonumber(cmd.price) or 0)
   if price < 0 or price > MultiplayerSession.ASK_STAFF_MAX_PRICE then return false, "no such price" end
+  if price < MultiplayerSession.RIVAL_MIN_PRICE and world:mpRivals(from, to) then
+    return false, "a rival pays at least $1,000"
+  end
   if price > 0 and from.balance < price then return false, "not enough money" end
   local panel = world.ui and world.ui.bottom_panel
   if not panel then return false, "no message panel" end
@@ -3763,7 +3767,7 @@ function handlers.offer_research(world, cmd)
     local index, open = world:getHospitalIndex(to), {}
     for _, icon in ipairs(panel.allMessageIcons and panel:allMessageIcons() or {}) do
       local offer = type(icon.message) == "table" and icon.message.mp_offer
-      if offer and offer.kind == "research" and offer.to == index and offer.items then
+      if offer and offer.kind == "research" and not offer.ask and offer.to == index and offer.items then
         for key in tostring(offer.items):gmatch("[^;]+") do open[key] = true end
       end
     end
@@ -3794,6 +3798,59 @@ function handlers.offer_research(world, cmd)
   }
   panel:queueMessage("mp_research", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   MultiplayerSession.tellPlayer(world, from, S.research_sent_note:format(to.name))
+  return true
+end
+
+--! Ask another player for research: {to (the hospital asked), items
+--! (";"-separated keys, theirs), price (what the asker pays when they say
+--! yes; a rival is offered at least RIVAL_MIN_PRICE)}. The other way round
+--! from an offer. Bots wrote it in the chat, also with BOT CHAT off (Argus,
+--! 2026-12-23: whoever wants to buy something sends a fax). Only one
+--! request at a time for the same research, whoever asks.
+function handlers.ask_research(world, cmd)
+  local S = _S.multiplayer_window
+  local from, to = world.hospitals[cmd.hospital or 1], world.hospitals[cmd.to or 0]
+  if not from or not to or from == to then return false, "no such hospital" end
+  if not world:mpMayTrade(from, to) then return false, "not on your team" end
+  if world.mp_coop and world.mp_coop.sharing_off then return false, "research sharing is off in this game" end
+  local price = math.floor(tonumber(cmd.price) or 0)
+  if price < 0 or price > MultiplayerSession.RESEARCH_MAX_PRICE then return false, "invalid price" end
+  if price < MultiplayerSession.RIVAL_MIN_PRICE and world:mpRivals(from, to) then
+    return false, "a rival pays at least $1,000"
+  end
+  if price > 0 and from.balance < price then return false, "not enough money" end
+  local items = research_items_of(to, from, cmd.items)
+  if #items == 0 then return false, "nothing to share" end
+  local panel = world.ui and world.ui.bottom_panel
+  if not panel then return false, "no message panel" end
+  local to_index, keys, wanted = world:getHospitalIndex(to), {}, {}
+  for i, item in ipairs(items) do keys[i], wanted[item.key] = item.key, true end
+  for _, icon in ipairs(panel.allMessageIcons and panel:allMessageIcons() or {}) do
+    local offer = type(icon.message) == "table" and icon.message.mp_offer
+    if offer and offer.kind == "research" and offer.ask and offer.to == to_index then
+      for key in tostring(offer.items):gmatch("[^;]+") do
+        if wanted[key] then return false, "already asked" end
+      end
+    end
+  end
+  local names = research_names(items)
+  local message = {
+    {text = (price > 0 and S.ask_research_line or S.ask_research_free_line):format(from.name)},
+    {text = " "},
+    {text = names},
+    choices = {
+      {text = price > 0 and S.ask_research_sell:format(price) or S.ask_research_share, choice = "mp_offer_accept"},
+      {text = S.ask_research_keep, choice = "mp_offer_decline"},
+    },
+    mp_offer = {kind = "research", ask = true, from = world:getHospitalIndex(from), to = to_index,
+        items = table.concat(keys, ";"), price = price, name = names},
+  }
+  if price > 0 then
+    table.insert(message, 2, {text = " "})
+    table.insert(message, 3, {text = S.ask_research_price_line:format(price)})
+  end
+  panel:queueMessage("mp_research", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
+  MultiplayerSession.tellPlayer(world, from, S.ask_research_sent_note:format(to.name))
   return true
 end
 
@@ -3858,13 +3915,16 @@ local function resolve_money(world, offer, from, to, accept)
 end
 
 --! A research offer was answered: on acceptance the receiver pays and gets
---! what it still lacks of it.
+--! what it still lacks of it. (One asked for, handlers.ask_research: the
+--! asker is the receiver.)
 local function resolve_research(world, offer, from, to, accept)
   local S = _S.multiplayer_window
   if not accept then
-    MultiplayerSession.tellPlayer(world, from, S.research_declined_note:format(to.name))
+    MultiplayerSession.tellPlayer(world, from,
+        (offer.ask and S.ask_research_declined_note or S.research_declined_note):format(to.name))
     return
   end
+  if offer.ask then from, to = to, from end
   local items = research_items_of(from, to, offer.items)
   local price = offer.price or 0
   local outcome
@@ -3888,7 +3948,8 @@ local function resolve_research(world, offer, from, to, accept)
   end
   local session = world.app.mp_session
   if session then
-    session.log(string.format("research offer to hospital %d accepted: %s", offer.to, outcome))
+    session.log(string.format("research %s hospital %d accepted: %s", offer.ask and "asked of" or "offer to",
+        offer.to, outcome))
   end
 end
 
@@ -5357,7 +5418,11 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
     hold.limit = math.max(hold.limit, auction_frames(MultiplayerSession.HOLD_SECONDS.win))
   end
   for i = 1, count do
-    if waited(i) and (not only or only == i) then hold.waiting[i] = true end
+    if waited(i) and (not only or only == i) then
+      hold.waiting[i] = true
+      hold.asked = hold.asked or {} -- (who is ready: asked and no longer waited for)
+      hold.asked[i] = true
+    end
   end
   if msg_id then hold.msgs[#hold.msgs + 1] = msg_id end
   if next(hold.waiting) then world.mp_hold = hold end
@@ -5394,6 +5459,48 @@ function MultiplayerSession.briefingShown(ui)
     if window.mp_briefing then return true end
   end
   return false
+end
+
+--! This player clicked the X of their briefing or annual report while the
+--! game stands still for it: they are ready to go on, but while the others
+--! read, the first X leaves it open to read on (Argus, 2026-12-23: closing it
+--! only to look at a countdown made no sense). It closes when the hold is
+--! over (syncHold) or with another X. Returns true: leave it open.
+--!param kind (string) the hold it belongs to, "brief" or "year"
+function MultiplayerSession.keepReading(ui, kind)
+  local session = rawget(_G, "TheApp") and TheApp.mp_session
+  local world = ui.app and ui.app.world
+  local hold = world and world.mp_hold
+  if not session or not hold or hold.kind ~= kind or session.observer or session.abstains or
+      session.hold_done_sent == hold.id then
+    return false
+  end
+  local mine, others = false, false
+  for i in pairs(hold.waiting) do
+    if world.hospitals[i] == ui.hospital then mine = true else others = true end
+  end
+  if not mine then return false end -- (the other player of a shared hospital was ready)
+  session:issue({kind = "hold_done", hold = hold.id})
+  session.hold_done_sent = hold.id
+  if others then session.hold_reading_on = hold.id end
+  return others
+end
+
+--! Who is ready to go on and who the hold still waits for: two lists of
+--! hospital names, in hospital order. Who left or is away is in neither.
+function MultiplayerSession.holdNames(world, own, own_ready)
+  local hold, ready, waiting = world.mp_hold, {}, {}
+  local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
+  local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
+  for i, h in ipairs(world.hospitals) do
+    if hold.waiting[i] and not (h == own and own_ready) then
+      waiting[#waiting + 1] = h.name
+    elseif (hold.waiting[i] or hold.asked and hold.asked[i]) and
+        not (h.mp_player_away or h.mp_people_left or bots[i] or standins[i]) then
+      ready[#ready + 1] = h.name
+    end
+  end
+  return ready, waiting
 end
 
 --! The colour of the hold tint: the pause filter's blue (51, 51, 255) at a
@@ -5449,14 +5556,27 @@ function MultiplayerSession:tickHold()
   self:syncHold(world)
 end
 
---! While a hold waits for others (this player's report is closed, or the
---! fax is not theirs): a box saying for whom; closed when it is over.
+--! While a hold waits for others: a box saying who is ready and who is not.
+--! While this player still reads their briefing or annual report it stands at
+--! the top of the screen; with a win fax only once the own fax is answered.
+--! Closed when the hold is over, with a report read on after its X.
 function MultiplayerSession:syncHold(world)
   local ui = world and world.ui
   local class_ = rawget(_G, "UIMultiplayerHoldWait")
   if self.observer or self.abstains or not ui or not class_ then return end -- (not for bots)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
+  local function open_text()
+    for _, window in ipairs(ui.windows or {}) do
+      if window.mp_briefing then return window end
+    end
+    return report_class and ui:getWindow(report_class)
+  end
+  if self.hold_reading_on and (not hold or hold.id ~= self.hold_reading_on) then
+    self.hold_reading_on = nil
+    local text = open_text()
+    if text then text:close() end
+  end
   local function reading()
     -- (The win video over the game: its letter is the fax.)
     local movies = rawget(_G, "TheApp") and TheApp.moviePlayer
@@ -5502,7 +5622,19 @@ function MultiplayerSession:syncHold(world)
     if not others then hold = nil end
   end
   local box = ui:getWindow(class_)
-  if hold and not reading() then
+  local reads = hold and reading()
+  if reads and hold.kind ~= "win" and hold.asked and open_text() then
+    -- (Alone, there is nobody to be told about.)
+    local mine = world:getHospitalIndex(ui.hospital)
+    local company = false
+    for i in pairs(hold.asked) do company = company or i ~= mine end
+    if company then reads = false end
+  end
+  if box and hold and box.names ~= nil and box.names ~= (hold.kind ~= "win") then
+    box:close() -- (a win fax at the year end: another box)
+    box = nil
+  end
+  if hold and not reads then
     if not box then ui:addWindow(class_(ui)) end
   elseif box then
     box:close()

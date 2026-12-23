@@ -949,6 +949,12 @@ MultiplayerLobby.OPTIONS = {
   -- (Argus: rats should cost nothing; Jan: an option, off by default).
   -- `default` "0": off by default; `short` is then shown when on.
   {name = "rats", default = "0", on = "rats_on", off = "rats_off", short = "rat_attacks", tooltip = "rats"},
+  -- A new game starts at Slowest for five minutes, then Slower for five,
+  -- then Normal, with a countdown everybody sees (MultiplayerSession.SLOW_START;
+  -- ageekhere on Discord, Jan 2026-12-21). Off by default. Below the rat
+  -- attack: Argus, 2026-12-23.
+  {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
+    tooltip = "slow_start"},
   -- How many patients come (World:_prepareSpawnDates): a single player
   -- hospital shares the campaign level's with its 3 computer rivals and gets
   -- a quarter; "1" gives each hospital that, "2" twice (the default, Jan,
@@ -968,11 +974,6 @@ MultiplayerLobby.OPTIONS = {
     {value = "1", label = "staff_own", tooltip = "staff_note"},
     {value = "2", label = "staff_shared", tooltip = "staff_shared", short = "staff_shared_short"},
   }},
-  -- A new game starts at Slowest for five minutes, then Slower for five,
-  -- then Normal, with a countdown everybody sees (MultiplayerSession.SLOW_START;
-  -- ageekhere on Discord, Jan 2026-12-21). Off by default.
-  {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
-    tooltip = "slow_start"},
 }
 
 --! The room owner removes a player from the room (the server answers KICKED to them).
@@ -1141,6 +1142,7 @@ function MultiplayerLobby:_onJOINED(f)
   -- (The room's chat starts here: older lines, of another room or game,
   -- are not shown in it.)
   self.room_chat = {}
+  self.chat_history, self.chat_history_count = {}, 0 -- (MULTIPLAYER > CHAT HISTORY)
   self:_changed("joined", f)
 end
 
@@ -1184,10 +1186,13 @@ MultiplayerLobby.QUIET_BOTS = 3
 --!param bots (number) optional; how many bots the game has
 --!param me (number) optional; this player's peer: a bot's answer to them
 --! (re=<peer>, or a private line to them) shows whatever the setting (Jan,
---! eu2 2026-12-13: with BOT CHAT off he never saw Agnes's answers)
+--! eu2 2026-12-13: with BOT CHAT off he never saw Agnes's answers); with
+--! "off" only an answer (re), not what a bot writes to them by itself
+--! (Argus, 2026-12-23: three bots kept asking for research)
 function MultiplayerLobby.chatShown(setting, f, sender, bots, me)
   if not (sender and sender.bot == "1") then return true end
-  if me and f.banter ~= "1" and (tonumber(f.re) == me or (f.team ~= "1" and tonumber(f.to) == me)) then
+  if me and f.banter ~= "1" and (tonumber(f.re) == me or
+      (setting ~= "off" and f.team ~= "1" and tonumber(f.to) == me)) then
     return true
   end
   if setting == "off" then return false end
@@ -1386,6 +1391,8 @@ function MultiplayerLobby:_onCHAT(f)
   if self.state == "in_room" and self.room_chat then
     self.room_chat[#self.room_chat + 1] = f
     if #self.room_chat > 50 then table.remove(self.room_chat, 1) end
+    self:_keepChat((f.name or "?") .. ": " .. (f.text or ""), false,
+        UIMultiplayerChat.colourOf(tonumber(f.peer), self:_isBot(f.peer)), not self:_isPerson(f.peer))
   end
   local session = TheApp and TheApp.mp_session
   if session and session.lobby == self then
@@ -1411,17 +1418,42 @@ function MultiplayerLobby:_onCHAT(f)
       text = S.chat_private_in:format(f.name or "?", f.text or "")
     end
     local window = TheApp.ui and TheApp.ui:getWindow(UIMultiplayerChat)
-    local sender = self.players[tonumber(f.peer)]
     -- (In a game with a hospital each: the colour of their hospital.)
     local index = tonumber(f.peer)
     local world = TheApp.world
     if world and world.mp_coop and self.peer_hospital and self.peer_hospital[index] then
       index = MultiplayerSession.hospitalColour(world, world.hospitals[self.peer_hospital[index]]) or index
     end
-    local colour = UIMultiplayerChat.colourOf(index, sender and sender.bot == "1")
+    local bot = self:_isBot(f.peer)
+    local colour = UIMultiplayerChat.colourOf(index, bot)
+    self:_keepChat(text, private, colour, not self:_isPerson(f.peer))
     if window then window:add(text, private, colour) else session.notify(text) end
   end
   self:_changed("chat", f)
+end
+
+--! Does a computer player have this peer number?
+function MultiplayerLobby:_isBot(peer)
+  local player = self.players[tonumber(peer)]
+  return player ~= nil and player.bot == "1"
+end
+
+--! Is a line of this peer number a person's (not a bot's, nor the server's
+--! own, like "Anna joined")?
+function MultiplayerLobby:_isPerson(peer)
+  return (tonumber(peer) or 0) ~= 0 and not self:_isBot(peer)
+end
+
+-- Lines the chat history keeps.
+local CHAT_HISTORY = 1000
+
+--! Keep a chat line that this player saw for MULTIPLAYER > CHAT HISTORY.
+function MultiplayerLobby:_keepChat(text, private, colour, bot)
+  self.chat_history = self.chat_history or {}
+  self.chat_history[#self.chat_history + 1] = {text = text, private = private, colour = colour, bot = bot,
+      time = os.date("%H:%M")}
+  if #self.chat_history > CHAT_HISTORY then table.remove(self.chat_history, 1) end
+  self.chat_history_count = (self.chat_history_count or 0) + 1
 end
 
 --! The chat lines and input of a game (once per game UI; not on the
@@ -2126,6 +2158,12 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
     local current = TheApp.ui
     if not current:getWindow(UIMultiplayerChatInput) then
       current:addWindow(UIMultiplayerChatInput(current))
+    end
+  end)
+  menu:appendItem(_S.multiplayer_window.menu_chat_history, function()
+    local current = TheApp.ui
+    if not current:getWindow(UIMultiplayerChatHistory) then
+      current:addWindow(UIMultiplayerChatHistory(current))
     end
   end)
   menu:appendItem(_S.multiplayer_window.menu_players, function()

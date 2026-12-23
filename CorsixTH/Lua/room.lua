@@ -897,6 +897,10 @@ end
 
 --- Explode the room.
 function Room:crashRoom()
+  if TheApp.mp_session then
+    -- Multiplayer: a repair puts back what stood here (mp_room_builder.lua).
+    self.mp_items = corsixth.require("mp_room_builder").itemsOfRoom(self)
+  end
   self.door:closeDoor()
   if self.door2 then
     self.door2.hover_cursor = nil

@@ -602,6 +602,7 @@ function M.new(bot, ctx)
   self.plot_bought = {}    -- plot -> game day it asked to buy it itself (Bot:buyPlot)
   self.plot_sent = {}      -- plot -> game day it offered it to an ally (M:plotRequest)
   self.research_need = {}  -- room id -> game day a patient needed it and it was not discovered
+  self.faxed_for = {}      -- "<hospital>:<research or staff kind>" -> game day of its last fax for it
   self.player_asked = {}   -- hospital index -> game day it asked them for help (M:askForNeeds)
   self.rival_bought = {}   -- rival hospital index -> game day it bought research from them
   self.rival_staff_asked = {} -- category -> game day a rival was asked for one
@@ -888,7 +889,7 @@ function M:assess()
   local group = ec and ec.win_goals and (ec.win_goals[1] or select(2, next(ec.win_goals)))
   for name, g in pairs(group or {}) do
     if g.win_value then
-      local ok, now = pcall(ec.getAttribute, ec, hosp, name)
+      local ok, now = pcall(ec.goalAttribute or ec.getAttribute, ec, hosp, name)
       s.goals[name] = {now = goal_now(ok, now), want = g.win_value}
     end
   end
@@ -1522,8 +1523,7 @@ function M:projects(s)
   for _, r in ipairs(s.crashed) do
     local id = r.room_info.id
     local repair = builder.repairCommand(bot.world, r) ~= nil
-    local progress = hosp.research.research_progress[r.room_info]
-    local cost = repair and (progress and progress.build_cost or 0) or r:calculateRemovalCost()
+    local cost = repair and builder.repairPrice(r, hosp) or r:calculateRemovalCost()
     add("repair:" .. id, 30 + (EARNERS[id] or 0) + (self.demand[id] or 0) * 1.5, function()
       return self:issue({kind = "remove_crashed_room", room = r.id, repair = repair and 1 or nil,
           hospital = bot.world:getHospitalIndex(hosp)})
@@ -3978,12 +3978,15 @@ end
 
 --! The research keys of the open research offers to hospital `index`, from
 --! any hospital (the offers wait in every game's message queue): key -> true.
-function M.openResearchOffers(world, index)
+--! With `asks`, of the open requests for its research instead
+--! (handlers.ask_research).
+function M.openResearchOffers(world, index, asks)
   local out = {}
   local panel = world.ui and world.ui.bottom_panel
   for _, icon in ipairs(panel and panel.allMessageIcons and panel:allMessageIcons() or {}) do
     local offer = type(icon.message) == "table" and icon.message.mp_offer
-    if offer and offer.kind == "research" and offer.to == index and offer.items then
+    if offer and offer.kind == "research" and (offer.ask or false) == (asks or false) and offer.to == index and
+        offer.items then
       for key in tostring(offer.items):gmatch("[^;]+") do out[key] = true end
     end
   end
@@ -4471,7 +4474,7 @@ function M.requirements(world, hosp)
     for _, name in ipairs(sorted_keys(goals)) do
       local crit = goals[name]
       if crit.win_value then
-        local ok, now = pcall(ec.getAttribute, ec, hosp, name)
+        local ok, now = pcall(ec.goalAttribute or ec.getAttribute, ec, hosp, name)
         now = goal_now(ok, now)
         -- (max_min 1: at least this much; else at most.)
         local atleast = crit.max_min == 1
@@ -4688,6 +4691,7 @@ local RIVAL_STAFF_PRICE = 2000  -- what it asks a rival for a spare specialist
 local RIVAL_QUEUE = 4           -- a rival's patient only to a queue this short (per room)
 local ASK_FROM_MONTH = 4        -- the first month it asks (after the third)
 local ASK_PLAYER_DAYS = 90      -- game days between asks to the same player
+local ASK_AGAIN_DAYS = 365      -- ... between faxes to a person for the same thing
 local RIVAL_BUY_DAYS = 90       -- game days between research bought from the same rival
 local RIVAL_LACK_DAYS = 30      -- a specialist missing this long is missed badly
 local NEED_DAYS = 60            -- a room patients needed this lately is still wanted
@@ -4896,14 +4900,57 @@ function M:askable(s, rivals)
   return out
 end
 
+--! The least skilled member of staff of kind `cat` that hospital `h` could
+--! hand over now, or nil.
+function M.leastSkilled(h, cat)
+  local pick
+  for _, st in ipairs(h.staff) do
+    if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+        st:fulfillsCriterion(cat) and (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
+      pick = st
+    end
+  end
+  return pick
+end
+
+--! Another hospital asks by fax for its research (handlers.ask_research), or
+--! a rival for one of its staff (handlers.ask_staff), when nobody else plays
+--! this hospital: as in M:botRequest, an ally gets the research, a rival
+--! pays and must not be ahead.
+function M:tradeAskAnswer(offer)
+  local s, world = self.s, self.bot.world
+  local h = world.hospitals[offer.from]
+  if not s or not h then return false end
+  if world:mpRivals(s.hosp, h) and not (deals_with_rivals(world) and self:helpsRival(s, h)) then return false end
+  if offer.kind == "research" then return true end
+  return self:staffAskAnswer(offer)
+end
+
 --! Once a month from ASK_FROM_MONTH: the research its patients need (an ally
 --! who has it is asked to share it, else a rival is offered money for it),
 --! or a specialist it has missed badly and cannot hire (a rival who can
---! spare one; the allies are asked in M:askAllies). Called every day.
+--! spare one; the allies are asked in M:askAllies). A bot is asked in the
+--! (private) chat, which people do not see, and answers with an offer
+--! (M:botRequest); a person gets a fax, with nothing in the chat (Argus,
+--! 2026-12-23), and for the same thing again only after ASK_AGAIN_DAYS.
+--! Called every day.
 function M:askForNeeds(s)
   local bot, world = self.bot, self.bot.world
   if not world.mp_coop or s.month < ASK_FROM_MONTH or self.asked_month == s.month then return end
   if bot:sharesWithPerson() or s.hosp.mp_place then return end
+  --! A person's fax: true when it was sent.
+  local function fax(target, cmd, thing, what)
+    local key = target.index .. ":" .. thing
+    if s.day - (self.faxed_for[key] or -9999) < ASK_AGAIN_DAYS then return false end
+    if (cmd.price or 0) > 0 and s.balance - cmd.price < RESERVE then return false end
+    cmd.to = target.index
+    if not self:issue(cmd) then return false end
+    self.faxed_for[key] = s.day
+    self.player_asked[target.index] = s.day
+    self.asked_month = s.month
+    self:note(fmt("day %d: asks hospital %d (a person) by fax for %s", s.day, target.index, what))
+    return true
+  end
   local function ask(target, set, vars, what)
     vars.name = self.names_ref(target.who.names)
     local line = self.fill_in(self.pick(set), vars)
@@ -4926,7 +4973,16 @@ function M:askForNeeds(s)
       for _, rivals in ipairs({false, true}) do
         for _, target in ipairs(self:askable(s, rivals)) do
           local item = research_for_room(target.hosp, s.hosp, rid)
-          if item then
+          if item and not target.who.bot then
+            -- (Another bot's request for it waits for their answer: not now.)
+            if M.openResearchOffers(world, target.index, true)[item.key] then return end
+            local price = rivals and math.max(MultiplayerSession.RIVAL_MIN_PRICE or 1000,
+                round500(M.researchValue(world, s.hosp, item.key, need) * self:knob("pays", 1))) or 0
+            if fax(target, {kind = "ask_research", items = item.key, price = price}, item.key,
+                item.key .. " for $" .. price) then
+              return
+            end
+          elseif item then
             local vars = {item = self.ref("obj", item.object.id, plain(item.name)), room = self.ref("room", rid, room_name(rid))}
             if rivals then
               vars.price = price_text(math.max(500, round500(M.researchValue(world, s.hosp, item.key, need) * self:knob("pays", 1))))
@@ -4945,7 +5001,17 @@ function M:askForNeeds(s)
     if sh.built and since and s.day - since >= RIVAL_LACK_DAYS and not bot:canHire(sh.cat) and
         s.day - (self.rival_staff_asked[sh.cat] or -999) >= ASK_PLAYER_DAYS then
       for _, target in ipairs(self:askable(s, true)) do
-        if M.spareStaff(world, target.hosp, sh.cat, M.emergencyRooms(world, target.hosp)) > 0 then
+        local spare = M.spareStaff(world, target.hosp, sh.cat, M.emergencyRooms(world, target.hosp)) > 0
+        if spare and not target.who.bot then
+          local st = M.leastSkilled(target.hosp, sh.cat)
+          local price = math.max(MultiplayerSession.RIVAL_MIN_PRICE or 1000,
+              round500(RIVAL_STAFF_PRICE * self:knob("pays", 1)))
+          if st and fax(target, {kind = "ask_staff", staff = st.mp_id, cat = sh.cat, room = sh.room, price = price},
+              sh.cat, "a " .. sh.cat .. " for $" .. price) then
+            self.rival_staff_asked[sh.cat] = s.day
+            return
+          end
+        elseif spare then
           self.rival_staff_asked[sh.cat] = s.day
           ask(target, self.lines.staff_ask_rival, {kind = self.ref("staff", sh.cat, sh.cat:lower()),
               room = self.ref("room", sh.room, room_name(sh.room))},
@@ -5052,13 +5118,7 @@ function M:botRequest(peer, name, text)
       self:note(fmt("day %d: %s asked for a %s: none to spare", s.day, name, cat))
       return reply(L.ask_staff_none, {kind = ask.kind})
     end
-    local pick
-    for _, st in ipairs(s.hosp.staff) do
-      if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
-          st:fulfillsCriterion(cat) and (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
-        pick = st
-      end
-    end
+    local pick = M.leastSkilled(s.hosp, cat)
     local price = rival and round500(RIVAL_STAFF_PRICE * self:knob("asks", 1)) or 0
     if pick and self:issue({kind = "offer_staff", to = index, staff = pick.mp_id, price = price > 0 and price or nil}) then
       local who = plain(pick.profile:getFullName())

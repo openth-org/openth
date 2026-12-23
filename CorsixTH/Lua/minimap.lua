@@ -18,7 +18,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
---[[ The mini-map in the bottom left corner (Jan, 2026-12-23: "a little
+--[[ The mini-map, in the bottom left corner unless the player puts it
+elsewhere (OPTIONS > MINI-MAP, or drag it by its top: Argus, 2026-12-23; Jan, 2026-12-23: "a little
 mini-map in the bottom left area that one can use to navigate on the map",
 as in Age of Empires and Stronghold). It shows the hospitals' plots and the
 land around them in the game's own slanted view, so the part of the map on
@@ -35,6 +36,9 @@ frame and made again only when something of it changed; the people and the
 rectangle are drawn on top. ]]
 
 local Minimap = {}
+
+-- The places OPTIONS > MINI-MAP offers (config minimap_place).
+Minimap.CORNERS = {"bottom_left", "top_left", "top_right", "bottom_right"}
 
 -- The average colour of each of Theme Hospital's floor tiles (VBlk-0).
 local GROUND = {
@@ -58,6 +62,9 @@ local OWN = {70, 130, 255} -- the player's land in a game alone, as on the town 
 local TEXTURE_W, TEXTURE_H = 512, 256
 local MARGIN = 8 -- to the screen's edges and other windows (before the UI scale)
 local FRAME = 4 -- the frame around the picture
+local GRIP, GRIP_TOUCH = 9, 18 -- the handle on top of the frame, to drag it elsewhere
+local TOP = 18 -- the menu bar's height
+local SNAP = 24 -- let go this near to a corner, it goes there
 local MIN_W, MAX_W = 180, 330
 local SHARE, SHARE_TOUCH = 0.17, 0.21 -- of the screen's width
 local ROWS_A_FRAME = 8 -- map rows looked over, and four times as many picture rows made, each frame
@@ -139,31 +146,134 @@ function Minimap.place(scr_w, scr_h, s, bar, share, taken)
   return {x = x, y = y, w = w, h = h}
 end
 
+--! The height of the handle on top of the frame (before the UI scale).
+function Minimap.grip(app)
+  return app and app.touch_seen and GRIP_TOUCH or GRIP
+end
+
+--! The place nearest to x, y where a w by h picture with its frame meets none
+--! of the rectangles `taken`.
+--!param area ({x0, y0, x1, y1}) where its top left corner may be
+--!param edge, head (number) the room to leave around it, and above it
+function Minimap.clearOf(x, y, w, h, taken, area, edge, head)
+  local x0, y0, x1, y1 = area[1], area[2], area[3], area[4]
+  x, y = max(x0, min(x1, x)), max(y0, min(y1, y))
+  for _ = 1, 6 do
+    local hit
+    for _, r in ipairs(taken) do
+      if x - edge < r[1] + r[3] and r[1] < x + w + edge and y - head < r[2] + r[4] and r[2] < y + h + edge then
+        hit = r
+        break
+      end
+    end
+    if not hit then break end
+    local best
+    for _, to in ipairs({{hit[1] - edge - w, y}, {hit[1] + hit[3] + edge, y},
+        {x, hit[2] - edge - h}, {x, hit[2] + hit[4] + head}}) do
+      local way = math.abs(to[1] - x) + math.abs(to[2] - y)
+      if to[1] >= x0 and to[1] <= x1 and to[2] >= y0 and to[2] <= y1 and (not best or way < best[3]) then
+        best = {to[1], to[2], way}
+      end
+    end
+    if not best then break end
+    x, y = best[1], best[2]
+  end
+  return floor(x), floor(y)
+end
+
+--! The picture's place where the player wants it (config minimap_place).
+--!param want (string or table) "bottom_left" (Minimap.place), "top_left",
+--! "top_right", "bottom_right", "<x> <y>" (each 0 to 1: how far along the
+--! room the screen leaves it) or {x, y} in pixels (being dragged)
+--!param grip (number) the handle's height; the rest as for Minimap.place,
+--! with the bar's width in bar.w
+--!return (table) {x, y, w, h}, and the area {x0, y0, x1, y1} its corner may be in
+function Minimap.placeAt(want, scr_w, scr_h, s, bar, share, taken, grip)
+  local edge = (MARGIN + FRAME) * s
+  local head = edge + grip * s
+  local fx, fy
+  if type(want) == "string" then
+    fx, fy = want:match("^([%d.]+) ([%d.]+)$")
+    fx, fy = tonumber(fx), tonumber(fy)
+  end
+  local r
+  if want == "bottom_right" then
+    -- (The bottom left's mirror image.)
+    r = Minimap.place(scr_w, scr_h, s, {x = scr_w - bar.x - bar.w, y = bar.y, zoom = bar.zoom}, share)
+    r.x = scr_w - r.x - r.w
+  else
+    r = Minimap.place(scr_w, scr_h, s, bar, share, want == "bottom_left" and taken or nil)
+  end
+  local area = {floor(edge), floor(TOP * s + head), floor(scr_w - edge - r.w), floor(scr_h - edge - r.h)}
+  if type(want) == "table" then
+    r.x, r.y = want[1], want[2]
+  elseif fx and fy then
+    r.x, r.y = area[1] + min(1, fx) * (area[3] - area[1]), area[2] + min(1, fy) * (area[4] - area[2])
+  elseif want == "top_left" then
+    r.x, r.y = area[1], area[2]
+  elseif want == "top_right" then
+    r.x, r.y = area[3], area[2]
+  elseif want ~= "bottom_right" then
+    return r, area -- (the bottom left, also for a word nobody knows)
+  end
+  -- (The message icons stand 28 pixels above the bar.)
+  local top = bar.y - 30 * s * bar.zoom
+  local rects = {{bar.x, top, bar.w, scr_h - top}}
+  for _, t in ipairs(taken or {}) do rects[#rects + 1] = t end
+  r.x, r.y = Minimap.clearOf(r.x, r.y, r.w, r.h, rects, area, edge, head)
+  return r, area
+end
+
+--! Where this player wants it (config minimap_place).
+function Minimap.wanted(app)
+  local place = app.config and app.config.minimap_place
+  return type(place) == "string" and place or "bottom_left"
+end
+
 --! Where it is on the screen of `ui` now.
-function Minimap.rect(ui)
+--!param want (optional) as if it were wanted there (Minimap.placeAt)
+function Minimap.rect(ui, want)
   local app = ui.app
   local scr_w, scr_h = app.video:getRenderSize()
   local s = app.gfx:getUIScale()
-  local bx, by = ui.bottom_panel:getRealXY()
+  local panel = ui.bottom_panel
+  local bx, by = panel:getRealXY()
   local taken = {}
   for _, name in ipairs({"UITouchBar", "UITouchRotate"}) do
     local cls = rawget(_G, name)
     local window = cls and ui:getWindow(cls)
     if window and window.visible ~= false then taken[#taken + 1] = {windowRect(window)} end
   end
-  return Minimap.place(scr_w, scr_h, s, {x = bx, y = by, zoom = ui.bottom_panel._zoom or 1},
-      app.touch_seen and SHARE_TOUCH or SHARE, taken)
+  -- (The scoreboard in the bottom right corner.)
+  local scores = rawget(_G, "UIMultiplayerFinalScores")
+  if scores and scores.board and scores.board.rect then taken[#taken + 1] = scores.board.rect end
+  local zoom = panel._zoom or 1
+  return Minimap.placeAt(want or state.moving and state.moving.at or Minimap.wanted(app), scr_w, scr_h, s,
+      {x = bx, y = by, w = (panel.width or 640) * s * zoom, zoom = zoom},
+      app.touch_seen and SHARE_TOUCH or SHARE, taken, Minimap.grip(app))
+end
+
+--! The chat's lines start at the top left: below the mini-map when that is there.
+--!param y (number) where they would start
+--!param w, h (number) the room they may take
+function Minimap.chatTop(ui, y, w, h)
+  if not Minimap.isShown(ui) then return y end
+  local r = Minimap.rect(ui)
+  local s = ui.app.gfx:getUIScale()
+  if r.x - FRAME * s >= w or r.y - (FRAME + Minimap.grip(ui.app)) * s >= y + h then return y end
+  return max(y, r.y + r.h + (FRAME + 4) * s)
 end
 
 --! Where a small window that opens in the bottom left corner (the watch) goes
 --! to stay clear of it: above it where it stands down beside the bottom bar,
 --! else to its right (above it are a phone's buttons).
 --!param r ({x, y, w, h}) the mini-map
+--!param grip (number) the height of its handle (Minimap.grip)
 --!return (integer, integer) as for Window:setPosition: x, and the distance to
 --! the screen's bottom as a negative number
-function Minimap.besideIt(r, scr_h, s, bar_y)
+function Minimap.besideIt(r, scr_h, s, bar_y, grip)
   if r.y + r.h > bar_y then
-    return 20, -max(100, math.ceil((scr_h - r.y) / s) + FRAME + MARGIN)
+    return 20, -max(100, math.ceil((scr_h - r.y) / s) + FRAME + (grip or 0) + MARGIN)
   end
   return math.ceil((r.x + r.w) / s) + FRAME + MARGIN, -max(100, math.ceil((scr_h - r.y - r.h) / s))
 end
@@ -173,7 +283,13 @@ function Minimap.watchPlace(ui)
   if not Minimap.isShown(ui) then return 20, -100 end
   local _, scr_h = ui.app.video:getRenderSize()
   local _, bar_y = ui.bottom_panel:getRealXY()
-  return Minimap.besideIt(Minimap.rect(ui), scr_h, ui.app.gfx:getUIScale(), bar_y)
+  local r, s, grip = Minimap.rect(ui), ui.app.gfx:getUIScale(), Minimap.grip(ui.app)
+  -- (The watch, 39 by 79, 100 above the screen's bottom: is the mini-map there?)
+  local edge = (FRAME + MARGIN) * s
+  if r.x - edge >= 59 * s or r.y + r.h + edge <= scr_h - 179 * s or r.y - edge - grip * s >= scr_h - 100 * s then
+    return 20, -100
+  end
+  return Minimap.besideIt(r, scr_h, s, bar_y, grip)
 end
 
 --! The part of the map the picture shows, in pixels of the map at zoom 1
@@ -222,8 +338,9 @@ end
 function Minimap.hit(ui, x, y)
   if not x or not y or not Minimap.isShown(ui) then return false end
   local r = Minimap.rect(ui)
-  local f = FRAME * ui.app.gfx:getUIScale()
-  if x < r.x - f or y < r.y - f or x >= r.x + r.w + f or y >= r.y + r.h + f then return false end
+  local s = ui.app.gfx:getUIScale()
+  local f = FRAME * s
+  if x < r.x - f or y < r.y - f - Minimap.grip(ui.app) * s or x >= r.x + r.w + f or y >= r.y + r.h + f then return false end
   for _, window in ipairs(ui.windows or {}) do
     if window.visible ~= false and window:hitTest(Window.childPoint(window, x, y)) then return false end
   end
@@ -242,15 +359,19 @@ local function lookAt(ui, x, y)
 end
 
 --! A button goes down. On the rectangle it is taken where it is, elsewhere
---! the view jumps there first.
+--! the view jumps there first. On the handle or the frame the mini-map itself
+--! is taken, to be put elsewhere.
 --!return (boolean) whether it was the mini-map's
 function Minimap.down(ui, code, x, y)
   local right = code == 3 and not ui.app.config.right_mouse_scrolling
   if (code ~= 1 and not right) or not Minimap.hit(ui, x, y) then return false end
   state.held = state.held or {}
   state.held[code] = true
-  if code == 1 then
-    local vx, vy, vw, vh = Minimap.viewRect(ui, Minimap.rect(ui))
+  local r = Minimap.rect(ui)
+  if code == 1 and (x < r.x or y < r.y or x >= r.x + r.w or y >= r.y + r.h) then
+    state.moving = {ui = ui, dx = x - r.x, dy = y - r.y}
+  elseif code == 1 then
+    local vx, vy, vw, vh = Minimap.viewRect(ui, r)
     state.drag = {0, 0}
     if x >= vx and y >= vy and x < vx + vw and y < vy + vh then
       state.drag = {x - vx - vw / 2, y - vy - vh / 2}
@@ -260,9 +381,34 @@ function Minimap.down(ui, code, x, y)
   return true
 end
 
+--! The place to keep for a mini-map that was put at r: a corner it is near
+--! to, else how far along the room it is, "<x> <y>".
+function Minimap.placeOf(ui, r)
+  local near = SNAP * ui.app.gfx:getUIScale()
+  for _, corner in ipairs(Minimap.CORNERS) do
+    local c = Minimap.rect(ui, corner)
+    if math.abs(c.x - r.x) <= near and math.abs(c.y - r.y) <= near then return corner end
+  end
+  local _, area = Minimap.rect(ui)
+  local function share(at, from, to)
+    return to > from and max(0, min(1, (at - from) / (to - from))) or 0
+  end
+  return ("%.3f %.3f"):format(share(r.x, area[1], area[3]), share(r.y, area[2], area[4]))
+end
+
 --! The mouse moves.
---!return (boolean) whether the view is being dragged on the mini-map
+--!return (boolean) whether the view is being dragged on the mini-map, or the
+--! mini-map itself
 function Minimap.move(ui, x, y)
+  local moving = state.moving
+  if moving then
+    if moving.ui ~= ui or not Minimap.isShown(ui) then
+      state.moving = nil
+      return false
+    end
+    moving.at = {x - moving.dx, y - moving.dy}
+    return true
+  end
   if not state.drag then return false end
   if not Minimap.isShown(ui) then
     state.drag = nil
@@ -275,14 +421,23 @@ end
 --! A button comes up.
 --!return (boolean) whether it went down on the mini-map
 function Minimap.up(code)
-  if code == 1 then state.drag = nil end
+  local moving = state.moving
+  if code == 1 then
+    state.drag = nil
+    if moving and moving.at and Minimap.isShown(moving.ui) then
+      local app = moving.ui.app
+      app.config.minimap_place = Minimap.placeOf(moving.ui, Minimap.rect(moving.ui))
+      if app.saveConfig then app:saveConfig() end
+    end
+    state.moving = nil
+  end
   if not state.held or not state.held[code] then return false end
   state.held[code] = nil
   return true
 end
 
 --! The window lost the mouse: whatever was held is let go.
-function Minimap.letGo() state.drag, state.held = nil, nil end
+function Minimap.letGo() state.drag, state.held, state.moving = nil, nil, nil end
 
 --------------------------------------------------------------------------------
 -- The picture.
@@ -538,11 +693,20 @@ function Minimap.draw(ui, canvas)
   local s = ui.app.gfx:getUIScale()
   local r = Minimap.rect(ui)
   -- The frame: the bottom bar's blue-grey, light at the top left.
-  local function box(grow, cr, cg, cb)
-    canvas:drawRect(canvas:mapRGB(cr, cg, cb), r.x - grow, r.y - grow, r.w + 2 * grow, r.h + 2 * grow)
+  local grip = Minimap.grip(ui.app) * s
+  local function box(grow, cr, cg, cb, above)
+    above = above or 0
+    canvas:drawRect(canvas:mapRGB(cr, cg, cb), r.x - grow, r.y - grow - above, r.w + 2 * grow,
+        r.h + 2 * grow + above)
   end
-  box(FRAME * s, 24, 32, 40)
-  box((FRAME - 1) * s, 108, 140, 148)
+  box(FRAME * s, 24, 32, 40, grip)
+  box((FRAME - 1) * s, 108, 140, 148, grip)
+  -- The handle: three short lines in its middle.
+  local mid, gap = r.x + floor(r.w / 2), max(2, floor(grip / 4))
+  for i = -1, 1 do
+    canvas:drawRect(canvas:mapRGB(44, 62, 70), mid - 14 * s,
+        floor(r.y - FRAME * s / 2 - grip / 2 + i * gap), 28 * s, max(1, floor(gap / 2)))
+  end
   box((FRAME - 3) * s, 24, 32, 40)
   box(0, 12, 18, 22)
   if canvas:scale(r.w / TEXTURE_W, "bitmap") then

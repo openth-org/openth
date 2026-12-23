@@ -126,8 +126,64 @@ function builder.windowsOfRoom(world, room)
   return windows
 end
 
+--! What stands in `room`, in a fixed order: {{object id, x, y, direction},
+--! ...}; not its doors nor the second halves of double objects. Room:crashRoom
+--! keeps it (room.mp_items), so that a repair puts everything back.
+function builder.itemsOfRoom(room)
+  local items = {}
+  for obj in pairs(room.objects) do
+    local kind = obj.object_type
+    if obj.tile_x and not obj.master and obj ~= room.door and obj ~= room.door2 and
+        kind.orientations and kind.orientations[obj.direction] and
+        not class.is(obj, Door) and not class.is(obj, SwingDoor) and not class.is(obj, Litter) then
+      items[#items + 1] = {kind.id, obj.tile_x, obj.tile_y, obj.direction}
+    end
+  end
+  table.sort(items, function(a, b)
+    for i = 1, 4 do
+      if a[i] ~= b[i] then return a[i] < b[i] end
+    end
+    return false
+  end)
+  return items
+end
+
+--! Encode such a list as "id,x,y,direction;..." for a command.
+function builder.encodeItems(items)
+  local parts = {}
+  for _, item in ipairs(items or {}) do
+    parts[#parts + 1] = string.format("%s,%d,%d,%s", item[1], item[2], item[3], item[4])
+  end
+  return table.concat(parts, ";")
+end
+
+function builder.decodeItems(text)
+  local items = {}
+  for id, x, y, direction in tostring(text or ""):gmatch("([%w_]+),(%d+),(%d+),(%a+)") do
+    items[#items + 1] = {id, tonumber(x), tonumber(y), direction}
+  end
+  return items
+end
+
+--! What repairing a destroyed room costs `hospital`: a new one with the
+--! furniture it needs, and everything else that stood in it.
+function builder.repairPrice(room, hospital)
+  local progress = hospital.research.research_progress[room.room_info]
+  local price = progress and progress.build_cost or 0
+  local needed = {}
+  for id, n in pairs(room.room_info.objects_needed or {}) do needed[id] = n end
+  for _, item in ipairs(room.mp_items or {}) do
+    if (needed[item[1]] or 0) > 0 then
+      needed[item[1]] = needed[item[1]] - 1
+    else
+      price = price + (hospital:getObjectBuildCost(item[1]) or 0)
+    end
+  end
+  return price
+end
+
 --! A build_room command that builds `room` again where it is: its type,
---! outline, door and windows (a destroyed room repaired). Nil if its door is
+--! outline, door, windows and what stood in it (a destroyed room repaired). Nil if its door is
 --! not known: a room with swing doors built before rooms remembered theirs.
 function builder.repairCommand(world, room)
   local x, y, w, h = room.x, room.y, room.width, room.height
@@ -143,7 +199,8 @@ function builder.repairCommand(world, room)
   end
   return {kind = "build_room", room = room.room_info.id, x = x, y = y, w = w, h = h, repair = 1,
       door_x = door_x, door_y = door_y, door_wall = door_wall,
-      windows = builder.encodeWindows(builder.windowsOfRoom(world, room))}
+      windows = builder.encodeWindows(builder.windowsOfRoom(world, room)),
+      items = room.mp_items and builder.encodeItems(room.mp_items) or nil}
 end
 
 -- Values the room editor paints on the overlay layer (4) in front of a door
@@ -411,7 +468,12 @@ local function try_build(world, hospital, cmd)
     hold_keys(ui, dlg)
     return room, nil, dlg
   end
-  local ok, why, kept = builder.autoFurnish(dlg, room, cmd, {})
+  local placed = {}
+  if tonumber(cmd.repair) == 1 and cmd.items then
+    builder.restoreItems(world, hospital, dlg, room, builder.decodeItems(cmd.items))
+    placed = builder.roomItems(room)
+  end
+  local ok, why, kept = builder.autoFurnish(dlg, room, cmd, placed)
   if not ok and kept then
     -- A destroyed room repaired whose objects do not all fit where they
     -- would be placed automatically (its player had put them elsewhere by
@@ -424,6 +486,59 @@ local function try_build(world, hospital, cmd)
   end
   if not ok then return nil, why end
   return builder.finishEditor(dlg, room)
+end
+
+--! A repair: what stood in the room goes back to its place (Argus,
+--! 2026-12-23: plants, radiators and extinguishers were gone, and the rest
+--! stood elsewhere). What the room does not need is bought, as long as the
+--! money lasts; it goes first, while the editor still has the rest to place.
+--! Something that does not fit any more is left out, and autoFurnish finds a
+--! place for what the room needs.
+function builder.restoreItems(world, hospital, dlg, room, items)
+  local function listed(id)
+    for i, o in ipairs(dlg.objects) do
+      if o.object.id == id and o.qty > 0 then return i end
+    end
+  end
+  local function put(item)
+    local index = listed(item[1])
+    if not index or dlg.phase ~= "objects" then return false end
+    local kind = dlg.objects[index].object
+    if not kind.orientations[item[4]] then return false end
+    dlg:setActiveIndex(index)
+    dlg:setOrientation(item[4])
+    dlg:setBlueprintCell(item[2], item[3])
+    if not dlg.object_blueprint_good then return false end
+    dlg:placeObject()
+    return true
+  end
+  -- (The walls and the rest of the room are paid at the end.)
+  local rest = hospital.research.research_progress[room.room_info].build_cost
+  for id, n in pairs(room.room_info.objects_needed or {}) do
+    rest = rest - n * (hospital:getObjectBuildCost(id) or 0)
+  end
+  local allowed, needed, needs, extras = {}, {}, {}, {}
+  for _, id in ipairs(room.room_info.objects_additional or {}) do allowed[id] = true end
+  for id, n in pairs(room.room_info.objects_needed or {}) do allowed[id], needed[id] = true, n end
+  for _, item in ipairs(items) do
+    local id = item[1]
+    if (needed[id] or 0) > 0 then
+      needed[id] = needed[id] - 1
+      needs[#needs + 1] = item
+    elseif allowed[id] and TheApp.objects[id] then
+      extras[#extras + 1] = item
+    end
+  end
+  for _, item in ipairs(extras) do
+    local cost = hospital:getObjectBuildCost(item[1]) or 0
+    if world.free_build_mode or hospital.balance - rest >= cost then
+      dlg:addObjects({{object = TheApp.objects[item[1]], qty = 1}}, true)
+      if not put(item) then
+        dlg:removeObjects({{object = TheApp.objects[item[1]], qty = 1}}) -- (the money comes back)
+      end
+    end
+  end
+  for _, item in ipairs(needs) do put(item) end
 end
 
 local orientations = {"north", "east", "south", "west"}

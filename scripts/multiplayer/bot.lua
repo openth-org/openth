@@ -1290,7 +1290,11 @@ function Bot:answerOffers()
       -- (From a team mate in a race of two teams: welcome.)
       local accept = not self.world:mpRivals(self.world.hospitals[offer.from], mine)
       local line, filled
-      if accept and offer.ask then
+      if offer.ask and (offer.kind == "research" or not accept) then
+        -- (Research asked for, or one of its staff by a rival: Manager:tradeAskAnswer.)
+        accept = self.manager and self.manager:tradeAskAnswer(offer) or false
+        line = pick(accept and LINES.accept or LINES.refuse)
+      elseif accept and offer.ask then
         -- (A team mate asks for one of its staff, handlers.ask_staff: sent
         -- if it can do without them, Manager:staffAskAnswer.)
         accept = self.manager and self.manager:staffAskAnswer(offer) or false
@@ -1341,7 +1345,7 @@ function Bot:answerOffers()
       -- A rival's: the refusal goes to whoever made the offer, not to
       -- everybody (Jan, 2026-11-11: Bot Bertie's "Do I look that gullible,
       -- Argus?" was seen by all).)
-      local to
+      local to, answers
       if not self.world:mpRivals(self.world.hospitals[offer.from], mine) then
         to = "team"
       else
@@ -1349,8 +1353,9 @@ function Bot:answerOffers()
         local who = self.manager and self.manager:contactsOf(offer.from)
         local peers = who and who.peers or self:peopleOfHospital(offer.from)
         to = #peers > 0 and table.concat(peers, ",") or false
+        answers = peers[1]
       end
-      if to then self:say(line, delay + typing(line), to) end
+      if to then self:say(line, delay + typing(line), to, nil, nil, answers) end
     end
   end
 end
@@ -1666,7 +1671,7 @@ function Bot:plotWaitTick()
   log(fmt("plot %d for %s: not offered after all (%s)", w.plot, w.name, why))
   local key = why == "people on the plot" and "busy" or Manager.PLOT_REFUSED[why] or "none"
   local line = fill_in(pick(CHAT.plot_ask[key]), {name = w.name, plot = w.plot})
-  self:say(line, typing(line), w.reply_to)
+  self:say(line, typing(line), w.reply_to, nil, nil, tonumber(w.reply_to))
 end
 
 --! The plots this hospital is handing over (an offer waiting for an answer,

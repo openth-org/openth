@@ -34,6 +34,7 @@ describe("Multiplayer scores", function()
         num_cured = {win_value = 100, max_min = 1, start = 0},
       }},
       getAttribute = function(_, h, name) return h[name] end,
+      goalAttribute = function(_, h, name) return name == "balance" and h.balance - h.loan or h[name] end,
     }
     return {hospitals = hospitals, mp_coop = {players = #hospitals}, endconditions = ends}
   end
@@ -54,8 +55,15 @@ describe("Multiplayer scores", function()
 
   it("keeps the full score for a win only: a loan still open", function()
     local a = hosp("A", 700, 60000, 100)
-    a.loan = 10000
+    a.balance, a.loan = 70000, 10000
     assert.equal(999, scores.score(world_of({a}), a))
+  end)
+
+  it("does not grow with borrowed money (Argus, 2026-12-23)", function()
+    local a = hosp("A", 550, 45000, 25)
+    local before = scores.score(world_of({a}), a)
+    a.balance, a.loan = 45000 + 20000, 20000
+    assert.equal(before, scores.score(world_of({a}), a))
   end)
 
   it("takes the best win group and at-most goals", function()

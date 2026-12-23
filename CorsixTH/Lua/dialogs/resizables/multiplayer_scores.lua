@@ -70,6 +70,7 @@ function UIMultiplayerFinalScores.drawBoard(ui, canvas, scr_w, scr_h)
   local app = ui and ui.app
   local world = app and app.world
   local M = scores()
+  board.rect = nil -- (where it is: the mini-map stays clear of it)
   if not M.boardOn(app) or not M.available(world) then
     board.rows = nil
     return
@@ -105,6 +106,7 @@ function UIMultiplayerFinalScores.drawBoard(ui, canvas, scr_w, scr_h)
     if x < right + 6 * s then bottom = math.min(bottom, py - 4 * s) end
   end
   local y = bottom - h
+  board.rect = {x, y, w, h}
   -- Dark and a little see-through (alpha in the top byte, as the hold tint).
   canvas:drawRect(176 * 0x1000000 + 24 * 0x10000 + 20 * 0x100 + 16, x, y, w, h)
   font:draw(canvas, header, x + pad, y + pad + 3 * s)

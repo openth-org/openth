@@ -1049,7 +1049,7 @@ local function goalScore(world, hospital)
   local total = 0
   for _, name in ipairs(names) do
     local goal = goals[name]
-    local value = conditions:getAttribute(hospital, name) or 0
+    local value = conditions:goalAttribute(hospital, name) or 0
     local share
     if goal.max_min == 1 then
       share = goal.win_value > 0 and value / goal.win_value or 1

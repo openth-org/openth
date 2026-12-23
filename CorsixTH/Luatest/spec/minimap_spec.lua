@@ -72,6 +72,50 @@ describe("Minimap", function()
     end
   end)
 
+  describe("put elsewhere", function()
+    local grip = Minimap.grip()
+    local screens = {{2560, 1440, 1, {x = 960, y = 1392, w = 640, zoom = 1}},
+        {1024, 768, 1, {x = 192, y = 720, w = 640, zoom = 1}}, {640, 480, 1, {x = 0, y = 432, w = 640, zoom = 1}},
+        {1600, 720, 2, {x = 40, y = 612, w = 1408, zoom = 1.1}}}
+
+    it("is in the corner asked for, on the screen, off the bar and the menu", function()
+      for _, c in ipairs(screens) do
+        local w, h, s, bar = c[1], c[2], c[3], c[4]
+        assert.same(Minimap.place(w, h, s, bar, 0.17), (Minimap.placeAt("bottom_left", w, h, s, bar, 0.17, nil, grip)))
+        assert.same(Minimap.place(w, h, s, bar, 0.17), (Minimap.placeAt("nonsense", w, h, s, bar, 0.17, nil, grip)))
+        for _, corner in ipairs({"top_left", "top_right", "bottom_right"}) do
+          local r = Minimap.placeAt(corner, w, h, s, bar, 0.17, nil, grip)
+          assert.is_true(r.x >= 0 and r.x + r.w <= w and r.y - grip * s >= 18 * s and r.y + r.h <= h)
+          assert.is_false(overlaps(r, bar.x, bar.y, bar.w, h - bar.y))
+          if corner == "top_left" then assert.is_true(r.x < w / 2 and r.y < h / 2) end
+          if corner == "top_right" then assert.is_true(r.x + r.w > w / 2 and r.y < h / 2) end
+          if corner == "bottom_right" then assert.is_true(r.x + r.w > w / 2 and r.y + r.h > h / 2) end
+        end
+      end
+    end)
+
+    it("stays on the screen and off the bar and the boards wherever it is dragged", function()
+      for _, c in ipairs(screens) do
+        local w, h, s, bar = c[1], c[2], c[3], c[4]
+        for _, at in ipairs({{-500, -500}, {w + 500, h + 500}, {w / 2, h}, {w / 3, h / 3}}) do
+          local r = Minimap.placeAt(at, w, h, s, bar, 0.17, nil, grip)
+          assert.is_true(r.x >= 0 and r.x + r.w <= w and r.y >= 0 and r.y + r.h <= h)
+          assert.is_false(overlaps(r, bar.x, bar.y, bar.w, h - bar.y))
+        end
+      end
+      local board = {2200, 1100, 340, 300}
+      local r = Minimap.placeAt("bottom_right", 2560, 1440, 1, screens[1][4], 0.17, {board}, grip)
+      assert.is_false(overlaps(r, board[1], board[2], board[3], board[4]))
+    end)
+
+    it("keeps a place as a share of the screen", function()
+      local w, h, s, bar = 2560, 1440, 1, screens[1][4]
+      local r, area = Minimap.placeAt("0.500 0.250", w, h, s, bar, 0.17, nil, grip)
+      assert.near((area[1] + area[3]) / 2, r.x, 1)
+      assert.near(area[2] + (area[4] - area[2]) / 4, r.y, 1)
+    end)
+  end)
+
   local function plots(x0, y0, x1, y1)
     local list = {}
     for i = 1, N * N do list[i] = 0 end
@@ -170,6 +214,33 @@ describe("Minimap", function()
       local _, _, w_out, h_out = Minimap.viewRect(ui, Minimap.rect(ui))
       assert.near(2 * w, w_out, 0.01)
       assert.near(2 * h, h_out, 0.01)
+    end)
+
+    it("is dragged by its handle, and the place is kept", function()
+      local saved = 0
+      ui.app.saveConfig = function() saved = saved + 1 end
+      Minimap.rect = function(_, want)
+        local corners = {bottom_left = {20, 400}, top_left = {20, 30}, top_right = {460, 30}, bottom_right = {460, 400}}
+        local at = corners[want] or Minimap.dragged and {Minimap.dragged[1], Minimap.dragged[2]} or corners.bottom_left
+        return {x = at[1], y = at[2], w = 320, h = 160}, {20, 30, 460, 400}
+      end
+      local x0, y0 = middle()
+      assert.is_true(Minimap.down(ui, 1, 180, 394)) -- (on the handle, above the picture)
+      assert.is_true(Minimap.move(ui, 280, 300))
+      local x, y = middle()
+      assert.near(x0, x, 0.01) -- (the view stays)
+      assert.near(y0, y, 0.01)
+      Minimap.dragged = {240, 215}
+      assert.is_true(Minimap.up(1))
+      assert.equal("0.500 0.500", ui.app.config.minimap_place)
+      assert.equal(1, saved)
+      -- Let go near a corner: that corner.
+      assert.is_true(Minimap.down(ui, 1, 400, 208))
+      Minimap.move(ui, 600, 40)
+      Minimap.dragged = {450, 45}
+      Minimap.up(1)
+      assert.equal("top_right", ui.app.config.minimap_place)
+      Minimap.dragged = nil
     end)
 
     it("leaves clicks beside it and on a window over it alone", function()

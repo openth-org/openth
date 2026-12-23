@@ -28,8 +28,10 @@ SOFTWARE. --]]
 --! hospital started (the start money, the neutral reputation, else 0) to the
 --! goal is 0 to 1, a goal met is 1. The score is their average out of
 --! M.MAX, so M.MAX is every goal met (the hospital's best win group, as the
---! progress report). A loan still open stops a win (EndConditions), so it
---! stops the full score too. Only for the screen: it reads the game, it
+--! progress report). Borrowed money is no way towards the money goal
+--! (EndConditions:goalAttribute); a loan still open stops a win
+--! (EndConditions), so it stops the full score too. Only for the screen: it
+--! reads the game, it
 --! changes nothing in it (each peer works it out from the same game).
 local M = {}
 
@@ -88,7 +90,7 @@ function M.score(world, hospital)
   for _, group in pairs(groups) do
     local sum, count = 0, 0
     for name, goal in pairs(group) do
-      sum = sum + M.goalProgress(ends:getAttribute(hospital, name), goal)
+      sum = sum + M.goalProgress(ends:goalAttribute(hospital, name), goal)
       count = count + 1
     end
     if count > 0 then best = math.max(best, sum / count) end

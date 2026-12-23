@@ -234,7 +234,7 @@ function EndConditions:_checkWinGroup(hospital, win_table)
   local met_count, total_count = 0, 0
   for crit_name, crit_table in pairs(win_table) do
     local max_min = crit_table.max_min == 1 and 1 or -1
-    if (self:getAttribute(hospital, crit_name) - crit_table.win_value) * max_min >= 0 then
+    if (self:goalAttribute(hospital, crit_name) - crit_table.win_value) * max_min >= 0 then
       met_count = met_count + 1
     end
     total_count = total_count + 1
@@ -280,6 +280,18 @@ function EndConditions:getAttribute(hospital, attribute)
   if attribute == "value" and value and world and world.mp_coop and
       MultiplayerSession.botLevel(world, world:getHospitalIndex(hospital)) == "hard" then
     value = math.floor(value * World.MP_BOT_HARD_VALUE)
+  end
+  return value
+end
+
+--! The attribute as it counts towards a goal to win. In multiplayer, money
+--! borrowed from the bank is not the hospital's own: it lifted the scores and
+--! the progress report's bar (Argus, 2026-12-23). A win needs the loan paid
+--! back anyway (checkEndGame). Losing goes by the balance as it is.
+function EndConditions:goalAttribute(hospital, attribute)
+  local value = self:getAttribute(hospital, attribute)
+  if attribute == "balance" and value and hospital.world and hospital.world.mp_coop then
+    value = value - (hospital.loan or 0)
   end
   return value
 end
@@ -393,7 +405,8 @@ function EndConditions:generateAdvice(hospital)
   for _, crit_table in ipairs(crit_data) do
     local crit_name = crit_table.name
     local target = crit_table.win_value or crit_table.lose_value
-    local measure = self:getAttribute(hospital, crit_name)
+    local measure = crit_table.win_value and self:goalAttribute(hospital, crit_name) or
+        self:getAttribute(hospital, crit_name)
     local gap = math.abs(target - measure)
     local step = get_progress(measure, target, crit_table.start,
         not not crit_table.lose_value, crit_table.max_min)

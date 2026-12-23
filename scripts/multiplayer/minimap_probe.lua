@@ -91,7 +91,9 @@ local ok, err = pcall(function()
     fail(("click at %.1f,%.1f shows %.1f,%.1f"):format(tx, ty, cx, cy))
   end
   -- A drag from off its middle: no jump, then as far as the pointer.
-  local gx, gy = cx + w * 0.3, cy + h * 0.3
+  -- (Towards the middle of the picture: a big view's rectangle may stick out.)
+  local gx = cx + w * (cx > r.x + r.w / 2 and -0.3 or 0.3)
+  local gy = cy + h * (cy > r.y + r.h / 2 and -0.3 or 0.3)
   down(gx, gy)
   local jx, jy = centre(ui)
   if not near(jx, cx, 1) or not near(jy, cy, 1) then fail("the rectangle jumped when taken") end
@@ -158,6 +160,43 @@ local ok, err = pcall(function()
   local seen_after = sdl.getTicks() - from
   th:setCell(camera_x, camera_y, 1, old[1])
   if Minimap.state.bitmap == before then fail("a changed tile never showed") end
+
+  -- The other corners (OPTIONS > MINI-MAP), then dragged by its handle and
+  -- let go in the middle, and back to a corner.
+  local save_config, saved = TheApp.saveConfig, 0
+  TheApp.saveConfig = function() saved = saved + 1 end -- (not into the config file)
+  local function on_screen(what)
+    local at = Minimap.rect(ui)
+    if at.x < 0 or at.y < 0 or at.x + at.w > sw or at.y + at.h > sh then fail(what .. ": off the screen") end
+    return at
+  end
+  for _, corner in ipairs({"top_left", "top_right", "bottom_right"}) do
+    TheApp.config.minimap_place = corner
+    local at = on_screen(corner)
+    if corner:find("right") and at.x < sw / 2 - at.w or corner:find("top") and at.y > sh / 2 then fail(corner) end
+    shot("6-" .. corner)
+  end
+  TheApp.config.minimap_place = "bottom_left"
+  local at = Minimap.rect(ui)
+  local hx, hy = at.x + at.w / 2, at.y - 5 * s
+  local vx0, vy0 = ui.screen_offset_x, ui.screen_offset_y
+  down(hx, hy)
+  for i = 1, 10 do move(hx + (sw / 2 - hx) * i / 10, hy + (sh / 3 - hy) * i / 10) end
+  up(sw / 2, sh / 3)
+  local there = on_screen("dragged")
+  if not near(there.x + there.w / 2, sw / 2, 4) or not near(there.y - 5 * s, sh / 3, 4) then
+    fail(("dragged to %d,%d, it is at %d,%d"):format(sw / 2, sh / 3, there.x + there.w / 2, there.y - 5 * s))
+  end
+  if ui.screen_offset_x ~= vx0 or ui.screen_offset_y ~= vy0 then fail("the view moved with the mini-map") end
+  if saved ~= 1 or not TheApp.config.minimap_place:find("^[%d.]+ [%d.]+$") then fail("the place was not kept") end
+  shot("7-moved")
+  hx, hy = there.x + there.w / 2, there.y - 5 * s
+  down(hx, hy)
+  move(hx - 10, hy + 10)
+  move(at.x + at.w / 2 + 6, at.y - 5 * s - 6)
+  up(at.x + at.w / 2 + 6, at.y - 5 * s - 6)
+  if TheApp.config.minimap_place ~= "bottom_left" then fail("not back in its corner: " .. TheApp.config.minimap_place) end
+  TheApp.saveConfig = save_config
 
   -- OPTIONS > MINI-MAP.
   TheApp.config.minimap = false

@@ -1373,7 +1373,7 @@ local function run()
     -- steps), as a person who knows the level would.
     for i = #TheApp.ui.windows, 1, -1 do
       local win = TheApp.ui.windows[i]
-      if win.mp_briefing then
+      if win.mp_briefing and session.hold_done_sent == nil then
         briefing_seen = briefing_seen or session.step
         local keep = tonumber(os.getenv("MP_KEEP_BRIEFING") or "") or 0
         if keep > 0 and session.step - briefing_seen >= 5 then shot("briefing", true) end
@@ -1381,7 +1381,14 @@ local function run()
           log(string.format("UI: closed the briefing at step %d (game hours %d)", session.step,
               world.mp_hours or 0))
           win:close()
+          -- (The first X only says "ready" while others read: read on for
+          -- MP_READ_ON=1, else the second one closes it.)
+          if TheApp.ui:getWindow(UIInformation) == win and not os.getenv("MP_READ_ON") then win:close() end
           briefing_seen = nil
+          if os.getenv("MP_READ_ON") then
+            TheApp.ui:onTick()
+            shot("briefing-read-on", true)
+          end
         end
       end
     end
@@ -1395,7 +1402,12 @@ local function run()
         log(string.format("UI: closed the annual report at step %d (game hours %d)", session.step,
             world.mp_hours or 0))
         report:close()
+        if TheApp.ui:getWindow(UIAnnualReport) == report and not os.getenv("MP_READ_ON") then report:close() end
         report_seen = nil
+        if os.getenv("MP_READ_ON") then
+          TheApp.ui:onTick()
+          shot("report-read-on")
+        end
       end
     end
     local hold_box = TheApp.ui:getWindow(rawget(_G, "UIMultiplayerHoldWait"))
@@ -1405,7 +1417,9 @@ local function run()
     if hold_box and not hold_box_logged then
       hold_box_logged = true
       log(string.format("UI: hold box at step %d (game hours %d): %s | %s", session.step, world.mp_hours or 0,
-          plain_text(hold_box.text_panel.label or ""), hold_time or "-"))
+          hold_box.text_panel and plain_text(hold_box.text_panel.label or "") or
+              "Still reading: " .. table.concat(hold_box.waiting or {}, ", "),
+          hold_time or "-"))
       shot("hold-box")
     elseif not hold_box and hold_box_logged then
       hold_box_logged = false
@@ -1692,7 +1706,8 @@ local function run()
           if found then
             local rb = corsixth.require("mp_room_builder")
             local shape = rb.repairCommand(world, found)
-            local price = world.ui.hospital.research.research_progress[found.room_info].build_cost
+            local price = rb.repairPrice(found, world.ui.hospital)
+            log("UI: crashed room's items: " .. rb.encodeItems(found.mp_items))
             log(string.format("UI: repairing crashed room #%d (%s) at step %d: %d,%d %dx%d door %s,%s,%s windows %s; " ..
                 "balance %d, price %d", found.id, found.room_info.id, session.step, found.x, found.y, found.width,
                 found.height, tostring(shape and shape.door_x), tostring(shape and shape.door_y),
@@ -1714,9 +1729,11 @@ local function run()
             end
           end
           if room then
-            local shape = corsixth.require("mp_room_builder").repairCommand(world, room)
+            local rb = corsixth.require("mp_room_builder")
+            local shape = rb.repairCommand(world, room)
             local objects = 0
             for _ in pairs(room.objects) do objects = objects + 1 end
+            log("UI: repaired room's items: " .. rb.encodeItems(rb.itemsOfRoom(room)))
             log(string.format("UI: repaired room #%d (%s) at %d,%d %dx%d: crashed %s, built %s, door %s,%s,%s " ..
                 "windows %s, objects %d; balance %d", room.id, id, room.x, room.y, room.width, room.height,
                 tostring(room.crashed or false), tostring(room.is_active or false), tostring(shape and shape.door_x),
@@ -4538,6 +4555,33 @@ local function run()
           world.ui.toggled_transparency = true
           world.ui:setWallsTransparent(true)
           log("UI: transparent walls on")
+        elseif a == "askresearch" then
+          -- askresearch:<hospital>:<price>: a fax asking that hospital for the
+          -- first research it could share (handlers.ask_research).
+          local to, price = entry.arg:match("^(%d+):(%d+)$")
+          local item = MultiplayerSession.shareableResearch(world.hospitals[tonumber(to)], world.ui.hospital)[1]
+          log(string.format("UI: asks hospital %s for %s at step %d; balance %d", to, item and item.key or "nothing",
+              session.step, math.floor(world.ui.hospital.balance)))
+          if item then
+            session:issue({kind = "ask_research", to = tonumber(to), items = item.key, price = tonumber(price)})
+          end
+        elseif a == "chathistory" then
+          -- MULTIPLAYER > CHAT HISTORY, everybody's lines, then the people's
+          -- (chathistory:sample: with a bot's lines among them, a picture).
+          for i = 1, entry.arg == "sample" and 20 or 0 do
+            session.lobby:_keepChat("Bot Bertie: " .. (i % 3 == 0 and "I have built a GP's office and a pharmacy, " ..
+                "and I have hired a nurse. The next patients may come, the benches are ready for them too." or
+                "Morning, everybody!"), i % 5 == 0 and true or false, UIMultiplayerChat.colourOf(3, true), true)
+          end
+          local win = UIMultiplayerChatHistory(world.ui)
+          world.ui:addWindow(win)
+          log(string.format("UI: chat history: %d rows", #win.rows))
+          shot("chat-history")
+          win:setFilter(true)
+          log(string.format("UI: chat history, players only: %d rows", #win.rows))
+          shot("chat-history-players")
+          win:setFilter(false)
+          win:close()
         elseif a == "faxtexts" then
           -- The first line of every fax this player has (own or for everyone).
           local lines = {}

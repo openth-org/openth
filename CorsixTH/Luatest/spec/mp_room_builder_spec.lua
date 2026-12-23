@@ -37,4 +37,33 @@ describe("Multiplayer room builder", function()
     builder.releaseArea(world, 3, 4, 2, 2)
     assert.is_false(flags["3,4"])
   end)
+
+  -- A repaired room gets back what stood in it (Argus, 2026-12-23).
+  it("notes what stands in a room, without its door and second halves", function()
+    local function object(id, x, y, direction)
+      return {tile_x = x, tile_y = y, direction = direction,
+          object_type = {id = id, orientations = {north = {}, east = {}}}}
+    end
+    local door, bed = object("door", 5, 5, "north"), object("bed", 7, 6, "east")
+    local slave = object("bed2", 7, 7, "east")
+    slave.master = bed
+    local room = {door = door, objects = {[door] = true, [bed] = true, [slave] = true,
+        [object("plant", 9, 9, "north")] = true, [object("bed", 7, 3, "north")] = true}}
+    local items = builder.itemsOfRoom(room)
+    assert.same({{"bed", 7, 3, "north"}, {"bed", 7, 6, "east"}, {"plant", 9, 9, "north"}}, items)
+    local text = builder.encodeItems(items)
+    assert.equal("bed,7,3,north;bed,7,6,east;plant,9,9,north", text)
+    assert.same(items, builder.decodeItems(text))
+    assert.same({}, builder.decodeItems(nil))
+  end)
+
+  it("asks for a new room and the extra items", function()
+    local info = {objects_needed = {bed = 1, desk = 1}}
+    local hospital = {research = {research_progress = {[info] = {build_cost = 2000}}},
+        getObjectBuildCost = function(_, id) return id == "bed" and 200 or 30 end}
+    local room = {room_info = info}
+    assert.equal(2000, builder.repairPrice(room, hospital)) -- (a wreck from an older save)
+    room.mp_items = {{"bed", 7, 3, "north"}, {"bed", 7, 6, "east"}, {"desk", 1, 1, "north"}, {"plant", 9, 9, "north"}}
+    assert.equal(2000 + 200 + 30, builder.repairPrice(room, hospital))
+  end)
 end)

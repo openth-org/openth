@@ -139,13 +139,20 @@ local function get_month_string(num)
   return _S.months[num]
 end
 
+--! Where the hospital stands on a win or lose criterion (towards a win
+--! without borrowed money in multiplayer: EndConditions:goalAttribute).
+function UIProgressReport.criterionValue(world, hospital, crit_table)
+  if crit_table.lose_value then return world.endconditions:getAttribute(hospital, crit_table.name) end
+  return world.endconditions:goalAttribute(hospital, crit_table.name)
+end
+
 --! The tooltip of a win or lose criterion, for the selected hospital.
 function UIProgressReport:criterionTooltip(crit_table)
   local world = self.ui.app.world
   local hospital = world.hospitals[self.selected] or self.ui.hospital
   local crit_name = crit_table.name
   local res_value = crit_table.lose_value or crit_table.win_value
-  local cur_value = world.endconditions:getAttribute(hospital, crit_name)
+  local cur_value = UIProgressReport.criterionValue(world, hospital, crit_table)
   local S = _S.multiplayer_window
   if self.selected ~= self.own and S.goal_other[crit_name] then
     -- Another player's hospital (multiplayer): the original texts say "you".
@@ -309,8 +316,7 @@ function UIProgressReport:draw(canvas, x, y)
   for _, crit_table in ipairs(self.crit_data) do
     if crit_table.visible then
       local sprite_offset = crit_table.red and 2 or 0
-      local crit_name = crit_table.name
-      local cur_value = world.endconditions:getAttribute(selected_hospital, crit_name)
+      local cur_value = UIProgressReport.criterionValue(world, selected_hospital, crit_table)
       local height
       if crit_table.red then
         local lose = crit_table.lose_value

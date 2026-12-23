@@ -235,10 +235,13 @@ stays smooth, and how long a click takes to happen ("actions take 108 ms").
 - **Everything is shared:** every action happens on every player's game a
   moment after the click. If one player is slower or pauses, the others wait
   ("Waiting for the other player...").
-- **The year end and winning:** the game stands still for everybody while
-  the annual report is open: it goes on once every hospital's player has
-  closed theirs (at most 3 minutes); who is still reading is shown
-  meanwhile. The same when a win fax comes: the game waits until it is
+- **The briefing, the year end and winning:** the game stands still for
+  everybody while the briefing of a new game or the annual report is open:
+  it goes on once every hospital's player has clicked its X (at most 3
+  minutes). A strip at the top shows who is ready and who still reads. After
+  your own X the window stays open, so you can read on while you wait; it
+  closes by itself when the game goes on, or at a second X. The
+  game also waits when a win fax comes, until it is
   answered (at most 5 minutes).
 - **Speed and pause** are shared too; the room's connection limits the top
   speed. Any player can pause or unpause, at once (the chat works while
@@ -292,7 +295,10 @@ stays smooth, and how long a click takes to happen ("actions take 108 ms").
   **BOT CHAT** (same menu, for you only, kept for the next games) shows
   everything bots say (the default), **no small talk** (their answers and
   what a team mate bot tells you, without greetings and taunts), or nothing
-  from bots. On the town map, land on
+  from bots but their answers to you. A bot that wants to buy research or a
+  member of staff from you sends a fax, not a chat line. **CHAT HISTORY**
+  (same menu) lists what was written since you joined the room, as far as
+  you could see it; **Players only** leaves out the bots. On the town map, land on
   another player's side shows that player's name and "not for sale". The
   **MULTIPLAYER** menu, **TRADE WITH OTHER PLAYERS** deals with one player at
   a time: their name, on their colour and with "your ally" or "your rival", is
@@ -405,9 +411,14 @@ stays smooth, and how long a click takes to happen ("actions take 108 ms").
   announcements on).
 - **Destroyed rooms** (an earthquake, or a machine used until it blew up):
   click the room. The game asks whether to **repair** it: it is built again
-  where it was, with the same door and windows and its furniture, for the
-  price of a new one. Say No and it offers to **clear it away** (for the
+  where it was, with the same door and windows and everything that stood in
+  it, for the price of a new one (and of the extras you had bought for it; a
+  hospital short of money gets as many of those as it can pay). Say No and it offers to **clear it away** (for the
   removal cost) so the space is free for something else.
+- **The mini-map** can go into any corner: **OPTIONS**, **MINI-MAP**. Or
+  drag it by the bar on its top edge to any place on the screen.
+- **Loans** count for nothing but your bank balance: goals, scores, the
+  progress report and the annual report use your balance less what you owe.
 - **Emergencies and epidemics:** a click on the white face of the watch
   shows one of the patients (a right-click goes on to the next one).
 - **Epidemics:** declaring one (the first fax) costs less than in single

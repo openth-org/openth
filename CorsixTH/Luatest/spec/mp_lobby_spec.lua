@@ -171,7 +171,10 @@ describe("MultiplayerLobby", function()
     -- A bot's answer to this player (re=, or a private line) shows even
     -- with BOT CHAT off; an answer to somebody else and small talk do not.
     assert.is_true(MultiplayerLobby.chatShown("off", {text = "yes", re = "2"}, bot, 1, 2))
-    assert.is_true(MultiplayerLobby.chatShown("off", {text = "psst", to = "2"}, bot, 1, 2))
+    assert.is_true(MultiplayerLobby.chatShown("useful", {text = "psst", to = "2"}, bot, 1, 2))
+    assert.is_true(MultiplayerLobby.chatShown("off", {text = "yes", to = "2", re = "2"}, bot, 1, 2))
+    -- (Not what it writes to them by itself. Argus, 2026-12-23.)
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "psst", to = "2"}, bot, 1, 2))
     assert.is_false(MultiplayerLobby.chatShown("off", {text = "yes", re = "3"}, bot, 1, 2))
     assert.is_false(MultiplayerLobby.chatShown("off", {text = "team", to = "2,3", team = "1"}, bot, 1, 2))
     assert.is_false(MultiplayerLobby.chatShown("off", {text = "hi", re = "2", banter = "1"}, bot, 1, 2))
@@ -184,8 +187,9 @@ describe("MultiplayerLobby", function()
     end
     assert.is_true(MultiplayerLobby.chatShown("every", hello, bot, 5))
     -- Hidden lines do not reach the chat list.
-    local saved = _G.TheApp
+    local saved, saved_chat = _G.TheApp, rawget(_G, "UIMultiplayerChat")
     _G.TheApp = {config = {multiplayer_bot_chat = "useful"}}
+    rawset(_G, "UIMultiplayerChat", {colourOf = function(_, bot) return bot and "grey" or "blue" end})
     local lobby, t = make_lobby()
     t.inbox = {"WELCOME id=1 proto=1",
       "JOINED difficulty=full level=2 max=3 mode=coop owner=1 peer=1 room=r",
@@ -196,7 +200,18 @@ describe("MultiplayerLobby", function()
       "CHAT name=Bot%20Agnes peer=2 text=Your%20ward%20is%20ready",
       "CHAT banter=1 name=Alice peer=1 text=hi"}
     lobby:poll()
+    assert.is_true(lobby:_isPerson("1"))
+    assert.is_false(lobby:_isPerson("2")) -- (a bot)
+    assert.is_false(lobby:_isPerson("0")) -- (the server's own lines: "Anna joined")
     _G.TheApp = saved
+    rawset(_G, "UIMultiplayerChat", saved_chat)
+    -- (The chat history keeps the same lines, and who is a bot.)
+    assert.equal(2, lobby.chat_history_count)
+    assert.equal("Bot Agnes: Your ward is ready", lobby.chat_history[1].text)
+    assert.is_true(lobby.chat_history[1].bot)
+    assert.equal("Alice: hi", lobby.chat_history[2].text)
+    assert.is_false(lobby.chat_history[2].bot)
+    assert.truthy(lobby.chat_history[2].time:match("^%d%d:%d%d$"))
     assert.equal(2, #lobby.chat)
     assert.equal("Your ward is ready", lobby.chat[1].text)
     assert.equal("hi", lobby.chat[2].text)

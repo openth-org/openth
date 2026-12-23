@@ -395,7 +395,7 @@ Touch.ZOOM = {
   -- the default X larger"); the multiplayer chat and its line ("the chat
   -- window is tiny ... should be doubled in size").
   UIMachine = 2, UIStaff = 2, UIPatient = 2,
-  UIMultiplayerChat = 2, UIMultiplayerChatInput = 2,
+  UIMultiplayerChat = 2, UIMultiplayerChatInput = 2, UIMultiplayerChatHistory = 2,
   -- The chart screens (bank, graphs, staff...): as tall as the room above
   -- the bottom bar allows (Jan, 2026-12-21: "how could it be redone as a
   -- whole to make it more screen friendly").

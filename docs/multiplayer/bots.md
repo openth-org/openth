@@ -389,7 +389,7 @@ rooms side by side for a game year, one bot each.
 ## Building like expert players (`scripts/multiplayer/bot_learned.lua`)
 
 A server can name expert players (`OPENTH_EXPERTS`, SERVER-SETUP.md
-section 10); the referee saves their games and a nightly job
+section 11); the referee saves their games and a nightly job
 (`corsixth_mp/learn.py`, `layout_learn.py`) writes `learned.lua`. A normal or
 hard bot reads it when it starts; easy bots, and a bot standing in for a
 person who left, keep their own rules:
@@ -627,8 +627,14 @@ What needs the model today:
   ones too). Bots do not answer each other. Small talk (greetings, taunts
   about dirty tricks and rats, remarks nobody asked for) goes out marked
   `banter=1`; each player chooses in MULTIPLAYER > BOT CHAT whether to see
-  all, everything but the small talk, or nothing from bots
-  (`multiplayer_bot_chat` in the config: `all`, `useful`, `off`).
+  all, everything but the small talk, or nothing from bots but answers to
+  their own lines (`multiplayer_bot_chat` in the config: `all`, `useful`,
+  `off`).
+- **Wants of people by fax** (Argus, 2026-12-23): the research or the
+  specialist a bot needs (`M:askForNeeds`, once a month at most) it asks a
+  person for by fax (`ask_research`, `ask_staff`: an ally for free, a rival
+  for money), nothing in the chat, and for the same thing again only a year
+  later. Other bots it asks in the private chat, as before.
 - **Only allies give orders**: wishes, "leave it to me", money, plots and a word to share
   research are done only for an ally (`Bot:isAlly`: the same hospital, the same
   team, or anybody in a co-op game; in a race without teams nobody). Anybody

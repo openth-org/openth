@@ -133,6 +133,11 @@ function UIMultiplayerChat:draw(canvas, x, y)
     table.insert(shown, 1, line)
   end
   local ly = y + 28 * s -- below the menu bar
+  -- (Below the mini-map, when the player has that in the top left corner.)
+  if #shown > 0 then
+    local z = self._zoom or 1
+    ly = y + cth_require("minimap").chatTop(self.ui, (ly - y) * z, 300 * s * z, LINES * 18 * s * z) / z
+  end
   -- (A long line wraps onto more rows, each on a bar as wide as its text.)
   -- (Drawn twice as big on a touch screen, Window.zoomOf: half as wide.)
   local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - 40 * s)
@@ -155,10 +160,16 @@ end
 --! changes).
 function UIMultiplayerChat:_rows(line, max_w)
   if line.rows and line.rows_w == max_w then return line.rows end
+  line.rows, line.rows_w = UIMultiplayerChat.wrap(self.font, line.text, max_w), max_w
+  return line.rows
+end
+
+--! `text` word-wrapped to `max_w` pixels of `font`: its rows.
+function UIMultiplayerChat.wrap(font, text, max_w)
   local rows, cur = {}, nil
-  for word in line.text:gmatch("%S+") do
+  for word in text:gmatch("%S+") do
     local try = cur and (cur .. " " .. word) or word
-    if cur and self.font:sizeOf(try) > max_w then
+    if cur and font:sizeOf(try) > max_w then
       rows[#rows + 1] = cur
       cur = word
     else
@@ -166,7 +177,6 @@ function UIMultiplayerChat:_rows(line, max_w)
     end
   end
   rows[#rows + 1] = cur or ""
-  line.rows, line.rows_w = rows, max_w
   return rows
 end
 
@@ -378,5 +388,135 @@ function UIMultiplayerChatInput:send()
       lobby:send("CHAT", {text = text, to = lobby.chat_target})
     end
   end
+  self:close()
+end
+
+--------------------------------------------------------------------------------
+
+--! MULTIPLAYER > CHAT HISTORY (Argus, 2026-12-23): who wrote what in this
+--! room, as far as this player saw it (MultiplayerLobby.chat_history: not the
+--! others' private lines, not bots' lines that BOT CHAT hides), oldest first,
+--! on a solid background, with a scroll bar. "Players only" leaves the bots'
+--! lines out.
+class "UIMultiplayerChatHistory" (UIResizable)
+
+---@class UIMultiplayerChatHistory: UIResizable
+---@operator call: UIMultiplayerChatHistory
+local UIMultiplayerChatHistory = _G["UIMultiplayerChatHistory"] ---@type UIMultiplayerChatHistory
+
+local HISTORY_W, HISTORY_ROWS, ROW_H = 560, 16, 16
+local TEXT_X, TIME_W = 26, 44 -- a row's text, after the time
+
+function UIMultiplayerChatHistory:UIMultiplayerChatHistory(ui)
+  local S = _S.multiplayer_window
+  local text_h = HISTORY_ROWS * ROW_H + 8
+  self:UIResizable(ui, HISTORY_W, 72 + text_h + 42, Colours.PanelDefault)
+  self.resizable = false
+  self.on_top = true
+  self.esc_closes = true
+  self.modal_class = "mp_chat_history"
+  self:setDefaultPosition(0.5, 0.35)
+  self.default_button_sound = "selectx.wav"
+  self.font = ui.app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
+  self:addBevelPanel(20, 10, HISTORY_W - 40, 20, Colours.Title):setLabel(S.chat_history_caption).lowered = true
+  local function filter(x, label, players_only)
+    return self:addBevelPanel(x, 38, 160, 24, Colours.PanelDefault, nil, nil, nil, Colours.Textbox):setLabel(label)
+        :makeToggleButton(0, 0, 160, 24, nil,
+            --[[persistable:mp_chat_history_filter]] function() self:setFilter(players_only) end)
+  end
+  self.all_button = filter(20, S.chat_history_all, false)
+  self.players_button = filter(186, S.chat_history_players, true)
+  self.text_panel = self:addBevelPanel(20, 70, HISTORY_W - 64, text_h, Colours.Textbox)
+  self.text_panel.lowered = true
+  self.scrollbar = self:addColourPanel(HISTORY_W - 40, 70, 20, text_h, 40, 40, 60)
+      :makeScrollbar(Colours.PanelDefault, --[[persistable:mp_chat_history_scroll]] function() end, 1, 1, HISTORY_ROWS)
+  self:addBevelPanel(HISTORY_W / 2 - 50, 70 + text_h + 10, 100, 24, Colours.PanelDefault):setLabel(S.options_close)
+      :makeButton(0, 0, 100, 24, nil, self.close)
+  self:setFilter(TheApp.mp_chat_players_only or false)
+end
+
+--! Everybody's lines, or only those of the people (kept until the game ends).
+function UIMultiplayerChatHistory:setFilter(players_only)
+  self.players_only = players_only
+  TheApp.mp_chat_players_only = players_only
+  self.all_button:setToggleState(not players_only)
+  self.players_button:setToggleState(players_only)
+  self.rows = nil
+  self:update()
+end
+
+--! The rows to show of the lines `history`: {text, colour, time (a line's
+--! first row only), private}.
+function UIMultiplayerChatHistory.rowsOf(history, players_only, font, max_w)
+  local rows = {}
+  for _, line in ipairs(history) do
+    if not (players_only and line.bot) then
+      for i, text in ipairs(UIMultiplayerChat.wrap(font, line.text, max_w)) do
+        rows[#rows + 1] = {text = text, colour = line.colour, private = line.private,
+            time = i == 1 and line.time or nil}
+      end
+    end
+  end
+  return rows
+end
+
+--! The list anew after a new line, another filter or another scale. At its
+--! end it stays at the end; else at its place.
+function UIMultiplayerChatHistory:update()
+  local lobby = TheApp.mp_session and TheApp.mp_session.lobby
+  local history = lobby and lobby.chat_history or {}
+  local s = TheApp.gfx:getUIScale()
+  local count = lobby and lobby.chat_history_count or 0
+  if self.rows and self.rows_count == count and self.rows_scale == s then return end
+  local bar = self.scrollbar
+  local at_end = not self.rows or bar.value + bar.page_size > bar.max_value
+  self.rows = UIMultiplayerChatHistory.rowsOf(history, self.players_only, self.font,
+      (HISTORY_W - 64 - TEXT_X - TIME_W - 6) * s)
+  self.rows_count, self.rows_scale = count, s
+  local last = math.max(1, #self.rows - HISTORY_ROWS + 1)
+  bar:setRange(1, math.max(1, #self.rows), HISTORY_ROWS, at_end and last or math.min(bar.value, last))
+end
+
+function UIMultiplayerChatHistory:onTick()
+  self:update()
+  return UIResizable.onTick(self)
+end
+
+--! The mouse wheel scrolls the list, three rows at a time.
+function UIMultiplayerChatHistory:onMouseWheel(x, y)
+  if y == 0 then return UIResizable.onMouseWheel(self, x, y) end
+  local bar = self.scrollbar
+  local last = math.max(1, bar.max_value - bar.page_size + 1)
+  bar:setRange(bar.min_value, bar.max_value, bar.page_size, math.max(1, math.min(last, bar.value - 3 * y)))
+  return true
+end
+
+function UIMultiplayerChatHistory:draw(canvas, x, y)
+  UIResizable.draw(self, canvas, x, y)
+  local s = TheApp.gfx:getUIScale()
+  local left, top = x + (self.x + 20) * s, y + (self.y + 74) * s
+  local rows = self.rows or {}
+  if #rows == 0 then
+    self.font:draw(canvas, _S.multiplayer_window.chat_history_empty, left + 8 * s, top + 2 * s)
+    return
+  end
+  for i = 1, HISTORY_ROWS do
+    local row = rows[self.scrollbar.value + i - 1]
+    if not row then break end
+    local ry = top + (i - 1) * ROW_H * s
+    local c = row.colour
+    canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), left + 6 * s, ry, 12 * s, ROW_H * s)
+    if row.private then
+      local m = row.private == "team" and TEAM_MARK or PRIVATE_MARK
+      canvas:drawRect(canvas:mapRGB(m[1], m[2], m[3]), left + 6 * s, ry, 3 * s, ROW_H * s)
+    end
+    if row.time then self.font:draw(canvas, row.time, left + TEXT_X * s, ry + 2 * s) end
+    self.font:draw(canvas, row.text, left + (TEXT_X + TIME_W) * s, ry + 2 * s)
+  end
+end
+
+--! (A window of a saved game: its lines are gone.)
+function UIMultiplayerChatHistory:afterLoad(old, new)
+  UIResizable.afterLoad(self, old, new)
   self:close()
 end

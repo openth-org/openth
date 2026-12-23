@@ -298,10 +298,16 @@ function UIInformation:hitTest(x, y)
 end
 
 function UIInformation:close()
+  local more = self.additional_text and #self.additional_text > 0
+  -- (Multiplayer: the first X of the level's briefing says "ready", and it
+  -- can be read on while the others read theirs.)
+  if self.mp_briefing and not more and MultiplayerSession.keepReading(self.ui, "brief") then return end
   self.ui:tutorialStep(3, 16, "next")
   Window.close(self)
-  if self.additional_text and #self.additional_text > 0 then
-    self.ui:addWindow(UIInformation(self.ui, self.additional_text))
+  if more then
+    local window = UIInformation(self.ui, self.additional_text)
+    window.mp_briefing = self.mp_briefing
+    self.ui:addWindow(window)
   end
 end
 

@@ -329,7 +329,7 @@ run_probe abi MP_ROLE=join MP_ROOM=cardio MP_STEPS=700 MP_SCENARIO=none & pids+=
 # and repaired: built again where it was, same door and windows, for the
 # price of a new one (no clearing fee).
 run_probe nell MP_ROLE=host MP_ROOM=wreck MP_STEPS=900 MP_SCENARIO=none \
-  MP_UI_SCRIPT="20:openhospital;40:buy:reception_desk;60:room:gp:5:5;300:crash:gp;330:rebuildcrashed;500:buyinroom:radiator:gp;520:room:pharmacy:4:4:window;600:crash:pharmacy;620:repaircrashed:pharmacy" & pids+=($!)
+  MP_UI_SCRIPT="20:openhospital;40:buy:reception_desk;60:room:gp:5:5;300:crash:gp;330:rebuildcrashed;500:buyinroom:radiator:gp;520:room:pharmacy:4:4:window;560:buyinroom:plant:pharmacy;570:buyinroom:radiator:pharmacy;600:crash:pharmacy;620:repaircrashed:pharmacy" & pids+=($!)
 sleep 1
 run_probe otto MP_ROLE=join MP_ROOM=wreck MP_STEPS=900 MP_SCENARIO=none & pids+=($!)
 # Save and continue: a co-op game saves at step 300 (File > Save) and ends;
@@ -734,7 +734,7 @@ same_spot = first_gp is not None and f"gp@{first_gp.group(1)},{first_gp.group(2)
 removed = any('remove_crashed_room -> ok' in x for x in applied('nell'))
 # (Then a radiator bought in the corridor shop goes into the working office.)
 radiator = re.search(r'UI: put a radiator into gp #\d+ at (\d+),(\d+)', nl)
-placed_in = radiator is not None and sum(1 for x in applied('nell') if 'place_object -> ok' in x) == 2
+placed_in = radiator is not None and sum(1 for x in applied('nell') if 'place_object -> ok' in x) == 4
 # The repaired pharmacy: same outline, door and windows; paid its price, nothing more.
 before = re.search(r'UI: repairing crashed room #\d+ \(pharmacy\) at step \d+: (\S+ \S+) door (\S+) windows (\S+); '
                    r'balance (\d+), price (\d+)', nl)
@@ -743,6 +743,13 @@ after = re.search(r'UI: repaired room #\d+ \(pharmacy\) at (\S+ \S+): crashed fa
 repaired = bool(before and after and before.group(1) == after.group(1) and before.group(2) == after.group(2)
                 and before.group(3) == after.group(3) and before.group(3) != 'nil'
                 and int(before.group(4)) - int(after.group(4)) == int(before.group(5)))
+# (And everything that stood in it, where it stood: Argus, 2026-12-23.)
+items_before = re.search(r"UI: crashed room's items: (.*)", nl)
+items_after = re.search(r"UI: repaired room's items: (.*)", nl)
+restored = bool(items_before and items_after and items_before.group(1) == items_after.group(1)
+                and 'plant,' in items_before.group(1) and 'radiator,' in items_before.group(1))
+if not restored: print(f"   items before {items_before and items_before.group(1)}; after {items_after and items_after.group(1)}")
+repaired = repaired and restored
 ok20 = (result('nell').startswith('IN SYNC through step 900') and result('otto').startswith('IN SYNC through step 900')
         and applied('nell') == applied('otto') and 'probe_crash' in ' '.join(applied('nell')) and removed
         and 'on the old outline: true' in nl and same_spot and 'gp@' in built_n and built_n == built_o and placed_in
@@ -883,9 +890,10 @@ if not ok33: bad.append("ok33")
 # The year end waits for everybody's annual report.
 closed35 = {n: re.findall(r'UI: closed the annual report at step (\d+) \(game hours (\d+)\)', log(n))
             for n in ('wes', 'xan')}
-# (The year's box only: a new game waits for the briefing first, a step or two here.)
+# (The year's box only, the last: a new game waits for the briefing first, a step or
+# two here. It opens over the report too, and xan reads on after the first X.)
 box35 = [b for b in re.findall(r'UI: hold box at step (\d+) \(game hours (\d+)\): (.*)', log('xan'))
-         if 'annual report' in b[2]]
+         if closed35['xan'] and int(b[0]) >= int(closed35['xan'][0][0]) - 5]
 gone35 = [g for g in re.findall(r'UI: hold box gone at step (\d+) \(game hours (\d+)\)(?: \| (.*))?', log('xan'))
           if box35 and int(g[0]) > int(box35[0][0])]
 # (The box says when the game goes on by itself, three minutes at most, and

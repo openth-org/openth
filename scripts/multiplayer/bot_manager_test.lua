@@ -1252,6 +1252,7 @@ do
   eq(M.seniority({}, flag), 1, "then a doctor")
   eq(M.seniority({is_consultant = 1}, flag), 2, "a consultant last")
   local function staff(id, profile, surgeon)
+    profile.getFullName = function() return "Dr. " .. id end
     return {mp_id = id, profile = profile, humanoid_class = "Doctor",
         fulfillsCriterion = function(_, cat) return cat == "Surgeon" and surgeon end}
   end
@@ -1262,9 +1263,16 @@ do
   local psych = staff(5, {is_junior = 1, skill = 0.1}, false)
   local away = staff(6, {is_junior = 1, skill = 0.1}, true)
   away.mp_in_transit = {to = 1}
-  local h2 = {staff = {cons, doc_hi, psych}}
-  local h3 = {staff = {doc_lo, away, junior}}
-  local m = setmetatable({bot = {flag = flag}, asked_staff = {}}, {__index = M})
+  local function count(h, cat)
+    local n = 0
+    for _, st in ipairs(h.staff) do if st:fulfillsCriterion(cat) then n = n + 1 end end
+    return n
+  end
+  local h2 = {staff = {cons, doc_hi, psych}, countStaffOfCategory = count}
+  local h3 = {staff = {doc_lo, away, junior}, countStaffOfCategory = count}
+  local saved_app = rawget(_G, "TheApp")
+  TheApp = {rooms = {}}
+  local m = setmetatable({bot = {flag = flag, world = {rooms = {}}}, asked_staff = {}}, {__index = M})
   function m.allies() return {{index = 2, hosp = h2}, {index = 3, hosp = h3}} end
   local list = m:askableStaff({day = 100}, "Surgeon")
   eq(#list, 4, "surgeons only, none on the way")
@@ -1276,6 +1284,7 @@ do
   m.asked_staff[4] = 80
   eq(m:askableStaff({day = 100}, "Surgeon")[1].staff, doc_lo, "the junior asked 20 days ago: not again yet")
   eq(m:askableStaff({day = 200}, "Surgeon")[1].staff, junior, "two months later: again")
+  TheApp = saved_app
 
   -- The answer: one of two surgeons with one theatre (two needed): kept,
   -- unless another surgeon is on its hiring list (and it has the money).
@@ -1290,7 +1299,7 @@ do
   local on_list = false
   local b = {world = w, canHire = function(_, cat) return cat == "Surgeon" and on_list end,
       gameDay = function() return 100 end}
-  local a = setmetatable({bot = b, asked_staff = {}, blocked_spec = {}}, {__index = M})
+  local a = setmetatable({bot = b, asked_staff = {}, blocked_spec = {}, note = function() end}, {__index = M})
   eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "its last two surgeons for its theatre: kept")
   on_list = true
   eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "another on its list: sent")
@@ -1304,7 +1313,12 @@ do
   eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "one it asked for itself 40 days ago: kept")
   a.asked_staff[11] = nil
   a.blocked_spec.Surgeon = {day = 90, room = "operating_theatre"}
-  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "a theatre waits to be built for one: kept")
+  -- (Since 2026-12-13: what its rooms need, not every one it has.)
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "a theatre waited for one: the third is still spare")
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 2 or 0 end
+  on_list = true
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "but the two it needs are kept, whoever is on its list")
+  on_list = false
   a.blocked_spec.Surgeon = nil
   -- (Money offered, the staff window's ask: one of two goes for six months'
   -- pay, not for less, and never its last one.)
@@ -1367,5 +1381,55 @@ do
   local open = M.openResearchOffers(w, 1)
   eq(open.a and open.b and not open.c and true or false, true, "research offered to hospital 1: a and b")
   eq(next(M.openResearchOffers({ui = {}}, 1)), nil, "no message panel: nothing")
+  -- Requests for research (handlers.ask_research) are no offers.
+  icons[1].message.mp_offer.ask = true
+  eq(M.openResearchOffers(w, 1).a, nil, "a request is no offer")
+  eq(M.openResearchOffers(w, 1, true).a, true, "but an open request")
 end
 print("one offer at a time ok")
+
+-- A person is asked by fax, never in the chat, and for the same thing only
+-- once a year; a bot in the (private) chat (Argus, 2026-12-23).
+do
+  local saved = {M.researchValue, rawget(_G, "MultiplayerSession"), rawget(_G, "TheApp")}
+  MultiplayerSession = {RIVAL_MIN_PRICE = 1000}
+  local rt = {id = "x_ray", name = "X-Ray", objects_needed = {x_ray = 1}}
+  TheApp = {rooms = {rt, x_ray = rt}, objects = {}}
+  M.researchValue = function() return 2400 end
+  local mine, theirs = {name = "mine"}, {name = "theirs"}
+  local target = {index = 2, hosp = theirs, who = {bot = false, names = {"Argus"}, peers = {1}}}
+  local said, sent = {}, {}
+  local world = {mp_coop = {}, ui = {hospital = mine}, hospitals = {mine, theirs}}
+  local bot = {world = world, sharesWithPerson = function() return false end,
+      say = function(_, line) said[#said + 1] = line end}
+  local item = {kind = "e", key = "e:x_ray", name = "X-Ray", object = {id = "x_ray"}}
+  MultiplayerSession.shareableResearch = function(from) return from == theirs and {item} or {} end
+  local m = setmetatable({bot = bot, demand = {}, lacking = {}, faxed_for = {}, player_asked = {},
+      rival_staff_asked = {}}, {__index = M})
+  function m.neededRooms() return {x_ray = 1} end
+  function m.askable(_, _, rivals) return rivals and {target} or {} end
+  function m.knob() return 1 end
+  function m.lackedStaff() return {} end
+  function m.note() end
+  function m.issue(_, cmd) sent[#sent + 1] = cmd return true end
+  local s = {month = 20, day = 600, balance = 50000, hosp = mine}
+  m:askForNeeds(s)
+  if #sent == 1 then
+    eq(sent[1].kind .. " " .. sent[1].to .. " " .. sent[1].items, "ask_research 2 e:x_ray", "a person gets a fax")
+    eq(sent[1].price >= 1000, true, "a rival is offered at least the least price")
+  else
+    eq(#sent, 1, "a person gets a fax")
+  end
+  eq(#said, 0, "and nothing in the chat")
+  s.month, s.day = 21, 630
+  m:askForNeeds(s)
+  eq(#sent, 1, "not again the next month")
+  s.month, s.day = 33, 990
+  m:askForNeeds(s)
+  eq(#sent, 2, "a year later: once more")
+  s.month, s.day, s.balance = 50, 1500, 1000
+  m:askForNeeds(s)
+  eq(#sent, 2, "not without the money")
+  M.researchValue, MultiplayerSession, TheApp = saved[1], saved[2], saved[3]
+end
+print("requests to people by fax ok")

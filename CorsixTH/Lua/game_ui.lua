@@ -868,8 +868,9 @@ function GameUI:onMouseUp(code, x, y)
                   end))
             end
             self:setEditRoom(false)
-            if corsixth.require("mp_room_builder").repairCommand(room.world, room) then
-              local price = self.hospital.research.research_progress[room.room_info].build_cost
+            local builder = corsixth.require("mp_room_builder")
+            if builder.repairCommand(room.world, room) then
+              local price = builder.repairPrice(room, self.hospital)
               self:addWindow(UIConfirmDialog(self, false,
                   _S.multiplayer_window.repair_destroyed_room:format(price),
                   --[[persistable:mp_repair_destroyed_room_confirm_dialog]] function()

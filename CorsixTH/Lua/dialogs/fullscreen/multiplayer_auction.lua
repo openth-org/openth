@@ -646,8 +646,10 @@ end
 --------------------------------------------------------------------------------
 
 --! While the game stands still for the others (MultiplayerSession.startHold):
---! the briefing, the annual report or a win fax still open somewhere. It goes when the
---! hold is over (MultiplayerSession:syncHold).
+--! the briefing, the annual report or a win fax still open somewhere: who is
+--! ready, who is not (Argus, 2026-12-23) and the time left at the most. At the
+--! top of the screen while this player's own briefing or report is open. It
+--! goes when the hold is over (MultiplayerSession:syncHold).
 class "UIMultiplayerHoldWait" (UIResizable)
 
 ---@class UIMultiplayerHoldWait: UIResizable
@@ -655,19 +657,76 @@ class "UIMultiplayerHoldWait" (UIResizable)
 local UIMultiplayerHoldWait = _G["UIMultiplayerHoldWait"] ---@type UIMultiplayerHoldWait
 
 function UIMultiplayerHoldWait:UIMultiplayerHoldWait(ui)
-  -- (Two lines: with several names the text ran out of the box. Below them
-  -- the time until the game goes on by itself, so nobody wonders how long
+  -- (The time until the game goes on by itself, so nobody wonders how long
   -- it may take, Jan and Lewry.)
-  self:UIResizable(ui, 400, 108, wait_col.bg)
+  local hold = ui.app.world and ui.app.world.mp_hold
+  self.names = hold ~= nil and hold.kind ~= "win"
+  self:UIResizable(ui, self.names and 560 or 400, self.names and 90 or 108, wait_col.bg)
   self.esc_closes = false
   self.resizable = false
   self.on_top = true
-  self:setDefaultPosition(0.5, 0.35)
-  self.text_panel = self:addBevelPanel(20, 12, 360, 56, wait_col.text)
-  self.text_panel.lowered = true
-  self.time_panel = self:addBevelPanel(20, 74, 360, 22, wait_col.text)
-  self.time_panel.lowered = true
+  local function row(x, y, w, h)
+    local panel = self:addBevelPanel(x, y, w, h, wait_col.text)
+    panel.lowered = true
+    return panel
+  end
+  if self.names then
+    self.ready_panel = row(10, 8, 540, 22)
+    self.reading_panel = row(10, 34, 540, 22)
+    self.time_panel = row(10, 60, 540, 22)
+  else
+    -- (Two lines: with several names the text ran out of the box.)
+    self.text_panel = row(20, 12, 360, 56)
+    self.time_panel = row(20, 74, 360, 22)
+  end
+  self:place()
   self:onTick()
+end
+
+--! This player's own briefing or annual report, when it is open.
+function UIMultiplayerHoldWait:_reading()
+  local report = rawget(_G, "UIAnnualReport")
+  for _, window in ipairs(self.ui.windows or {}) do
+    if window.mp_briefing or (report and class.is(window, report)) then return window end
+  end
+end
+
+--! At the top while the player reads, else in the middle. One row high where
+--! three would cover the window's title (a small screen, a phone).
+function UIMultiplayerHoldWait:place()
+  local window = self.names and self:_reading() or nil
+  local at_top, small = window ~= nil, window ~= nil and (window.y or 0) < 96
+  if self.at_top == at_top and self.small == small then return end
+  self.at_top, self.small = at_top, small
+  if self.names then
+    local function put(panel, x, y, w, h) panel.x, panel.y, panel.w, panel.h = x, y, w, h end
+    self.ready_panel.visible = not small
+    if small then
+      put(self.reading_panel, 6, 3, 484, 20)
+      put(self.time_panel, 494, 3, 60, 20)
+    else
+      put(self.reading_panel, 10, 34, 540, 22)
+      put(self.time_panel, 10, 60, 540, 22)
+    end
+    self:overrideMinSize(50, 26)
+    self:setSize(560, small and 26 or 90)
+  end
+  if at_top then
+    self:setPosition(0.5, 2)
+  else
+    self:setDefaultPosition(0.5, 0.35)
+  end
+end
+
+--! The names as one line that fits the panel: "Anna, Boris, +3".
+function UIMultiplayerHoldWait.fitNames(text, names, fits)
+  for n = #names, 1, -1 do
+    local shown = table.concat(names, ", ", 1, n)
+    if n < #names then shown = shown .. ", +" .. (#names - n) end
+    local line = text:format(shown)
+    if n == 1 or fits(line) then return line end
+  end
+  return text:format("-")
 end
 
 --! "2:41": minutes and seconds. (Made here: the game's own string format
@@ -680,7 +739,39 @@ end
 function UIMultiplayerHoldWait:onTick()
   local world = self.ui.app.world
   local hold = world and world.mp_hold
-  if hold then
+  if hold and self.names then
+    self:place()
+    local S = _S.multiplayer_window
+    local session = TheApp.mp_session
+    local done = session ~= nil and session.hold_done_sent == hold.id
+    local ready, waiting = MultiplayerSession.holdNames(world, self.ui.hospital, done)
+    local function show(panel, text, names)
+      local s = TheApp.gfx:getUIScale()
+      panel:setLabel(UIMultiplayerHoldWait.fitNames(text, names, function(line)
+        return not panel.label_font or panel.label_font:sizeOf(line) <= (panel.w - 8) * s
+      end), nil, "left")
+    end
+    self.waiting = waiting -- (the tests' log)
+    local clock = UIMultiplayerHoldWait.clock(MultiplayerSession.holdSecondsLeft(hold))
+    local hint = done and S.hold_read_on or S.hold_press_x
+    if self.small then
+      -- (One row: who still reads, who is ready and what to do, in turn.)
+      local turn = math.floor(os.time() / 3) % 3
+      if turn == 1 and #ready > 0 then
+        show(self.reading_panel, S.hold_ready, ready)
+      elseif turn == 2 then
+        self.reading_panel:setLabel(hint, nil, "left")
+      else
+        show(self.reading_panel, S.hold_reading, waiting)
+      end
+      self.time_panel:setLabel(clock, nil, "center")
+    else
+      show(self.ready_panel, S.hold_ready, ready)
+      show(self.reading_panel, S.hold_reading, waiting)
+      local left = S.hold_left:format(clock)
+      self.time_panel:setLabel(self.at_top and left .. " " .. hint or left, nil, "left")
+    end
+  elseif hold and self.text_panel then
     local names = {}
     -- (Not this player's own hospital: their fax or report is on their
     -- screen; the box named them too.)
@@ -689,9 +780,8 @@ function UIMultiplayerHoldWait:onTick()
       if hold.waiting[i] and world.hospitals[i] ~= mine then names[#names + 1] = world.hospitals[i].name end
     end
     local S = _S.multiplayer_window
-    local text = hold.kind == "year" and S.hold_year or hold.kind == "brief" and S.hold_brief or S.hold_win
     local panel = self.text_panel
-    panel:setLabel(text:format(table.concat(names, ", ")), nil, "center")
+    panel:setLabel(S.hold_win:format(table.concat(names, ", ")), nil, "center")
     -- One line: drawn in the middle of the panel; longer (several names)
     -- wrapped from the top (Font:drawWrapped does not centre vertically).
     local s = TheApp.gfx:getUIScale()
