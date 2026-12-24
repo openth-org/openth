@@ -17,6 +17,11 @@
 # --data     your Theme Hospital folder (the one with DATA, QDATA, ...), the
 #            first time: it is copied to /opt/openth/thdata, readable only
 #            by the service account. It is not part of any release.
+# --port     the port players connect to (default: 47800).
+# --motd     the welcome text players see (--motd "": none).
+#
+# The port, the welcome text, --name and --experts are kept from the last
+# run when they are not given again.
 #
 # Advice for the bots from a language model (mp_server/corsixth_mp/advisor.py):
 # put the Anthropic API key into /etc/openth-secrets.env yourself, as
@@ -67,8 +72,8 @@ set -euo pipefail
 RELEASE=""
 CODE=""
 DATA=""
-PORT=47800
-MOTD="OpenTH server (with referee)"
+PORT="" # (empty: the last run's, else 47800)
+MOTD="-" # (-: the last run's, else the script's own)
 NAME=""
 EXPERTS="-"
 REPO=openth-org/openth
@@ -92,6 +97,14 @@ say() { printf '\n== %s\n' "$*"; }
 [[ $(id -u) -eq 0 ]] || die "run as root, e.g. sudo bash $0 ..."
 [[ "$RELEASE" =~ ^mp-(test|stable)-([0-9a-f]{7,40})$ ]] || die "--release must look like mp-test-<commit> or mp-stable-<commit>"
 SHA=${BASH_REMATCH[2]}
+# Before anything changes: the port is only in the service's own file (its
+# first name until 2026-11-27: corsixth-mp), which is written again below.
+if [[ -z "$PORT" ]]; then
+  PORT=$( (sed -n -E 's/^ExecStart=.* --port[ =]([0-9]+).*/\1/p' /etc/systemd/system/openth.service \
+    /etc/systemd/system/corsixth-mp.service 2>/dev/null || true) | head -1)
+fi
+PORT=${PORT:-47800}
+[[ "$PORT" =~ ^[1-9][0-9]{0,4}$ && "$PORT" -le 65535 ]] || die "--port must be a number from 1 to 65535"
 export DEBIAN_FRONTEND=noninteractive
 
 say "Packages: Python, git, and the libraries the game binary links against"
@@ -263,6 +276,14 @@ if [[ "$EXPERTS" == "-" ]]; then
   EXPERTS=$(setting EXPERTS)
 fi
 [[ "$EXPERTS" == "none" ]] && EXPERTS=""
+if [[ "$MOTD" == "-" ]]; then
+  # (An empty text is a choice too: only a server without the line gets ours.)
+  if grep -q -s -E '^(OPENTH|CORSIXTH_MP)_MOTD=' /etc/openth.env; then
+    MOTD=$(setting MOTD)
+  else
+    MOTD="OpenTH server (with referee)"
+  fi
+fi
 cat > /etc/openth.env <<EOF
 # Written by setup-referee-host.sh for $RELEASE. The referee build must match
 # the players' build: players of other builds are told to get this release.
@@ -438,6 +459,7 @@ PY
 # Old referee builds are not needed any more.
 find "$BASE/referee" -mindepth 1 -maxdepth 1 -type d ! -name "$SHA" -exec rm -rf {} +
 say "Done: the server runs $RELEASE with the referee on port $PORT"
+echo "   Welcome text: ${MOTD:-(none)}"
 # One line in #development when the release changed (DISCORD_DEV_WEBHOOK_URL
 # in the secrets; the address is never printed).
 DEV_HOOK=$( (sed -n 's/^DISCORD_DEV_WEBHOOK_URL=//p' /etc/openth-secrets.env 2>/dev/null || true) | head -1)
