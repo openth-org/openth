@@ -146,7 +146,7 @@ function UIMultiplayerChat:draw(canvas, x, y)
   end
   -- (A long line wraps onto more rows, each on a bar as wide as its text.)
   -- (Drawn twice as big on a touch screen, Window.zoomOf: half as wide.)
-  local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - left - 34 * s)
+  local max_w = math.min(560 * s, (TheApp.video:getRenderSize()) / (self._zoom or 1) - left - 34 * s)
   -- (Where the mini-map or the bottom bar leaves less room, the oldest lines go.)
   local rows = 0
   for i = #shown, 1, -1 do

@@ -163,6 +163,17 @@ local ok, err = pcall(function()
   ui:addWindow(chat)
   for i = 1, 6 do chat:add("Janos: a line of chat that should show whose it is, number " .. i, false, {30, 60, 155}) end
   shot("8-chat")
+  -- (Full screen keeps the window's size in the config: a phone's is 800 wide.
+  -- The lines are as wide as the screen allows all the same.)
+  local config_w = TheApp.config.width
+  TheApp.config.width = 800
+  TheApp:drawFrame()
+  TheApp.config.width = config_w
+  local last = chat.lines[#chat.lines]
+  local wide = math.min(560 * s, sw / (chat._zoom or 1) - 120 * s)
+  if #last.rows > 1 and last.rows_w < wide then
+    fail(("a chat line in %d rows of %d pixels on a screen %d wide"):format(#last.rows, last.rows_w, sw))
+  end
   chat:add(("Janos: a long line that takes several rows of the screen, as some do. "):rep(4), false, {30, 60, 155})
   shot("8-chat-long")
   TheApp.config.minimap_place = "top_left"
