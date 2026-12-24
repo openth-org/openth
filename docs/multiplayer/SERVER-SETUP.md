@@ -298,13 +298,13 @@ Then run the script again with the new release's tag, **without `--data`**
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/openth-org/openth/master/mp_server/deploy/setup-referee-host.sh
-sudo bash setup-referee-host.sh --release mp-stable-NEWNUMBER --motd "Welcome to my OpenTH server"
+sudo bash setup-referee-host.sh --release mp-stable-NEWNUMBER
 ```
 
-- **Give `--motd` and `--port` every time.** The script does not remember
-  them: without `--port` a server on another port moves back to 47800, and
-  without `--motd` the welcome text is the script's own again. It does
-  remember `--name` and `--experts`.
+- **The port and the welcome text stay as they are**, and so do `--name` and
+  `--experts`: give an option again only to change it. (The first line above
+  matters here: a script downloaded before 24 December 2026 forgets the port
+  and the welcome text.)
 - **To go back** to the release you had before, run the script with that
   release's tag.
 - **Servers set up before 27 November 2026** have the first names: the
@@ -478,7 +478,7 @@ place such a player has played, their whole hospital. Name the players
 or update:
 
 ```bash
-sudo bash setup-referee-host.sh --release mp-stable-NEWNUMBER --motd "Welcome to my OpenTH server" --experts "Argus,Matroftt"
+sudo bash setup-referee-host.sh --release mp-stable-NEWNUMBER --experts "Argus,Matroftt"
 ```
 
 The names are kept for later updates; `--experts none` stops it.
