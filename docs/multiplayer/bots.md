@@ -389,7 +389,7 @@ rooms side by side for a game year, one bot each.
 ## Building like expert players (`scripts/multiplayer/bot_learned.lua`)
 
 A server can name expert players (`OPENTH_EXPERTS`, SERVER-SETUP.md
-section 11); the referee saves their games and a nightly job
+section 14); the referee saves their games and a nightly job
 (`corsixth_mp/learn.py`, `layout_learn.py`) writes `learned.lua`. A normal or
 hard bot reads it when it starts; easy bots, and a bot standing in for a
 person who left, keep their own rules:
