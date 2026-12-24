@@ -49,6 +49,11 @@ class Client:
                 if all(fields.get(k) == str(v) for k, v in match.items()):
                     return fields
             self.inbox.append(text)
+            if verb == "START" and text.startswith("ERROR code=not_ready"):
+                # Another player's READY goes over their own connection, and the
+                # START overtook it (seen on macOS): ask again.
+                await asyncio.sleep(0.05)
+                self.send(encode("START"))
 
     async def close(self):
         self.writer.close()
