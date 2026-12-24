@@ -139,11 +139,17 @@ radio_on = false
 prevent_edge_scrolling = false
 
 -------------------------------------------------------------------------------
--- The mini-map in the bottom left corner during a game: drag on it to move
--- over the map. true (the default) or false. Also in the game's OPTIONS menu,
--- MINI-MAP.
+-- The mini-map during a game: drag on it to move over the map. true (the
+-- default) or false. Also in the game's OPTIONS menu, MINI-MAP.
 --
 minimap = true
+
+-------------------------------------------------------------------------------
+-- Where the mini-map is: [[bottom_left]] (the default), [[top_left]],
+-- [[top_right]], [[bottom_right]], or where it was dragged by its top: how
+-- far it is from the left and the top of the screen, as [[0.5 0.25]].
+--
+minimap_place = [[bottom_left]]
 
 -------------------------------------------------------------------------------
 -- Quick rooms: a new room starts at its smallest size in the middle of the
