@@ -134,23 +134,27 @@ function UIMultiplayerChat:draw(canvas, x, y)
   end
   local ly = y + 28 * s -- below the menu bar
   -- (Below the mini-map, when the player has that in the top left corner.)
+  local left = 6 * s
   if #shown > 0 then
-    local z = self._zoom or 1
-    ly = y + cth_require("minimap").chatTop(self.ui, (ly - y) * z, 300 * s * z, LINES * 18 * s * z) / z
+    local Minimap = cth_require("minimap")
+    local z, h = self._zoom or 1, LINES * 18 * s * (self._zoom or 1)
+    ly = y + Minimap.chatTop(self.ui, (ly - y) * z, 300 * s * z, h) / z
+    -- (Beside the Menu and Chat buttons of a touch screen.)
+    left = math.floor(Minimap.chatLeft(self.ui, left * z, (ly - y) * z, h) / z)
   end
   -- (A long line wraps onto more rows, each on a bar as wide as its text.)
   -- (Drawn twice as big on a touch screen, Window.zoomOf: half as wide.)
-  local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - 40 * s)
+  local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - left - 34 * s)
   for _, line in ipairs(shown) do
     local c = line.colour
     for _, row in ipairs(self:_rows(line, max_w)) do
       local w = self.font:sizeOf(row) + 8 * s
-      canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + 6 * s, ly, w, 16 * s)
+      canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + left, ly, w, 16 * s)
       if line.private then
         local m = line.private == "team" and TEAM_MARK or PRIVATE_MARK
-        canvas:drawRect(canvas:mapRGB(m[1], m[2], m[3]), x + 6 * s, ly, 3 * s, 16 * s)
+        canvas:drawRect(canvas:mapRGB(m[1], m[2], m[3]), x + left, ly, 3 * s, 16 * s)
       end
-      self.font:draw(canvas, row, x + 10 * s, ly + 3 * s)
+      self.font:draw(canvas, row, x + left + 4 * s, ly + 3 * s)
       ly = ly + 18 * s
     end
   end
@@ -485,10 +489,46 @@ end
 --! The mouse wheel scrolls the list, three rows at a time.
 function UIMultiplayerChatHistory:onMouseWheel(x, y)
   if y == 0 then return UIResizable.onMouseWheel(self, x, y) end
+  self:_scrollTo(self.scrollbar.value - 3 * y)
+  return true
+end
+
+--! Row `row` comes to the top, as far as the list goes.
+function UIMultiplayerChatHistory:_scrollTo(row)
   local bar = self.scrollbar
   local last = math.max(1, bar.max_value - bar.page_size + 1)
-  bar:setRange(bar.min_value, bar.max_value, bar.page_size, math.max(1, math.min(last, bar.value - 3 * y)))
+  bar:setRange(bar.min_value, bar.max_value, bar.page_size, math.max(1, math.min(last, row)))
+end
+
+--! A finger on the text scrolls it, as in any phone app; it moved the whole
+--! window. (By its title and frame the window still moves; a mouse has its
+--! wheel, and moves the window by the text as it does any other.)
+function UIMultiplayerChatHistory:onMouseDown(button, x, y)
+  local s = TheApp.gfx:getUIScale()
+  local p = self.text_panel
+  if button == "left" and TheApp.touch_input and self.visible and
+      x >= p.x * s and x < (p.x + p.w) * s and y >= p.y * s and y < (p.y + p.h) * s then
+    self.text_held = {y = y, row = self.scrollbar.value, touch = TheApp.touch}
+    self:bringToTop()
+    return true
+  end
+  return UIResizable.onMouseDown(self, button, x, y)
+end
+
+function UIMultiplayerChatHistory:onMouseMove(x, y, dx, dy)
+  -- (Only by the touch that took it: one that became a pinch never let go.)
+  local held = self.text_held
+  if not held or held.touch ~= TheApp.touch then return UIResizable.onMouseMove(self, x, y, dx, dy) end
+  self:_scrollTo(held.row + math.floor((held.y - y) / (ROW_H * TheApp.gfx:getUIScale()) + 0.5))
   return true
+end
+
+function UIMultiplayerChatHistory:onMouseUp(button, x, y)
+  if button == "left" and self.text_held then
+    self.text_held = nil
+    return true
+  end
+  return UIResizable.onMouseUp(self, button, x, y)
 end
 
 function UIMultiplayerChatHistory:draw(canvas, x, y)

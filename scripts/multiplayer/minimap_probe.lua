@@ -130,7 +130,71 @@ local ok, err = pcall(function()
   local bar = UITouchBar and ui:getWindow(UITouchBar)
   if bar and meets(bar.x * s, bar.y * s, bar.width * s, bar.height * s) then fail("the watch is on the touch bar") end
   if watch.x < 0 or watch.y < 0 or (watch.y + watch.height) * s > sh then fail("the watch is off the screen") end
+  -- It makes way again when the mini-map moves: put away, the watch goes to
+  -- its old corner; back in its own, the watch leaves it.
+  local wx, wy = watch.x, watch.y
+  TheApp.config.minimap_place = "top_right"
+  ui:onTick()
+  if watch.x_original ~= 20 or watch.y_original ~= -100 then fail("the watch did not go to the free corner") end
+  shot("5-watch-away")
+  TheApp.config.minimap_place = "bottom_left"
+  ui:onTick()
+  if watch.x ~= wx or watch.y ~= wy or meets(r.x, r.y, r.w, r.h) then fail("the watch is on it again") end
+  -- (One the player dragged stays there.)
+  watch:setPosition(0.5, 0.5)
+  TheApp.config.minimap_place = "top_right"
+  ui:onTick()
+  if watch.x_original ~= 0.5 then fail("a dragged watch was moved") end
+  TheApp.config.minimap_place = "bottom_left"
   watch:close()
+
+  -- The chat: its lines beside a phone's Menu and Chat buttons, and the
+  -- history scrolled by a finger on its text (by a mouse the window moves).
+  local history = {}
+  for i = 1, 60 do
+    history[i] = {text = "Janos: line " .. i, colour = {30, 60, 155}, time = ("10:%02d"):format(i % 60)}
+  end
+  local session = TheApp.mp_session
+  TheApp.mp_session = {lobby = {chat_history = history, chat_history_count = 60}}
+  if touch then UITouchBar.remake(ui) end -- (with its Chat button)
+  local win = UIMultiplayerChatHistory(ui)
+  TheApp.mp_session = session
+  local chat = UIMultiplayerChat(ui)
+  ui:addWindow(chat)
+  for i = 1, 6 do chat:add("Janos: a line of chat that should show whose it is, number " .. i, false, {30, 60, 155}) end
+  shot("8-chat")
+  chat:close()
+  ui:addWindow(win)
+  TheApp:drawFrame()
+  local px, py = win:getRealXY()
+  local k = s * (win._zoom or 1)
+  local fx, fy = px + 200 * k, py + 120 * k
+  local first, x0, y0 = win.scrollbar.value, win.x, win.y
+  move(fx, fy)
+  down(fx, fy)
+  move(fx, fy + 40 * k)
+  move(fx, fy + 80 * k)
+  up(fx, fy + 80 * k)
+  if touch then
+    if win.x ~= x0 or win.y ~= y0 then fail("the finger moved the chat history's window") end
+    if win.scrollbar.value ~= first - 5 then
+      fail(("a finger over five rows took the chat history from %d to %d"):format(first, win.scrollbar.value))
+    end
+    move(fx, fy)
+    if win.scrollbar.value ~= first - 5 then fail("the text still follows a lifted finger") end
+    down(fx, fy)
+    move(fx, fy - 3000)
+    up(fx, fy - 3000)
+    if win.scrollbar.value ~= first then fail("the chat history went past its end") end
+    down(fx, fy)
+    move(fx, fy + 100 * k)
+    up(fx, fy + 100 * k)
+  elseif win.x == x0 and win.y == y0 then
+    fail("the mouse no longer moves the chat history's window")
+  end
+  shot("9-history")
+  win:close()
+  TheApp.runtime_config.window_position = nil
 
   -- A bench being placed: a click on the mini-map puts none down.
   local place = UIPlaceObjects(ui, {{object = TheApp.objects["bench"], qty = 1}})

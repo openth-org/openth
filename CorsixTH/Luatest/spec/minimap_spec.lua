@@ -155,6 +155,21 @@ describe("Minimap", function()
     assert.equal(Minimap.tileColour(1, false), Minimap.tileColour(150, false))
   end)
 
+  it("lets the chat's lines begin beside the finger's buttons", function()
+    local saved = Minimap.fingerButtons
+    local rects = {{8, 120, 124, 220}}
+    Minimap.fingerButtons = function() return rects end
+    local ui = {app = {gfx = {getUIScale = function() return 2 end},
+        video = {getRenderSize = function() return 1600, 720 end}}}
+    assert.equal(140, Minimap.chatLeft(ui, 24, 56, 400))
+    assert.equal(24, Minimap.chatLeft(ui, 24, 400, 200)) -- (lines below the buttons)
+    rects = {{700, 120, 124, 220}} -- (dragged to the middle)
+    assert.equal(24, Minimap.chatLeft(ui, 24, 56, 400))
+    rects = {}
+    assert.equal(24, Minimap.chatLeft(ui, 24, 56, 400))
+    Minimap.fingerButtons = saved
+  end)
+
   describe("under the mouse", function()
     local ui, saved_hit, saved_rect, saved_part
 

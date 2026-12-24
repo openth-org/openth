@@ -55,8 +55,10 @@ function UIWatch:UIWatch(ui, count_type, hospital)
   self.hospital = hospital or ui.hospital
   self.width = 39
   self.height = 79
-  -- (Clear of the mini-map, when that is on.)
-  self:setDefaultPosition(cth_require("minimap").watchPlace(ui))
+  -- (Clear of the mini-map, when that is on; it makes way again when the
+  -- mini-map moves: UIWatch:onTick.)
+  self.place_x, self.place_y = cth_require("minimap").watchPlace(ui)
+  self:setDefaultPosition(self.place_x, self.place_y)
   self.panel_sprites = app.gfx:loadSpriteTable("Data", "Watch01V", true)
   self.epidemic = false
   self.count_type = count_type
@@ -154,6 +156,21 @@ function UIWatch:onCountdownEnd()
     if not self.hospital.opened then self.hospital:open() end
     self.ui:playSound("fanfare.wav")
   end
+end
+
+--! The mini-map was put elsewhere (or switched on or off): the watch goes
+--! where it stands clear of it now, unless the player dragged the watch.
+function UIWatch:onTick()
+  local Minimap = cth_require("minimap")
+  if self.place_x and not self.dragging and not Minimap.state.moving and
+      self.x_original == self.place_x and self.y_original == self.place_y then
+    local x, y = Minimap.watchPlace(self.ui)
+    if x ~= self.place_x or y ~= self.place_y then
+      self.place_x, self.place_y = x, y
+      self:setPosition(x, y)
+    end
+  end
+  return Window.onTick(self)
 end
 
 function UIWatch:onMouseMove(x, y, dx, dy)

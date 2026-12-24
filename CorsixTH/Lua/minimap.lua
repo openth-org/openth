@@ -230,6 +230,18 @@ function Minimap.wanted(app)
   return type(place) == "string" and place or "bottom_left"
 end
 
+--! The finger's buttons on the screen of `ui` (Menu and Chat, the rotate
+--! button): their rectangles {x, y, w, h} in pixels.
+function Minimap.fingerButtons(ui)
+  local rects = {}
+  for _, name in ipairs({"UITouchBar", "UITouchRotate"}) do
+    local cls = rawget(_G, name)
+    local window = cls and ui:getWindow(cls)
+    if window and window.visible ~= false then rects[#rects + 1] = {windowRect(window)} end
+  end
+  return rects
+end
+
 --! Where it is on the screen of `ui` now.
 --!param want (optional) as if it were wanted there (Minimap.placeAt)
 function Minimap.rect(ui, want)
@@ -238,12 +250,7 @@ function Minimap.rect(ui, want)
   local s = app.gfx:getUIScale()
   local panel = ui.bottom_panel
   local bx, by = panel:getRealXY()
-  local taken = {}
-  for _, name in ipairs({"UITouchBar", "UITouchRotate"}) do
-    local cls = rawget(_G, name)
-    local window = cls and ui:getWindow(cls)
-    if window and window.visible ~= false then taken[#taken + 1] = {windowRect(window)} end
-  end
+  local taken = Minimap.fingerButtons(ui)
   -- (The scoreboard in the bottom right corner.)
   local scores = rawget(_G, "UIMultiplayerFinalScores")
   if scores and scores.board and scores.board.rect then taken[#taken + 1] = scores.board.rect end
@@ -262,6 +269,22 @@ function Minimap.chatTop(ui, y, w, h)
   local s = ui.app.gfx:getUIScale()
   if r.x - FRAME * s >= w or r.y - (FRAME + Minimap.grip(ui.app)) * s >= y + h then return y end
   return max(y, r.y + r.h + (FRAME + 4) * s)
+end
+
+--! The chat's lines at the left edge begin beside the finger's buttons where
+--! those are (they covered the names).
+--!param x, y (number) where the lines would start
+--!param h (number) the height they may take
+--!return (number) where they start: x, or right of the buttons
+function Minimap.chatLeft(ui, x, y, h)
+  local scr_w = ui.app.video:getRenderSize()
+  local gap = 4 * ui.app.gfx:getUIScale()
+  local left = x
+  for _, r in ipairs(Minimap.fingerButtons(ui)) do
+    -- (Not for buttons the player has dragged off to the middle or the right.)
+    if r[1] + r[3] < scr_w / 3 and r[2] < y + h and y < r[2] + r[4] then left = max(left, r[1] + r[3] + gap) end
+  end
+  return left
 end
 
 --! Where a small window that opens in the bottom left corner (the watch) goes
