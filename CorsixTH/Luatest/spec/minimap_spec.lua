@@ -170,6 +170,30 @@ describe("Minimap", function()
     Minimap.fingerButtons = saved
   end)
 
+  it("gives the chat the bigger room above or below it", function()
+    local saved_shown, saved_rect = Minimap.isShown, Minimap.rect
+    local r = {x = 24, w = 504, h = 252}
+    Minimap.isShown = function() return true end
+    Minimap.rect = function() return r end
+    local ui = {app = {gfx = {getUIScale = function() return 2 end}},
+        bottom_panel = {getRealXY = function() return 200, 938 end}}
+    -- (A full HD phone: a few pixels too little above it, still not below,
+    -- where the lines covered the bottom bar.)
+    r.y = 570
+    local y, room = Minimap.chatTop(ui, 112, 1200, 432)
+    assert.equal(112, y)
+    assert.is_true(room > 400 and 112 + room <= 570 - 8)
+    -- In the top left corner: below it, down to the bar.
+    r.y = 70
+    y, room = Minimap.chatTop(ui, 112, 1200, 432)
+    assert.is_true(y >= 70 + 252 + 8)
+    assert.equal(938, y + room)
+    -- At the right: not in the way.
+    r.x = 1800
+    assert.equal(112, (Minimap.chatTop(ui, 112, 1200, 432)))
+    Minimap.isShown, Minimap.rect = saved_shown, saved_rect
+  end)
+
   describe("under the mouse", function()
     local ui, saved_hit, saved_rect, saved_part
 

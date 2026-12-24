@@ -134,17 +134,28 @@ function UIMultiplayerChat:draw(canvas, x, y)
   end
   local ly = y + 28 * s -- below the menu bar
   -- (Below the mini-map, when the player has that in the top left corner.)
-  local left = 6 * s
+  local left, room = 6 * s, math.huge
   if #shown > 0 then
     local Minimap = cth_require("minimap")
     local z, h = self._zoom or 1, LINES * 18 * s * (self._zoom or 1)
-    ly = y + Minimap.chatTop(self.ui, (ly - y) * z, 300 * s * z, h) / z
+    local top
+    top, room = Minimap.chatTop(self.ui, (ly - y) * z, 300 * s * z, h)
+    ly, room = y + top / z, room / z
     -- (Beside the Menu and Chat buttons of a touch screen.)
     left = math.floor(Minimap.chatLeft(self.ui, left * z, (ly - y) * z, h) / z)
   end
   -- (A long line wraps onto more rows, each on a bar as wide as its text.)
   -- (Drawn twice as big on a touch screen, Window.zoomOf: half as wide.)
   local max_w = math.min(560 * s, (TheApp.config.width or 640) / (self._zoom or 1) - left - 34 * s)
+  -- (Where the mini-map or the bottom bar leaves less room, the oldest lines go.)
+  local rows = 0
+  for i = #shown, 1, -1 do
+    rows = rows + #self:_rows(shown[i], max_w)
+    if i < #shown and rows * 18 * s > room then
+      for _ = 1, i do table.remove(shown, 1) end
+      break
+    end
+  end
   for _, line in ipairs(shown) do
     local c = line.colour
     for _, row in ipairs(self:_rows(line, max_w)) do

@@ -163,6 +163,11 @@ local ok, err = pcall(function()
   ui:addWindow(chat)
   for i = 1, 6 do chat:add("Janos: a line of chat that should show whose it is, number " .. i, false, {30, 60, 155}) end
   shot("8-chat")
+  chat:add(("Janos: a long line that takes several rows of the screen, as some do. "):rep(4), false, {30, 60, 155})
+  shot("8-chat-long")
+  TheApp.config.minimap_place = "top_left"
+  shot("8-chat-top-left")
+  TheApp.config.minimap_place = "bottom_left"
   chat:close()
   ui:addWindow(win)
   TheApp:drawFrame()

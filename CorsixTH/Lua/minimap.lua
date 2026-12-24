@@ -260,15 +260,22 @@ function Minimap.rect(ui, want)
       app.touch_seen and SHARE_TOUCH or SHARE, taken, Minimap.grip(app))
 end
 
---! The chat's lines start at the top left: below the mini-map when that is there.
+--! The chat's lines start at the top left: with the mini-map in their way
+--! above it or below it, where there is more room.
 --!param y (number) where they would start
---!param w, h (number) the room they may take
+--!param w, h (number) the room they would like
+--!return (number, number) where they start, and the height they may take (to
+--! the mini-map or the bottom bar)
 function Minimap.chatTop(ui, y, w, h)
-  if not Minimap.isShown(ui) then return y end
+  if not Minimap.isShown(ui) then return y, math.huge end
   local r = Minimap.rect(ui)
   local s = ui.app.gfx:getUIScale()
-  if r.x - FRAME * s >= w or r.y - (FRAME + Minimap.grip(ui.app)) * s >= y + h then return y end
-  return max(y, r.y + r.h + (FRAME + 4) * s)
+  local _, bar_y = ui.bottom_panel:getRealXY()
+  if r.x - FRAME * s >= w then return y, bar_y - y end
+  local above = r.y - (FRAME + Minimap.grip(ui.app) + 2) * s - y
+  local below_y = max(y, r.y + r.h + (FRAME + 4) * s)
+  if above >= h or above >= bar_y - below_y then return y, above end
+  return below_y, bar_y - below_y
 end
 
 --! The chat's lines at the left edge begin beside the finger's buttons where
