@@ -18,6 +18,8 @@ repo=$(cd "$here/.." && pwd)
 NDK_VERSION=${NDK_VERSION:-29.0.14206865}
 ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
 cmake_bin="$ANDROID_HOME/cmake/3.31.6/bin"
+# The NDK has one folder here, named after the computer it runs on.
+prebuilt=("$ndk"/toolchains/llvm/prebuilt/*)
 api=28
 
 for abi in "$@"; do
@@ -44,7 +46,7 @@ for abi in "$@"; do
   rm -rf "$stage"
   "$cmake_bin/cmake" --install "$build"
   mkdir -p "$here/app/libs/$abi"
-  "$ndk/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip" --strip-debug \
+  "${prebuilt[0]}/bin/llvm-strip" --strip-debug \
     -o "$here/app/libs/$abi/libmain.so" "$stage/lib/libmain.so"
   ls -l "$here/app/libs/$abi/libmain.so"
 done
