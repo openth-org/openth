@@ -13,7 +13,7 @@ every rat. During a game the network carries only two kinds of line:
   north". A few per minute.
 - **step reports**: "I have finished game hour 4321, and this is what my game
   looks like", in one short line (a fingerprint). About 18 a second at
-  Normal speed.
+  every speed up to Max speed.
 
 Nothing else about the game is sent. No positions, no patients, no money, no
 map. Each computer works all of that out by itself, from the same start and
@@ -121,9 +121,10 @@ Before that the server checks two things in `HELLO`:
 ## Lockstep: the core
 
 CorsixTH counts time in game hours (50 in a game day). Multiplayer cuts time
-into **steps**. At Normal speed a step is one game hour and comes every 54 ms
-(three ticks of the game's 18 ms timer); faster speeds make the steps shorter
-(36 ms, 18 ms). At slower speeds and in pause a step still comes every 54 ms,
+into **steps**. At Max speed a step is one game hour and comes every 54 ms
+(three ticks of the game's 18 ms timer); the fastest speed, And then some more,
+makes the steps shorter (36 ms). At slower speeds (at Normal an hour takes
+108 ms, two steps) and in pause a step still comes every 54 ms,
 but the clock moves on only every few steps, so a click takes effect as
 quickly at every speed.
 
@@ -159,7 +160,7 @@ sequenceDiagram
 The **delay** comes from the server: the smallest delay from 2 to 6 for which
 a report crosses the server in time, (delay − 1) × step time ≥ the one-way
 time between the players + 9 ms (`pacing.py`). With delay 2 a click shows up
-2 × 54 = 108 ms later at Normal speed. The same rule sets the fastest speed a
+2 × 54 = 108 ms later at every speed up to Max speed. The same rule sets the fastest speed a
 room may choose.
 
 Two real lines:
@@ -358,8 +359,8 @@ was measured, about 80 MB and a few per cent of one CPU core each.
 
 ## How much data
 
-An estimate. A step report is 100 to 150 bytes, and at Normal a game sends
-about 18 a second: 2 to 3 KB/s, plus TCP overhead. It receives the same from
+An estimate. A step report is 100 to 150 bytes, and up to Max speed a game
+sends about 18 a second: 2 to 3 KB/s, plus TCP overhead. It receives the same from
 each other player. Commands add a few lines of about 100 bytes a minute. A
 whole saved game travels only for a repair, a join or a continued game
 (compressed, base64, in lines of 48,000 characters).

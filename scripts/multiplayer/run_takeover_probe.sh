@@ -67,7 +67,7 @@ export MP_REFEREE_PROBE_SCENARIO="take=none;lone=none;shirt=none"
 # mp_server/tests covers.)
 export CORSIXTH_MP_BOT_RETURN_WITHIN=0
 MP_BOT_PACE=20 MP_BOT_FAST=1 MP_BOT_SEED=7 MP_BOT_TESTS=1 \
-CORSIXTH_MP_STAND_IN_DELAY=3 CORSIXTH_MP_EMPTY_WAIT=120 CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" \
+CORSIXTH_MP_STAND_IN_DELAY=3 CORSIXTH_MP_EMPTY_WAIT=120 CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Max speed}" PYTHONPATH="$source_dir/mp_server" \
   python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
   --log-level INFO --max-per-address 64 > "$out/server.log" 2>&1 &
 server_pid=$!

@@ -322,7 +322,7 @@ function MultiplayerSession:requestSpeed(speed, confirmed)
     end
   end
   -- Commands: every peer changes speed at the same step (the lockstep
-  -- steps depend on the speed below Normal, see World:_mpTick). Pausing and
+  -- steps depend on the speed below Max speed, see World:_mpTick). Pausing and
   -- unpausing take effect at once; a new speed is put to the vote (unless
   -- only the owner sets it, or nobody else plays).
   local world = self.world
@@ -596,7 +596,7 @@ function MultiplayerSession:beforeStep()
     local handler = self.handlers[cmd.kind]
     local ok, why
     if cmd.retry_at_hour and hours_done and hours_done < cmd.retry_at_hour then
-      -- A retry waits RETRY_STEPS game hours, not steps: below Normal a step
+      -- A retry waits RETRY_STEPS game hours, not steps: below Max speed a step
       -- is a fraction of an hour, and people need hours to walk away.
       cmd.step = n + 1
       self.pending[#self.pending + 1] = cmd
@@ -2355,7 +2355,7 @@ function handlers.game_saved(world, cmd) -- luacheck: ignore 212
 end
 
 --! The shared speed or pause: {speed}. Applied at the same step on every
---! peer, since below Normal the speed decides how many steps an hour takes.
+--! peer, since below Max speed the speed decides how many steps an hour takes.
 local function known_speed(speed)
   for _, s in ipairs(MultiplayerLobby.SPEEDS) do
     if s == speed then return true end

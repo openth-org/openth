@@ -815,3 +815,61 @@ describe("world.lua: rats the player may shoot", function()
     assert.is_true(world:isNearRat(9, 9, theirs))
   end)
 end)
+
+-- Normal became slower, to sit between Slower and the old Normal, and Max
+-- speed and And then some more moved down with it (OpenTH issue 10).
+describe("world.lua: game speeds", function()
+  local function world_at(hours_per_tick, tick_rate)
+    return setmetatable({hours_per_tick = hours_per_tick, tick_rate = tick_rate}, {__index = World})
+  end
+
+  local function converted(old, hours_per_tick, tick_rate)
+    local world = world_at(hours_per_tick, tick_rate)
+    world:_convertOldSpeed(old)
+    return world:getCurrentSpeed()
+  end
+
+  it("of a save from before the change keep their names", function()
+    assert.equal("Pause", converted(272, 0, 1))
+    assert.equal("Slowest", converted(272, 1, 56))
+    assert.equal("Slower", converted(272, 1, 12))
+    assert.equal("Normal", converted(272, 1, 3)) -- (now Max speed's numbers)
+    assert.equal("Max speed", converted(272, 1, 2)) -- (now And then some more's)
+    assert.equal("And then some more", converted(272, 1, 1))
+    assert.equal("Speed Up", converted(208, 8, 1))
+  end)
+
+  it("of older saves keep their names too, converted only once", function()
+    assert.equal("Normal", converted(182, 1, 3))
+    assert.equal("Max speed", converted(182, 1, 1))
+    assert.equal("And then some more", converted(182, 3, 1))
+    assert.equal("Slower", converted(207, 1, 6)) -- (now Normal's numbers)
+    assert.equal("Normal", converted(207, 2, 3))
+    assert.equal("Max speed", converted(207, 1, 1))
+  end)
+
+  it("that no table knows become Normal", function()
+    local world = world_at(5, 5)
+    world.setSpeed = function(self, speed) self.asked = speed end
+    world:_convertOldSpeed(272)
+    assert.equal("Normal", world.asked)
+  end)
+
+  it("take the same steps in multiplayer up to Max speed, Normal two an hour", function()
+    local function hours_in(speed, steps)
+      local world, hours = world_at(1, 3), 0
+      world.mp_speed = speed
+      for _ = 1, steps do hours = hours + world:_mpHoursForStep() end
+      return hours
+    end
+    for speed, frames in pairs({["Slowest"] = 3, ["Slower"] = 3, ["Normal"] = 3, ["Max speed"] = 3,
+        ["And then some more"] = 2}) do
+      assert.equal(frames, world_at(1, 3):_mpStepFrames(speed), speed)
+    end
+    assert.equal(30, hours_in("Slower", 120))
+    assert.equal(60, hours_in("Normal", 120))
+    assert.equal(120, hours_in("Max speed", 120))
+    assert.equal(120, hours_in("And then some more", 120))
+    assert.equal(0, hours_in("Pause", 120))
+  end)
+end)

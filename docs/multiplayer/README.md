@@ -340,7 +340,7 @@ or on a VPS with Docker: see `vps-guide.md` (image `ghcr.io/openth-org/openth-se
     The waiting game now turns blue and names the player and the open
     window (a busy notice, SHOW kind=busy).
 39. **A step need not be an hour.** At Slowest an hour lasts a second, so a
-    click two steps ahead took two seconds. Below Normal the game now steps
+    click two steps ahead took two seconds. Below Max speed the game now steps
     every 54 ms and advances the clock every few steps (world.mp_frames);
     the speed became a command so every game switches at the same step. A
     window that pauses only one game must still hold that game: a few rules

@@ -1,7 +1,7 @@
 """Choose the lockstep delay and the fastest game speed for a room.
 
-At Normal and faster one lockstep step is one game hour; slower speeds (and
-pause) step every 54 ms like Normal (the game, World:_mpTick). A peer may run
+At Max speed and faster one lockstep step is one game hour; slower speeds (and
+pause) step every 54 ms like Max speed (the game, World:_mpTick). A peer may run
 step n only after every other peer has reported step n - delay + 1, so the
 reports of the slowest peer must cross the relay within (delay - 1) steps:
 
@@ -16,7 +16,8 @@ A larger delay allows a faster speed but makes every click take effect later
 "Normal" smooth, raise it up to FAST_DELAY if that allows a faster speed, and
 allow the fastest speed that this delay keeps smooth. (Before 2026-10-25 the
 margin was 25 %, the slack a whole tick, the jitter allowance half the spread
-and the delay was never raised: Max speed was often refused on the internet.)
+and the delay was never raised: the second fastest speed, 36 ms a step, was
+often refused on the internet.)
 """
 
 from __future__ import annotations
@@ -29,22 +30,25 @@ SLACK_MS = 9
 MARGIN = 1.0
 MIN_DELAY = 2
 MAX_DELAY = 6
-FAST_DELAY = 3  # raise the delay up to this for a faster speed (3 x 54 ms per click at Normal)
+FAST_DELAY = 3  # raise the delay up to this for a faster speed (3 x 54 ms per click up to Max speed)
 
-# Name -> milliseconds per game hour (CorsixTH/Lua/world.lua tick_rates,
-# 18 ms timer). Ordered slowest first.
+# Name -> milliseconds a step may take (CorsixTH/Lua/world.lua tick_rates,
+# 18 ms timer). Ordered slowest first. Normal is 6 ticks an hour, in two steps
+# of 3: it needs the same connection as Max speed. (Slowest and Slower have
+# their whole hour here, though they step every 3 ticks too: a connection too
+# slow for those steps still gets a speed to play at.)
 SPEEDS: list[tuple[str, int]] = [
     ("Slowest", 56 * TICK_MS),
     ("Slower", 12 * TICK_MS),
     ("Normal", 3 * TICK_MS),
-    ("Max speed", 2 * TICK_MS),
-    ("And then some more", 1 * TICK_MS),
+    ("Max speed", 3 * TICK_MS),
+    ("And then some more", 2 * TICK_MS),
 ]
 SPEED_NAMES = [name for name, _ in SPEEDS]
 TARGET_SPEED = "Normal"
 # The speed a game starts at (Argus: Normal is too quick for a start), up to
-# the room's fastest; the tests' servers start at Normal
-# (CORSIXTH_MP_START_SPEED), as their game-hour counts expect.
+# the room's fastest; the tests' servers start at Max speed
+# (CORSIXTH_MP_START_SPEED), where a step is a game hour, as their counts expect.
 DEFAULT_START_SPEED = "Slower"
 
 
