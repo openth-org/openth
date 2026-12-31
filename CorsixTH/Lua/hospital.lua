@@ -2579,9 +2579,15 @@ function Hospital:canConcentrateResearch(disease)
   else
     room = book[disease].disease.treatment_rooms[#book[disease].disease.treatment_rooms]
   end
+  -- A diagnosis can be known on a level that does not have its room. There is no
+  -- machine to improve then.
+  local available_room = self.world.available_rooms[room]
+  if not available_room then
+    return false
+  end
   local research_progress = self.research.research_progress
   local object_type
-  for obj, _ in pairs(self.world.available_rooms[room].objects_needed) do
+  for obj, _ in pairs(available_room.objects_needed) do
     if self.world.object_types[obj].default_strength then
       object_type = obj
       break

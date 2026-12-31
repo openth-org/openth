@@ -271,3 +271,32 @@ describe("hospital.lua: ", function()
     assert.are.equal(525, hospital:getDiseaseReputation("vaccination"))
   end)
 end)
+
+-- A level can leave a diagnosis room out while its diagnosis is known.
+describe("Hospital:canConcentrateResearch", function()
+  local function research_hospital(available_rooms)
+    local scanner = {id = "scanner", default_strength = 10}
+    local hospital = setmetatable({
+      disease_casebook = {
+        diag_scanner = {pseudo = true, disease = {id = "diag_scanner"}},
+      },
+      research = {research_progress = {[scanner] = {start_strength = 8}}},
+      world = {
+        available_rooms = available_rooms,
+        object_types = {scanner = scanner, console = {id = "console"}},
+        map = {level_config = {gbv = {MaxObjectStrength = 20}}},
+      },
+    }, {__index = Hospital})
+    return hospital
+  end
+
+  it("is false for a diagnosis whose room the level lacks", function()
+    local hospital = research_hospital({})
+    assert.is_false(hospital:canConcentrateResearch("diag_scanner"))
+  end)
+
+  it("is true for a diagnosis machine that can still improve", function()
+    local hospital = research_hospital({scanner = {objects_needed = {scanner = 1, console = 1}}})
+    assert.is_true(hospital:canConcentrateResearch("diag_scanner"))
+  end)
+end)
