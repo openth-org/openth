@@ -333,7 +333,7 @@ end
 --- strike (TYPING.WAV) at a random pitch, unless sound effects are off.
 function WinLetter:strike()
   if not self.app.config.play_sounds then return end
-  local pitch = 1 + (math.random() * 2 - 1) * LETTER_TYPING_PITCH_SPREAD
+  local pitch = 1 + (math.cosmetic_random() * 2 - 1) * LETTER_TYPING_PITCH_SPREAD
   self.app.audio:playSound("TYPING.WAV", nil, false, nil, nil, 0,
       LETTER_TYPING_VOLUME, pitch)
 end
