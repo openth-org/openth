@@ -293,6 +293,11 @@ local function action_seek_room_start(action, humanoid)
         humanoid:unregisterRoomRemoveCallback(remove_callback)
         humanoid:unregisterStaffChangeCallback(staff_change_callback)
         action.room_type_needed = nil
+        -- If the new room does not have the staff it needs yet, the patient has to
+        -- wait again: register the callbacks again and send a new message.
+        action.done_init = false
+        action.done_walk = false
+        action.message_sent = false
         action_seek_room_start(action, humanoid)
       elseif not humanoid.diagnosed then
         -- Waiting for a diagnosis room, we need to go through the list - unless it is gp
