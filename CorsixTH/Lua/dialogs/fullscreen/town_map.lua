@@ -320,18 +320,36 @@ function UITownMap:draw(canvas, x, y)
       plot_num = self.hover_plot
     end
   end
-  self.city_font:draw(canvas, _S.town_map.number, x + 227 * s, y + 435 * s)
-  self.city_font:draw(canvas, ":",                x + 300 * s, y + 435 * s)
-  self.city_font:draw(canvas, plot_num,           x + 315 * s, y + 435 * s)
-  self.city_font:draw(canvas, _S.town_map.owner,  x + 227 * s, y + 450 * s)
-  self.city_font:draw(canvas, ":",                x + 300 * s, y + 450 * s)
-  self.city_font:draw(canvas, owner,              x + 315 * s, y + 450 * s)
-  self.city_font:draw(canvas, _S.town_map.area,   x + 432 * s, y + 435 * s)
-  self.city_font:draw(canvas, ":",                x + 495 * s, y + 435 * s)
-  self.city_font:draw(canvas, tile_count,         x + 515 * s, y + 435 * s)
-  self.city_font:draw(canvas, _S.town_map.price,  x + 432 * s, y + 450 * s)
-  self.city_font:draw(canvas, ":",                x + 495 * s, y + 450 * s)
-  self.city_font:draw(canvas, price,              x + 515 * s, y + 450 * s)
+  self:drawPlotDetails(canvas, x + 227 * s, x + 300 * s, x + 315 * s, {
+    {_S.town_map.number, plot_num, y + 435 * s},
+    {_S.town_map.owner,  owner,    y + 450 * s},
+  })
+  self:drawPlotDetails(canvas, x + 432 * s, x + 495 * s, x + 515 * s, {
+    {_S.town_map.area,  tile_count, y + 435 * s},
+    {_S.town_map.price, price,      y + 450 * s},
+  })
+end
+
+--- Draw a column of "label: value" rows. When a label is too long for the space
+--- before its colon, the colons and values of the column move right.
+---@param canvas userdata The canvas to draw on.
+---@param label_x number Screen position of the labels.
+---@param colon_x number Screen position of the colons when the labels fit.
+---@param value_x number Screen position of the values when the labels fit.
+---@param rows table[] The rows, each with a label, a value and a y position.
+function UITownMap:drawPlotDetails(canvas, label_x, colon_x, value_x, rows)
+  local label_width = 0
+  for _, row in ipairs(rows) do
+    local width = self.city_font:sizeOf(row[1])
+    label_width = math.max(label_width, width)
+  end
+  local gap = 3 * TheApp.gfx:getUIScale()
+  local shift = math.max(0, label_x + label_width + gap - colon_x)
+  for _, row in ipairs(rows) do
+    self.city_font:draw(canvas, row[1], label_x, row[3])
+    self.city_font:draw(canvas, ":", colon_x + shift, row[3])
+    self.city_font:draw(canvas, row[2], value_x + shift, row[3])
+  end
 end
 
 function UITownMap:decreaseHeat()
