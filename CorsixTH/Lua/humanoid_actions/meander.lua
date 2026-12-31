@@ -88,6 +88,10 @@ local function meander_action_start(action, humanoid)
     -- Nowhere to walk to - go idle instead, or go onto the next action
     if #humanoid.action_queue == 1 then
       humanoid:queueAction(IdleAction())
+    elseif humanoid.action_queue[2].name == "meander" then
+      -- A handyman without a task has queued another meander. Wait before it
+      -- starts, or it ends up here at once as well, until the stack overflows.
+      humanoid:queueAction(IdleAction():setCount(20), 1)
     end
     humanoid:finishAction()
     return
