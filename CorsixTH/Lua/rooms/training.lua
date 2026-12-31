@@ -196,8 +196,9 @@ function TrainingRoom:doStaffUseCycle(humanoid)
 end
 
 function TrainingRoom:onHumanoidEnter(humanoid)
-  if not class.is(humanoid, Doctor) then
-    -- use default behavior for staff other than doctors
+  if not class.is(humanoid, Doctor) or not self.is_active then
+    -- use default behavior for staff other than doctors, and for a closed room:
+    -- it sends everybody out, so that it gets empty and can be edited
     return Room.onHumanoidEnter(self, humanoid)
   end
 
