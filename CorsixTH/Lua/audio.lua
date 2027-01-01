@@ -143,10 +143,42 @@ function Audio:init()
       midi_txt = file
     end
   end
+  -- OpenTH's own songs (Sounds/Music: written for it in the style of the
+  -- originals; Jan, 2026-11-24: everybody should hear them), after the
+  -- game's, unless the player plays their own music folder instead
+  -- (audio_music). Titles from that folder's names.txt.
+  local own_dir, own_txt
+  if not music_dir then
+    own_dir = self.app:getFullPath({"Sounds", "Music"}, true)
+    local ok_dir, iter, state = pcall(lfs.dir, own_dir)
+    if ok_dir then
+      for file in iter, state do
+        local filename, ext = file:match("^(.+)%.([^.]+)$")
+        ext = ext and ext:upper()
+        if waveform[ext] or instructional[ext] then
+          local info = musicFileTable(filename)
+          -- (A game track of the same name stays as it is.)
+          if not info.filename and not info.filename_music then
+            info.title = filename
+            info.is_xmi = ext == "XMI"
+            info.filename_music = own_dir .. file
+            -- (Remembered when switched off by this name, not by its full
+            -- path: a build downloaded in the game is in another folder.)
+            info.key = "Sounds/Music/" .. file
+            info.bundled = true
+          end
+        elseif ext == "TXT" and file:sub(1, 5):upper() == "NAMES" then
+          own_txt = file
+        end
+      end
+    end
+  end
+
   -- Add music files to the playlist and set their enabled state based on previous preferences
   local disabled_tracks = self:readPlaylistPreferences()
   for _, info in pairs(music_array) do
-    if not (disabled_tracks and (disabled_tracks[info.filename] or disabled_tracks[info.filename_music])) then
+    if not (disabled_tracks and (disabled_tracks[info.key] or disabled_tracks[info.filename] or
+        disabled_tracks[info.filename_music])) then
       info.enabled = true
     end
     self.background_playlist[#self.background_playlist + 1] = info
@@ -172,11 +204,27 @@ function Audio:init()
               'but it does not exist.')
       end
     end
-    -- Sort by midi.txt order if there is one, or by filename.
-    table.sort(self.background_playlist, function(a,b) return a.index < b.index end)
-  else
-    table.sort(self.background_playlist, function(a,b) return a.title < b.title end)
   end
+  if own_txt then
+    local data = GetFileData(own_dir .. own_txt) or ""
+    local i = 1
+    for file, title in data:gmatch("([^\r\n\26]+).-([^\r\n\26]+)") do
+      local info = music_array[(file:match("^(.*)%.") or file):upper()]
+      if info and info.bundled then
+        info.title = title
+        info.index = i
+        i = i + 1
+      end
+    end
+  end
+  -- The game's tracks first, then OpenTH's own; each in its list file's
+  -- order if there is one, else by name.
+  table.sort(self.background_playlist, function(a, b)
+    if (a.bundled or false) ~= (b.bundled or false) then return not a.bundled end
+    if a.index and b.index then return a.index < b.index end
+    if a.index or b.index then return a.index ~= nil end
+    return tostring(a.title) < tostring(b.title)
+  end)
   if #self.background_playlist == 0 and self.app.good_install_folder then
     print("Notice: Audio system loaded, but found no background tracks")
     self.has_bg_music = false
@@ -202,12 +250,13 @@ function Audio:initMidiPlayer()
     self.midi_player = nil
   end
 
-  local midi_ok, midi_player = pcall(
-    TH.midiPlayer,
-    self.app.config.midi_api or "",
-    self.app.config.midi_port,
-    self.app.config.midi_sysex_master_volume,
-    self.app:findSoundFont())
+  local midi_ok, midi_player = pcall(function()
+    return TH.midiPlayer(
+      self.app.config.midi_api or "",
+      self.app.config.midi_port,
+      self.app.config.midi_sysex_master_volume,
+      self.app:findSoundFont())
+    end)
   if midi_ok then
     self.midi_player = midi_player
   else
@@ -316,25 +365,21 @@ end
 local wilcard_cache = permanent "audio_wildcard_cache" {}
 
 
---! Play a sound from the sound archive
---!param name (string) The name of the sound to be played. Can include
---  wildcards (*).
---!param where (Entity) The entity that is the source of the sound, or nil if
---  the audio is not positional.
---!param is_announcement (boolean) Whether the sound is an announcement
---  (affects volume).
---!param played_callback (function) A function to be called when the sound has
---  finished playing. Can be nil.
---!param played_callback_delay (integer) An optional delay in milliseconds
---  before the played_callback is called.
---!param loops (integer) number of times to play the audio. -1 for infinite.
---!param volume (number) [optional] the volume to play it at, instead of the
---  sound or announcement volume setting (1 is as recorded, more is louder).
---!return (table) A `sound` table for passing into functions that act on the
---  playing sound. The fields are an implementation detail that should not be
---  used outside of the Audio class.
+--- Play a sound from the sound archive.
+---
+--- The fields of the returned table are an implementation detail that should
+--- not be used outside of the Audio class.
+--- @param name (string) The name of the sound to be played. Can include wildcards (*).
+--- @param where (Entity?) The entity that is the source of the sound, or nil if the audio is not positional.
+--- @param is_announcement (boolean) Whether the sound is an announcement (affects volume).
+--- @param played_callback (function?) A function to be called when the sound has finished playing. Can be nil.
+--- @param played_callback_delay (integer?) An optional delay in milliseconds before the played_callback is called.
+--- @param loops (integer?) Number of times to play the audio. -1 for infinite.
+--- @param volume (number?) The volume to play it at, instead of the sound or announcement volume setting (1 is as recorded, more is louder).
+--- @param pitch (number?) The frequency ratio to play it at: 1 (the default) as recorded, more is higher and faster, less is lower and slower.
+--- @return (table?) # A sound table for passing into functions that act on the playing sound, or nil if there is no sound effects player.
 function Audio:playSound(name, where, is_announcement, played_callback,
-    played_callback_delay, loops, volume)
+    played_callback_delay, loops, volume, pitch)
   local sound_fx = self.sound_fx
   if sound_fx then
     name = self:resolveFilenameWildcard(name)
@@ -354,7 +399,8 @@ function Audio:playSound(name, where, is_announcement, played_callback,
       x = x + dx - ui.screen_offset_x
       y = y + dy - ui.screen_offset_y
     end
-    local handle, warning = sound_fx:play(name, volume, x, y, played_callback_id, played_callback_delay, loops)
+    local handle, warning = sound_fx:play(name, volume, x, y, played_callback_id, played_callback_delay, loops,
+        pitch)
 
     if warning then
       -- Indicates something happened
@@ -701,9 +747,11 @@ function Audio:pauseBackgroundTrack()
   return self.background_paused
 end
 
---! Stops playing background music for the time being.
+--! Stops playing background music for the time being, the internet radio
+--! too (it stays the chosen music for the next start).
 --! Does not affect the configuration setting play_music.
 function Audio:stopBackgroundTrack()
+  self:stopRadio(true)
   if self.background_paused then
     -- Resume first in order to clear the saved volume.
     self:pauseBackgroundTrack()
@@ -738,6 +786,8 @@ end
 function Audio:playBackgroundTrack(index)
   local info = self.background_playlist[index]
   assert(info, "Index not valid: " .. tostring(index))
+  -- A track chosen while the radio plays: the tracks are the music again.
+  if self.radio_on then self:stopRadio() end
 
   -- Tokenise the request for each asynchrous call to play music to handle
   -- a state change. Each call supersedes any earlier asynchronous request.
@@ -845,6 +895,9 @@ function Audio:onMusicOver()
 end
 
 function Audio:setBackgroundVolume(volume)
+  if self:radioSupported() then
+    SDL.audio.radioSetVolume(volume)
+  end
   if self.midi_player then
     self.app.config.music_volume = volume
     self.midi_player:setVolume(volume)
@@ -893,6 +946,134 @@ end
 
 function Audio:setAnnouncementVolume(volume)
   self.app.config.announcement_volume = volume
+end
+
+--! Starts the music the player chose: the internet radio if that was on
+--! when the game was last left (and this game can play it), else a random
+--! track. Only when the configuration wants music (play_music).
+function Audio:startMusic()
+  local config = self.app.config
+  if not config.play_music then return end
+  if config.radio_on and config.radio_url and config.radio_url ~= ""
+      and self:radioSupported() then
+    -- (If the station does not answer, the tracks play instead: radioTick.)
+    self:playRadio(config.radio_url, true)
+  else
+    self:playRandomBackgroundTrack()
+  end
+end
+
+--! Whether this game can play internet radio: an engine built with FFmpeg
+--! (a game from a pack on an older engine cannot), and sound is on.
+function Audio:radioSupported()
+  return not self.not_loaded and SDL.audio.radioSupported ~= nil
+      and SDL.audio.radioSupported() or false
+end
+
+--! The address as the player typed or pasted it, cleaned up: spaces and
+--! line breaks around it go, and "http://" is added when no scheme is given.
+--!param text (string)
+--!return (string) the address, or "" for none
+function Audio.cleanRadioAddress(text)
+  local url = tostring(text or ""):gsub("[%c]", ""):match("^%s*(.-)%s*$")
+  if url ~= "" and not url:find("^%a[%w+.-]*://") then
+    url = "http://" .. url
+  end
+  return url
+end
+
+--! Plays the internet radio at url instead of the music tracks, and
+--! remembers it (address, and that the radio is the music) for later games.
+--!param url (string) the stream, or a .pls or .m3u playlist naming it
+--!param at_start (boolean) the game is starting: if the station does not
+--! answer, the tracks play instead
+--!return (boolean) whether the radio was started
+function Audio:playRadio(url, at_start)
+  url = Audio.cleanRadioAddress(url)
+  if url == "" or not self:radioSupported() then return false end
+  local config = self.app.config
+  -- (Stops the tracks and any station playing now.)
+  self:stopBackgroundTrack()
+  SDL.audio.radioSetVolume(config.music_volume)
+  SDL.audio.radioPause(false)
+  SDL.audio.radioPlay(url)
+  self.radio_on = true
+  self.radio_paused = nil
+  self.radio_fallback = at_start or nil
+  self.radio_status = {state = "connecting", station = "", title = "",
+    error = "", detail = ""}
+  self.radio_next_poll = 0
+  if config.radio_url ~= url or not config.radio_on or not config.play_music then
+    config.radio_url = url
+    config.radio_on = true
+    config.play_music = true
+    self.app:saveConfig()
+  end
+  self:notifyJukebox()
+  return true
+end
+
+--! Stops the internet radio.
+--!param keep_choice (boolean) the radio stays the music for the next start
+--! (the music was only turned off); else the tracks are the music again
+function Audio:stopRadio(keep_choice)
+  if not self.radio_on then return end
+  SDL.audio.radioStop()
+  self.radio_on = nil
+  self.radio_paused = nil
+  self.radio_fallback = nil
+  self.radio_status = nil
+  if not keep_choice then self:chooseTracks() end
+  self:notifyJukebox()
+end
+
+--! The player picked the tracks (not the radio) as the music, for this and
+--! later games.
+function Audio:chooseTracks()
+  if self.app.config.radio_on then
+    self.app.config.radio_on = false
+    self.app:saveConfig()
+  end
+end
+
+--! Pauses or resumes the internet radio.
+--!return (boolean) whether it is paused now
+function Audio:pauseRadio()
+  if not self.radio_on then return false end
+  self.radio_paused = not self.radio_paused or nil
+  SDL.audio.radioPause(not not self.radio_paused)
+  self:notifyJukebox()
+  return not not self.radio_paused
+end
+
+--! What the radio does now, as the engine said at the last look:
+--! {state = "connecting"|"playing"|"failed", station, title, error, detail},
+--! or nil when the radio is off.
+function Audio:getRadioStatus()
+  return self.radio_on and self.radio_status or nil
+end
+
+--! Called every tick while the radio is on: asks the engine how the stream
+--! goes twice a second. A station that fails as the game starts gives way
+--! to the tracks.
+function Audio:radioTick()
+  if not self.radio_on then return end
+  local now = SDL.getTicks()
+  if now < (self.radio_next_poll or 0) then return end
+  self.radio_next_poll = now + 500
+  local status = SDL.audio.radioStatus()
+  local changed = not self.radio_status or self.radio_status.state ~= status.state
+      or self.radio_status.station ~= status.station or self.radio_status.title ~= status.title
+  self.radio_status = status
+  if status.state == "playing" then
+    self.radio_fallback = nil
+  elseif status.state == "failed" and self.radio_fallback then
+    -- The remembered station is gone or offline: the game's own music.
+    self:stopRadio(true)
+    self:playRandomBackgroundTrack()
+    return
+  end
+  if changed then self:notifyJukebox() end
 end
 
 -- search for jukebox and notify it to update its play button
@@ -945,7 +1126,7 @@ end
 
 -- Load the playlist disabled tracks file
 function Audio:readPlaylistPreferences()
-  local path = corsixth.require("config_finder").config_filename:sub(1, -11) .. "disabledtracks.txt"
+  local path = cth_require("config_finder").config_filename:sub(1, -11) .. "disabledtracks.txt"
   local fi = io.open(path, "r")
   if not fi then return end -- Fail silently
   local disabled_tracks = {}
@@ -958,11 +1139,13 @@ end
 
 -- Create a set of playlist filenames that are disabled and write this to file
 function Audio:updatePlaylistPreferences()
-  local path = corsixth.require("config_finder").config_filename:sub(1, -11) .. "disabledtracks.txt"
+  local path = cth_require("config_finder").config_filename:sub(1, -11) .. "disabledtracks.txt"
   local fi, err = io.open(path, "w")
   if err then return end -- Fail silently
   for _, track in pairs(self.background_playlist) do
-    if not track.enabled then fi:write(track.filename or track.filename_music, '\n') end
+    if not track.enabled then fi:write(track.key or track.filename or track.filename_music, '\n') end
   end
   fi:close()
 end
+
+return Audio

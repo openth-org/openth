@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local Window = _G['Window'] ---@type Window
+local Window = cth_require("window")
 
 --! Base class for 640x480px dialogs (fullscreen in original game resolution).
 class "UIFullscreen" (Window)
@@ -70,6 +70,9 @@ function UIFullscreen:onChangeResolution()
   end
 
   self.x = math.floor((sw - self.width) / 2)
+  -- (Placed at its own size: a zoom on a touch screen moves it again when it
+  -- is next drawn, Window.zoomOf.)
+  self._zoom = nil
 
   -- NB: Bottom panel is 48 pixels high
   if sh > 480 + 48 then
@@ -144,3 +147,5 @@ function UIFullscreen:afterLoad(old, new)
     self.draggable = not not self.border_sprites
   end
 end
+
+return UIFullscreen

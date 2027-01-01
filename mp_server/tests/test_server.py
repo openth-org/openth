@@ -1,9 +1,10 @@
 import asyncio
+import time
 import zlib
 
 import pytest
 
-from corsixth_mp import builds, pacing, server as srv
+from corsixth_mp import builds, machine, pacing, server as srv
 from corsixth_mp.builds import BuildCheck
 from corsixth_mp.protocol import decode, encode
 
@@ -201,6 +202,15 @@ def test_relay_and_fingerprint_check(run):
     run(body)
 
 
+def test_game_starts_at_start_speed(run):
+    # Argus: Slower, not Normal, for a start (both players get the same).
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        sa, sb = await start(a, b)
+        assert sa["speed"] == sb["speed"] == srv.START_SPEED == "Slower"
+    run(body)
+
+
 def test_speed_is_shared_and_capped(run):
     async def body(server, port):
         a, b = await two_players_in_room(port)
@@ -321,6 +331,7 @@ def test_owner_turns_auctions_off(run):
         _, sb = await start(a, b)
         assert sb["auctions"] == "2" and sb["tricks"] == "0" and "sharing" not in sb
         assert "rats" not in sb  # the rat attack is off by default
+        assert "slowstart" not in sb  # and so is the slow start
         await a.close()
         await b.close()
     run(body)
@@ -339,6 +350,38 @@ def test_owner_allows_the_rat_attack(run):
         await b.expect("LOBBY", rats=1)
         _, sb = await start(a, b)
         assert sb["rats"] == "1"
+        await a.close()
+        await b.close()
+    run(body)
+
+
+def test_slow_start_starts_at_slowest(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        a.send(encode("OPTION", slowstart=1))
+        assert (await b.expect("LOBBY", slowstart=1))["room"] == "r1"
+        _, sb = await start(a, b)
+        assert sb["slowstart"] == "1" and sb["speed"] == "Slowest"
+        await a.close()
+        await b.close()
+    run(body)
+
+
+def test_patients_and_staff_lists_are_always_sent(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        # (By default: twice a single player hospital's patients, a list of
+        # its own for every hospital; sent even so, Jan, 2026-12-04.)
+        lobby = await b.expect("LOBBY")
+        assert lobby["patients"] == "2" and lobby["staff"] == "1"
+        a.send(encode("OPTION", patients=4, staff=2))
+        await b.expect("LOBBY", patients=4, staff=2)
+        a.send(encode("OPTION", patients=3))  # no such value
+        a.send(encode("OPTION", patients=2))
+        lobby = await b.expect("LOBBY", patients=2)
+        assert lobby["staff"] == "2"
+        _, sb = await start(a, b)
+        assert sb["patients"] == "2" and sb["staff"] == "2"
         await a.close()
         await b.close()
     run(body)
@@ -372,13 +415,47 @@ def test_cosmetic_show_is_relayed_with_sender(run):
     run(body)
 
 
-def test_health_check_answers_without_hello(run):
+def test_health_check_answers_without_hello(run, monkeypatch):
+    # A value the machine cannot give (here: no load average) is left out.
+    monkeypatch.setattr(machine, "load", lambda: {"cpu": None, "mem": 45, "disk": 11})
+
     async def body(server, port):
         r, w = await asyncio.open_connection("127.0.0.1", port)
         w.write(b"HEALTH\n")
         verb, fields = decode((await r.readline()).decode())
         assert verb == "OK" and fields["rooms"] == "0"
+        assert fields["mem"] == "45" and fields["disk"] == "11" and "cpu" not in fields
         w.close()
+        assert server.players == {}
+    run(body)
+
+
+async def _http(port, request: bytes) -> bytes:
+    r, w = await asyncio.open_connection("127.0.0.1", port)
+    w.write(request)
+    answer = await asyncio.wait_for(r.read(), 5)
+    w.close()
+    return answer
+
+
+def test_web_health_check_on_the_game_port(run, monkeypatch):
+    monkeypatch.setenv("CORSIXTH_MP_RELEASE", "mp-test-0123abcd")
+    monkeypatch.setattr(machine, "load", lambda: {"cpu": 12, "mem": 45, "disk": 11})
+
+    async def body(server, port):
+        answer = await _http(port, b"GET /health HTTP/1.1\r\nHost: eu2.openth.org\r\n"
+                                   b"User-Agent: Uptime-Kuma\r\nAccept: */*\r\n\r\n")
+        head, text = answer.split(b"\r\n\r\n", 1)
+        assert head.startswith(b"HTTP/1.1 200 OK\r\n")
+        assert b"Content-Length: %d\r\n" % len(text) in head
+        # The machine's load comes last: monitors look for "OK players".
+        assert text == b"OK players=0 release=mp-test-0123abcd rooms=0 cpu=12 mem=45 disk=11\n"
+        # A query string is ignored; HEAD gets the head alone.
+        assert (await _http(port, b"GET /health?x=1 HTTP/1.0\r\n\r\n")).startswith(b"HTTP/1.1 200 OK")
+        head_only = await _http(port, b"HEAD /health HTTP/1.1\r\nHost: x\r\n\r\n")
+        assert head_only.startswith(b"HTTP/1.1 200 OK") and head_only.endswith(b"\r\n\r\n")
+        # Any other page is not there, and none of it made a player.
+        assert (await _http(port, b"GET / HTTP/1.1\r\n\r\n")).startswith(b"HTTP/1.1 404 Not Found")
         assert server.players == {}
     run(body)
 
@@ -887,6 +964,75 @@ def test_banter_mark_goes_along(run):
     run(body)
 
 
+def test_a_bots_answer_names_whom_it_answers(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        # A person cannot mark a line as an answer to somebody.
+        a.send(encode("CHAT", text="not an answer", re=2))
+        assert "re" not in await b.expect("CHAT", text="not an answer")
+        # A bot can (each game shows the answer to its player even with
+        # BOT CHAT off), but only to a player of the room.
+        alice = server.rooms["r1"].players[1]
+        alice.is_bot = True
+        a.send(encode("CHAT", text="Of course, Bob!", re=2))
+        assert (await b.expect("CHAT", text="Of course, Bob!"))["re"] == "2"
+        a.send(encode("CHAT", text="psst", to=2, re=2))
+        assert (await b.expect("CHAT", text="psst"))["re"] == "2"
+        a.send(encode("CHAT", text="nobody", re=9))
+        assert "re" not in await b.expect("CHAT", text="nobody")
+    run(body)
+
+
+def test_bot_line_place_and_values_go_along(run):
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        # A bot's line: its place in bot_chat and its values reach the others
+        # (each game shows it in its own language); nonsense is left out.
+        a.send(encode("CHAT", text="Nice rats, Ann.", line="lines.tricked.rats.4", v_name="Ann",
+                      v_room="@room:gp|GP", line2="lines.gift_spent.1", w_spent="@spent:loan:$5,000|x",
+                      v_bad_KEY="x", other="y"))
+        got = await b.expect("CHAT", text="Nice rats, Ann.")
+        assert got["line"] == "lines.tricked.rats.4" and got["v_name"] == "Ann"
+        assert got["v_room"] == "@room:gp|GP" and got["line2"] == "lines.gift_spent.1"
+        assert got["w_spent"] == "@spent:loan:$5,000|x"
+        assert "v_bad_KEY" not in got and "other" not in got
+        # Values without a valid line go nowhere.
+        a.send(encode("CHAT", text="plain", line="../etc", v_name="Ann"))
+        got = await b.expect("CHAT", text="plain")
+        assert "line" not in got and "v_name" not in got
+    run(body)
+
+
+def test_chat_line_fields_are_checked():
+    fields = srv._chat_line_fields({"line": "lines.greet.friendly.3", "v_name": "x" * 400,
+                                    **{f"v_{chr(97 + i)}": "1" for i in range(20)}})
+    assert fields["line"] == "lines.greet.friendly.3"
+    assert sum(1 for k in fields if k.startswith("v_")) == 12
+    assert all(len(v) <= 300 for v in fields.values())
+    assert srv._chat_line_fields({"v_name": "Ann"}) == {}
+    assert srv._chat_line_fields({"line": "lines"}) == {}
+
+
+def test_bot_note_language_is_its_team_mates():
+    room = srv.Room.__new__(srv.Room)
+    room.players = {}
+    bot = srv.Player(writer=None, pid=1, name="Bot Agnes", is_bot=True, team=1, lang="en")
+    ann = srv.Player(writer=None, pid=2, name="Ann", team=1, lang="cs")
+    bob = srv.Player(writer=None, pid=3, name="Bob", team=2, lang="de")
+    for peer, p in enumerate((bot, ann, bob), 1):
+        p.peer, p.room = peer, room
+        room.players[peer] = p
+    s = srv.Server.__new__(srv.Server)
+    assert s._note_language(bot) == "Czech"
+    carl = srv.Player(writer=None, pid=4, name="Carl", team=1, lang="de", peer=4, room=room)
+    room.players[4] = carl
+    assert s._note_language(bot) is None  # two languages on its team: English
+    carl.lang = "cs"
+    assert s._note_language(bot) == "Czech"
+    ann.lang = carl.lang = "en"
+    assert s._note_language(bot) is None
+
+
 def test_competitive_room_and_continued_seats(run):
     async def body(server, port):
         a = await Client.connect(port, "Ann")
@@ -934,11 +1080,15 @@ def test_colours_and_teams(run):
         b = await Client.connect(port, "Ben")
         b.send(encode("JOIN", room="free", password=""))
         await b.expect("JOINED")
-        # A newcomer gets the next colour, on the host's team: co-op.
+        # A newcomer gets the next colour and the team after the player above
+        # (Argus and Jan, 2026-11-21: not everybody on team 1): a race.
         ben = await b.expect("PLAYER", peer="2")
-        assert (ben["colour"], ben["team"]) == ("2", "1")
+        assert (ben["colour"], ben["team"]) == ("2", "2")
+        assert (await b.expect("LOBBY"))["mode"] == "competitive"
+        # Ben joins Ann's team: co-op; back on his own: a race again.
+        b.send(encode("SEAT", team=1))
+        await b.expect("PLAYER", peer="2", team="1")
         assert (await b.expect("LOBBY"))["mode"] == "coop"
-        # Ben races Ann.
         b.send(encode("SEAT", team=2))
         await b.expect("PLAYER", peer="2", team="2")
         assert (await b.expect("LOBBY"))["mode"] == "competitive"
@@ -946,24 +1096,33 @@ def test_colours_and_teams(run):
         c.send(encode("JOIN", room="free", password=""))
         await c.expect("JOINED")
         cleo = await c.expect("PLAYER", peer="3")
-        assert (cleo["colour"], cleo["team"]) == ("3", "1")
-        assert (await c.expect("LOBBY"))["mode"] == "teams"
+        assert (cleo["colour"], cleo["team"]) == ("3", "3")
+        assert (await c.expect("LOBBY"))["mode"] == "competitive"
         # Ben's colour brings his team: Cleo shares his hospital.
         c.send(encode("SEAT", colour=2))
         await c.expect("PLAYER", peer="3", colour="2", team="2")
         assert (await c.expect("LOBBY"))["mode"] == "teamshared"
-        # A new team for one of them moves the hospital's whole team.
-        a.send(encode("SEAT", team=3, peer=2))
-        await a.expect("PLAYER", peer="2", team="3")
-        await a.expect("PLAYER", peer="3", team="3")
-        # Only the owner changes somebody else; colours and teams are 1 to 8.
+        # A new team for one who shares a hospital takes them to a colour of
+        # their own; it moves nobody else (the players of 3 December 2026
+        # kept changing each other's).
+        b.send(encode("SEAT", team=3))
+        await b.expect("PLAYER", peer="2", colour="3", team="3")
+        assert (await b.expect("LOBBY"))["mode"] == "competitive"
+        # Nobody changes another person, the owner neither (only bots); colours
+        # and teams are 1 to 8.
+        a.send(encode("SEAT", team=3, peer=3))
+        assert (await a.expect("ERROR"))["code"] == "not_owner"
         b.send(encode("SEAT", colour=4, peer=3))
         assert (await b.expect("ERROR"))["code"] == "not_owner"
         b.send(encode("SEAT", team=9))
         assert (await b.expect("ERROR"))["code"] == "bad_seat"
+        # Cleo shares Ben's hospital again: his team.
+        c.send(encode("SEAT", colour=3))
+        await c.expect("PLAYER", peer="3", colour="3", team="3")
+        assert (await c.expect("LOBBY"))["mode"] == "teamshared"
         # One colour for all: one shared hospital.
-        a.send(encode("SEAT", colour=2))
-        await a.expect("PLAYER", peer="1", colour="2", team="3")
+        a.send(encode("SEAT", colour=3))
+        await a.expect("PLAYER", peer="1", colour="3", team="3")
         assert (await a.expect("LOBBY"))["mode"] == "shared"
         a.send(encode("SEAT", colour=1))
         a.send(encode("SEAT", team=1))
@@ -972,7 +1131,7 @@ def test_colours_and_teams(run):
         c.send(encode("READY", ready=1))
         a.send(encode("START"))
         st = await a.expect("START")
-        assert st["mode"] == "teamshared" and st["colours"] == "1:1,2:2,3:2" and st["teams"] == "1:1,2:3,3:3"
+        assert st["mode"] == "teamshared" and st["colours"] == "1:1,2:3,3:3" and st["teams"] == "1:1,2:3,3:3"
         # A preset seats newcomers as that mode would (the scripted tests).
         d = await Client.connect(port, "Dan")
         d.send(encode("CREATE", room="race", password="", max=2, mode="competitive", level=1))
@@ -981,6 +1140,14 @@ def test_colours_and_teams(run):
         e.send(encode("JOIN", room="race", password=""))
         eve = await e.expect("PLAYER", peer="2")
         assert (eve["colour"], eve["team"]) == ("2", "2")
+        # A room asked for as co-op keeps newcomers on the owner's team.
+        f = await Client.connect(port, "Fay")
+        f.send(encode("CREATE", room="together", password="", max=2, mode="coop", level=1))
+        assert (await f.expect("JOINED"))["mode"] == "coop"
+        g = await Client.connect(port, "Gus")
+        g.send(encode("JOIN", room="together", password=""))
+        gus = await g.expect("PLAYER", peer="2")
+        assert (gus["colour"], gus["team"]) == ("2", "1")
     run(body)
 
 
@@ -1086,7 +1253,8 @@ def test_other_theme_hospital_edition_gets_the_referees_game():
 def run_with_bots(body, with_referees=False):
     """A server that can run bots (and the referee); starting either only
     records what would have been started (with_referees: the body gets the
-    referees' tokens too)."""
+    referees' tokens too). Each bot a game of its own (the shared bot game:
+    run_with_shared_bots)."""
     bots, referees = [], []
 
     async def fake_bot(config, port, room, token, name, mode, stand_in=False, level="normal"):
@@ -1101,7 +1269,7 @@ def run_with_bots(body, with_referees=False):
     async def main():
         orig = srv.start_bot, srv.start_referee
         srv.start_bot, srv.start_referee = fake_bot, fake_referee
-        server = srv.Server(referee=srv.RefereeConfig(binary="x", source="", data=""))
+        server = srv.Server(referee=srv.RefereeConfig(binary="x", source="", data=""), shared_bots=False)
         port = await server.start("127.0.0.1", 0)
         try:
             await (body(server, port, bots, referees) if with_referees else body(server, port, bots))
@@ -1109,6 +1277,139 @@ def run_with_bots(body, with_referees=False):
             srv.start_bot, srv.start_referee = orig
             await server.close()
     asyncio.run(main())
+
+
+class FakeProc:
+    def __init__(self) -> None:
+        self.returncode = None
+        self.pid = 4242
+        self.terminated = 0
+
+    def terminate(self) -> None:
+        self.terminated += 1
+        self.returncode = -15
+
+
+def run_with_shared_bots(body, workdir):
+    """A server whose rooms' bots share one game (bot_host.lua): the body
+    gets the started games ({room, control, proc}) and the bots started alone."""
+    hosts, alone = [], []
+
+    async def fake_host(config, port, room, token, control, mode):
+        proc = FakeProc()
+        hosts.append({"room": room, "control": control, "mode": mode, "proc": proc})
+        return proc
+
+    async def fake_bot(config, port, room, token, name, mode, stand_in=False, level="normal"):
+        alone.append({"room": room, "token": token, "name": name, "stand_in": stand_in})
+        return None
+
+    async def fake_referee(config, port, room, token):
+        return None
+
+    async def main():
+        orig = srv.start_bot, srv.start_bot_host, srv.start_referee
+        srv.start_bot, srv.start_bot_host, srv.start_referee = fake_bot, fake_host, fake_referee
+        # (The referee's scripts must have the shared game.)
+        source = workdir / "source"
+        (source / "scripts" / "multiplayer").mkdir(parents=True)
+        (source / "scripts" / "multiplayer" / "bot_host.lua").write_text("-- test\n")
+        server = srv.Server(referee=srv.RefereeConfig(binary="x", source=str(source), data="",
+                                                      workdir=str(workdir / "work")))
+        assert server.shared_bots
+        port = await server.start("127.0.0.1", 0)
+        try:
+            await body(server, port, hosts, alone)
+        finally:
+            srv.start_bot, srv.start_bot_host, srv.start_referee = orig
+            await server.close()
+    asyncio.run(main())
+
+
+async def shared_bot_lines(control, n):
+    """The bots the server added to a shared game: {name, token, level}."""
+    for _ in range(100):
+        try:
+            with open(control, encoding="utf-8") as f:
+                lines = [decode(line.rstrip("\n")) for line in f if line.strip()]
+        except FileNotFoundError:
+            lines = []
+        if len(lines) >= n:
+            assert all(verb == "ADD" for verb, _ in lines)
+            return [fields for _, fields in lines]
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"{len(lines)} bots in {control}, expected {n}")
+
+
+def test_a_rooms_bots_share_one_game(tmp_path):
+    async def body(server, port, hosts, alone):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="solo", password="", max=4, mode="competitive", level=1))
+        await ann.expect("JOINED")
+        for _ in range(3):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=3)
+        # One game for the three, which gets every bot as a line.
+        assert len(hosts) == 1 and not alone
+        assert hosts[0]["room"] == "solo" and hosts[0]["mode"] == "competitive"
+        added = await shared_bot_lines(hosts[0]["control"], 3)
+        assert [a["name"] for a in added] == ["Bot Agnes", "Bot Bertie", "Bot Clive"]
+        assert {a["level"] for a in added} == {"normal"}
+        # Each bot joins on a connection of its own, with its token.
+        conns = []
+        for a in added:
+            c = await connect_bot(port, {"room": "solo", "token": a["token"]})
+            await c.expect("JOINED")
+            conns.append(c)
+        player = await ann.expect("PLAYER", name="Bot Bertie")
+        # Taking one away closes only its connection: the game goes on for
+        # the others.
+        ann.send(encode("BOT", remove=player["peer"]))
+        with pytest.raises(ConnectionError):
+            await conns[1].expect("NEVER")
+        assert hosts[0]["proc"].terminated == 0
+        # A bot added later goes into the same game.
+        ann.send(encode("BOT", add=1))
+        added = await shared_bot_lines(hosts[0]["control"], 4)
+        assert added[3]["name"] == "Bot Bertie" and len(hosts) == 1
+        # The room closes: the game ends with it.
+        await ann.close()
+        for _ in range(100):
+            if "solo" not in server.rooms:
+                break
+            await asyncio.sleep(0.01)
+        assert "solo" not in server.rooms
+        assert hosts[0]["proc"].terminated == 1
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_bots_run_alone_without_the_shared_game_script():
+    # (A referee set up from before bot_host.lua: one game per bot.)
+    server = srv.Server(referee=srv.RefereeConfig(binary="x", source="/nowhere", data=""))
+    assert not server.shared_bots
+
+
+def test_a_new_shared_game_once_the_last_one_ended(tmp_path):
+    async def body(server, port, hosts, alone):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="solo", password="", max=4, mode="coop", level=1))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", add=1))
+        await shared_bot_lines((await started_hosts(hosts, 1))[0]["control"], 1)
+        hosts[0]["proc"].returncode = 0  # (it ended: its bots had gone)
+        ann.send(encode("BOT", add=1))
+        await started_hosts(hosts, 2)
+        added = await shared_bot_lines(hosts[1]["control"], 1)
+        assert hosts[1]["control"] != hosts[0]["control"] and added[0]["name"] == "Bot Bertie"
+    run_with_shared_bots(body, tmp_path)
+
+
+async def started_hosts(hosts, n):
+    for _ in range(100):
+        if len(hosts) >= n:
+            return hosts
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"{len(hosts)} shared bot games started, expected {n}")
 
 
 async def started_bots(bots, n):
@@ -1348,9 +1649,58 @@ def test_team_hospitals_room_and_bots():
         # A bot may share its hospital with a person.
         ben.send(encode("SEAT", colour=2))
         await ann.expect("PLAYER", name="Ben", colour="2", team="2")
+        # The owner moves the bot (not Ben): to team 1, which takes it out of
+        # Ben's hospital to a colour of its own, and back again.
+        ann.send(encode("SEAT", peer=2, team=1))
+        await ann.expect("PLAYER", name="Bot Agnes", colour="3", team="1")
+        ann.send(encode("SEAT", peer=3, team=1))
+        assert (await ann.expect("ERROR"))["code"] == "not_owner"
+        ann.send(encode("SEAT", peer=2, colour=2))
+        await ann.expect("PLAYER", name="Bot Agnes", colour="2", team="2")
         ann.send(encode("START"))
         st = await ann.expect("START")
         assert st["mode"] == "teamshared" and st["teams"] == "1:1,2:2,3:2" and st["colours"] == "1:1,2:2,3:2"
+    run_with_bots(body)
+
+
+def test_swap_places_with_a_bot():
+    async def body(server, port, bots):
+        # Alone with bots Jan was always hospital 1 (TRIAGE's front): the
+        # hospitals go in colour order, and a bot's colour shared its
+        # hospital. SEAT swap=<bot> trades places (Jan, 2026-12-19).
+        jan = await Client.connect(port, "Jan")
+        jan.send(encode("CREATE", room="swap", password="", max=4, mode="coop", level=12))
+        await jan.expect("JOINED")
+        await jan.expect("PLAYER", name="Jan", colour="1", team="1")
+        for _ in range(2):
+            jan.send(encode("BOT", add=1))
+        await started_bots(bots, 2)
+        agnes = await connect_bot(port, bots[0])
+        await agnes.expect("JOINED")
+        await jan.expect("PLAYER", peer=2, colour="2", team="1")
+        bertie = await connect_bot(port, bots[1])
+        await bertie.expect("JOINED")
+        await jan.expect("PLAYER", peer=3, colour="3", team="1")
+        jan.send(encode("SEAT", swap=3))
+        await jan.expect("PLAYER", name="Jan", colour="3", team="1")
+        await jan.expect("PLAYER", peer=3, colour="1", team="1")
+        # Never by a bot, nor with a person, nor a place a person shares.
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="swap", password=""))
+        await ben.expect("JOINED")
+        await jan.expect("PLAYER", name="Ben", colour="4", team="1")
+        agnes.send(encode("SEAT", swap=4))
+        assert (await agnes.expect("ERROR"))["code"] == "not_person"
+        ben.send(encode("SEAT", swap=1))
+        assert (await ben.expect("ERROR"))["code"] == "not_bot"
+        ben.send(encode("SEAT", colour=2))
+        await jan.expect("PLAYER", name="Ben", colour="2", team="1")
+        jan.send(encode("SEAT", swap=2))
+        assert (await jan.expect("ERROR"))["code"] == "seat_taken"
+        ben.send(encode("READY", ready=1))
+        jan.send(encode("START"))
+        st = await jan.expect("START")
+        assert st["colours"] == "1:3,2:2,3:1,4:2" and st["mode"] == "coop"
     run_with_bots(body)
 
 
@@ -1384,6 +1734,41 @@ def test_team_hospitals_continued_seats():
         st = await ann.expect("START")
         assert st["mode"] == "teamshared" and st["seats"] == "1:1,2:2,3:1"
     run_with_bots(body)
+
+
+def test_a_person_picks_a_saved_hospital(run):
+    async def body(server, port):
+        # Zed continues a race saved by Ann and Cat (Argus, 2026-12-05: a
+        # save loaded under another name put him in a hospital he could not
+        # change): he gets the first, sees both, and picks Cat's.
+        zed = await Client.connect(port, "Zed")
+        zed.send(encode("CREATE", room="again", password="", max=2, mode="competitive", level=2,
+                        step=300, date="1-02-10T05", seats="ANN,CAT", seat_colours="3,5",
+                        seat_teams="1,2", **{"continue": 1}))
+        await zed.expect("JOINED")
+        lobby = await zed.expect("LOBBY")
+        assert (lobby["hn"], lobby["h1"], lobby["hc1"], lobby["h2"], lobby["hc2"]) == ("2", "ANN", "3", "CAT", "5")
+        assert (await zed.expect("PLAYER", name="Zed"))["seat"] == "1"
+        zed.send(encode("SEAT", hospital=2))
+        me = await zed.expect("PLAYER", name="Zed", seat="2")
+        assert (me["colour"], me["team"]) == ("5", "2")
+        # Cat comes back: her hospital is Zed's now, so she gets the other.
+        cat = await Client.connect(port, "Cat")
+        cat.send(encode("JOIN", room="again", password=""))
+        await cat.expect("JOINED")
+        await cat.expect("PLAYER", name="Cat", seat="1")
+        cat.send(encode("SEAT", hospital=2))
+        assert (await cat.expect("ERROR"))["code"] == "taken"
+        cat.send(encode("SEAT", hospital=3))
+        assert (await cat.expect("ERROR"))["code"] == "bad_seat"
+        # Colours and teams stay those of the saved hospitals.
+        cat.send(encode("SEAT", colour=2))
+        assert (await cat.expect("ERROR"))["code"] == "locked"
+        cat.send(encode("READY", ready=1))
+        zed.send(encode("START"))
+        st = await zed.expect("START")
+        assert st["seats"] == "1:2,2:1"
+    run(body)
 
 
 def test_team_seats_without_a_saved_name():
@@ -1500,6 +1885,8 @@ def test_join_a_running_game_in_a_bots_place():
 
 def test_a_bot_plays_for_a_player_who_left_until_they_come_back(monkeypatch):
     monkeypatch.setattr(srv, "STAND_IN_DELAY", 0.05)
+    # (Carl played the place long enough to keep it: BOT_RETURN_WITHIN.)
+    monkeypatch.setattr(srv, "BOT_RETURN_WITHIN", 0.0)
 
     async def body(server, port, bots, referees):
         ann, (agnes, _), ref = await race_with_bots(server, port, bots, referees, n_bots=2)
@@ -1540,6 +1927,69 @@ def test_a_bot_plays_for_a_player_who_left_until_they_come_back(monkeypatch):
         await agnes.expect("HOLD")
         agnes.send(encode("HELD", step=30))
         await load_for([ann, agnes, back], ref, 30, standins="")
+    run_with_bots(body, with_referees=True)
+
+
+def test_a_newcomer_who_soon_leaves_gives_the_place_back_to_its_bot(monkeypatch):
+    """eu2, 2026-12-19: a newcomer took a bot's place for half a minute; the
+    bot that came back played under the newcomer's name."""
+    monkeypatch.setattr(srv, "STAND_IN_DELAY", 0.05)
+
+    async def body(server, port, bots, referees):
+        ann, (agnes, _), ref = await race_with_bots(server, port, bots, referees, n_bots=2)
+        carl = await Client.connect(port, "Carl")
+        carl.send(encode("JOIN", room="race", password="", seat=3))
+        await carl.expect("START")
+        await ann.expect("HOLD")
+        ann.send(encode("HELD", step=4))
+        await agnes.expect("HOLD")
+        agnes.send(encode("HELD", step=4))
+        await load_for([ann, agnes, carl], ref, 4, bots="2")
+        await carl.close()
+        await ann.expect("LEFT", peer=3)
+        await started_bots(bots, 3)
+        assert bots[2]["name"] == "Bot Bertie" and bots[2]["stand_in"] is False
+        bertie = await connect_bot(port, bots[2])
+        joined = await bertie.expect("JOINED")
+        assert joined["peer"] == "3" and "standin" not in joined
+        await bertie.expect("START")
+        await ann.expect("HOLD")
+        ann.send(encode("HELD", step=20))
+        await agnes.expect("HOLD")
+        agnes.send(encode("HELD", step=20))
+        # (A bot's hospital again: the hidden bonus, no stand-in.)
+        await load_for([ann, agnes, bertie], ref, 20, standins="", bots="2,3")
+        assert server.rooms["race"].bot_seats == {2, 3}
+    run_with_bots(body, with_referees=True)
+
+
+def test_an_assistants_place_is_nobody_elses(monkeypatch):
+    """eu2, 2026-12-19: a stranger took the place of Jan's assistant, in
+    Jan's hospital."""
+    async def body(server, port, bots, referees):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="duo", password="", max=2, mode="coop", level=2, hospitals=2))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", assist=1))
+        await started_bots(bots, 1)
+        helper = await connect_bot(port, bots[0])
+        assert (await helper.expect("JOINED"))["peer"] == "2"
+        ann.send(encode("START"))
+        assert (await ann.expect("START"))["assists"] == "2"
+        for _ in range(100):
+            if referees:
+                break
+            await asyncio.sleep(0.01)
+        ref = await connect_referee(port, "duo", referees[0])
+        await ref.expect("START")
+        carl = await Client.connect(port, "Carl")
+        carl.send(encode("LIST"))
+        assert (await carl.expect("ROOM"))["places"] == "0"
+        carl.send(encode("JOIN", room="duo", password="", seat=2))
+        assert (await carl.expect("ERROR"))["code"] == "no_seat"
+        carl.send(encode("JOIN", room="duo", password=""))
+        assert (await carl.expect("ERROR"))["code"] == "room_full"
+        assert server.rooms["duo"].players[2] is not None and len(bots) == 1
     run_with_bots(body, with_referees=True)
 
 
@@ -1614,8 +2064,8 @@ def test_bot_levels_easy_and_hard():
         await ann.expect("PLAYER", name="Bot Bertie", level="easy")
         # Nobody else changes a bot.
         ben = await Client.connect(port, "Ben")
-        ben.send(encode("JOIN", room="lv", password=""))
-        assert (await ben.expect("ERROR"))["code"] == "room_full"
+        ben.send(encode("BOT", peer=3, level="hard"))
+        assert (await ben.expect("ERROR"))["code"] == "not_owner"
         ann.send(encode("START"))
         st = await ann.expect("START")
         assert st["bots"] == "2,3" and st["hard"] == "2" and st["easy"] == "3"
@@ -1679,6 +2129,41 @@ def test_a_silent_connection_is_closed(run, monkeypatch):
         assert [p.name for p in server.rooms["r1"].players.values()] == ["Bob"]
         while await asyncio.wait_for(a.reader.readline(), 3):
             pass  # (the PINGs she never read, then the end)
+    run(body)
+
+
+def test_a_player_in_another_app_is_waited_for(run, monkeypatch):
+    # (Jan, 2026-12-22: Android paused his game while he attached a
+    # screenshot; the server closed his connection after 20 s of silence.)
+    monkeypatch.setattr(srv, "SILENT_DROP", 0.5)
+    monkeypatch.setattr(srv, "AWAY_DROP", 60.0)
+    monkeypatch.setattr(srv, "PING_INTERVAL_LOBBY", 0.1)
+
+    async def body(server, port):
+        a, b = await two_players_in_room(port)
+        a.send(encode("AWAY", on=1))
+        # Three times SILENT_DROP with no PONG from Alice (Bob answers his).
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            try:
+                await b.line(timeout=0.2)
+            except asyncio.TimeoutError:
+                pass
+        assert sorted(p.name for p in server.rooms["r1"].players.values()) == ["Alice", "Bob"]
+        # Back: the usual limit again.
+        a.send(encode("AWAY", on=0))
+        await b.expect("CHAT", text="Alice left")
+    run(body)
+
+
+def test_welcome_says_the_server_takes_away(run):
+    async def body(server, port):
+        r, w = await asyncio.open_connection("127.0.0.1", port)
+        w.write(encode("HELLO", proto=1, name="Ann", build="b1").encode() + b"\n")
+        line = (await asyncio.wait_for(r.readline(), 3)).decode().strip()
+        verb, f = decode(line)
+        assert verb == "WELCOME" and f.get("away") == "1"
+        w.close()
     run(body)
 
 
@@ -1795,13 +2280,6 @@ def test_assistants_help_in_a_hospital_and_take_no_place(monkeypatch):
         await ben.close()
         with pytest.raises(ConnectionError):
             await bertie.expect("NEVER")
-        # Not in a saved game.
-        tom = await Client.connect(port, "Tom")
-        tom.send(encode("CREATE", room="again", password="", max=2, mode="coop", level=3,
-                        step=300, date="1-02-10T05", seats="SARA,TOM", **{"continue": 1}))
-        await tom.expect("JOINED")
-        tom.send(encode("BOT", assist=1))
-        assert (await tom.expect("ERROR"))["code"] == "locked"
         # The game: Ann and her assistant in one hospital.
         ann.send(encode("START"))
         st = await ann.expect("START")
@@ -1809,9 +2287,62 @@ def test_assistants_help_in_a_hospital_and_take_no_place(monkeypatch):
     run_with_bots(body)
 
 
+def test_an_assistant_leaves_a_race_of_everyone_alone_as_it_is(monkeypatch):
+    """2026-12-01: an assistant has its person's colour and team, and counted
+    as a place of its own, so a race of everyone alone with an assistant
+    became a race of teams (no trading with rivals in the game)."""
+    async def body(server, port, bots):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="race", password="", max=2, mode="competitive", level=2, hospitals=2))
+        await ann.expect("JOINED")
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="race", password=""))
+        await ben.expect("JOINED")
+        await ann.expect("LOBBY", mode="competitive")
+        ben.send(encode("READY", ready=1))
+        ann.send(encode("BOT", assist=1))
+        await started_bots(bots, 1)
+        agnes = await connect_bot(port, bots[0])
+        await agnes.expect("JOINED")
+        await ann.expect("PLAYER", name="Bot Agnes", assists="1")
+        await ann.expect("LOBBY", mode="competitive")
+        assert server.rooms["race"].current_mode() == "competitive"
+        ann.send(encode("START"))
+        st = await ann.expect("START")
+        assert st["mode"] == "competitive"
+    run_with_bots(body)
+
+
+def test_an_assistant_in_a_saved_game():
+    """Argus, 2026-11-28: a saved game, loaded, could not have an assistant.
+    It takes no place, and plays its person's saved hospital."""
+    async def body(server, port, bots):
+        tom = await Client.connect(port, "Tom")
+        tom.send(encode("CREATE", room="again", password="", max=2, mode="coop", level=3,
+                        step=300, date="1-02-10T05", seats="SARA,TOM", **{"continue": 1}))
+        await tom.expect("JOINED")
+        tom.send(encode("BOT", assist=1))
+        await started_bots(bots, 1)
+        # (Not named after a saved player: Sara is still to come.)
+        assert bots[0]["name"] not in ("SARA", "TOM")
+        helper = await connect_bot(port, bots[0])
+        assert (await helper.expect("JOINED"))["peer"] == "2"
+        sara = await Client.connect(port, "Sara")
+        sara.send(encode("JOIN", room="again", password=""))
+        await sara.expect("JOINED")
+        sara.send(encode("READY", ready=1))
+        await tom.expect("PLAYER", name="Sara", ready="1")
+        tom.send(encode("START"))
+        st = await tom.expect("START")
+        # (Tom's saved hospital is the second; Sara's the first.)
+        assert st["seats"] == "1:2,2:2,3:1" and st["bots"] == "2"
+    run_with_bots(body)
+
+
 def test_assistants_keep_to_the_games_players(monkeypatch):
-    """No more players than a game can have (MAX_PLACES), assistants too."""
+    """No more players than a game can have (MAX_PEERS), assistants too."""
     monkeypatch.setattr(srv, "MAX_PLACES", 3)
+    monkeypatch.setattr(srv, "MAX_PEERS", 3)
 
     async def body(server, port, bots):
         ann = await Client.connect(port, "Ann")
@@ -1860,3 +2391,124 @@ def test_no_stand_in_while_the_persons_assistant_plays_on(monkeypatch):
         await asyncio.sleep(0.3)
         assert len(bots) == 1 and 3 in server.rooms["duo"].players
     run_with_bots(body, with_referees=True)
+
+
+def test_bots_fit_the_machine_and_waiting_rooms_count(tmp_path):
+    async def body(server, port, hosts, alone):
+        # One core, a tenth of it busy: bots may take it to 85 %. A room with
+        # bots counts 0.15 core and each bot 0.06 more (Server._bots_fit).
+        server.capacity = lambda: {"cores": 1, "busy": 0.1, "free_mb": 8000}
+        people = []
+        for name, room in (("Ann", "a"), ("Bob", "b"), ("Cid", "c")):
+            person = await Client.connect(port, name)
+            person.send(encode("CREATE", room=room, password="", max=4, mode="coop", level=1))
+            await person.expect("JOINED")
+            people.append(person)
+        ann, bob, cid = people
+        # Rooms whose bots do not play yet count as they will: two rooms of
+        # three fit (0.1 + 2 x 0.33), the third room's first bot does not.
+        for person in (ann, bob):
+            for _ in range(3):
+                person.send(encode("BOT", add=1))
+            await person.expect("LOBBY", starting=3)
+        cid.send(encode("BOT", add=1))
+        error = await cid.expect("ERROR")
+        assert error["code"] == "too_many_bots" and "too busy" in error["text"]
+        # Once those games have played a while, the load shows them as they
+        # are (here lighter than at the highest speed): the third room's bot fits.
+        for name in ("a", "b"):
+            server.rooms[name].state, server.rooms[name].started_at = "running", time.time() - 120
+        server.capacity = lambda: {"cores": 1, "busy": 0.4, "free_mb": 8000}
+        cid.send(encode("BOT", add=1))
+        await cid.expect("LOBBY", starting=1)
+        # (A game started less than a minute ago still counts as to come.)
+        server.rooms["a"].started_at = time.time() - 10
+        cid.send(encode("BOT", add=1))
+        assert "too busy" in (await cid.expect("ERROR"))["text"]
+        for person in people:
+            await person.close()
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_bots_leave_memory_free(tmp_path):
+    async def body(server, port, hosts, alone):
+        # 800 MB free and 400 kept free: a room with bots counts 250 MB and
+        # each bot 15 MB more.
+        server.capacity = lambda: {"cores": 8, "busy": 0.0, "free_mb": 800}
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="a", password="", max=4, mode="coop", level=1))
+        await ann.expect("JOINED")
+        for _ in range(3):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=3)
+        bob = await Client.connect(port, "Bob")
+        bob.send(encode("CREATE", room="b", password="", max=4, mode="coop", level=1))
+        await bob.expect("JOINED")
+        bob.send(encode("BOT", add=1))
+        error = await bob.expect("ERROR")
+        assert error["code"] == "too_many_bots" and "memory" in error["text"]
+        # Bots on the server at most, before anything else.
+        server.capacity = lambda: {"cores": 8, "busy": 0.0, "free_mb": 64000}
+        server.max_bots = 3
+        bob.send(encode("BOT", add=1))
+        assert (await bob.expect("ERROR"))["text"] == "This server runs as many bots as it can"
+        await ann.close()
+        await bob.close()
+    run_with_shared_bots(body, tmp_path)
+
+
+def test_a_bot_gives_its_place_to_a_person_who_joins():
+    async def body(server, port, bots):
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="full", password="", max=3, mode="coop", level=1))
+        await ann.expect("JOINED")
+        ann.send(encode("BOT", add=1))
+        ann.send(encode("BOT", add=1))
+        await started_bots(bots, 2)
+        agnes, bertie = await connect_bot(port, bots[0]), await connect_bot(port, bots[1])
+        await agnes.expect("JOINED")
+        await bertie.expect("JOINED")
+        # The room is full: a person who joins takes the place of the bot
+        # that joined last, which leaves.
+        ben = await Client.connect(port, "Ben")
+        ben.send(encode("JOIN", room="full", password=""))
+        assert (await ben.expect("JOINED"))["peer"] == "3"
+        await ann.expect("CHAT", text="Bot Bertie gives its place to Ben")
+        with pytest.raises(ConnectionError):
+            await bertie.expect("NEVER")
+        assert sorted(p.name for p in server.rooms["full"].players.values()) == ["Ann", "Ben", "Bot Agnes"]
+        # The next person gets Bot Agnes's place; then the room is full of people.
+        cid = await Client.connect(port, "Cid")
+        cid.send(encode("JOIN", room="full", password=""))
+        await cid.expect("JOINED")
+        await ann.expect("CHAT", text="Bot Agnes gives its place to Cid")
+        dan = await Client.connect(port, "Dan")
+        dan.send(encode("JOIN", room="full", password=""))
+        assert (await dan.expect("ERROR"))["code"] == "room_full"
+        for c in (ann, ben, cid, dan):
+            await c.close()
+    run_with_bots(body)
+
+
+def test_an_assistant_comes_on_top_of_eight_places(tmp_path):
+    async def body(server, port, hosts, alone):
+        # Alone against seven bots (Jan, 2026-11-28), with an assistant too:
+        # it plays her hospital and takes no place, so the room of eight
+        # still has room for it.
+        ann = await Client.connect(port, "Ann")
+        ann.send(encode("CREATE", room="eight", password="", max=8, hospitals=8, mode="teams", level=8))
+        joined = await ann.expect("JOINED")
+        assert joined["max"] == "8"
+        for _ in range(7):
+            ann.send(encode("BOT", add=1))
+        await ann.expect("LOBBY", starting=7)
+        ann.send(encode("BOT", assist=joined["peer"]))
+        lobby = await ann.expect("LOBBY", assistants=1)
+        assert lobby["open"] == "0" and lobby["starting"] == "8"
+        added = await shared_bot_lines(hosts[0]["control"], 8)
+        assert added[7]["name"] == "Bot Hector"
+        # The places stay eight: no ninth bot of its own.
+        ann.send(encode("BOT", add=1))
+        assert (await ann.expect("ERROR"))["code"] == "room_full"
+        await ann.close()
+    run_with_shared_bots(body, tmp_path)

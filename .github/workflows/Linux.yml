@@ -35,6 +35,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install CorsixTH and lua test requirements
         run: |
+          # The next mirror when one stalls (scripts/multiplayer/apt_mirrors.sh).
+          bash scripts/multiplayer/apt_mirrors.sh
           sudo apt-get update
           sudo apt-get install ${{matrix.packages}} liblua5.1-dev lua5.1 \
            luarocks libsdl3-dev libfreetype-dev libfluidsynth-dev \
@@ -72,7 +74,7 @@ jobs:
           # Validate lua files
           find CorsixTH -name '*.lua' -print0 | xargs -0 -I{} luac5.1 -p {}
           # Run lua lint check
-          luacheck --quiet --codes --ranges CorsixTH
+          luacheck --quiet --codes --exclude-files '**/*.d.lua' --ranges CorsixTH
           # Run lua unit tests
           busted --verbose --directory=CorsixTH/Luatest
       - name: Run simple code tests
@@ -162,6 +164,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install build dependencies
         run:  |
+          # The next mirror when one stalls (scripts/multiplayer/apt_mirrors.sh).
+          bash scripts/multiplayer/apt_mirrors.sh
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh 20

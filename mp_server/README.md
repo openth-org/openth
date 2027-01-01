@@ -1,4 +1,4 @@
-# CorsixTH multiplayer server
+# OpenTH multiplayer server
 
 The lobby and relay that players connect to from the game (main menu,
 **Multiplayer**): rooms with passwords, a game-build check, ping measurement
@@ -16,7 +16,7 @@ referee (below).
 |---|---|---|
 | **Plain server** ([quick start](#quick-start-plain-server)) | Any computer with Python 3.11+ (Windows, Linux, macOS) | Rooms and games, on your LAN or the internet. Without a referee a game that gets out of sync ends, a player who left cannot come back, and there are no bots; the referee can be added on Windows too ([below](#with-the-referee-and-bots-on-windows)) |
 | **Docker on a VPS** ([`vps-guide.md`](../docs/multiplayer/vps-guide.md), `deploy/setup-vps.sh`) | A Linux VPS with Docker | The plain server as a service on the internet |
-| **Server with the referee** ([`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md), `deploy/setup-referee-host.sh`) | A Linux x86-64 machine (Ubuntu 24.04+ or Debian 13) and your own Theme Hospital files | What eu1 and eu2 run: games repair themselves when they get out of sync, players can rejoin, bots, players with another Theme Hospital edition can join |
+| **Server with the referee** ([`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md), `deploy/setup-referee-host.sh`) | A Linux x86-64 machine (Ubuntu 24.04+ or Debian 13) and your own Theme Hospital files | What OpenTH's servers run: games repair themselves when they get out of sync, players can rejoin, bots, players with another Theme Hospital edition can join |
 
 ## Quick start (plain server)
 
@@ -35,7 +35,7 @@ referee (below).
 3. Check from a second terminal (same folder) that it answers:
 
    ```bash
-   python3 -m corsixth_mp.health         # prints: OK players=0 rooms=0
+   python3 -m corsixth_mp.health         # prints: OK players=0 rooms=0 cpu=2 mem=9 disk=8
    ```
 
 4. In the game: main menu, **Multiplayer**, type the server's address with the
@@ -73,7 +73,7 @@ Good to know on a LAN:
   and level settings (GOG, CD, EA...), and games with different ones drift
   apart. A plain server does not check this. To have it turn away players
   with another edition, start it with that edition's identity in
-  `CORSIXTH_MP_DATA`. This prints the identity of a Theme Hospital folder
+  `OPENTH_DATA`. This prints the identity of a Theme Hospital folder
   (the one with DATA, LEVELS, ...); run it in the `mp_server` folder (on
   Windows with `py -3` instead of `python3`):
 
@@ -98,18 +98,18 @@ bots. Set four environment variables before you start the server:
 
 | Variable | What to set it to |
 |---|---|
-| `CORSIXTH_MP_REFEREE_BINARY` | The game program of the same release: `CorsixTH.exe` in the unpacked Windows download |
-| `CORSIXTH_MP_REFEREE_SOURCE` | The unpacked **Source code (zip)** of that release: the folder with `CorsixTH`, `mp_server` and `scripts` in it |
-| `CORSIXTH_MP_REFEREE_DATA` | Your Theme Hospital folder (the one with DATA, LEVELS, ...) |
-| `CORSIXTH_MP_REFEREE_WORKDIR` | A folder for the referee's saves and logs, for example `C:\CorsixTH-referee` (the default, `/tmp/corsixth-referee`, is meant for Linux) |
+| `OPENTH_REFEREE_BINARY` | The game program of the same release: `OpenTH.exe` in the unpacked Windows download (`CorsixTH.exe` in older ones) |
+| `OPENTH_REFEREE_SOURCE` | The unpacked **Source code (zip)** of that release: the folder with `CorsixTH`, `mp_server` and `scripts` in it |
+| `OPENTH_REFEREE_DATA` | Your Theme Hospital folder (the one with DATA, LEVELS, ...) |
+| `OPENTH_REFEREE_WORKDIR` | A folder for the referee's saves and logs, for example `C:\OpenTH-referee` (the default, `/tmp/openth-referee`, is meant for Linux) |
 
 In PowerShell, in the `mp_server` folder (change the paths to yours):
 
 ```powershell
-$env:CORSIXTH_MP_REFEREE_BINARY  = "C:\Games\CorsixTH-Multiplayer\CorsixTH.exe"
-$env:CORSIXTH_MP_REFEREE_SOURCE  = "C:\Games\CorsixTH-Multiplayer-mp-stable-a03adfdc"
-$env:CORSIXTH_MP_REFEREE_DATA    = "C:\GOG Games\Theme Hospital"
-$env:CORSIXTH_MP_REFEREE_WORKDIR = "C:\CorsixTH-referee"
+$env:OPENTH_REFEREE_BINARY  = "C:\Games\OpenTH\OpenTH.exe"
+$env:OPENTH_REFEREE_SOURCE  = "C:\Games\OpenTH-mp-stable-a03adfdc"
+$env:OPENTH_REFEREE_DATA    = "C:\GOG Games\Theme Hospital"
+$env:OPENTH_REFEREE_WORKDIR = "C:\OpenTH-referee"
 py -3 -m corsixth_mp
 ```
 
@@ -117,8 +117,11 @@ The server's first lines then say `headless referee enabled`, `players must
 have build ...` (the release's) and `players must have Theme Hospital data
 ...` (your edition; players with another edition are let in and get the
 referee's level files). To add a bot, the room's host clicks an empty place
-in the room. Each game and each bot runs one more copy of the game on the
-server computer (on the Linux servers about 80 MB of memory each).
+in the room. Each game runs one more copy of the game on the server computer
+(the referee), and the bots of a room one more between them
+(`scripts/multiplayer/bot_host.lua`; a bot added to a game already running,
+for a place somebody left, runs alone). On the Linux servers a copy takes
+about 110 MB of memory, up to 400 MB on the biggest maps.
 
 On macOS and Linux the same four settings should work with that system's
 game program; this has not been tested. On a Linux server the script in
@@ -140,43 +143,70 @@ Command line options, or the same as environment variables:
 
 | Option | Environment variable | Default | What it does |
 |---|---|---|---|
-| `--host` | `CORSIXTH_MP_HOST` | `0.0.0.0` | Address to listen on: `0.0.0.0` every network, `127.0.0.1` this computer only |
-| `--port` | `CORSIXTH_MP_PORT` | `47800` | TCP port players connect to |
-| `--motd` | `CORSIXTH_MP_MOTD` | (none) | Welcome text players see when they connect |
-| `--log-level` | `CORSIXTH_MP_LOG` | `INFO` | `DEBUG`, `INFO`, `WARNING`, ... |
-| `--max-connections` | `CORSIXTH_MP_MAX_CONNECTIONS` | `256` | Connections at once |
-| `--max-per-address` | `CORSIXTH_MP_MAX_PER_ADDRESS` | `8` | Connections from one IP address (on the internet, players behind one router share one) |
-| `--max-bots` | `CORSIXTH_MP_MAX_BOTS` | `7` | Bots at once (only with the referee) |
+| `--host` | `OPENTH_HOST` | `0.0.0.0` | Address to listen on: `0.0.0.0` every network, `127.0.0.1` this computer only |
+| `--port` | `OPENTH_PORT` | `47800` | TCP port players connect to |
+| `--motd` | `OPENTH_MOTD` | (none) | Welcome text players see when they connect |
+| `--log-level` | `OPENTH_LOG` | `INFO` | `DEBUG`, `INFO`, `WARNING`, ... |
+| `--max-connections` | `OPENTH_MAX_CONNECTIONS` | `256` | Connections at once |
+| `--max-per-address` | `OPENTH_MAX_PER_ADDRESS` | `8` | Connections from one IP address (on the internet, players behind one router share one) |
+| `--max-bots` | `OPENTH_MAX_BOTS` | `24` | Bots at once in all rooms, a ceiling (only with the referee); below it a bot is added only while the machine has room for it (next two rows) |
+| `--bot-cpu-max` | `OPENTH_BOT_CPU_MAX` | `85` | No new bot once the cores would be this busy, in percent (the one-minute load plus the rooms whose bots do not play yet) |
+| `--bot-mem-spare-mb` | `OPENTH_BOT_MEM_SPARE_MB` | `400` | No new bot that would leave less free memory than this, in MB |
+| `--shared-bots` | `OPENTH_SHARED_BOTS` | `1` | 1: the bots of a room play in one game (`bot_host.lua`); 0: one game each |
 
 Environment variables only:
 
-| Variable | What it does |
-|---|---|
-| `CORSIXTH_MP_BUILD` | The build checksum players must have (8 hex digits), or `any`. Default: the referee's; no check without a referee |
-| `CORSIXTH_MP_RELEASE`, `CORSIXTH_MP_RELEASE_URL` | The release players with another build are told to download, and its page |
-| `CORSIXTH_MP_DATA` | The Theme Hospital edition players must have (8 hex digits, see above), or `any`. Without a referee, other editions are turned away; with a referee they are let in and get the referee's level files. Default: the referee's edition; no check without a referee |
-| `CORSIXTH_MP_REFEREE_BINARY`, `_SOURCE`, `_DATA`, `_LUA_CPATH`, `_LUA_PATH`, `_WORKDIR` | The referee (and bots): the game to run, its source, the Theme Hospital files. `setup-referee-host.sh` sets them; details in [`referee.md`](../docs/multiplayer/referee.md) |
-| `ANTHROPIC_API_KEY` | Optional advice for normal and hard bots from a language model (needs the `anthropic` package and the internet). Without it the bots play on their own rules |
-| `CORSIXTH_MP_AI_MODEL`, `CORSIXTH_MP_AI_DAILY_USD` | The model (default `claude-haiku-5-5`) and the most the advice may cost a day (default 3 dollars) |
-| `DISCORD_WEBHOOK_URL`, `CORSIXTH_MP_SERVER_NAME` | The daily report to Discord (`python3 -m corsixth_mp.daily_report`), and the server's name in it |
-| `CORSIXTH_MP_STATS_DIR`, `CORSIXTH_MP_REPORT_TZ` | Where the games are noted for the report (default `/var/lib/corsixth` if it exists) and its time zone (default `Europe/Prague`) |
-
-In the test builds (`mp-test-...` releases from the `mp/team-hospitals`
-branch; not in the stable release `mp-stable-a03adfdc` yet) there are also:
+(Until 27 November 2026 these were named `CORSIXTH_MP_...`, for example
+`CORSIXTH_MP_BUILD`. The server still reads those names; the new one wins
+if both are set.)
 
 | Variable | What it does |
 |---|---|
-| `CORSIXTH_MP_EXPERTS` | The players hard bots learn to build from: their names in the game, any case, separated by commas (`Argus,Matroftt`). While one of them plays their own hospital, the referee saves the game every game year and when it ends; a job every night learns from the new saves (`python3 -m corsixth_mp.learn`). Needs `CORSIXTH_MP_LEARN_DIR` too. Default: none, no learning. `setup-referee-host.sh --experts "..."` sets it; see [`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md) section 10 |
-| `CORSIXTH_MP_LEARN_DIR` | The folder for that learning: the experts' saves, what was learnt from them (`learned.lua`, which the bots read) and a line per night's run (the daily report names it). `/var/lib/corsixth/learn` with `setup-referee-host.sh`. Default: none |
-| `CORSIXTH_MP_STAND_IN_DELAY` | Seconds after a person leaves a running game before a bot plays their hospital under their name, until somebody takes the place. Default `20` |
-| `CORSIXTH_MP_SILENT_DROP` | Seconds a person's connection may stay silent (no answer to the server's ping) before it counts as dropped. A dropped player who joins again under the same name gets their place back. `0`: never. Default `20` |
-| `CORSIXTH_MP_DROP_WAIT` | Seconds a game waits for the last person when their connection dropped (they did not quit), before the room closes. Default `300` |
-| `CORSIXTH_MP_EMPTY_WAIT` | Seconds a game is kept for somebody to come back once the last person quit, before the room closes. Default `0`: it closes at once |
-| `CORSIXTH_MP_KEEP_PLACES` | `0`: nobody can join a running game, a player who leaves gets no bot in their place, and a room closes once nobody plays (the behaviour before these test builds; some older test scripts need it). Default `1` |
+| `OPENTH_BUILD` | The build checksum players must have (8 hex digits), or `any`. Default: the referee's; no check without a referee |
+| `OPENTH_RELEASE`, `OPENTH_RELEASE_URL` | The release players with another build are told to download, and its page |
+| `OPENTH_DATA` | The Theme Hospital edition players must have (8 hex digits, see above), or `any`. Without a referee, other editions are turned away; with a referee they are let in and get the referee's level files. Default: the referee's edition; no check without a referee |
+| `OPENTH_REFEREE_BINARY`, `_SOURCE`, `_DATA`, `_LUA_CPATH`, `_LUA_PATH`, `_WORKDIR` | The referee (and bots): the game to run, its source, the Theme Hospital files. `setup-referee-host.sh` sets them; details in [`referee.md`](../docs/multiplayer/referee.md) |
+| `ANTHROPIC_API_KEY` | Optional: with it, hard bots get a weekly plan from a language model, and normal and hard bots use it to answer chat addressed to them (needs the `anthropic` package and the internet). Easy and normal bots play on their own rules either way; without the key, hard bots do too |
+| `OPENTH_AI_MODEL`, `OPENTH_AI_DAILY_USD` | The model (default `claude-haiku-5-5`) and the most the advice may cost a day (default 3 dollars) |
+| `DISCORD_WEBHOOK_URL`, `OPENTH_SERVER_NAME` | The daily report to Discord (`python3 -m corsixth_mp.daily_report`), and the server's name in it |
+| `OPENTH_STATS_DIR`, `OPENTH_REPORT_TZ` | Where the games are noted for the report (default `/var/lib/openth` if it exists) and its time zone (default `Europe/Prague`) |
+
+Settings for the bots' learning and for running games (in every release
+since OpenTH 1.0, 20 November 2026):
+
+| Variable | What it does |
+|---|---|
+| `OPENTH_EXPERTS` | The players hard bots learn to build from: their names in the game, any case, separated by commas (`Argus,Matroftt`). While one of them plays their own hospital, the referee saves the game every game year and when it ends; a job every night learns from the new saves (`python3 -m corsixth_mp.learn`). Needs `OPENTH_LEARN_DIR` too. Default: none, no learning. `setup-referee-host.sh --experts "..."` sets it; see [`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md) section 14 |
+| `OPENTH_LEARN_DIR` | The folder for that learning: the experts' saves, what was learnt from them (`learned.lua`, which the bots read) and a line per night's run (the daily report names it). `/var/lib/openth/learn` with `setup-referee-host.sh`. Default: none |
+| `OPENTH_STAND_IN_DELAY` | Seconds after a person leaves a running game before a bot plays their hospital under their name, until somebody takes the place. Default `20` |
+| `OPENTH_SILENT_DROP` | Seconds a person's connection may stay silent (no answer to the server's ping) before it counts as dropped. A dropped player who joins again under the same name gets their place back. `0`: never. Default `20` |
+| `OPENTH_DROP_WAIT` | Seconds a game waits for the last person when their connection dropped (they did not quit), before the room closes. Default `300` |
+| `OPENTH_EMPTY_WAIT` | Seconds a game is kept for somebody to come back once the last person quit, before the room closes. Default `0`: it closes at once |
+| `OPENTH_KEEP_PLACES` | `0`: nobody can join a running game, a player who leaves gets no bot in their place, and a room closes once nobody plays (the behaviour before these test builds; some older test scripts need it). Default `1` |
 
 On a server set up with `setup-referee-host.sh`, the settings live in
-`/etc/corsixth-mp.env`, and the API key and the webhook in
-`/etc/corsixth-mp-secrets.env` (see [`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md)).
+`/etc/openth.env`, and the API key and the webhook in
+`/etc/openth-secrets.env` (see [`SERVER-SETUP.md`](../docs/multiplayer/SERVER-SETUP.md)).
+
+## Monitoring
+
+The game port also answers a web request for its health, so a monitor such
+as Uptime Kuma can check the server itself, not only that the port is open:
+
+    curl http://eu2.openth.org:47800/health
+    OK players=0 release=mp-test-92f8a4e8 rooms=0 cpu=2 mem=9 disk=8
+
+`players` counts every connection in the lobby or a game (bots and referees
+too), `rooms` the open rooms, and `release` is `OPENTH_RELEASE` (left out if
+it is not set). The last three say how busy the machine is, in whole percents:
+`cpu` is the one-minute load average per CPU core (over 100 when processes
+wait for a core), `mem` the memory in use (MemTotal minus MemAvailable) and
+`disk` the space used on the disk that holds `/` (`CORSIXTH_MP_DISK_PATH`
+names another path). A value the system cannot give (no `/proc`) is left out.
+The website shows them on its /play page. Any other page answers 404. In Uptime Kuma, an
+"HTTP(s) - Keyword" monitor on that address with the keyword `OK players`
+does it. On the server itself, `echo HEALTH | nc -q 2 127.0.0.1 47800` asks
+the same.
 
 ## Security
 
@@ -189,6 +219,6 @@ SSH); the guides above show how.
 
 ```bash
 python3 -m pytest -q                          # tests (needs pytest)
-docker build -t corsixth-mp-server mp_server  # container (from the repository root)
-docker run -p 47800:47800 corsixth-mp-server
+docker build -t openth-server mp_server  # container (from the repository root)
+docker run -p 47800:47800 openth-server
 ```

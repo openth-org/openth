@@ -10,7 +10,12 @@ name: macOS signing
 #
 # - A release is published: waits (up to 4 hours) for its macOS zip, signs it
 #   and puts the signed zip in its place, with the new SHA-256 in the notes.
-#   Only when the variable MACOS_SIGNING is "on".
+#   Only when the variable MACOS_SIGNING is "on". A zip whose app is notarized
+#   already (a stable release made from a signed test build) is left as it is.
+# - GitHub's Macs are sometimes all busy, and GitHub then gives the sign job
+#   up after about 15 minutes ("not acquired by Runner"). The watcher
+#   (sign-macos-watch.yml, started by the watch job) then starts this
+#   workflow again for the same release, up to 16 times.
 # - By hand (Actions > macOS signing > Run workflow, "Use workflow from" the
 #   release's tag): the same for one release; with "publish" off the signed
 #   zip is only kept as this run's artifact.
@@ -36,6 +41,10 @@ on:
         description: replace the release's macOS zip with the signed one
         type: boolean
         default: true
+      retry:
+        description: how often this release's signing was started again because no Mac took it (set by the workflow)
+        type: number
+        default: 0
   push:
     branches:
       - 'mp/team-hospitals'
@@ -58,6 +67,7 @@ jobs:
     outputs:
       tag: ${{ steps.find.outputs.tag }}
       asset: ${{ steps.find.outputs.asset }}
+      needed: ${{ steps.needed.outputs.needed }}
     steps:
       - name: Find the release and its macOS zip
         id: find
@@ -90,6 +100,30 @@ jobs:
           echo "macOS zip: $asset"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
+      - name: Is the app notarized already?
+        id: needed
+        if: github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.find.outputs.tag }}
+          ASSET: ${{ steps.find.outputs.asset }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir in
+          # stapler puts Apple's ticket into the app as Contents/CodeResources;
+          # an ad hoc signed build has only Contents/_CodeSignature/CodeResources.
+          needed=$(python3 - "in/$ASSET" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          stapled = [n for n in names if n.endswith(".app/Contents/CodeResources")]
+          print("false" if stapled else "true")
+          PY
+          )
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+          if [ "$needed" = true ]; then
+            echo "$ASSET on $TAG: not notarized yet" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$ASSET on $TAG: notarized and stapled already, nothing to do" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   test:
     if: github.event_name == 'push'
@@ -116,18 +150,19 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
-          app=signed/CorsixTH-Multiplayer/CorsixTH.app
-          "$app/Contents/MacOS/CorsixTH" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
+          app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
+          "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
           kill "$server" || true
           grep -q "MACOS SMOKE OK" smoke.txt
       - name: Smoke test (the game starts and keeps running without game data)
         run: |
-          app=$PWD/signed/CorsixTH-Multiplayer/CorsixTH.app
+          app=$PWD/$(ls -d signed/*/*.app | head -n 1)
           export SDL_VIDEODRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_RENDER_DRIVER=software
           mkdir -p "$RUNNER_TEMP/run" && cd "$RUNNER_TEMP/run"
-          "$app/Contents/MacOS/CorsixTH" > game.log 2>&1 &
+          "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" > game.log 2>&1 &
           pid=$!
           sleep 15
           if kill -0 "$pid" 2>/dev/null; then
@@ -139,7 +174,7 @@ jobs:
           cat game.log
 
   sign:
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' && needs.find.outputs.needed == 'true'
     needs: find
     runs-on: macos-26
     timeout-minutes: 120
@@ -221,19 +256,20 @@ jobs:
         run: |
           PYTHONPATH=mp_server python3 -m corsixth_mp --host 127.0.0.1 --port 47891 --log-level INFO > server.log 2>&1 &
           server=$!
-          sleep 2
-          app=signed/CorsixTH-Multiplayer/CorsixTH.app
-          "$app/Contents/MacOS/CorsixTH" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
+          # (Wait for the server: a slow machine once took over 2 s, 18 Dec 2026.)
+          for i in $(seq 1 30); do nc -z 127.0.0.1 47891 && break; sleep 1; done
+          app=$(ls -d signed/*/*.app | head -n 1)  # OpenTH.app (CorsixTH.app before the rename)
+          "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" --interpreter="$PWD/scripts/multiplayer/macos_smoke.lua" \
             --resources="$PWD/$app/Contents/Resources" --server=127.0.0.1:47891 | tee smoke.txt
           kill "$server" || true
           grep -q "MACOS SMOKE OK" smoke.txt
       - name: Smoke test (the game starts and keeps running without game data)
         if: steps.setup.outputs.ready == 'true'
         run: |
-          app=$PWD/signed/CorsixTH-Multiplayer/CorsixTH.app
+          app=$PWD/$(ls -d signed/*/*.app | head -n 1)
           export SDL_VIDEODRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_RENDER_DRIVER=software
           mkdir -p "$RUNNER_TEMP/run" && cd "$RUNNER_TEMP/run"
-          "$app/Contents/MacOS/CorsixTH" > game.log 2>&1 &
+          "$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" > game.log 2>&1 &
           pid=$!
           sleep 15
           if kill -0 "$pid" 2>/dev/null; then
@@ -270,3 +306,31 @@ jobs:
       - name: Remove the keychain
         if: always() && steps.setup.outputs.ready == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  watch:
+    # When all of GitHub's macOS arm64 machines are busy, GitHub gives the
+    # sign job up after about 15 minutes with the annotation "The job was not
+    # acquired by Runner of type hosted even after multiple attempts", and it
+    # then runs no other job of this run: a retry job here that needed the
+    # sign job was skipped every time, whatever its condition (16-22 Dec
+    # 2026; it ran only in runs somebody cancelled). So this job starts
+    # sign-macos-watch.yml, a run of its own, which waits for this run to
+    # end and starts this workflow again for the same release when no Mac
+    # took the sign job, up to 16 times (about four hours).
+    if: github.event_name != 'push' && needs.find.outputs.needed == 'true'
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start the watcher of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find.outputs.tag }}
+          TRY: ${{ inputs.retry || 0 }}
+          PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
+        run: |
+          gh workflow run sign-macos-watch.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" \
+            -f tag="$TAG" -f run="$GITHUB_RUN_ID" -f publish="$PUBLISH" -f retry="$TRY"
+          echo "Started the watcher of run $GITHUB_RUN_ID ($TAG, retry $TRY)" | tee -a "$GITHUB_STEP_SUMMARY"

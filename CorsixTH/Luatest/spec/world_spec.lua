@@ -543,7 +543,9 @@ describe("world.lua co-op staff transfers: ", function()
     function staff:getCurrentAction() return self.action_queue[1] end
     function staff:setTile(x, y) self.tile_x, self.tile_y = x, y end
     function staff:setHospital(h) self.hospital = h end
-    function staff:onPlaceInCorridor() end
+    function staff:onPlaceInCorridor() self.placed = true end
+    function staff:getRoom() return self.in_room end
+    function staff:setNextAction(action, high) self.next_action, self.next_high = action, high end
     local world = setmetatable({mp_transfers = {staff}, hospitals = {{}, new_hospital}, app = {}},
         {__index = World})
     return world, staff, new_hospital, walk, idle
@@ -578,6 +580,31 @@ describe("world.lua co-op staff transfers: ", function()
     assert.are.same({staff}, new_hospital.staff)
     assert.are.equal(new_hospital, staff.hospital)
     assert.are.equal(5, staff.tile_x)
+    assert.is_true(staff.placed)
+  end)
+
+  it("one whose walk an order of the old room cut short is taken out of it", function()
+    -- (Jan, 2026-12-12: a surgeon sent from a GP's desk went back to the
+    -- desk; he was moved to the new hospital's tile while still the room's
+    -- doctor, and stayed there.)
+    local saved_pickup = _G.PickupAction
+    _G.PickupAction = function() return {name = "pickup"} end
+    local world, staff, new_hospital = makeTransfer()
+    local desk = {name = "use_object"}
+    staff.action_queue = {desk} -- the room's next order replaced the walk
+    staff.in_room, staff.user_of = {}, {}
+    world:_tickCoopTransfers()
+    _G.PickupAction = saved_pickup
+    assert.is_nil(staff.mp_in_transit)
+    assert.are.same({staff}, new_hospital.staff)
+    assert.are.equal(new_hospital, staff.hospital)
+    -- Not moved under the room's feet: picked up and put down there.
+    assert.are.equal(1, staff.tile_x)
+    assert.is_nil(staff.placed)
+    assert.is_true(staff.pickup)
+    assert.are.equal("pickup", staff.next_action.name)
+    assert.are.same({5, 6}, staff.next_action.mp_place)
+    assert.is_true(staff.next_high)
   end)
 end)
 
@@ -614,6 +641,24 @@ describe("world.lua co-op patients: ", function()
     world.hospitals[2].spawn_attempts = 1
     assert.are.equal(world.hospitals[2], world:_coopPatientHospital())
     assert.is_nil(makeWorld({false, false}):_coopPatientHospital())
+  end)
+
+  it("a winner who stays on the level keeps getting patients, one out of the race does not", function()
+    -- (Jan, 2026-11-21: Argus won, stayed, and no patient came any more.)
+    local world = makeWorld({true, true})
+    local winner, other = world.hospitals[1], world.hospitals[2]
+    winner.mp_place, winner.mp_place_how = 1, "won"
+    -- Won, not staying (yet): its turn goes to the next hospital.
+    assert.are.equal(other, world:_coopPatientHospital())
+    winner.win_declined = true
+    assert.are.equal(winner, world:_coopPatientHospital())
+    -- The other one out of the race: its turn comes to the winner who stays.
+    other.mp_place, other.mp_place_how = 2, "out"
+    winner.spawn_attempts = 1 -- turn of hospital 2
+    assert.are.equal(winner, world:_coopPatientHospital())
+    assert.is_true(world:_patientsCanArrive())
+    winner.win_declined = nil
+    assert.is_false(world:_patientsCanArrive())
   end)
 end)
 
@@ -732,5 +777,41 @@ describe("world.lua VIP visits: ", function()
       local date = makeWorld(value):_generateNextVipDate()
       assert.is_true(date > Date(1, 1, 1))
     end
+  end)
+end)
+
+-- Multiplayer: the crosshair shows only over rats the player may shoot (the
+-- shoot_rat command's rule), not over rats on other hospitals' land (Argus,
+-- 2026-11-22).
+describe("world.lua: rats the player may shoot", function()
+  local function hospital(tiles)
+    return {isInHospital = function(_, x, y) return tiles[x .. "," .. y] == true end}
+  end
+  local mine = hospital({["5,5"] = true})
+  local theirs = hospital({["9,9"] = true})
+
+  it("are the player's own or on their land", function()
+    local world = setmetatable({}, {__index = World})
+    assert.is_true(world:mayShootRat(mine, {tile_x = 5, tile_y = 5}))
+    assert.is_false(world:mayShootRat(mine, {tile_x = 9, tile_y = 9}))
+    -- (A rat sent to a hospital is that hospital's, wherever it runs.)
+    assert.is_true(world:mayShootRat(mine, {hospital = mine, tile_x = 9, tile_y = 9}))
+    assert.is_false(world:mayShootRat(mine, {hospital = theirs, tile_x = 5, tile_y = 5}))
+    assert.is_false(world:mayShootRat(mine, {mp_in_transit = true, tile_x = 5, tile_y = 5}))
+  end)
+
+  it("are the only ones near the cursor when a hospital is given", function()
+    local rat = {tile_x = 9, tile_y = 9, th = {getPosition = function() return 0, 0 end}}
+    local world = setmetatable({
+      map = {
+        ScreenToWorld = function(_, x, y) return x, y end,
+        WorldToScreen = function(_, x, y) return x, y end,
+      },
+      entity_map = {getRatsAtCoordinate = function(_, x, y) return x == 9 and y == 9 and {rat} or {} end},
+      isOnMap = function() return true end,
+    }, {__index = World})
+    assert.is_true(world:isNearRat(9, 9))
+    assert.is_false(world:isNearRat(9, 9, mine))
+    assert.is_true(world:isNearRat(9, 9, theirs))
   end)
 end)

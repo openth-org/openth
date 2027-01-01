@@ -7,7 +7,7 @@
 # (default "plan:script smart:smart": the fixed building plan against the
 # hospital manager, bot_manager.lua; "manager" is the manager without the
 # server's advice). With ANTHROPIC_API_KEY set (and the anthropic package
-# for MP_PYTHON) the "smart" bots get the language model's advice.
+# for MP_PYTHON) the "advised" bots (and hard "smart" ones) get the language model's advice.
 # MP_YEAR_REALTIME=1 plays at Normal speed in real time, as with people (a
 # game year takes about 17 minutes), so the advice comes as often as it would
 # in a real game (once a game month); otherwise everything runs as fast as it
@@ -25,12 +25,18 @@
 # the server allows the extra place, and MP_BOT_WATCHER=wmatch makes the bots
 # ignore the watcher (that bot plays the hospital alone).
 # MP_BOT_RESEARCH="Bot Bertie" makes that bot research hard (four desks).
+# MP_YEAR_BRAINS sets each bot's brain instead ("Agnes=advised;Bertie=manager":
+# in a match, one bot with the language model's advice and one without; a
+# "smart" bot asks for advice only as a hard bot).
 # MP_YEAR_PHOTOS="6,12" saves pictures of the bots' hospitals at those game
 # months in <output>/shots (MP_YEAR_SCREEN, default 2880x1800, sets the size).
 #
 # Needs LuaSocket (LUASOCKET_TREE, a LuaRocks tree containing it, or
 # MP_LUA_CPATH/MP_LUA_PATH set) and python3 (MP_PYTHON).
 set -euo pipefail
+# (Many games at once on one test machine, on purpose: the server adds bots
+# whatever its load, Server._bots_fit.)
+export CORSIXTH_MP_BOT_CPU_MAX="${CORSIXTH_MP_BOT_CPU_MAX:-10000}" CORSIXTH_MP_BOT_MEM_SPARE_MB="${CORSIXTH_MP_BOT_MEM_SPARE_MB:--100000}"
 if [[ $# -lt 2 ]]; then
   echo "Usage: $0 BINARY GAME_DATA [LEVEL] [STEPS]" >&2
   exit 2
@@ -67,8 +73,8 @@ export MP_REFEREE_PROBE_SCENARIO="${scenarios#;}"
 realtime=${MP_YEAR_REALTIME:-0}
 bot_fast=1 watch="MP_FAST=1" first=""
 if [[ "$realtime" == 1 ]]; then bot_fast=0 watch="MP_FAST=0 MP_REALTIME=1" first="5:speed:Normal;"; fi
-CORSIXTH_MP_TEST_EXTRA_PLACES=1 MP_BOT_WATCHER="${MP_BOT_WATCHER:-}" MP_BOT_RESEARCH="${MP_BOT_RESEARCH:-}"   MP_BOT_DIAG="${MP_BOT_DIAG:-}" MP_BOT_BRAIN="${brains#;}" MP_BOT_FAST=$bot_fast MP_BOT_SEED="${MP_BOT_SEED:-7}" CORSIXTH_MP_AI_STATE="$out/ai-spend.json" \
-  PYTHONPATH="$source_dir/mp_server" "$python" -m corsixth_mp --host 127.0.0.1 --port "$port" \
+CORSIXTH_MP_TEST_EXTRA_PLACES=1 MP_BOT_WATCHER="${MP_BOT_WATCHER:-}" MP_BOT_RESEARCH="${MP_BOT_RESEARCH:-}"   MP_BOT_DIAG="${MP_BOT_DIAG:-}" MP_BOT_BRAIN="${MP_YEAR_BRAINS:-${brains#;}}" MP_BOT_FAST=$bot_fast MP_BOT_SEED="${MP_BOT_SEED:-7}" CORSIXTH_MP_AI_STATE="$out/ai-spend.json" \
+  CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" "$python" -m corsixth_mp --host 127.0.0.1 --port "$port" \
   --log-level INFO --max-per-address 64 > "$out/server.log" 2>&1 &
 server_pid=$!
 trap 'kill $server_pid 2>/dev/null || true' EXIT
@@ -77,7 +83,9 @@ export MP_SERVER="127.0.0.1:$port"
 
 script=""
 for s in $(seq 3000 3000 "$steps"); do script="$script;$((s - 10)):hospitals"; done
-script="$script;$((steps - 5)):map:2${MP_YEAR_SCRIPT:+;$MP_YEAR_SCRIPT}"
+# (At the end: each hospital's floor plan, and how well patients get from room
+# to room, flow_metrics.lua.)
+script="$script;$((steps - 6)):flow;$((steps - 5)):map:2${MP_YEAR_SCRIPT:+;$MP_YEAR_SCRIPT}"
 run_watcher() { # name room
   local name=$1 room=$2 dir="$out/$1"
   local mode=coop players=2 bots=1

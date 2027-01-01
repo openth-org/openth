@@ -1,0 +1,26 @@
+{
+  "name": "openth-android-deps",
+  "version-string": "1",
+  "description": "Libraries for the OpenTH Android build (android/README.md)",
+  "dependencies": [
+    "lua",
+    "sdl3",
+    "luafilesystem",
+    "lpeg",
+    "libpng",
+    "zlib",
+    "zstd",
+    "freetype",
+    "fluidsynth",
+    {
+      "name": "sdl3-mixer",
+      "features": [ "fluidsynth", "libvorbis", "mpg123", "opusfile", "libflac" ]
+    },
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": [ "avcodec", "avformat", "swresample", "swscale" ]
+    },
+    "luasocket"
+  ]
+}

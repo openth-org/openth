@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -510,6 +510,99 @@ describe("MultiplayerSession speed votes", function()
     run_all(s, 3)
     assert.equal("Max speed", w[2].mp_vote.speed)
   end)
+
+  -- The slow start (a game option): Slowest, then Slower, then Normal.
+  local function slow_group(n, max_speed)
+    local s, w = make_group(n)
+    local told = {}
+    _G._S.menu_options_game_speed = {slowest = "  (%1%) SLOWEST  ", slower = "  (%1%) SLOWER  ",
+        normal = "  (%1%) NORMAL  "}
+    for _, key in ipairs({"slow_start_held", "slow_start_warning", "slow_start_next", "slow_start_over"}) do
+      _G._S.multiplayer_window[key] = key .. " %s %s"
+    end
+    _G._S.multiplayer_window.slow_start_over = "slow_start_over %s"
+    for i = 1, n do
+      w[i].mp_speed = MultiplayerSession.startSlowStart(w[i])
+      s[i].max_speed = max_speed or "Max speed"
+      told[i] = {}
+      s[i].notify = function(msg) told[i][#told[i] + 1] = msg end
+    end
+    return s, w, told
+  end
+  -- Steps of play in a phase of `seconds` (a step is 3 world ticks of 18 ms).
+  local function phase_steps(seconds) return math.ceil(math.ceil(seconds * 1000 / 18) / 3) end
+
+  it("starts slowly, warns, and speeds up after each phase", function()
+    local s, w, told = slow_group(2)
+    assert.equal("Slowest", w[1].mp_speed)
+    local limit = math.ceil(300 * 1000 / 18)
+    local warn_step = math.ceil((limit - math.ceil(30 * 1000 / 18)) / 3)
+    local end_step = phase_steps(300)
+    run_all(s, warn_step - 1)
+    assert.equal(0, #told[1])
+    run_all(s, 1)
+    assert.equal("slow_start_warning 30 SLOWER", told[1][1])
+    assert.equal("slow_start_warning 30 SLOWER", told[2][1])
+    run_all(s, end_step - warn_step - 1)
+    assert.equal("Slowest", w[2].mp_speed)
+    run_all(s, 1)
+    for i = 1, 2 do
+      assert.equal("Slower", w[i].mp_speed)
+      assert.equal(2, w[i].mp_slow_start.phase)
+      assert.equal("slow_start_next SLOWER 5:00", told[i][2])
+    end
+    run_all(s, phase_steps(300))
+    for i = 1, 2 do
+      assert.equal("Normal", w[i].mp_speed)
+      assert.is_nil(w[i].mp_slow_start)
+      assert.equal("slow_start_warning 30 NORMAL", told[i][3])
+      assert.equal("slow_start_over NORMAL", told[i][4])
+    end
+  end)
+
+  it("lets nobody go faster during the slow start, slower yes", function()
+    local s, w, told = slow_group(2)
+    assert.is_true(s[1]:requestSpeed("Normal"))
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_speed)
+    assert.is_nil(w[2].mp_vote) -- (nothing to vote on)
+    assert.equal("slow_start_held SLOWEST 5:00", told[1][1])
+    -- A set_speed command from elsewhere (a script, an older game) too.
+    s[2]:issue({kind = "set_speed", speed = "Max speed"})
+    run_all(s, 3)
+    assert.equal("Slowest", w[1].mp_speed)
+    -- In the second phase Slowest may be asked for (a vote).
+    w[1].mp_slow_start.frames, w[2].mp_slow_start.frames = 10 ^ 6, 10 ^ 6
+    run_all(s, 1)
+    assert.equal("Slower", w[1].mp_speed)
+    s[1]:requestSpeed("Slowest")
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_vote.speed)
+  end)
+
+  it("stands still while paused", function()
+    local s, w = slow_group(2)
+    run_all(s, 10)
+    local frames = w[1].mp_slow_start.frames
+    s[2]:requestSpeed("Pause")
+    run_all(s, 3)
+    local paused_at = w[1].mp_slow_start.frames
+    run_all(s, 1000)
+    assert.equal(paused_at, w[1].mp_slow_start.frames)
+    assert.equal(paused_at, w[2].mp_slow_start.frames)
+    assert.is_true(paused_at > frames)
+    s[1]:requestSpeed("Normal") -- unpauses at Slowest, the slow start's speed
+    run_all(s, 3)
+    assert.equal("Slowest", w[2].mp_speed)
+    assert.is_true(w[2].mp_slow_start.frames > paused_at)
+  end)
+
+  it("ends at the room's fastest when that is slower than Normal", function()
+    local s, w = slow_group(1, "Slower")
+    run_all(s, 2 * phase_steps(300))
+    assert.equal("Slower", w[1].mp_speed)
+    assert.is_nil(w[1].mp_slow_start)
+  end)
 end)
 
 describe("MultiplayerSession game options", function()
@@ -522,6 +615,18 @@ describe("MultiplayerSession game options", function()
     world.mp_coop.tricks_off = nil
     assert.are_not.equal("dirty tricks are off in this game",
         MultiplayerSession.sabotage.refusal(world, a, b, "handyman", 1))
+  end)
+
+  it("lets a vaccinated patient go to another hospital, an infected one not", function()
+    local patient = {getRoom = function() return nil end}
+    assert.is_true(MultiplayerSession.referable(patient))
+    patient.infected = true
+    local ok, why = MultiplayerSession.referable(patient)
+    assert.is_false(ok)
+    assert.equal("infected patients stay", why)
+    -- (An epidemic's end vaccinates them and leaves them infected.)
+    patient.vaccinated = true
+    assert.is_true(MultiplayerSession.referable(patient))
   end)
 
   it("refuses research offers when research sharing is off", function()
@@ -707,13 +812,36 @@ describe("MultiplayerSession game options", function()
       local loan = MultiplayerSession.default_handlers.loan
       local ok1, why1 = loan(world, {hospital = 1, amount = -5000})
       local ok2 = loan(world, {hospital = 2, amount = -5000})
-      local ok3 = loan(world, {hospital = 1, amount = -2000})
       world.mp_auction = nil
       local ok4 = loan(world, {hospital = 1, amount = -5000})
       assert.is_false(ok1)
       assert.equal("leading an auction", why1)
-      assert.is_true(ok2 and ok3 and ok4)
-      assert.same({1000, 3000}, {world.hospitals[1].balance, world.hospitals[2].balance})
+      assert.is_true(ok2 and ok4)
+      assert.same({3000, 3000}, {world.hospitals[1].balance, world.hospitals[2].balance})
+    end)
+  end)
+
+  -- Argus, 2026-11-24: owed the bank $9,000; bots repaid in steps of $1000.
+  it("moves a loan in steps of $5000, or repays an odd sum owed at once", function()
+    with_texts(function()
+      local world = money_world({20000, 20000}, {9000, 10000})
+      local loan = MultiplayerSession.default_handlers.loan
+      local h1, h2 = world.hospitals[1], world.hospitals[2]
+      local ok1, why1 = loan(world, {hospital = 2, amount = -2000})
+      local ok2, why2 = loan(world, {hospital = 2, amount = 3000})
+      assert.is_false(ok1)
+      assert.equal("not in steps of $5000", why1)
+      assert.is_false(ok2)
+      assert.equal("not in steps of $5000", why2)
+      assert.is_true(loan(world, {hospital = 2, amount = -5000}))
+      assert.is_true(loan(world, {hospital = 2, amount = 10000}))
+      assert.same({15000, 25000}, {h2.loan, h2.balance})
+      -- An odd sum from an older game: a step of $5000, then the rest at once.
+      assert.is_true(loan(world, {hospital = 1, amount = -5000}))
+      assert.equal(4000, h1.loan)
+      assert.is_false(loan(world, {hospital = 1, amount = -1000}))
+      assert.is_true(loan(world, {hospital = 1, amount = -4000}))
+      assert.same({0, 11000}, {h1.loan, h1.balance})
     end)
   end)
 
@@ -747,7 +875,7 @@ describe("Evil handyman hints", function()
   require("date")
   local sabotage = MultiplayerSession.sabotage
 
-  it("wonders at most once a month, however many evil handymen there are", function()
+  it("wonders at most once in 14 days, however many evil handymen there are", function()
     local said = {}
     local old_tell, old_S = MultiplayerSession.tellPlayer, _G._S
     MultiplayerSession.tellPlayer = function(_, hospital, text, longer)
@@ -763,12 +891,12 @@ describe("Evil handyman hints", function()
       sabotage.hint(world, a)
       world.game_date = Date(3, 3, 12, 0)
       sabotage.hint(world, b) -- 11 days after a's: not again
-      sabotage.hint(world, c) -- another hospital: its own month
-      world.game_date = Date(3, 3, 31, 0)
-      sabotage.hint(world, a) -- 30 days after a's first: the next words
-      world.game_date = Date(3, 4, 11, 0)
+      sabotage.hint(world, c) -- another hospital: its own 14 days
+      world.game_date = Date(3, 3, 15, 0)
+      sabotage.hint(world, a) -- 14 days after a's first: the next words
+      world.game_date = Date(3, 3, 26, 0)
       sabotage.hint(world, b)
-      world.game_date = Date(3, 4, 30, 0)
+      world.game_date = Date(3, 3, 29, 0)
       sabotage.hint(world, a)
       assert.equal(4, #said)
       assert.same({mine, "one", 2}, {said[1].hospital, said[1].text, said[1].longer})
@@ -802,5 +930,16 @@ describe("The win video's letter", function()
     end)
     _G._S = old_S
     assert(ok, err)
+  end)
+end)
+
+describe("The header's name on a player's colour", function()
+  it("is dark on light colours, white on the blue", function()
+    -- (Jan, 2026-12-01: the white menu font on the white hospital's colour.)
+    local function rgb(r, g, b) return {red = r, green = g, blue = b} end
+    assert.is_true(MultiplayerSession.darkText(rgb(236, 236, 236)))  -- white
+    assert.is_true(MultiplayerSession.darkText(rgb(232, 186, 52)))   -- yellow
+    assert.is_true(MultiplayerSession.darkText(rgb(152, 152, 152)))  -- black, lightened
+    assert.is_false(MultiplayerSession.darkText(rgb(70, 120, 235)))  -- blue
   end)
 end)

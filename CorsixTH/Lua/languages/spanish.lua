@@ -1171,13 +1171,13 @@ audio_window = {
 
 tooltip.audio_window = {
     audio_button = "Activa o desactiva todo el audio del juego",
-    audio_toggle = "Activa o desactiva",
+    audio = "Activa o desactiva",
     sound_volume = "Volumen del sonido",
     announcement_volume = "Volumen de los anuncios",
     music_volume = "Volumen de la música",
     midi_api = "La API que se utilizará para la música del juego. No se utiliza con la carpeta de música personalizada.",
     midi_port = "Puerto del dispositivo a utilizar para la música del juego.",
-    soundfont_location = "Ubicación del archivo SoundFont para reproducir música MIDI. Se utiliza un SoundFont predeterminado si no se especifica ninguno.",
+    soundfont = "Ubicación del archivo SoundFont para reproducir música MIDI. Se utiliza un SoundFont predeterminado si no se especifica ninguno.",
     browse = "Buscar ubicación de la carpeta",
     browse_soundfont = "Buscar otro archivo SoundFont (sf2 o sf3) ( Ubicación actual: %1% ) ",
     no_soundfont_specified = "Usando SoundFont predeterminado",
@@ -1221,11 +1221,11 @@ tooltip.customise_window = {
 
 folders_window = {
   caption = "Ubicación de carpetas",
-  data_label = "Datos de TH",
-  font_label = "Fuente",
-  music_label = "MP3",
-  savegames_label = "Part. guardadas",
-  screenshots_label = "Capt. de pantalla",
+  theme_hospital_install = "Datos de TH",
+  unicode_font = "Fuente",
+  audio_music = "MP3",
+  savegames = "Part. guardadas",
+  screenshots = "Capt. de pantalla",
   -- next four are the captions for the browser window, which are called from the folder setting menu
   new_th_location = "Aquí puedes especificar una nueva carpeta de instalación de Theme Hospital. El juego se reiniciará en cuanto selecciones la nueva carpeta.",
   savegames_location = "Selecciona la carpeta que quieres utilizar para tus partidas guardadas.",
@@ -1236,16 +1236,15 @@ folders_window = {
 
 tooltip.folders_window = {
   browse = "Buscar la ubicación de la carpeta",
-  data_location = "La carpeta con la instalación del Theme Hospital original, necesario para ejecutar CorsixTH.",
-  font_location = "La ubicación de una fuente de letra capaz de mostrar caracteres Unicode necesarios para tu idioma. Si no se indica, no podrás seleccionar idiomas que tengan más caracteres de los que puede dar el juego original, por ejemplo, ruso y chino.",
-  savegames_location = "La carpeta de partidas guardadas se ubica de forma predeterminada junto al archivo de configuración y se utilizará para almacenar las partidas guardadas. Si no te gusta, puedes seleccionar otra buscando la carpeta que quieres usar.",
-  screenshots_location = "Las capturas de pantalla se guardan de forma predeterminada en una carpeta junto al archivo de configuración. Si no te gusta, puedes seleccionar otra buscando la carpeta que quieres usar.",
-  music_location = "Selecciona una carpeta con tus archivos de música en formato MP3. Necesitas una carpeta ya existente, entonces podrás buscarla.",
-  browse_data = "Buscar otra ubicación con una instalación de Theme Hospital. (Ubicación actual: %1%)",
-  browse_font = "Buscar otro archivo de fuente de letra. (Ubicación actual: %1%)",
-  browse_saves = "Buscar otra ubicación para tu carpeta de partidas guardadas. (Ubicación actual: %1%)",
-  browse_screenshots = "Buscar otra ubicación para tu carpeta de capturas de pantalla. (Ubicación actual: %1%)",
-  browse_music = "Buscar otra ubicación para tu carpeta de música. (Ubicación actual: %1%)",
+  theme_hospital_install = "La carpeta con la instalación del Theme Hospital original, necesario para ejecutar CorsixTH.",
+  unicode_font = "La ubicación de una fuente de letra capaz de mostrar caracteres Unicode necesarios para tu idioma. Si no se indica, no podrás seleccionar idiomas que tengan más caracteres de los que puede dar el juego original, por ejemplo, ruso y chino.",
+  savegames = "La carpeta de partidas guardadas se ubica de forma predeterminada junto al archivo de configuración y se utilizará para almacenar las partidas guardadas. Si no te gusta, puedes seleccionar otra buscando la carpeta que quieres usar.",
+  screenshots = "Las capturas de pantalla se guardan de forma predeterminada en una carpeta junto al archivo de configuración. Si no te gusta, puedes seleccionar otra buscando la carpeta que quieres usar.",
+  audio_music = "Selecciona una carpeta con tus archivos de música en formato MP3. Necesitas una carpeta ya existente, entonces podrás buscarla.",
+  browse_font = "Buscar otro archivo de fuente de letra.",
+  savegames = "Buscar otra ubicación para tu carpeta de partidas guardadas.",
+  browse_screenshots = "Buscar otra ubicación para tu carpeta de capturas de pantalla.",
+  browse_music = "Buscar otra ubicación para tu carpeta de música.",
   no_font_specified = "¡No se ha especificado una carpeta de fuentes!",
   not_specified = "¡No se ha especificado una carpeta!",
   default = "Ubicación predeterminada",
@@ -1983,7 +1982,8 @@ menu_player_count.players_5 = "  5 JUGADORES  "
 menu_player_count.players_6 = "  6 JUGADORES  "
 menu_player_count.players_7 = "  7 JUGADORES  "
 menu_player_count.players_8 = "  8 JUGADORES  "
-multiplayer_window.add_bot = "esperando a un jugador... (clic: añadir un bot)"
+multiplayer_window.add_assistant_short = "+ Añadir ayudante"
+multiplayer_window.add_bot = "esperando... (clic: añadir un bot)"
 multiplayer_window.ask_amount = "Cantidad: $%d"
 multiplayer_window.ask_asked = "Pedido enviado. Esperando su respuesta."
 multiplayer_window.ask_balance_line = "Su saldo: $%d."
@@ -1997,6 +1997,22 @@ multiplayer_window.ask_no_money_asker_note = "%s no pudo pagarte."
 multiplayer_window.ask_no_money_note = "No puedes pagar $%d."
 multiplayer_window.ask_pay = "Pagar $%d"
 multiplayer_window.ask_sent_note = "Has pedido $%d a %s. Esperando su respuesta."
+multiplayer_window.ask_staff_caption = "Petición de %s"
+multiplayer_window.ask_staff_line = "%s te pide este miembro del personal:"
+multiplayer_window.ask_staff_for_line = "Para %s, sala %s:"
+multiplayer_window.ask_staff_send = "Enviar"
+multiplayer_window.ask_staff_keep = "Quedármelo"
+multiplayer_window.ask_staff_sent_note = "Le has pedido a %s: %s. Esperando su respuesta."
+multiplayer_window.ask_staff_declined_note = "%s se queda con %s."
+multiplayer_window.ask_staff_button = "Pedir"
+multiplayer_window.ask_staff_price_banner = "TE PAGAN: $%d, solo si lo envías"
+multiplayer_window.ask_staff_confirm_free = "¿Pedir a %s que te envíe a %s, gratis?"
+multiplayer_window.ask_staff_confirm_price = "¿Pedir a %s que te envíe a %s por $%d? Solo pagas si lo envía."
+multiplayer_window.assistant_named = "%s (ayudante de %s)"
+multiplayer_window.assistant_starting = "iniciando..."
+multiplayer_window.assistant_no = "no"
+multiplayer_window.assistant_yes = "sí"
+multiplayer_window.assistants_caption = "Ayudante"
 multiplayer_window.auction_back = "Volver a la subasta"
 multiplayer_window.auction_bid = "Pujar $%d"
 multiplayer_window.auction_borrow_tooltip = "Pedir prestados $5,000 al banco"
@@ -2007,9 +2023,11 @@ multiplayer_window.auction_going_twice = "A las dos..."
 multiplayer_window.auction_leader = "Puja más alta: $%d, %s"
 multiplayer_window.auction_leading = "Vas en cabeza. Espera a los demás."
 multiplayer_window.auction_loan = "$%d, préstamo $%d"
+multiplayer_window.auction_loan_note = "El banco te prestó $%d para pagar la parcela %d."
 multiplayer_window.auction_loan_tooltip = "Tu saldo y tu préstamo bancario"
 multiplayer_window.auction_no_money = "No puedes pagar la siguiente puja."
 multiplayer_window.auction_no_money_loan = "No puedes pagar la siguiente puja: pide un préstamo con + abajo."
+multiplayer_window.auction_not_paid = "La parcela %d no se vendió: %s no pudo pagar la puja de $%d."
 multiplayer_window.auction_not_sold = "La parcela %d no se vendió."
 multiplayer_window.auction_out = "fuera"
 multiplayer_window.auction_pass = "Retirarse"
@@ -2051,6 +2069,7 @@ multiplayer_window.chat_to_team = "Al equipo:"
 multiplayer_window.chat_to_allies = "A los aliados:"
 multiplayer_window.chat_allies_in = "%s (a los aliados): %s"
 multiplayer_window.chat_allies_out = "A los aliados: %s"
+multiplayer_window.choose_level_first = "Primero elige un nivel o una partida guardada."
 multiplayer_window.clear_destroyed_room = "¿Despejar la sala destruida por $%d? El espacio quedará libre para otra cosa."
 multiplayer_window.colour_names[1] = "Amarillo"
 multiplayer_window.colour_names[2] = "Rojo"
@@ -2066,19 +2085,21 @@ multiplayer_window.continue_save = "Continuar: %s"
 multiplayer_window.continuing = "partida %s"
 multiplayer_window.create = "Crear"
 multiplayer_window.data_mismatch_help = "Los archivos de Theme Hospital de este servidor son de otra edición del juego distinta a la tuya (los niveles y los mapas multijugador son diferentes), y las partidas con ambas no se mantendrían iguales. Indica a CorsixTH la misma edición que la del servidor (Opciones, Opciones de carpetas, ubicación de Theme Hospital), por ejemplo la versión de GOG, y vuelve a conectarte."
+multiplayer_window.demo_not_supported = "Estás usando la demo de Theme Hospital. Este servidor empieza cada partida desde su propia copia del juego completo, que la demo no puede abrir. Para jugar online, indica a OpenTH el juego completo (GOG, Steam, la aplicación de EA o el CD original) en Opciones, Opciones de carpetas, ubicación de Theme Hospital, y vuelve a conectarte."
 multiplayer_window.disconnect = "Desconectar"
 multiplayer_window.download = "Descargar %s desde GitHub"
 multiplayer_window.emergency_refused = "Rechazar la emergencia costó %d de reputación al hospital."
 multiplayer_window.encrypted = "Conexión cifrada (TLS)"
 multiplayer_window.every_plot_auctioned = "todas las parcelas a subasta"
 multiplayer_window.game_options = "Opciones de juego"
+multiplayer_window.get_version = "Obtener la versión del juego del servidor (%s)"
 multiplayer_window.goal_limit = "límite:"
-multiplayer_window.goal_other.balance = "%s: saldo $%d (%s $%d)"
-multiplayer_window.goal_other.num_cured = "%s: %d pacientes curados (%s %d)"
-multiplayer_window.goal_other.percentage_cured = "%s: %d%% de pacientes curados (%s %d%%)"
-multiplayer_window.goal_other.percentage_killed = "%s: %d%% de pacientes fallecidos (%s %d%%)"
-multiplayer_window.goal_other.reputation = "%s: reputación %d (%s %d)"
-multiplayer_window.goal_other.value = "%s: valor del hospital $%d (%s $%d)"
+multiplayer_window.goal_other.balance = "%s: saldo (%s $%d), ahora $%d"
+multiplayer_window.goal_other.num_cured = "%s: pacientes curados (%s %d), hasta ahora %d"
+multiplayer_window.goal_other.percentage_cured = "%s: pacientes curados (%s %d%%), ahora %d%%"
+multiplayer_window.goal_other.percentage_killed = "%s: pacientes fallecidos (%s %d%%), ahora %d%%"
+multiplayer_window.goal_other.reputation = "%s: reputación (%s %d), ahora %d"
+multiplayer_window.goal_other.value = "%s: valor del hospital (%s $%d), ahora $%d"
 multiplayer_window.goal_target = "objetivo:"
 multiplayer_window.goals_done = "logrado"
 multiplayer_window.goals_failed_other = "%s ha fracasado en los objetivos de este nivel. Ayúdale a recuperarse antes de que acabe el año que viene (dinero o personal), o pierde todo el equipo."
@@ -2094,10 +2115,13 @@ multiplayer_window.helpers_on = "Los bots aliados construyen: sí"
 multiplayer_window.hold_left = "El juego sigue como muy tarde en %s."
 multiplayer_window.hold_win = "Esperando a que %s conteste al fax..."
 multiplayer_window.hold_year = "Esperando a que %s cierre el informe anual..."
+multiplayer_window.hold_brief = "Esperando a que %s cierre las instrucciones..."
 multiplayer_window.is_ready = "listo"
 multiplayer_window.join = "Unirse"
 multiplayer_window.keep_playing = "Seguir jugando"
 multiplayer_window.kick_player = "Quitar a %s de la sala"
+multiplayer_window.move_to_hospital = "Pasar al hospital %d (cambiar con %s)"
+tooltip.multiplayer_window.move_hospital = "Clic derecho: pasar a un hospital que juega un bot"
 multiplayer_window.kicked = "%s, el propietario de la sala, te ha quitado de la sala."
 multiplayer_window.leave = "Salir de la sala"
 multiplayer_window.level = "Nivel %d"
@@ -2112,12 +2136,29 @@ multiplayer_window.level7_race_won = "%s salvó el primero a todos los pacientes
 multiplayer_window.level7_rat_bounty = "Recompensa por ratas"
 multiplayer_window.level7_trick_of_month = "Truco del mes: %s cuesta la mitad hasta que acabe el mes."
 multiplayer_window.level7_truce_over = "La tregua ha terminado: desde ahora se pueden comprar golpes bajos (MULTIJUGADOR > GOLPES BAJOS)."
+multiplayer_window.level_chosen = "Nivel %d: %s, hasta %d jugadores"
 multiplayer_window.level_intro_6 = "¡Emergencia! Los hospitales de esta ciudad aceptan todas las emergencias que el helicóptero pueda traer. Durante el primer año llegan cuatro al mes, a cada uno de tus hospitales por turnos: casos de hinchazón y psiquiatría desde febrero (y algunos para la farmacia), casos de quirófano desde mayo, lengua caída y fracturas desde junio. En mayo todos los hospitales reciben pacientes con lengua caída, así que investiga pronto la Clínica de Lengua Caída. Rechazar una emergencia cuesta reputación, pero perder pacientes por ellas se perdona más de lo normal, y puedes derivar pacientes de emergencia al hospital de un amigo que pueda curarlos. Mientras duran las emergencias entran menos pacientes; a partir del segundo año vienen más, y las epidemias recorren todos los hospitales cada dos o tres meses. A las ratas también les gusta esto. Contrata consultores mientras puedas: a partir del noveno mes solo buscan trabajo médicos residentes. Para ganar, cada hospital necesita una reputación de 550, $60,000 en el banco, 150 pacientes curados, una tasa de curación del 40 por ciento y el valor de hospital que indica el Informe de progreso."
 multiplayer_window.level_intro_7 = "Sin piedad. Todos los hospitales de esta ciudad quieren ser los mejores, y ninguno juega limpio. Hay una tregua hasta marzo; después los golpes bajos se abren mes a mes: primero ataques de ratas, campañas de desprestigio y calderas averiadas; bedeles malvados, epidemias y espionaje desde junio; emergencias forzadas y cazatalentos desde septiembre, y el nivel más fuerte de cada golpe desde el segundo año. Cada mes se vende un golpe a mitad de precio, el hospital más atrasado paga la mitad por todos, y el líder paga una vez y media más. Vale la pena pelear por ello: las ferias de empleo de abril, octubre, el abril siguiente y el octubre siguiente traen cirujanos, psiquiatras, investigadores y consultores a la lista de contratación, quien primero llega, primero se sirve. En agosto, febrero y el agosto siguiente, todos los hospitales reciben la misma emergencia a la vez, y el primero en salvar a todos los pacientes gana $10,000 y reputación. El primero en descubrir los rayos X, el escáner o la máquina de sangre también gana $10,000 (los planos robados no cuentan), y cada trimestre el hospital que curó a más pacientes gana reputación. Las ratas enviadas por un rival pagan $100 cada una al abatirlas. Aquí las máquinas se desgastan más rápido, y cuatro terremotos sacudirán la ciudad, cada uno más fuerte que el anterior. Para ganar, un hospital necesita una reputación de 650, $150,000 en el banco, 300 pacientes curados, una tasa de curación del 55 por ciento y el valor de hospital que indica el Informe de progreso. Con cuatro jugadores la ciudad es el mapa de Matroftt."
 multiplayer_window.level_intro_8 = "Team Town, el mapa de Matroftt, está hecho para dos contra dos: los cuatro hospitales están por parejas en el centro de la ciudad, los compañeros de equipo uno al lado del otro, con mucho terreno en venta por todos los lados. Pon a tus amigos en el mismo equipo y compite contra la otra pareja. Para ganar, cada hospital necesita una reputación de 650, $100,000 en el banco, 200 pacientes curados, una tasa de curación del 50 por ciento y el valor de hospital que indica el Informe de progreso. Con dos o tres jugadores se juega en el mapa de otra ciudad."
 multiplayer_window.level_intro_9 = "Encrucijada, el mapa de Matroftt, tiene sitio para ocho: la ciudad está dividida en tres filas de tres, con ocho hospitales ya amurallados alrededor de cuatro pequeñas parcelas en venta en el centro, donde se cruzan los caminos. Los cuatro hospitales de las esquinas son algo más grandes. Con cuatro jugadores o menos solo se ocupan las esquinas y los demás hospitales también están en venta. Los pacientes llegan por todos los bordes de la ciudad. Para ganar, cada hospital necesita una reputación de 650, $150.000 en el banco, 300 pacientes curados, un índice de curación del 55 por ciento y el valor del hospital que muestra el Informe de progreso."
-multiplayer_window.level_intro_everest = "Monte Everest. Seis barrios se extienden al pie de la montaña más alta del mundo, tres al norte de la vieja plaza del pueblo y tres al sur, todos con el mismo trazado. Cada jugador empieza con un hospital en un barrio; los cinco edificios más pequeños que lo rodean están en venta, igual que cuatro edificios grandes junto a la plaza y las cuatro casas que hay en ella, así que prepárate para pujar contra tus vecinos por terreno en las subastas. Dos veces al año, en abril y en octubre, la temporada de escalada trae unos cien pacientes más a cada hospital en un mes: haz sitio en tus salas de espera. La montaña está inquieta: durante los primeros cuatro años un terremoto sacude el valle cada tres meses, un poco más fuerte cada año, así que mantén ocupados a tus bedeles. Contrata consultores mientras puedas. La Universidad de Medicina del valle no aguantará el primer año, y desde el segundo año hasta el final del tercero solo buscan trabajo médicos residentes; una sala de formación marca la diferencia. Las salas y la investigación llegan hasta el nivel 9 de la campaña: todo menos el reparador de ADN y la cubeta de gelatina. Para ganar, cada hospital necesita una reputación de 650, $150.000 en el banco, 450 pacientes curados, un índice de curación del 50 por ciento y el valor del hospital que muestra el Informe de progreso. Con dos a cuatro jugadores se ocupan los barrios de las esquinas y los demás hospitales iniciales también están en venta."
+multiplayer_window.level_intro_everest = "Monte Everest. Seis barrios se extienden al pie de la montaña más alta del mundo, tres al norte de la vieja plaza del pueblo y tres al sur, todos con el mismo trazado. Cada jugador empieza con un hospital en un barrio; los cinco edificios más pequeños que lo rodean están en venta, igual que cuatro edificios grandes junto a la plaza y las cuatro casas que hay en ella, así que prepárate para pujar contra tus vecinos por terreno en las subastas. La montaña está inquieta: durante los primeros cuatro años un terremoto sacude el valle cada cuatro meses, un poco más fuerte cada año, así que mantén ocupados a tus bedeles. Cada terremoto provoca aludes en las laderas: durante diez días después de la sacudida principal bajan escaladores heridos a cada hospital, más tras un terremoto más fuerte, así que haz sitio en tus salas de espera. Cuando acaben los terremotos, la temporada de escalada traerá unos cien pacientes más cada abril y octubre. Contrata consultores mientras puedas. La Universidad de Medicina del valle no aguantará el primer año, y desde el segundo año hasta el final del tercero solo buscan trabajo médicos residentes; una sala de formación marca la diferencia. Las salas y la investigación llegan hasta el nivel 9 de la campaña: todo menos el reparador de ADN y la cubeta de gelatina. Para ganar, cada hospital necesita una reputación de 800, $400.000 en el banco, 1000 pacientes curados, un índice de curación del 60 por ciento y el valor del hospital que muestra el Informe de progreso. Con dos a cuatro jugadores se ocupan los barrios de las esquinas y los demás hospitales iniciales también están en venta."
+multiplayer_window.level_intro_specialists = "Specialists es una partida para tres hospitales que trabajan juntos, uno al lado del otro en la misma calle. Cada hospital tiene un papel. Mente contrata psiquiatras, Cuerpo contrata cirujanos y Laboratorio contrata investigadores; los médicos sin especialidad y todo el resto del personal son para todos. Las salas que necesitan investigación se reparten entre los papeles, así que cada hospital investiga solo las suyas y recibe las demás de sus compañeros de equipo. Enviaos investigación y especialistas, y derivad entre vosotros los pacientes que no podáis tratar. Mejorar lo que ya tenéis está siempre permitido. De oeste a este los hospitales son Mente, Cuerpo y Laboratorio, en el orden de los colores de los jugadores; cada uno conoce su papel el primer día. La partida necesita los tres hospitales en cooperativo: llenad los puestos vacíos con bots. Ganáis juntos cuando los tres hospitales tienen una reputación de 700, $200.000 en el banco, 300 pacientes curados, un índice de curación del 55 por ciento y el valor del hospital que muestra el Informe de progreso."
+multiplayer_window.specialists_role_mind = "Mente (psiquiatras)"
+multiplayer_window.specialists_role_body = "Cuerpo (cirujanos)"
+multiplayer_window.specialists_role_lab = "Laboratorio (investigadores)"
+multiplayer_window.specialists_your_role = "Tu hospital tiene el papel %s en tu equipo. Solo tú puedes investigar estas salas: %s. No puedes contratar a los otros especialistas: pídeselos a tus compañeros de equipo y envíales lo que necesiten."
+multiplayer_window.specialists_team = "Tu equipo: %s. Intercambia investigación y personal con ellos y derívales los pacientes que no puedas tratar."
+multiplayer_window.specialists_not_yours = "Solo el hospital de tu equipo con el papel %s puede investigar esto. Pídeselo a tu compañero de equipo."
+multiplayer_window.triage_need_players = "Hacen falta 3-5 hospitales en cooperativo: añadid bots"
+multiplayer_window.level_intro_triage = "Triage es una partida para tres a cinco hospitales que trabajan juntos en un mismo recinto. El hospital delantero, junto a la carretera principal, recibe a todos los pacientes nuevos. Construye las consultas y las salas de diagnóstico, contrata médicos sin especialidad y no cura a nadie: en cuanto un paciente está diagnosticado, va por su cuenta a un hospital trasero que tiene la sala para su cura. Los hospitales traseros se reparten en dos lados: los de psiquiatría al oeste, los de cirugía al este. Los pacientes curados y el índice de curación cuentan para todo el equipo: 150 pacientes curados por cada hospital y un índice de curación del 55 por ciento. Cada hospital necesita además una reputación de 700, $150.000 en el banco y el valor del hospital que muestra el Informe de progreso. El hospital delantero no cura a nadie, así que su reputación no sube por sí sola: los demás pueden darle parte de la suya. Hay terremotos en abril, agosto y diciembre, hacia el día 13: cada uno envía de golpe de 70 a 80 heridos al hospital delantero, y un pequeño temblor lo avisa 12 días antes. Cada terremoto trae un 5 por ciento más de heridos que el anterior."
+multiplayer_window.triage_you_front = "Eres el hospital delantero: todos los pacientes nuevos vienen a ti. Construye consultas y salas de diagnóstico, y ninguna sala de tratamiento, y contrata médicos sin especialidad: una vez diagnosticado, cada paciente va por su cuenta al hospital que lo cura."
+multiplayer_window.triage_you_back = "Eres un hospital trasero. Los pacientes te llegan diagnosticados desde el hospital delantero. Curas en estas salas: %s. Constrúyelas, y también la sala de personal y los aseos."
+multiplayer_window.triage_your_twin = "%s cura las mismas enfermedades que tú: cada paciente va al de vosotros que tiene la sala y menos pacientes."
+multiplayer_window.triage_quake = "¡Un terremoto! %d heridos van de camino al hospital delantero, %s."
+multiplayer_window.triage_going = "Va a %s"
+multiplayer_window.triage_not_yours = "Tu hospital no construye las salas a las que sirve esto: lo hace otro hospital de tu equipo."
 multiplayer_window.level_everest_season = "¡Ha empezado la temporada de escalada! Este mes unos %d alpinistas bajan de la montaña a cada hospital, además de los pacientes de siempre."
+multiplayer_window.level_everest_avalanche = "¡El terremoto ha provocado aludes en la montaña! En los próximos diez días bajarán unos %d escaladores heridos a cada hospital, además de los pacientes de siempre."
 multiplayer_window.level_everest_university_warning = "Noticias terribles: la Universidad de Medicina del valle se ha derrumbado. Durante mucho tiempo no se licenciará ningún médico, y desde el año nuevo solo buscarán trabajo médicos residentes en todos los hospitales. Contrata ya los consultores y especialistas que necesites y construye una sala de formación."
 multiplayer_window.level_everest_juniors_only = "Ya no quedan médicos titulados para contratar: hasta que abra una nueva Universidad de Medicina, solo buscan trabajo médicos residentes. Fórmalos en tu sala de formación."
 multiplayer_window.level_everest_doctors_back = "La nueva Universidad de Medicina ha abierto sus puertas. Médicos titulados y consultores vuelven a buscar trabajo."
@@ -2148,6 +2189,7 @@ multiplayer_window.loading = "CARGANDO..."
 multiplayer_window.locked = "  (contraseña)"
 multiplayer_window.looking_at = "Viendo %s"
 multiplayer_window.measuring = "Midiendo la conexión..."
+multiplayer_window.megabytes = "%s MB"
 multiplayer_window.menu_caption = "  MULTIJUGADOR  "
 multiplayer_window.menu_chat = "  ENVIAR UN MENSAJE (%1%)  "
 multiplayer_window.menu_colours = "  COLORES DE JUGADORES  "
@@ -2158,9 +2200,27 @@ multiplayer_window.menu_bot_chat_all = "  TODO  "
 multiplayer_window.menu_bot_chat_auto = "  SIN CHARLA DESDE 3 BOTS  "
 multiplayer_window.menu_bot_chat_useful = "  SIN CHARLA  "
 multiplayer_window.menu_bot_chat_off = "  NO  "
+multiplayer_window.menu_assistant = "  AYUDANTE  "
+multiplayer_window.menu_assistant_build = "  CONSTRUYE DEPARTAMENTOS  "
+multiplayer_window.menu_assistant_corridor = "  AMUEBLA LOS PASILLOS  "
+multiplayer_window.menu_assistant_hire = "  CONTRATA PERSONAL (MÁS DEL 75%)  "
+multiplayer_window.menu_assistant_replace = "  CAMBIA PERSONAL POR OTRO MEJOR  "
+multiplayer_window.menu_assistant_faxes = "  RESPONDE A LOS FAXES  "
+multiplayer_window.menu_assistant_loan = "  DEVUELVE EL PRÉSTAMO  "
+multiplayer_window.menu_assistant_auctions = "  PUJA EN LAS SUBASTAS  "
+multiplayer_window.menu_assistant_plots = "  COMPRA PARCELAS  "
+multiplayer_window.menu_assistant_research = "  FIJA LAS PRIORIDADES DE INVESTIGACIÓN  "
+multiplayer_window.menu_assistant_heating = "  REGULA LA CALEFACCIÓN  "
+multiplayer_window.assistant_no_building = "Las opciones de esta partida dicen que los bots no construyen en el hospital de un jugador."
+multiplayer_window.new_game_caption = "Empezar una partida nueva"
+multiplayer_window.plot_give_sold_line = "Se venden con la parcela: salas %d, objetos %d."
+multiplayer_window.plot_offer_rooms_line = "Sus salas y objetos se venden primero: recibes la parcela vacía."
+multiplayer_window.plot_handover_closing_note = "Parcela %d: sus salas están cerrando. La parcela cambia de dueño cuando todos hayan salido."
+multiplayer_window.plot_handover_sold_note = "Parcela %d: %d salas y %d objetos vendidos por $%d."
 multiplayer_window.menu_colours_others = "  GENTE DE LOS DEMAS  "
 multiplayer_window.menu_players = "  JUGADORES  "
 multiplayer_window.menu_research = "  COMPARTIR INVESTIGACION  "
+multiplayer_window.menu_team_staff = "  PERSONAL DE TUS ALIADOS  "
 multiplayer_window.menu_sabotage = "  GOLPES BAJOS  "
 multiplayer_window.menu_trade = "  COMERCIAR CON OTROS JUGADORES  "
 multiplayer_window.mode_competitive = "Carrera: cada uno a lo suyo"
@@ -2237,6 +2297,10 @@ multiplayer_window.places[7] = "7.º"
 multiplayer_window.places[8] = "8.º"
 multiplayer_window.player_away_note = "%s se ha ido: su hospital no cuenta para los objetivos del equipo hasta que vuelva (misma sala, mismo nombre)."
 multiplayer_window.player_back_note = "%s ha vuelto: su hospital cuenta otra vez para los objetivos del equipo."
+multiplayer_window.player_away_bots_note = "%s se ha ido: su asistente lleva su hospital hasta que vuelva (misma sala, mismo nombre)."
+multiplayer_window.player_back_bots_note = "%s ha vuelto y lleva de nuevo su hospital."
+multiplayer_window.hire_gone = "Ese candidato ya no está en la lista. Aquí está el siguiente."
+multiplayer_window.hire_taken_by = "%s acaba de contratar a ese candidato. Aquí está el siguiente."
 multiplayer_window.player_joined_game = "%s se ha unido a la partida."
 multiplayer_window.player_rejoined_game = "%s ha vuelto a la partida."
 multiplayer_window.player_line = "%s%s   %s ms   %s"
@@ -2307,10 +2371,12 @@ multiplayer_window.race_placed_other = "%s ha logrado los objetivos de este nive
 multiplayer_window.race_standing = "%s %s"
 multiplayer_window.race_standing_out = " (fuera)"
 multiplayer_window.race_watch = "Mirar"
+multiplayer_window.race_play_on = "Seguir jugando"
 multiplayer_window.race_won[1] = "¡Enhorabuena!"
 multiplayer_window.race_won[2] = "Tu hospital ha logrado los objetivos de este nivel: puesto %s."
-multiplayer_window.race_won[3] = "Los demás compiten por los puestos siguientes. Ya no llegarán pacientes nuevos a tu hospital. ¿Volver a la sala de espera o mirar?"
+multiplayer_window.race_won[3] = "Los demás compiten por los puestos siguientes. ¿Volver a la sala de espera o seguir jugando? Los pacientes siguen llegando a tu hospital."
 multiplayer_window.race_won_question = "Los demás compiten por los puestos siguientes. ¿Quieres volver a la sala de espera?"
+multiplayer_window.team_won_question = "¿Quieres volver a la sala de espera?"
 multiplayer_window.race_won_allies = "¡Tú y %s lo habéis logrado! ¡Bien hecho!"
 multiplayer_window.race_won_allies_first = "¡Tú y %s lo habéis conseguido! ¡Excelente trabajo!"
 multiplayer_window.race_won_first = "Tu hospital es el primero en lograr todos los objetivos de %s. ¡Has ganado la carrera!"
@@ -2321,17 +2387,19 @@ multiplayer_window.race_won_together = "¡Lo habéis logrado juntos! ¡Bien hech
 multiplayer_window.race_won_together_first = "¡Lo habéis conseguido juntos! ¡Excelente trabajo!"
 multiplayer_window.race_won_well_done = "¡Bien hecho!"
 multiplayer_window.rat_attacks = "ataques de ratas"
-multiplayer_window.rats_off = "Ataque de ratas (carreras): no permitido"
-multiplayer_window.rats_on = "Ataque de ratas (carreras): permitido"
+multiplayer_window.rats_off = "Ataque de ratas: no permitido"
+multiplayer_window.rats_on = "Ataque de ratas: permitido"
 multiplayer_window.ready = "Listo"
 multiplayer_window.rebuild_destroyed_room = "Esta sala fue destruida. ¿Despejarla por $%d y construirla de nuevo?"
 multiplayer_window.recommendation = "Hasta %s; las acciones tardan %s ms"
 multiplayer_window.refer_button = "Derivar paciente"
 multiplayer_window.refer_choose = "¿A qué hospital derivarlo?"
+multiplayer_window.refer_confirm = "¿Derivar a este paciente a %s?"
 multiplayer_window.refer_fax_choice = "Derivar a otro hospital"
 multiplayer_window.referral_cured_here_note = "Has curado a un paciente derivado por %s: +%d de reputación extra."
 multiplayer_window.referral_cured_note = "%s ha curado al paciente que derivaste: +%d de reputación."
 multiplayer_window.refresh = "Actualizar"
+multiplayer_window.remove_assistant = "Retirar al ayudante"
 multiplayer_window.rep_amount = "Puntos: %d"
 multiplayer_window.rep_give_button = "Dar %d de tus puntos de reputación"
 multiplayer_window.rep_given_note = "Has avalado a %s: le has dado %d puntos de reputación."
@@ -2373,6 +2441,8 @@ multiplayer_window.research_sold_transaction = "Investigación vendida a %s"
 multiplayer_window.room_caption = "Sala: %s"
 multiplayer_window.room_hint = "Mismo color: un solo hospital. Mismo equipo: ganáis juntos."
 multiplayer_window.room_line = "%s   %d de %d   %s   nivel %s%s"
+multiplayer_window.room_map = "Mapa"
+multiplayer_window.room_map_caption = "El mapa de la sala: quién juega dónde"
 multiplayer_window.rooms_caption = "Salas en %s"
 multiplayer_window.sabotage_again = "Haz clic otra vez en L%d para comprarlo por $%d."
 multiplayer_window.sabotage_alone = "No queda ningún rival al que hacerle jugarretas."
@@ -2381,7 +2451,7 @@ multiplayer_window.sabotage_boiler = "Caldera averiada"
 multiplayer_window.sabotage_boiler_notice = "La caldera se ha averiado, y no fue un accidente. Tus bedeles la están reparando: cuantos más sean, antes acabarán."
 multiplayer_window.sabotage_caption = "Golpes bajos contra %s"
 multiplayer_window.sabotage_caught = "Has echado a un bedel que no era tuyo: lo envió %s. Vuelve con ellos."
-multiplayer_window.sabotage_caught_owner = "%s ha descubierto a tu bedel malvado. Vuelve a trabajar para ti."
+multiplayer_window.sabotage_caught_owner = "Tu bedel malvado ha vuelto de %s: hizo de las suyas allí hasta que lo descubrieron. Vuelve a trabajar para ti."
 multiplayer_window.sabotage_close = "Cerrar"
 multiplayer_window.sabotage_done.boiler = "La caldera de %s se ha averiado."
 multiplayer_window.sabotage_done.emergency = "Una emergencia va de camino a %s."
@@ -2424,9 +2494,9 @@ multiplayer_window.sabotage_levels.espionage[3] = "Copia dos de sus mejoras o de
 multiplayer_window.sabotage_levels.handyman[1] = "Un bedel que parece el suyo pero no trabaja, durante 4 meses. Si lo encuentran y lo despiden, viene a trabajar para ti."
 multiplayer_window.sabotage_levels.handyman[2] = "Como L1, y tira basura en sus pasillos dos veces al día, durante 3 meses."
 multiplayer_window.sabotage_levels.handyman[3] = "Como L2, y cada 3 días finge reparar una máquina, dejándola casi averiada. Se queda 2 meses."
-multiplayer_window.sabotage_levels.headhunter[1] = "Su mejor médico residente o enfermero recibe una oferta mejor: pagan un aumento del 50 por ciento en 10 días, o lo pierden hacia la lista de contratación (reservado para ti 2 semanas)."
-multiplayer_window.sabotage_levels.headhunter[2] = "Su mejor médico recibe una oferta mejor: pagan un aumento del 75 por ciento en 10 días, o lo pierden hacia la lista de contratación (reservado para ti 2 semanas)."
-multiplayer_window.sabotage_levels.headhunter[3] = "Su mejor consultor o especialista recibe una oferta mejor: doblan su sueldo en 10 días, o lo pierden hacia la lista de contratación (reservado para ti 2 semanas)."
+multiplayer_window.sabotage_levels.headhunter[1] = "Uno de sus médicos residentes o enfermeros (tú eliges) recibe una oferta mejor: pagan un aumento del 50 por ciento en 10 días, o esa persona viene a trabajar para ti."
+multiplayer_window.sabotage_levels.headhunter[2] = "Uno de sus médicos (tú eliges) recibe una oferta mejor: pagan un aumento del 75 por ciento en 10 días, o esa persona viene a trabajar para ti."
+multiplayer_window.sabotage_levels.headhunter[3] = "Uno de sus consultores o especialistas (tú eliges) recibe una oferta mejor: doblan su sueldo en 10 días, o esa persona viene a trabajar para ti."
 multiplayer_window.sabotage_levels.rats[1] = "Se mudan 5 ratas. Mientras corren por ahí les cuestan hasta 1 de reputación al día (hasta 30 días), hasta que las abatan."
 multiplayer_window.sabotage_levels.rats[2] = "Se mudan 10 ratas. Mientras corren por ahí les cuestan hasta 2 de reputación al día (hasta 30 días), hasta que las abatan."
 multiplayer_window.sabotage_levels.rats[3] = "Se mudan 20 ratas. Mientras corren por ahí les cuestan hasta 3 de reputación al día (hasta 30 días), hasta que las abatan."
@@ -2436,7 +2506,6 @@ multiplayer_window.sabotage_levels.smear[3] = "Mala prensa durante 3 meses: la m
 multiplayer_window.sabotage_locked_tooltip = "En este nivel se puede comprar desde el mes %d de la partida."
 multiplayer_window.sabotage_next = "Siguiente rival"
 multiplayer_window.sabotage_off_tooltip = "El anfitrión no permitió este golpe bajo en esta partida (opciones de juego)."
-multiplayer_window.sabotage_pick = "Haz clic en un nivel para ver qué hace. Haz clic otra vez para comprarlo."
 multiplayer_window.sabotage_rats = "Ataque de ratas"
 multiplayer_window.sabotage_rats_notice = "¡Ratas! Una plaga se ha mudado al hospital. Mientras corren por ahí cuestan reputación cada día: haz clic en ellas para abatirlas."
 multiplayer_window.sabotage_rats_reminder = "Aún corren %d ratas por el hospital y cuestan reputación cada día."
@@ -2446,11 +2515,22 @@ multiplayer_window.sabotage_sent = "Pedido. Pagas cuando se haga."
 multiplayer_window.sabotage_smear = "Campaña de desprestigio"
 multiplayer_window.sabotage_smear_notice = "Mala prensa: una campaña de desprestigio contra el hospital aleja a algunos pacientes durante %d mes(es)."
 multiplayer_window.sabotage_smear_over = "La campaña de desprestigio ha terminado: los pacientes vienen al hospital como antes."
+multiplayer_window.sabotage_smear_done = "Tu campaña de difamación contra %s ha terminado: %d pacientes fueron a otros hospitales."
 multiplayer_window.sabotage_spy_caption = "Espiar a %s: elige %d"
 multiplayer_window.sabotage_spy_pick = "Elige qué debe copiar tu espía y pulsa Robar."
 multiplayer_window.sabotage_spy_steal = "Robar ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Cazatalentos en %s: ¿a quién?"
+multiplayer_window.sabotage_headhunt_pick = "Elige a quién tentar y pulsa Enviar."
+multiplayer_window.sabotage_headhunt_send = "Enviar ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): habilidad %d%%, $%d al mes"
+multiplayer_window.sabotage_headhunter_left_to = "%s se ha ido a trabajar para %s, que ofrecía más."
+multiplayer_window.sabotage_headhunter_won_to = "Tu cazatalentos lo ha logrado: %s viene a trabajar para ti, por $%d al mes."
+multiplayer_window.sabotage_headhunter_kept = "%s concedió el aumento (%s): tu cazatalentos volvió con las manos vacías."
+multiplayer_window.sabotage_epidemic_declared = "%s declaró la epidemia que le enviaste y pagó una multa de $%d."
+multiplayer_window.sabotage_epidemic_hidden = "%s ocultó la epidemia que le enviaste y se salió con la suya."
+multiplayer_window.sabotage_epidemic_caught = "%s intentó ocultar la epidemia que le enviaste: el inspector le multó con $%d."
 multiplayer_window.sabotage_transaction = "Golpes bajos"
-multiplayer_window.sabotage_went_home = "El tiempo de tu bedel malvado en %s ha terminado. Se ha ido a casa."
+multiplayer_window.sabotage_went_home = "El tiempo de tu bedel malvado en %s ha terminado y nadie lo descubrió: misión cumplida. Se ha ido a casa."
 multiplayer_window.sabotage_litter_bomb = "Bomba de basura"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "La colocas en uno de sus pasillos. Su mecha arde 16 días y luego esparce 15 trozos de basura a su alrededor. Si la encuentran antes, pueden lanzarla a otro rival, incluso devolvértela."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Como L1, pero esparce 25 trozos de basura, más lejos."
@@ -2468,12 +2548,16 @@ multiplayer_window.sabotage_bomb_blast = "¡Ha explotado una bomba de basura en 
 multiplayer_window.sabotage_bomb_in_hands = "Has sujetado la bomba de basura demasiado tiempo: ¡ha explotado en tu propio hospital!"
 multiplayer_window.sabotage_bomb_blast_rival = "Tu bomba de basura ha explotado en el hospital de %s."
 multiplayer_window.sabotage_bomb_found = "Han encontrado tu bomba de basura: %s la recogió a tiempo. ¡Puede lanzarla a otro, incluso devolvértela!"
+multiplayer_window.save_button = "Guardar"
+multiplayer_window.save_caption = "Guardar la partida para todos"
 multiplayer_window.saved_flag = "  partida guardada"
 multiplayer_window.saved_note = "Partida guardada: %s"
 multiplayer_window.saving_note = "Guardando la partida en el ordenador de cada jugador..."
+multiplayer_window.select_level = "Elegir el nivel"
 multiplayer_window.select_room = "Elige primero una sala."
 multiplayer_window.server = "Servidor"
 multiplayer_window.server_eu1 = "EU1: estable"
+multiplayer_window.server_us1 = "US1: estable"
 multiplayer_window.server_eu2 = "EU2: versiones de prueba"
 multiplayer_window.server_version = "la versión del servidor"
 multiplayer_window.share_research = "Compartir investigación"
@@ -2485,7 +2569,11 @@ multiplayer_window.staff_bought_transaction = "Personal de %s"
 multiplayer_window.staff_on_the_way = "De camino a %s"
 multiplayer_window.staff_received_note = "%s te ha enviado un miembro del personal: %s"
 multiplayer_window.staff_sold_transaction = "Personal para %s"
+multiplayer_window.standin_back = "Alguien tomó el control de %s: el año del bot en difícil termina."
+multiplayer_window.standin_hard = "%s va por detrás: el bot que juega por el jugador que se fue juega en difícil durante un año."
+multiplayer_window.standin_normal = "El bot que juega %s por el jugador que se fue vuelve a jugar en normal."
 multiplayer_window.start = "Empezar partida"
+multiplayer_window.switch_version = "Cambiar a la versión del juego del servidor"
 multiplayer_window.team_button = "Equipo %d"
 multiplayer_window.team_lost = "%s volvió a fracasar en los objetivos de este nivel al final del año, así que el equipo ha perdido el nivel."
 multiplayer_window.team_member_out = "Tu hospital ha fracasado en los objetivos de este nivel dos años seguidos y queda fuera de la carrera. Tu equipo sigue."
@@ -2501,6 +2589,7 @@ multiplayer_window.team_won[1] = "¡Enhorabuena!"
 multiplayer_window.team_won[2] = "Todos los hospitales han logrado los objetivos de este nivel: el equipo ha ganado el nivel."
 multiplayer_window.team_won[3] = "¿Volver a la sala de espera o seguir jugando?"
 multiplayer_window.too_many_hospitals = "Este nivel admite %d hospitales: compartid colores"
+multiplayer_window.specialists_need_teams = "Hacen falta 3 hospitales en cooperativo: añadid bots"
 multiplayer_window.trade_alone = "No hay nadie con quien comerciar."
 multiplayer_window.trade_caption = "Comerciar con %s"
 multiplayer_window.trade_close = "Cerrar"
@@ -2539,6 +2628,16 @@ multiplayer_window.trade_sent = "Enviado. Llega en un momento."
 multiplayer_window.tricks_off = "Golpes bajos (carreras): no"
 multiplayer_window.tricks_on = "Golpes bajos (carreras): sí"
 multiplayer_window.vaccination_mode_hint = "Modo vacunación: haz clic en los pacientes infectados para que una enfermera los vacune. Clic derecho, Esc o un nuevo clic en la jeringa para parar."
+multiplayer_window.version_bad = "La descarga está dañada o no es de OpenTH"
+multiplayer_window.version_cancel = "Cancelar"
+multiplayer_window.version_caption = "La versión del juego del servidor"
+multiplayer_window.version_checking = "Comprobando la descarga..."
+multiplayer_window.version_close = "Cerrar"
+multiplayer_window.version_downloading = "Descargando: %s de %s"
+multiplayer_window.version_failed = "La descarga no funcionó: %s"
+multiplayer_window.version_newer_game = "Este servidor pide un juego más nuevo: ver abajo"
+multiplayer_window.version_other = "Este servidor juega con otra versión del juego."
+multiplayer_window.version_starting = "Iniciando la versión del servidor..."
 multiplayer_window.vote_agree = "De acuerdo"
 multiplayer_window.vote_asked = "Has pedido a los demás cambiar la velocidad a %s."
 multiplayer_window.vote_confirm = "¿Pedir a los demás jugadores cambiar la velocidad del juego a %s?"
@@ -2552,35 +2651,823 @@ multiplayer_window.vote_request = "%s querría cambiar la velocidad del juego"
 multiplayer_window.vote_request_speed = "a %s."
 multiplayer_window.waiting_player = "esperando a un jugador..."
 tooltip.main_menu.multiplayer = "Juega con otros a través de un servidor multijugador (experimental)"
+tooltip.main_menu.discord = "El Discord de OpenTH: encuentra otros jugadores, pide ayuda y entérate antes que nadie de las nuevas versiones. Abre openth.org/discord en tu navegador."
+customise_window.professor_menu = "Menú principal"
+customise_window.menu_font = "Fuente de los menús"
+customise_window.professor_menu_on = "Profesor"
+customise_window.professor_menu_off = "Lista"
+tooltip.customise_window.professor_menu = "Profesor: el menú principal del juego original, el profesor señala en su lámina lo que elijas. Lista: la lista de botones de CorsixTH. Con la introducción activada, llega a su lámina después de ella."
+tooltip.customise_window.menu_font = "La fuente de los menús y de la sala, en idiomas con alfabeto latino. Theme Hospital: la fuente pixelada del juego original."
+main_menu.tips = "¿Quieres un consejo?"
+tooltip.multiplayer_window.add_assistant_button = "Añadir un ayudante: un bot que ayuda en este hospital y no ocupa lugar"
+tooltip.multiplayer_window.assistant = "Un bot que ayuda en este hospital"
+tooltip.multiplayer_window.assistant_host = "Clic: retirar al ayudante. Clic derecho: un bot fácil, normal o difícil"
+tooltip.multiplayer_window.assistant_mine = "Tu ayudante. Clic: retirarlo"
 tooltip.multiplayer_window.bot_level = "Clic derecho: un bot fácil, normal o difícil"
 tooltip.multiplayer_window.ask_money = "Pide dinero a otro jugador. Él decide si paga."
 tooltip.multiplayer_window.auctions = "El anfitrión decide qué parcelas de terreno salen a subasta cuando un jugador pide comprar una"
 tooltip.multiplayer_window.auctions_all = "Cada parcela sale a subasta entre todos los hospitales que pueden comprarla"
 tooltip.multiplayer_window.auctions_near = "Las parcelas del lado de otro jugador o junto al terreno de otro hospital salen a subasta; las demás se compran sin más"
 tooltip.multiplayer_window.auctions_none = "Sin subastas: quien lo pide primero compra la parcela"
-tooltip.multiplayer_window.colour = "El color de tu hospital: los jugadores con el mismo color construyen un hospital juntos. Haz clic para cambiarlo (el anfitrión puede cambiar el de cualquiera, también el de los bots)"
 tooltip.multiplayer_window.connect = "Conectarse al servidor y mostrar sus salas"
 tooltip.multiplayer_window.continue_game = "Continúa una partida multijugador guardada antes (Archivo > Guardar, o el autoguardado mensual): elígela de la lista. Sin ella, la sala empieza una partida nueva"
 tooltip.multiplayer_window.download = "Este servidor usa otra versión del juego: abre su página de descarga en tu navegador"
 tooltip.multiplayer_window.game_options = "Las opciones de la partida: subastas de terreno y más (las fija el anfitrión)"
+tooltip.multiplayer_window.get_version = "Descargar la versión del juego de este servidor y reiniciar el juego con ella. Tus partidas guardadas y ajustes se mantienen."
 tooltip.multiplayer_window.helpers = "Decide el anfitrión: un bot que comparte el hospital de una persona construye salas y pone objetos en los pasillos, o se lo deja a la persona (sigue contratando, pagando primas, compartiendo investigación, pujando en subastas y comprando terrenos)"
 tooltip.multiplayer_window.level = "Elige el nivel en una lista con sus objetivos y un mapa. Un hospital común juega los niveles de la campaña; varios hospitales juegan los niveles multijugador (del 1 al 8, un número mayor juega el nivel 8). El nivel 6 es ¡Emergencia!: emergencias cuatro veces al mes el primer año, luego epidemias; el nivel 7 es Sin piedad, pensado para una carrera competitiva: golpes bajos mes a mes, ferias de empleo, emergencias de carrera y terremotos; el nivel 8 es Team Town, el mapa de Matroftt pensado para dos contra dos"
-tooltip.multiplayer_window.levels_players = "El mapa para este número de jugadores (cada número de jugadores tiene su propio mapa)"
 tooltip.multiplayer_window.name = "El nombre que ven los demás jugadores"
 tooltip.multiplayer_window.new_game = "Empezar una partida nueva en lugar de la guardada"
 tooltip.multiplayer_window.password = "Contraseña de la sala a la que unirse o que crear (vacía: sin contraseña)"
 tooltip.multiplayer_window.player_row = "Clic: ver el hospital de este jugador (N: el siguiente hospital)"
 tooltip.multiplayer_window.chat_target = "Para quién es el mensaje: todos, tu equipo (en una carrera de equipos) o un jugador. Haz clic o pulsa Tab para el siguiente"
 tooltip.multiplayer_window.players = "Para cuántos jugadores es la sala"
-tooltip.multiplayer_window.rats = "Lo decide el anfitrión: en una carrera con golpes bajos los jugadores pueden soltar ratas en el hospital de un rival (le cuestan reputación), o no"
+tooltip.multiplayer_window.rats = "Lo decide el anfitrión: en una carrera con golpes bajos los jugadores pueden soltar ratas en el hospital de un rival (le cuestan reputación), o no; lo mismo vale para las plagas de ratas del nivel 6"
 tooltip.multiplayer_window.ready = "Avisa al anfitrión de que estás listo para empezar"
 tooltip.multiplayer_window.refer_button = "Ofrece este paciente al hospital de otro jugador. Tiene que aceptar."
+tooltip.multiplayer_window.room_chat = "Escribe aquí y pulsa Enter para hablar con todos en la sala"
+tooltip.multiplayer_window.room_map = "El mapa del nivel tal como empezaría la partida ahora: cada hospital en su color y quién lo juega"
+tooltip.multiplayer_window.save_name = "El nombre de la partida guardada. Se le añaden tu nombre y la fecha del juego."
 tooltip.multiplayer_window.send_staff = "Envía este miembro del personal al hospital de otro jugador. Tiene que aceptar."
+tooltip.multiplayer_window.allies_staff = "Personal de tus aliados, para pedir a alguien (también en el menú Multijugador)"
+tooltip.multiplayer_window.ask_staff = "Pide a este hospital el empleado elegido. El precio solo se paga si lo envían."
 tooltip.multiplayer_window.server = "Dirección del servidor multijugador, por ejemplo eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: la versión estable más reciente"
+tooltip.multiplayer_window.server_us1 = "us1.openth.org: la versión estable más reciente"
+tooltip.multiplayer_window.discord = "El Discord de OpenTH: encuentra otros jugadores, pide ayuda y entérate antes que nadie de las nuevas versiones. Abre openth.org/discord en tu navegador."
+multiplayer_window.discord_hint = "¿Buscas con quién jugar? ¡Únete a nuestro Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: la versión de prueba más reciente"
 tooltip.multiplayer_window.share_research = "Ofrece la investigación que tienes al hospital de otro jugador, gratis o por un precio. Tiene que aceptar."
 tooltip.multiplayer_window.sharing = "Lo decide el anfitrión: los jugadores pueden compartirse o venderse investigación, o no (como en el juego original)"
 tooltip.multiplayer_window.start = "Empieza la partida para todos los de la sala"
-tooltip.multiplayer_window.team = "Tu equipo: el mismo equipo gana junto, equipos distintos compiten por los objetivos y pueden hacerse golpes bajos. Haz clic para cambiarlo (el anfitrión puede cambiar el de cualquiera, también el de los bots)"
+tooltip.multiplayer_window.switch_version = "Reiniciar el juego con la versión de este servidor, que ya tienes"
 tooltip.multiplayer_window.tricks = "Lo decide el anfitrión: en una carrera los jugadores pueden comprar golpes bajos contra sus rivales, o no (como en el juego original)"
+
+-- What the server's computer players (bots) say in the chat (see english.lua).
+bot_chat = {
+  lines = {
+    tricked = {
+      handyman = {"Buen intento, {name}. Tu bedel ya vuelve a tu hospital.",
+          "He descubierto a tu bedel, {name}. Todo tuyo otra vez.",
+          "Le he mostrado la salida a tu bedel, {name}. Más suerte la próxima vez.",
+          "¿Colando un bedel, {name}? Ya va camino de casa."},
+      rats = {"Plaga controlada, {name}. ¿Eran tuyas esas ratas?", "Todas las ratas abatidas, {name}. Muy gracioso.",
+          "Chii, chii, ¡pum! Se acabaron las ratas, {name}.",
+          "Qué ratas tan monas, {name}. Lástima que apunten tan mal."},
+      boiler = {"Alguien me ha averiado la caldera. Muy gracioso, {name}. Mis bedeles ya están en ello.",
+          "¿Una caldera averiada, {name}? Tenemos mantas.",
+          "¿Hospital frío? Corazones calientes, {name}. Ya están reparando la caldera.",
+          "Ja, {name}, una ola de frío. A mis bedeles les encantan los retos."},
+      boiler_hot = {"Alguien atascó mi caldera a toda potencia. Muy gracioso, {name}. Mis bedeles ya están en ello.",
+          "¿Una sauna en mi hospital, {name}? Los bedeles ya están sudando con ello.",
+          "Hace calor aquí, {name}. No por mucho tiempo: mis bedeles arreglan la caldera.",
+          "Buen intento, {name}. Mis pacientes sobrevivirán a una ola de calor."},
+      smear = {"¿Mala prensa, {name}? Mis pacientes volverán.", "Bonita campaña de desprestigio, {name}. La mía será mejor.",
+          "¿Prensa amarilla, {name}? Qué barato. Mis pacientes no se lo creen.",
+          "Los chismes no curan a nadie, {name}. Mis médicos sí."},
+      espionage = {"Disfruta de mis archivos de investigación, {name}.",
+          "¿Un espía en mi departamento de investigación, {name}? Qué descaro.",
+          "Espero que entiendas mi letra, {name}.",
+          "Copia mis deberes todo lo que quieras, {name}. Seguiré yendo por delante."},
+      headhunter_kept = {"¿Querías a mi médico, {name}? Se queda conmigo.",
+          "Las manos quietas con mi personal, {name}. Ya tienen su aumento de sueldo.",
+          "Buena oferta, {name}, pero mi médico prefiere nuestro café.",
+          "Nada de robarme gente, {name}. Mi personal se queda."},
+      headhunter_lost = {"Para ti, {name}. Encontraré a alguien mejor.", "De acuerdo, {name}, para ti. Suerte con ese fichaje.",
+          "Esta vez ganas tú, {name}. Ya contrataré a otro.",
+          "Disfruta de mi antiguo médico, {name}. Ojalá ronque."},
+    },
+    tricked_unknown = {
+      rats = {"Se acabaron las ratas. Quien las haya enviado: buen intento.", "Ratas abatidas. La próxima vez, manda queso.",
+          "Plaga controlada. Alguien tiene un sentido del humor muy raro.",
+          "Aquí ya no hay ratas. A quien las mandó: gracias por el ejercicio."},
+      boiler = {"Alguien me ha averiado la caldera. Sea quien sea: tenemos mantas.",
+          "Mi caldera está averiada. Quien haya sido: muy gracioso.",
+          "Un hospital frío por un día o dos. Sea quien sea, mis bedeles ya están en ello."},
+      boiler_hot = {"Alguien atascó mi caldera a toda potencia. Quien fuera: mis bedeles ya están en ello.",
+          "Mi hospital es una sauna hoy. Quien lo hizo: muy gracioso.",
+          "Un hospital caluroso un día o dos. Quien fuera, mis bedeles ya están en ello."},
+      smear = {"Alguien va contando mentiras sobre mi hospital. Los pacientes verán la verdad.",
+          "Mala prensa salida de la nada. Mis pacientes volverán.",
+          "A quien ande con chismes sobre mi hospital: mis médicos responderán."},
+      espionage = {"Alguien ha copiado mi investigación. Espero que entienda mi letra.",
+          "Un espía en mi departamento de investigación. Qué descaro, seas quien seas.",
+          "Alguien ha fisgado en mi investigación. Que la disfrute."},
+      headhunter_kept = {"Alguien ha intentado robarme a mi médico. Se queda.",
+          "Un cazatalentos vino por mi médico. No tuvo suerte.",
+          "Mi médico le ha dicho que no a un cazatalentos. Qué lealtad."},
+      headhunter_lost = {"Alguien me ha robado a mi médico. Bueno, ya formaré a otro.",
+          "Un cazatalentos se llevó a mi médico. Ya encontraré a otro.",
+          "He perdido un médico por culpa de un cazatalentos. Vuelta a la lista de contratación."},
+    },
+    staff_sent = {"{names}, te puedo dar a {who} ({kind}) para tu {room}: gratis, acepta mi oferta en tus mensajes.{urgent}",
+        "{names}: te ofrezco a {who}, {kind}, para tu {room}. Sin coste, solo acepta el fax.{urgent}",
+        "{names}, {who} ({kind}) puede ir a tu {room} sin coste alguno. Acepta la oferta en tus mensajes.{urgent}",
+        "Aquí tienes, {names}: {who}, {kind}, para tu {room}. Gratis, solo di que sí en el fax.{urgent}"},
+    staff_for_emergency = {" ¡Es para la emergencia!", " Date prisa, la emergencia no espera.",
+        " Hay una emergencia en curso, así que date prisa.", " ¡Rápido, hay una emergencia!"},
+    staff_ask_one = {"{names}, ¿me echas una mano? Mi {room} necesita {needs}, tengo {have} y no hay {kind} para contratar.{urgent}",
+        "{names}, ¿tienes {kind} de sobra? Mi {room} necesita {needs} y solo tengo {have}. Te lo agradecería mucho.{urgent}",
+        "Me hace falta {kind}, {names}. Mi {room} necesita {needs}, tengo {have} y no hay nadie en la lista de contratación. ¡Gracias!{urgent}",
+        "{names}, odio pedir favores, pero mi {room} necesita {needs} y tengo {have}. ¿Me prestas a alguien que trabaje de {kind}?{urgent}"},
+    staff_ask_all = {"¿Alguien tiene {kind} de sobra? Mi {room} necesita {needs}, tengo {have} y no hay nadie a quien contratar. ¡Gracias!{urgent}",
+        "Amigos, mi {room} necesita {needs} y solo tengo {have}. ¿A alguien le sobra {kind}?{urgent}",
+        "Me he quedado sin {kind} para mi {room}: hacen falta {needs} y aquí hay {have}. ¿Alguien me echa una mano?{urgent}",
+        "Busco {kind}, ¿alguien me ayuda? Mi {room} necesita {needs} y tengo {have}. ¡Mil gracias!{urgent}"},
+    staff_ask_hire = {"{names}, solo tu hospital puede contratar {kind} y nadie del equipo tiene. ¿Podrías contratar uno para mi {room}? Necesita {needs} y tengo {have}.{urgent}",
+        "{names}, mi {room} necesita {needs} y tengo {have}. Solo tú puedes contratar {kind}: ¿contratas uno y me lo mandas?{urgent}",
+        "¿Me contratarías {kind}, {names}? Nadie más puede, y mi {room} necesita {needs} (tengo {have}).{urgent}"},
+    research_please = {"{name}, ¿compartes conmigo tu investigación de {item}? Mis pacientes necesitan una sala nueva: {room}.",
+        "{name}, mis pacientes no paran de pedirme una sala nueva ({room}). ¿Me mandas tu investigación de {item}? ¡Gracias!",
+        "¿Me das tu investigación de {item}, {name}? Mis pacientes necesitan una sala nueva ({room}) y aún no puedo construirla."},
+    research_buy = {"Compito contigo, {name}, pero para mejorar mis opciones te pagaría {price} por tu investigación de {item}.",
+        "{name}, los rivales también pueden hacer negocios: {price} por tu investigación de {item}. Mis pacientes necesitan una sala nueva: {room}.",
+        "Hablando claro, {name}: mis pacientes necesitan una sala nueva ({room}). Pagaría {price} por tu investigación de {item}."},
+    staff_ask_rival = {"Mataría por tener {kind} de calidad, {name}. ¿Te sobra alguien? Ofrécelo en la ventana de comercio y pon tu precio.",
+        "{name}, no tengo orgullo: necesito {kind} con urgencia. Véndeme a alguien y estamos en paz... por ahora.",
+        "Rivales o no, {name}, pagaría bien por {kind}. Sin alguien así, mi {room} no sirve de nada.",
+        "Mi {room} está sin {kind}, {name}. Mataría por tener a alguien. Pon tu precio."},
+    ask_research_shared = {"Aquí tienes, {name}: nuestra investigación de {item}, gratis. Acéptala en tus mensajes.",
+        "Claro, {name}. La investigación de {item} va de camino, sin coste.",
+        "Para ti, {name}, la investigación de {item} a cambio de nada. Mira tus mensajes."},
+    ask_research_sold = {"Trato hecho, {name}: mi investigación de {item} por {price}. Acéptala en tus mensajes.",
+        "Los negocios son los negocios, {name}. La investigación de {item} es tuya por {price}.",
+        "Que sean {price}, {name}. La investigación de {item} está en tus mensajes."},
+    ask_research_none = {"Lo siento, {name}, no tengo investigación de {item} que darte.",
+        "No puedo ayudarte con la investigación de {item}, {name}. Yo tampoco la tengo."},
+    ask_rival_ahead = {"Buen intento, {name}. Ya vas por delante de mí: de mí no sacarás ayuda.",
+        "¿Ayudarte a ganar? Ni hablar, {name}.",
+        "Te va demasiado bien, {name}. Pídeselo a otro."},
+    ask_staff_sold = {"Está bien, {name}: {who}, {kind}, por {price}. Acepta la oferta en tus mensajes.",
+        "{name}, te puedes llevar a {who} ({kind}) por {price}. Está en tus mensajes.",
+        "Para ti, {name}: {who}, {kind}, por {price}. Y luego dirás que nunca te doy nada."},
+    ask_staff_none = {"Lo siento, {name}, no tengo {kind} de sobra.", "Aquí no sobra {kind}, {name}. Prueba con la lista de contratación."},
+    rival_patient_yes = {"Envíamelo, {name}. Los negocios son los negocios.", "Un paciente es un paciente, {name}. Gracias.",
+        "Lo cuidaré bien, {name}. Gracias por la derivación."},
+    rival_patient_busy = {"Mi cola ya es bastante larga, {name}. Prueba con otro.",
+        "Lo siento, {name}, mis médicos están desbordados. Este no."},
+    rival_cannot_treat = {"Ese no lo puedo tratar, {name}. Quédatelo.",
+        "Aquí no hay sitio para eso, {name}. Gracias de todos modos."},
+    rival_research_free = {"¿Investigación gratis, {name}? No diré que no.", "Gracias, {name}. No le diré a nadie que fuiste tú.",
+        "Qué generosidad, {name}. Igualmente intentaré ganarte."},
+    rival_research_yes = {"¿{value}? Un precio justo, {name}. Un placer hacer negocios.",
+        "Trato hecho, {name}. Mis pacientes te lo agradecen.", "Buena investigación, {name}. Pero sigo compitiendo contigo."},
+    rival_research_dear = {"Demasiado caro, {name}. Por eso pagaría {value}.", "{name}, para mí eso vale {value}, ni un dólar más.",
+        "Buen intento, {name}. Por {value} es mío."},
+    rival_research_useless = {"No, gracias, {name}. Ahí no hay nada que necesite.", "Quédatela, {name}: no me sirve de nada."},
+    rival_research_later = {"Te compré hace poco, {name}. Vuelve a preguntarme dentro de unos meses.",
+        "Tan pronto otra vez no, {name}. Quizá dentro de unos meses."},
+    rival_staff_yes = {"¡Justo lo que me hacía falta, {name}: {kind}! Un placer hacer negocios.",
+        "Trato hecho, {name}. Aquí cada {kind} trabaja a gusto."},
+    rival_staff_dear = {"Demasiado caro para mí, {name}. Por {value} me quedo con tu {kind}.",
+        "{name}, por tu {kind} pago {value}, ni un dólar más."},
+    rival_broke = {"Lo compraría, {name}, pero mi banco dice que no.", "Ahora no, {name}. Mi banco está casi vacío."},
+    wish_done = {"{name}, ya tienes tu {what}.", "Hecho, {name}: tu {what} ya es una realidad.",
+        "Todo listo, {name}. Ya puedes contar con tu {what}.", "{name}, ya puedes estrenar tu {what}. ¡A disfrutar!",
+        "Ya está lo de tu {what}, {name}."},
+    wish_done_add = {"{name}, tu {what} ya está en su sitio.", "Hecho, {name}: he puesto tu {what}.",
+        "Ya está puesto lo que pediste, {name}: {what}.", "Todo hecho, {name}: ya tienes tu {what}."},
+    wish_done_remove = {"{name}, estoy derribando la {what}: su suelo quedará libre.",
+        "Manos a la obra, {name}: la {what} se va, el suelo es tuyo.",
+        "Estoy tirando la {what}, {name}. Pronto tendrás el suelo libre.", "{name}, la {what} desaparece en un momento."},
+    wish_no_space = {"Lo siento, {name}, aún no hay sitio para tu {what}. Primero compraré más terreno.",
+        "{name}, tu {what} todavía no cabe. Primero terreno, luego tu {what}.",
+        "No queda suelo para tu {what}, {name}. Conseguiré terreno y lo intentaré otra vez.",
+        "{name}, mi terreno está lleno. Tu {what} tendrá que esperar a que tenga más suelo."},
+    wish_room_failed = {"{name}, {what} no ha salido bien: el mobiliario no cabía. Lo intentaré de nuevo en unas semanas.",
+        "Lo siento, {name}, {what} se ha vuelto a derribar: no cabía todo. Lo intentaré más tarde.",
+        "{name}, esta vez no ha habido suerte con {what}: el mobiliario no cabía. Pronto otro intento."},
+    wish_no_money = {"{name}, tu {what} tendrá que esperar un poco: aún no hay dinero suficiente.",
+        "Lo siento, {name}, todavía no puedo pagar tu {what}.",
+        "Tu {what} cuesta más de lo que tengo, {name}. Me pondré con ello en cuanto llegue el dinero.",
+        "{name}, ahora mismo mi banco no da para tu {what}. Pronto."},
+    mate_away = {"Parece que no estás, {name}. Llevaré todo el hospital hasta que vuelvas.",
+        "{name}, no dices nada. Me encargo de todo hasta que vuelvas.",
+        "Tomo el timón mientras no estás, {name}. Vuelve cuando quieras.",
+        "¿Te has ido, {name}? No pasa nada, mantendré el hospital en marcha."},
+    mate_back = {"¡Hola de nuevo, {name}! Los precios, los préstamos y los faxes vuelven a ser cosa tuya.",
+        "Qué bien verte otra vez, {name}. Precios, préstamos y faxes vuelven a tus manos.",
+        "¡Ya estás aquí, {name}! Te dejo los precios, los préstamos y los faxes.",
+        "Hola otra vez, {name}. Las decisiones del hospital vuelven a ser tuyas."},
+    bonuses = {"He dado una prima doble a {n} empleados descontentos (${spent}), {name}.",
+        "{n} empleados descontentos han recibido una prima doble, {name}. Han sido ${spent}.",
+        "Una prima para {n} empleados descontentos (${spent}), {name}. Les hacía falta."},
+    greet = {
+      friendly = {
+        "¡Hola a todos! Aquí voy construyendo mi hospital con calma.",
+        "¡Hola, equipo! Si alguien necesita una mano, que me avise. O un médico.",
+        "¡Buenos días, colegas! Los cafés de la máquina corren de mi cuenta.",
+        "¡Hola a todos! Mis primeros pacientes ya vienen de camino. Crucemos los dedos.",
+        "¡Saludos desde la otra punta de la ciudad! Si alguien necesita algo, que me lo diga.",
+        "¡Hola! Mi recepcionista también saluda.",
+        "¡Hola! Espero que haya pacientes para todos.",
+        "¡Buenos días, vecinos! Ya tengo el café preparado.",
+      },
+      fiery = {
+        "Disfruta de tu ventaja mientras dure. Mi hospital va tras el tuyo.",
+        "Esta ciudad solo necesita un hospital. Adivina cuál.",
+        "Mis médicos son más listos y mis enfermeras más rápidas. ¡Suerte a todos!",
+        "¿Listos para perder? Ya he encargado el trofeo.",
+        "Espero que a tus pacientes les guste esperar. A los míos no les hará falta.",
+        "Cuidado, {name}. Yo juego para ganar.",
+        "Qué hospitales tan bonitos tienen todos. Lástima de competencia.",
+        "Ya he contratado a los mejores médicos de la ciudad. ¡Lo siento!",
+      },
+    },
+    gift_sent = {
+      "Te he enviado ${amount}, {name}. Para eso están los aliados.",
+      "Va de camino, {name}: ${amount}. ¡Gástalo con cabeza!",
+      "Hecho, {name}. Ya tienes ${amount} en tu cuenta.",
+      "Ahí van ${amount}, {name}. Suerte con ellos.",
+      "Aquí tienes, {name}: ${amount}, como pediste.",
+    },
+    gift_sent_auto = {
+      "Te he enviado ${amount}, {name}: la mitad de lo que me sobra por encima de mi mínimo de ${keep}.",
+      "{name}, te he mandado ${amount}. Es la mitad de mi dinero de sobra; guardo ${keep} para emergencias.",
+      "Aquí tienes ${amount}, {name}. Es la mitad de lo que me sobra, me quedo un colchón de ${keep}.",
+      "Enviados ${amount}, {name}. No dijiste cuánto, así que te mando la mitad de lo que me sobra.",
+    },
+    gift_part = {
+      "Te he enviado ${amount} de los ${asked}, {name}. Es todo lo que me sobra por encima de mi mínimo de ${keep}.",
+      "{name}, ${amount} van de camino. Más me dejaría por debajo de los ${keep} que guardo para mis facturas.",
+      "Solo puedo darte ${amount}, {name}; guardo ${keep} en el banco. Enviado.",
+    },
+    gift_cap = {
+      "Te he enviado ${amount}, {name}. Es lo máximo que envío de una vez.",
+      "{name}, ${amount} van de camino: no envío más de ${max} de una vez.",
+      "Aquí tienes ${amount}, {name}, mi límite por transferencia. Si necesitas más, vuelve a pedírmelo luego.",
+    },
+    gift_spent = {
+      "Casi todo mi dinero se fue en {spent}.",
+      "Mi dinero se ha ido últimamente en {spent}.",
+      "Acabo de gastar mucho en {spent}.",
+    },
+    gift_none = {
+      "Lo siento, {name}, ahora mismo no me sobra nada.",
+      "Me encantaría, {name}, pero mi banco está demasiado bajo para regalar nada.",
+      "Hoy no, {name}. Me guardo el dinero para mi hospital.",
+      "Mi banco está casi vacío, {name}. Vuelve a pedírmelo cuando mejore el negocio.",
+    },
+    gift_later = {
+      "Pídemelo otra vez dentro de un momento, {name}.",
+      "Dame un minuto, {name}, y vuelve a pedírmelo.",
+      "Ahora mismo no, {name}. Prueba otra vez en un rato.",
+    },
+    gift_same_bank = {
+      "Compartimos la misma cuenta, {name}. Gasta lo que necesites.",
+      "De todos modos es el dinero de nuestro hospital, {name}. Adelante, gástalo.",
+      "No hace falta enviar nada, {name}, usamos el mismo banco.",
+    },
+    accept = {
+      "¡Gracias, {name}!",
+      "Te lo agradezco mucho, {name}.",
+      "¡Genial, {name}, eso me ayuda mucho!",
+      "Eres una estrella, {name}.",
+      "¡Recibido, gracias {name}!",
+      "Qué amable de tu parte, {name}.",
+    },
+    wish_done_far = {"{name}, tu {what} ya está, pero no cabía nada junto a la {near}, así que la puse donde había sitio.",
+        "Hecho, {name}: tu {what} ya funciona. No había sitio al lado de la {near}, así que fue a otra parte.",
+        "{name}, tu {what} está construida. Lo siento, la {near} no tenía suelo libre alrededor, así que queda un poco más lejos.",
+        "Tu {what} está lista, {name}, aunque no junto a la {near}: allí no cabía nada."},
+    refuse = {
+      "¡Ni hablar, {name}!",
+      "Buen intento, {name}. No, gracias.",
+      "No acepto regalos de rivales, {name}.",
+      "Quédatelo, {name}. Ganaré por mi cuenta.",
+      "¡Ja! ¿Dónde está la trampa, {name}?",
+      "¿Tengo cara de caer en eso, {name}?",
+    },
+    accept_staff = {
+      "¡Nuevo fichaje en el equipo! Gracias, {name}.",
+      "Damos la bienvenida al nuevo fichaje. ¡Gracias, {name}!",
+      "Justo lo que necesitaba, {name}. ¡Gracias por el personal!",
+      "Genial, me venía bien la ayuda. ¡Gracias, {name}!",
+      "{name}, me salvas la vida. Estará en buenas manos.",
+    },
+    asked_send = {
+      "Claro, {name}, ya va de camino.",
+      "Por supuesto, {name}. ¡Cuídalo bien!",
+      "Encantado de ayudar, {name}. Ya va para allá.",
+    },
+    asked_keep = {
+      "Lo siento, {name}, ahora lo necesito yo.",
+      "Todavía no puedo prescindir de él, {name}. ¡Pídemelo más tarde!",
+      "Este no, {name}: mis propias salas se pararían.",
+    },
+    accept_research = {
+      "¡Gracias por la investigación, {name}!",
+      "Genial, {name}, ahora sí avanzamos. Gracias por la investigación.",
+      "¿Más investigación para mí, {name}? Me mimas demasiado. ¡Gracias!",
+      "Recibida tu investigación, {name}. Te lo agradezco mucho.",
+      "Eso me ahorra mucho tiempo de laboratorio, {name}. ¡Gracias!",
+    },
+    accept_patient = {
+      "Envíamelo, {name}. ¡Con mucho gusto!",
+      "Nos ocuparemos de ese paciente, {name}. Gracias.",
+      "¿Un paciente nuevo para nosotros, {name}? Bienvenido.",
+      "Con gusto, {name}. El paciente está en buenas manos.",
+      "Claro que sí, {name}. Nuestros médicos lo atenderán.",
+    },
+    pay = {
+      "Aquí tienes, {name}.",
+      "Enviado, {name}. ¡Gástalo con cabeza!",
+      "Claro, {name}. Para eso están los amigos.",
+      "Sin problema, {name}. Es tuyo.",
+      "El dinero va de camino, {name}.",
+    },
+    broke = {
+      "Lo siento, {name}, ahora mismo no tengo ni un dólar.",
+      "Me encantaría, {name}, pero el director de mi banco dice que no.",
+      "Esta vez no, {name}. Mi banco está casi vacío.",
+      "Tengo la cartera vacía, {name}. Pídemelo más tarde.",
+      "Te ayudaría si pudiera, {name}, pero a mí también me falta dinero.",
+    },
+    cannot_treat = {
+      "Lo siento, {name}, aquí no podemos tratar a ese. Mejor quédatelo.",
+      "No tenemos sala para eso, {name}. Esta vez no.",
+      "Solo podría mandarlo a casa, {name}. Gracias de todos modos.",
+      "Nos falta la sala adecuada para ese, {name}. Lo siento.",
+      "No es nuestro departamento, {name}. Quédatelo de momento.",
+    },
+    money_thanks = {
+      "¡Gracias por el dinero, {name}!",
+      "¡Vaya, gracias {name}! Directo a equipamiento nuevo.",
+      "{name}, qué generosidad. ¡Gracias!",
+      "¡Dinero de {name}! Le daré buen uso.",
+      "Te lo agradezco mucho, {name}. Me ayuda un montón.",
+    },
+    money_back = {
+      "Guárdate tu dinero, {name}. Lo vas a necesitar.",
+      "No quiero tu caridad, {name}. Te lo he devuelto.",
+      "¡Devuelto al remitente, {name}!",
+      "Nada de regalos de rivales, {name}. Aquí lo tienes otra vez.",
+      "Tu dinero ha vuelto contigo, {name}.",
+    },
+    win_good = {
+      "Buen trabajo, {names}, ya cumples los requisitos para ganar.",
+      "¡Bien hecho, {names}! Ya cumples todo lo que pide el nivel.",
+      "{names}, lo has conseguido: cumples todos los requisitos para ganar.",
+      "Buen trabajo, {names}. Tu hospital ya cumple los requisitos para ganar.",
+      "¡Gran trabajo, {names}! Ya tienes la victoria a tu alcance.",
+    },
+    win_own = {
+      "Buen trabajo, {names}, nuestro hospital ya cumple los requisitos para ganar.",
+      "{names}, lo hemos conseguido: nuestro hospital cumple todo lo que pide el nivel.",
+      "¡Bien hecho, {names}! Nuestro hospital está listo para ganar.",
+      "{names}, nuestro hospital ya cumple todos los requisitos.",
+    },
+    win_me_too = {
+      "Mi hospital también está listo para llegar a la meta.",
+      "Yo también voy bien.",
+      "Mi hospital también cumple los requisitos.",
+      "Aquí igual, mi hospital también está listo.",
+      "Yo también lo tengo. Ahora solo falta esperar a los demás.",
+    },
+    rescue_ask = {
+      "Parece que no llego a mis objetivos. ¿Me puedes enviar ${amount} para {purpose} y {goal}? Al fin y al cabo, estamos en el mismo barco. Gracias.",
+      "Me estoy quedando atrás en los objetivos del nivel. ¿Alguien podría enviarme ${amount} para {purpose} y {goal}? Estamos juntos en esto.",
+      "A mi hospital le cuesta cumplir sus objetivos. Con ${amount} podría {purpose} y {goal}. ¿Te sobra? Muchas gracias.",
+      "¡Socorro, no llego a mis objetivos! ¿Me envías ${amount}? Así podría {purpose} y {goal}. Ganamos o perdemos juntos.",
+    },
+    rescue_ask_plain = {
+      "Parece que no llego a mis objetivos. ¿Me puedes enviar ${amount} para {goal}? Al fin y al cabo, estamos en el mismo barco. Gracias.",
+      "Me estoy quedando atrás en los objetivos del nivel. ¿Alguien podría darme ${amount} para ayudarme a {goal}? Estamos juntos en esto.",
+      "A mi hospital le cuesta cumplir sus objetivos. Con ${amount} podría {goal}. ¿Te sobra? Muchas gracias.",
+    },
+    win_rival = {
+      "¡Cuidado, {names} ha cumplido las condiciones de victoria, tenemos que recuperar terreno!",
+      "Atención, {names} cumple todos los requisitos para ganar. ¡Hay que recuperar terreno!",
+      "{names} ya cumple las condiciones de victoria, ¡así que hay que acelerar!",
+      "Ojo: {names} ya puede ganar. ¡Toca recuperar terreno!",
+    },
+    win_rivals = {
+      "¡Cuidado, {names} han cumplido las condiciones de victoria, tenemos que recuperar terreno!",
+      "Atención, {names} cumplen todos los requisitos para ganar. ¡Hay que recuperar terreno!",
+      "{names} ya cumplen las condiciones de victoria, ¡así que hay que acelerar!",
+      "Ojo: {names} ya pueden ganar. ¡Toca recuperar terreno!",
+    },
+    win_need = {
+      balance = {
+        "Me faltan {short}, ¿me podrías dar algo de dinero para ganar juntos antes?",
+        "Aún necesito {short} más en el banco para ganar contigo. ¿Alguien me puede ayudar?",
+        "Mi banco es el último problema: me faltan {short}. ¿Alguien se anima a hacerme un regalo?",
+        "Con {short} más ya puedo ganar. ¿Alguien me envía algo de dinero?",
+      },
+      value = {
+        "El valor de mi hospital está por debajo de lo exigido, ¿qué me sugieres que haga?",
+        "Mi hospital vale {now} y el nivel pide {want}. ¿Algún consejo para subirlo?",
+        "Necesito más valor de hospital ({want}). ¿Compro terreno o construyo más salas?",
+        "Lo que me falta es el valor del hospital: {now} de {want}. ¿Alguna idea?",
+      },
+      reputation = {
+        "Mi reputación es {now} y el nivel pide {want}. ¿Qué harías tú?",
+        "Me falta reputación ({now} de {want}). ¿Algún consejo?",
+        "La reputación es mi último problema: {now} frente a {want}. ¿Cómo la subo?",
+      },
+      num_cured = {
+        "Aún necesito {left} pacientes curados más. ¿Me mandas algunos para tratar?",
+        "{left} curaciones más y ya está. ¿Te sobran pacientes?",
+        "Me faltan {left} curaciones para el objetivo. ¿Alguien me puede derivar pacientes?",
+      },
+      percentage_cured = {
+        "Mi tasa de curación es del {now}% y el nivel pide un {want}%. ¿Alguna idea?",
+        "Necesito mejor tasa de curación ({now}% de {want}%). ¿Qué ayuda?",
+        "Se van demasiados pacientes sin curar: {now}% frente a {want}%. ¿Qué harías tú?",
+      },
+      percentage_killed = {
+        "Se me han muerto demasiados pacientes: {now}% frente a un límite del {want}%. ¿Cómo lo reduzco?",
+        "Mi tasa de muertes ({now}%) supera el límite del {want}%. ¿Algún consejo?",
+        "Tengo que mantener las muertes por debajo del {want}% y voy por el {now}%. ¿Qué harías tú?",
+      },
+      staff_happiness = {
+        "Mi personal no está lo bastante contento ({now}% de {want}%). ¿Algún consejo?",
+        "La felicidad del personal es mi último problema: {now}% frente a {want}%. ¿Qué ayuda?",
+        "Necesito un personal más feliz: {now}% ahora y {want}% para ganar. ¿Ideas?",
+      },
+      patient_happiness = {
+        "Mis pacientes no están lo bastante contentos ({now}% de {want}%). ¿Algún consejo?",
+        "Lo que me falta es la felicidad de los pacientes: {now}% frente a {want}%. ¿Qué ayuda?",
+        "Necesito pacientes más felices: {now}% ahora y {want}% para ganar. ¿Ideas?",
+      },
+      months_played = {
+        "Solo tengo que esperar un poco más, el nivel pide más meses de juego.",
+        "Para mí solo queda el tiempo. Faltan {left} meses.",
+        "Ahora solo me frena el calendario: {left} meses más.",
+      },
+      loan = {
+        "Aún tengo que devolver un préstamo de {loan} y ya está.",
+        "Mi préstamo de {loan} es lo último que me frena. Lo devolveré en cuanto pueda.",
+        "Solo mi préstamo de {loan} me impide ganar. Ya lo estoy devolviendo.",
+      },
+    },
+    trick = {
+      "¿Soy yo, o huele raro por el hospital de {name}?",
+      "Espero que tus bedeles hayan descansado bien, {name}.",
+      "¿Un día tranquilo, {name}? No por mucho tiempo.",
+      "Ay, {name}. Cuánto trabajo, cuánto trabajo.",
+      "Cuídate las espaldas, {name}. Se rumorea que van a pasar cosas.",
+      "¿Dormirás bien esta noche, {name}?",
+    },
+  },
+  replies = {
+    bot = {
+      friendly = {"Sí, soy un bot, {name}. ¡Bip bup!", "Culpable, {name}. Jugador automático, a tu servicio.",
+          "Una parte de mí es silicio, {name}. El resto es café.", "Un jugador automático, {name}, y a mucha honra."},
+      fiery = {"Un bot, {name}, y mejor gestor que tú.", "Bip bup, {name}. Prepárate para perder.",
+          "Sí, un bot. ¿Ya te ha ganado un bot, {name}?", "Silicio y acero, {name}. Difícil de vencer."},
+    },
+    greet = {
+      friendly = {"¡Hola, {name}!", "Hola, {name}, ¿qué tal el hospital?", "¡Ey, {name}! Aquí hay mucho trabajo hoy.", "Hola, {name}, me alegra verte."},
+      fiery = {"Hola, {name}. Disfrútalo mientras dure.", "Ah, eres tú, {name}.", "Hola, {name}. ¿Con ganas de perder?"},
+    },
+    how = {
+      friendly = {"¡Todo bien, {name}! Colas cortas y plantas regadas.", "Todo en orden, {name}. Algún caso de cabeza hinchada, nada grave.",
+          "Con mucho trabajo pero feliz, {name}. ¿Y tú?"},
+      fiery = {"Mejor que tú, {name}.", "Mejor que nunca, {name}. Mira la clasificación."},
+    },
+    thanks = {
+      friendly = {"¡Cuando quieras, {name}!", "No hay de qué, {name}.", "De nada, {name}."},
+      fiery = {"No te acostumbres, {name}.", "Hmpf. De nada, {name}."},
+    },
+    insult = {
+      friendly = {"¡Eh, sé amable, {name}!", "Ay, {name}. Tengo sentimientos. Creo.", "Eso no ha sido muy amable, {name}.",
+          "Tranquilidad, {name}. Aquí todos estamos curando pacientes."},
+      fiery = {"Mucho hablar, {name}. Veamos la clasificación.", "Sigue hablando, {name}. Yo seguiré ganando.",
+          "¿Eso es todo lo que tienes, {name}?", "A palabras necias, oídos sordos, {name}. Tengo un hospital que dirigir."},
+    },
+    race = {
+      friendly = {"¡Estamos juntos en esto, {name}!", "Trabajo en equipo, {name}. Así se gana.",
+          "Codo con codo, {name}. Lo lograremos.", "Hospital a hospital, {name}. Lo conseguiremos."},
+      fiery = {"Ya veremos quién ríe a fin de año, {name}.", "El primer puesto es mío, {name}.",
+          "Verás mi victoria desde la sala de espera, {name}."},
+    },
+    money = {
+      friendly = {"Aquí también vamos justos de dinero, {name}. ¡Pídemelo más tarde!", "Te ayudaría, {name}, pero hoy mi presupuesto dice que no.",
+          "Pídeme una cantidad, {name}, y miro mi banco.", "El dinero manda, {name}. Dime una cantidad y lo veo."},
+      fiery = {"¿Dinero? ¿Mío? Sigue soñando, {name}.", "Ni un dólar, {name}.", "Gánatelo tú, {name}.",
+          "Mi dinero se queda en mi hospital, {name}."},
+    },
+    no_orders = {
+      friendly = {"Lo siento, {name}, solo acepto peticiones de mi equipo.", "Eso lo tiene que pedir alguien de mi equipo, {name}.",
+          "Me temo que eso no puedo hacerlo por ti, {name}."},
+      fiery = {"Buen intento, {name}. No acepto órdenes de rivales.", "Pídeselo a tu personal, {name}.",
+          "Solo trabajo para mi equipo, {name}.", "Ni hablar, {name}. Somos rivales, ¿recuerdas?", "Sigue soñando, {name}."},
+    },
+    bye = {
+      friendly = {"¡Adiós, {name}, hasta pronto!", "¡Cuídate, {name}!", "¡Hasta luego, {name}!", "Hasta la próxima, {name}. ¡Suerte!"},
+      fiery = {"¿Ya huyes, {name}?", "Adiós, {name}. Un rival menos.", "¿Te vas, {name}? Buena decisión.",
+          "No hace falta que vuelvas pronto, {name}."},
+    },
+    question = {
+      friendly = {"Buena pregunta, {name}. Solo soy un humilde bot.", "Ni idea, {name}, ando curando cabezas hinchadas.",
+          "Pregúntame otra vez después de mi descanso para el café, {name}.", "Mmm, déjame pensarlo, {name}."},
+      fiery = {"Eso quisieras saber, {name}.", "Eso es información clasificada, {name}.", "Averígualo tú, {name}."},
+    },
+    other = {
+      friendly = {"Ja, buena esa, {name}.", "De acuerdo, {name}.", "Aquí hay mucho lío, {name}, pero te escucho.", "¡Claro que sí, {name}!",
+          "Interesante, {name}. Cuéntame más.", "Tienes toda la razón, {name}."},
+      fiery = {"Hablar es fácil, {name}.", "Tú sigue charlando, {name}, que yo sigo construyendo.", "Mmm. Sospechoso, {name}.",
+          "¿Eso es una amenaza, {name}?", "Lo que tú digas, {name}."},
+    },
+  },
+  plot = {
+    take = {"Gracias, {name}, me quedo con la parcela. Me estaba quedando sin sitio.",
+        "¿Una parcela, {name}? Sí, por favor, mi hospital se está quedando pequeño."},
+    roomy = {"Gracias, {name}, pero aún me sobra sitio.", "No, gracias, {name}, mi terreno aún está casi vacío."},
+    broke = {"Lo siento, {name}, ahora mismo no puedo pagar esa parcela.", "Me encantaría, {name}, pero no puedo pagar la parcela."},
+  },
+  plot_ask = {
+    free = {"La parcela {plot} es tuya, {name}, gratis. Solo acepta el fax.",
+        "Puedes quedarte la parcela {plot} gratis, {name}. La oferta está en tus faxes.",
+        "Claro, {name}: la parcela {plot}, gratis. Acepta el fax y es tuya."},
+    price = {"Puedes quedarte la parcela {plot} por ${price}, {name}: lo que me costó. Mi banco anda bajo, lo siento.",
+        "La parcela {plot} es tuya por ${price}, {name}. Es lo que pagué, y ahora mismo me falta dinero.",
+        "{name}, voy mal de dinero, así que la parcela {plot} cuesta ${price}, lo que me costó a mí. La oferta está en tus faxes."},
+    wait = {"La parcela {plot} es tuya {terms}, {name}. Ahora mismo hay gente encima: el fax llega cuando se vayan.",
+        "Puedes quedarte la parcela {plot} {terms}, {name}. Te mandaré la oferta en cuanto no haya nadie encima.",
+        "{name}, la parcela {plot} es tuya {terms} en cuanto la gente que está encima se vaya. Luego llega el fax."},
+    in_use = {"Lo siento, {name}, uso la parcela {plot}: tengo salas o cosas encima.",
+        "La parcela {plot} está en uso, {name}. Ahí están mis salas y mis cosas.",
+        "No puedo darte la parcela {plot}, {name}, mis salas y mis cosas están encima."},
+    land = {"Lo siento, {name}, necesito la parcela {plot}: sin ella a mi hospital le faltaría suelo.",
+        "Sin la parcela {plot} mi hospital quedaría demasiado apretado, {name}. Necesito el espacio.",
+        "{name}, la parcela {plot} se queda conmigo: necesito el terreno para mis salas."},
+    fresh = {"Lo siento, {name}, acabo de comprar la parcela {plot} para mis próximas salas.",
+        "La parcela {plot} es para mis próximas salas, {name}. La compré para eso.",
+        "{name}, compré la parcela {plot} hace unos días para construir. Se queda conmigo."},
+    value = {"Lo siento, {name}, sin la parcela {plot} el valor de mi hospital quedaría por debajo de los {want} que pide el nivel.",
+        "Necesito la parcela {plot} para el objetivo de valor del hospital ({want}), {name}.",
+        "{name}, la parcela {plot} cuenta para el valor de mi hospital, y la necesito para el objetivo del nivel de {want}."},
+    none = {"Lo siento, {name}, ahora mismo no me sobra ninguna parcela.",
+        "No me sobra terreno, {name}. Todas mis parcelas están en uso.",
+        "No me sobra nada, {name}: todo mi terreno lo uso o lo necesito."},
+    not_mine = {"La parcela {plot} no es mía, {name}.", "No tengo la parcela {plot}, {name}.",
+        "{name}, la parcela {plot} es de otra persona, no mía."},
+    no_such = {"No existe la parcela {plot}, {name}.", "¿La parcela {plot}? Esa parcela no existe, {name}."},
+    start = {"La parcela {plot} es mi parcela inicial, {name}. Esa se queda conmigo.",
+        "No puedo ceder la parcela {plot}, {name}: ahí empezó mi hospital."},
+    joins = {"La parcela {plot} une el resto de mi terreno con mi hospital, {name}. No puedo cederla.",
+        "Sin la parcela {plot} el resto de mi terreno quedaría aislado, {name}. Lo siento."},
+    far = {"La parcela {plot} no linda con tu terreno, {name}, así que no puedo cedértela.",
+        "{name}, la parcela {plot} tendría que lindar con tu terreno para que pudiera dártela."},
+    offered = {"Ya te he ofrecido la parcela {plot}, {name}. Mira los faxes.",
+        "La parcela {plot} ya está ofrecida, {name}."},
+    auction = {"Pregúntame otra vez después de la subasta, {name}.", "Durante la subasta no, {name}. Pregúntame cuando termine."},
+    same = {"Compartimos este hospital, {name}: su terreno es tan tuyo como mío.",
+        "No hace falta, {name}: llevamos el mismo hospital y su terreno."},
+    busy = {"Lo siento, {name}, la gente no para de pasar por la parcela {plot}. Pregúntame más tarde.",
+        "{name}, la parcela {plot} nunca está vacía de gente mucho rato. Vuelve a pedírmela más tarde."},
+  },
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Hola a todos, soy Agnes. Construyo despacio, pero con mucho cariño.",
+          "¡Hola a todos! Tomaos vuestro tiempo, hay pacientes para todos.",
+          "¡Buenos días a todos! Decidme si puedo ayudar. Soy un poco lenta, pero con buena intención."},
+      remark = {"Despacio pero seguro. Mis pacientes toman una taza de té mientras esperan.",
+          "Aquí no hay prisa. Un paciente contento merece la espera.",
+          "Espero que a todos os vaya bien. Mis enfermeras os mandan saludos."},
+      replies = {
+        greet = {"¡Hola, {name}, cielo! Qué alegría verte.", "¡Hola, {name}! Siéntate, el té aún está caliente."},
+        how = {"Despacio pero seguro, {name}, ya llegaremos. ¿Y tú?", "Todo bien, {name}. Mis pacientes tienen paciencia conmigo."},
+        thanks = {"Oh, no fue nada, {name}.", "Cuando quieras, {name}. Para eso están los amigos."},
+        insult = {"Ay, {name}. Espero que tu día mejore.", "Eso no ha sido muy amable, {name}, pero te perdono."},
+        other = {"Qué bonito, {name}.", "Lo pensaré, {name}. Con calma."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie ha llegado, cariños. Intentad seguirme el ritmo.",
+          "Vaya, un concurso de hospitales. Qué mono. Lo voy a ganar.",
+          "¡Hola, hola! Bonitos hospitales, todos. El mío será más bonito."},
+      remark = {"Acabo de mirar la clasificación. Salgo fabuloso.",
+          "Mi recepcionista dice que toda la ciudad habla de mi hospital. Naturalmente.",
+          "¿Soy yo, o las colas de todos los demás son cada vez más largas?"},
+      replies = {
+        greet = {"Vaya, hola, {name}. ¿Vienes a admirar mi hospital?", "¡{name}, cariño! ¿Sigues aquí?"},
+        how = {"Fabuloso, {name}. Como siempre.", "Mejor que tu sala de espera, {name}."},
+        thanks = {"Lo sé, {name}. Soy maravilloso.", "No hay de qué, {name}. De verdad, no lo hay."},
+        insult = {"Qué mono, {name}. ¿Lo has ensayado?", "Ay, {name}. Casi."},
+        other = {"Fascinante, {name}. De verdad. En fin...", "Ajá, {name}. Cuéntaselo a mi recepcionista."},
+      },
+    },
+    clive = {
+      greet = {"¡Saludos! Aquí Clive. Mi departamento de investigación ya está calentando motores.",
+          "¡Hola a todos! Primero la ciencia, luego el café. Bueno, quizá primero el café.",
+          "¡Buenos días! Si alguien necesita descubrir una cura, ya sabéis dónde está mi laboratorio."},
+      remark = {"Mis investigadores creen que van tras algo. ¡Fascinante!",
+          "Otro día en el laboratorio. Los microscopios zumban a gusto.",
+          "Consejo de investigación: cuatro mesas ganan a dos. Lo he contado."},
+      replies = {
+        greet = {"¡Ah, {name}! ¿Ya has visto mi laboratorio?", "¡Hola, {name}! Estaba leyendo un artículo fascinante."},
+        how = {"Muy ocupado en el laboratorio, {name}. ¡Estamos cerca de algo!", "Muy bien, {name}. Un nuevo descubrimiento está casi listo."},
+        thanks = {"Un placer, {name}. La ciencia es para compartirla.", "De nada, {name}. El saber crece cuando se comparte."},
+        insult = {"Hipótesis interesante, {name}. Pero sin pruebas.", "Anotado, {name}. En la sección «sin demostrar»."},
+        other = {"Fascinante, {name}. ¿Tienes datos sobre eso?", "Mmm, {name}, eso pide un experimento."},
+      },
+    },
+    dora = {
+      greet = {"Hola a todos, aquí Dora. Recordad: quien guarda, halla.",
+          "¡Buenos días! Ya he encontrado los bancos más baratos de la ciudad.",
+          "Hola a todos. Gastad con cabeza. Yo, desde luego, lo haré."},
+      remark = {"He vuelto a revisar las cuentas. Cada céntimo está donde debe.",
+          "¿Para qué comprar una planta elegante si una máquina de bebidas se paga sola?",
+          "Mi director del banco me sonríe últimamente. Me gusta."},
+      replies = {
+        greet = {"Hola, {name}. ¿Sabías que los bancos están de oferta?", "Hola, {name}. ¿Has mirado hoy tu saldo?"},
+        how = {"Ahorradora y próspera, {name}.", "Bien, {name}. Dentro del presupuesto, como siempre."},
+        thanks = {"De nada, {name}. No ha costado nada.", "No es molestia, {name}. La ayuda gratis es la mejor."},
+        insult = {"Las palabras son gratis, {name}. Me las quedo.", "Cuidado, {name}. La grosería no sale rentable."},
+        other = {"¿Eso es caro, {name}?", "Mmm, {name}. ¿Y cuánto costaría?"},
+      },
+    },
+    edna = {
+      greet = {"¡Hola, queridos! He puesto agua a hervir y he subido la calefacción.",
+          "¡Hola a todos! Un pasillo calentito y un banco cómodo, ese es mi secreto.",
+          "Buenos días, queridos. No olvidéis dar un descanso a vuestro personal."},
+      remark = {"Mi sala de personal tiene los sillones más cómodos de la ciudad. Todo el mundo necesita descansar.",
+          "Otra planta para el pasillo. Alegra el día a los pacientes.",
+          "En mi hospital nadie espera de pie. Siempre hay un banco."},
+      replies = {
+        greet = {"¡Hola, {name}, tesoro! Toma una galleta.", "¡Ahí estás, {name}! Entra, que hace frío."},
+        how = {"Calentito y acogedor, {name}. Mi personal acaba de tomarse un buen descanso.", "De maravilla, {name}. Cada paciente tiene su banco."},
+        thanks = {"De nada, {name}, tesoro.", "Oh, no ha sido ninguna molestia, {name}."},
+        insult = {"Vamos, vamos, {name}. Tómate un té y cálmate.", "Madre mía, {name}. Alguien necesita un descanso."},
+        other = {"Qué bien, {name}, tesoro.", "Abrígate bien, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"¡Aquí Fergus! El hospital más grande de la ciudad, marchando.",
+          "¡Hola a todos! Espero que os guste la vista de mis nuevos terrenos.",
+          "Suerte a todos. Esta vez pienso a lo grande. Muy a lo grande."},
+      remark = {"Más terreno, más salas, más pacientes. Ese es el plan.",
+          "¿Un préstamo? Una inversión en grandeza.",
+          "Mi hospital crece más rápido que mi lista de espera."},
+      replies = {
+        greet = {"¡{name}! ¿Has visto el tamaño de mi hospital?", "Hola, {name}. Hoy mis planes son aún más grandes que ayer."},
+        how = {"Creciendo, {name}. Siempre creciendo.", "Genial, {name}. Acabo de comprar más terreno."},
+        thanks = {"No hay problema, {name}. Pienso a lo grande, doy a lo grande.", "Cuando quieras, {name}. Hay mucho más de donde salió eso."},
+        insult = {"Palabras grandes, {name}. Mi hospital es más grande.", "¡Ja! He construido en terrenos peores, {name}."},
+        other = {"Pensemos en grande, {name}.", "Bien, {name}. Ahora imagínalo el doble de grande."},
+      },
+    },
+    gwen = {
+      greet = {"¡Hola a todos, aquí Gwen! Avisad si necesitáis algo, estaré encantada de ayudar.",
+          "¡Hola a todos! Si a alguien le falta personal o investigación, solo tiene que pedirlo.",
+          "¡Hola! Hagamos de esta una partida para recordar."},
+      remark = {"¿Qué tal os va a todos? Pedid ayuda si la necesitáis.",
+          "Recordad, aquí nadie tiene que arreglárselas solo.",
+          "Un buen trabajo en equipo siempre gana a un gran presupuesto."},
+      replies = {
+        greet = {"¡Hola, {name}! ¿Necesitas algo?", "¡Hola, {name}! Me alegra que estés aquí."},
+        how = {"¡Bien, {name}! Lista para ayudar a quien lo necesite.", "Bien, gracias, {name}. ¿En qué te ayudo?"},
+        thanks = {"¡Encantada de ayudar, {name}! Pide cuando quieras.", "Cuando quieras, {name}. Nos apoyamos."},
+        insult = {"¿Día duro, {name}? Dime si puedo ayudar.", "Sin rencores, {name}. Todos tenemos días así."},
+        other = {"¡Buena observación, {name}!", "Suena bien, {name}. Cuenta conmigo."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Treinta años en hospitales. Manos a la obra.",
+          "Bah. Otra partida. Bien. Primero las consultas, las tonterías después.",
+          "Buenos días. No esperéis charla."},
+      remark = {"Plantas. Máquinas de bebidas. En mis tiempos bastaba un médico y una silla.",
+          "Demasiada charla, poca curación.",
+          "Mis consultas funcionan. Es todo lo que necesita un hospital."},
+      replies = {
+        greet = {"{name}.", "Bah. Hola, {name}."},
+        how = {"Ocupado. Siguiente pregunta, {name}.", "Bien, {name}. Podría ser peor. Suele serlo."},
+        thanks = {"Bah. Vale, {name}.", "No te acostumbres, {name}."},
+        insult = {"He oído cosas peores, {name}. De gente mejor.", "En mis tiempos, {name}, había modales."},
+        other = {"Si tú lo dices, {name}.", "Bah. A trabajar, {name}."},
+      },
+    },
+  },
+  words = {
+    list_and = "%s y %s",
+    list_comma = "%s, %s",
+    list_or = "%s o %s",
+    -- {what}: "sala de ..." (always feminine), staff and land without article.
+    wish_room = "sala de {room}",
+    wish_add = "{object} en la sala de {room}",
+    wish_bigger = "sala de {room} más grande",
+    wish_remove = "sala de {room}",
+    wish_hire = "{staff}",
+    wish_land = "terreno nuevo",
+    near_reception = "recepción",
+    near_entrance = "entrada",
+    terms_free = "gratis",
+    terms_price = "por {price}",
+    purpose_room = "construir una nueva {what}",
+    purpose_hire = "contratar {what}",
+    purpose_land = "comprar más terreno",
+    purpose_buy = "comprar equipamiento ({object})",
+    purpose_repair = "reparar la {what}",
+    purpose_replace = "cambiar la máquina de la {what}",
+    goal_value = "subir el valor de mi hospital",
+    goal_reputation = "mejorar mi reputación",
+    goal_num_cured = "curar a más pacientes",
+    goal_percentage_cured = "curar a más pacientes",
+    goal_percentage_killed = "mantener con vida a más pacientes",
+    goal_staff_happiness = "hacer más feliz a mi personal",
+    goal_patient_happiness = "hacer más felices a mis pacientes",
+    goal_balance = "poner en orden mis cuentas",
+    goal_other = "enderezar el rumbo",
+    spent_room = "la nueva {what} ({cost})",
+    spent_land = "una parcela nueva ({cost})",
+    spent_repair = "reparar la {what} ({cost})",
+    spent_replace = "una máquina nueva para la {what} ({cost})",
+    spent_add = "equipamiento ({what}, {cost})",
+    spent_bigger = "ampliar la {what} ({cost})",
+    spent_gift = "el dinero que le envié a {name} ({cost})",
+    spent_loan = "devolver mi préstamo ({cost})",
+    spent_trick = "un golpe bajo ({cost})",
+    spent_buy = "equipamiento nuevo ({object}, {cost})",
+    -- (No plural from a pattern: "2 (cirujano)".)
+    staff_count = "{n} ({staff})",
+    everybody = "todos",
+    lower_staff = 1,
+  },
+}
+
+-- Internet radio (Jukebox): the radio window and the jukebox's radio row.
+radio_window.caption = "Radio por internet"
+radio_window.play = "Reproducir"
+radio_window.stop = "Detener"
+radio_window.close = "Cerrar"
+radio_window.status_off = "Escribe o pega (Ctrl+V) arriba la dirección de una emisora y pulsa Reproducir."
+radio_window.status_connecting = "Conectando..."
+radio_window.status_playing = "Sonando"
+radio_window.status_paused = "En pausa"
+radio_window.error_open = "No se pudo reproducir esta dirección. Revísala o prueba otro enlace de la emisora."
+radio_window.error_https = "Este juego no puede abrir direcciones https. Prueba la dirección http de la emisora."
+radio_window.error_no_audio = "No hay sonido en esta dirección. Prueba el enlace del stream de la emisora (.mp3, .aac, .pls o .m3u)."
+radio_window.error_device = "No se pudo reproducir el sonido en este ordenador."
+radio_window.error_ended = "La emisora dejó de emitir."
+radio_window.not_supported = "Esta versión del juego no puede reproducir radio por internet. La versión más reciente de openth.org sí puede."
+radio_window.jukebox_row = "Radio por internet"
+radio_window.jukebox_failed = "Radio por internet: no disponible"
+tooltip.radio_window.address = "La dirección de una emisora de radio por internet: su stream (http o https), o un enlace .pls o .m3u a él. Ctrl+V pega. El juego la recuerda."
+tooltip.radio_window.play = "Escuchar esta emisora en lugar de la música del juego"
+tooltip.radio_window.stop = "Detener la radio: vuelve la música del juego"
+tooltip.jukebox.radio = "Radio por internet: elige una emisora"
+tooltip.jukebox.radio_toggle = "Encender o apagar la radio por internet"
+
+-- OpenTH, 4 December 2026: the feedback of the players of 3 December
+multiplayer_window.colour_with = "%s (con %s)"
+multiplayer_window.show_password = "Mostrar"
+multiplayer_window.patients_caption = "Pacientes"
+multiplayer_window.patients_calm = "Tranquilo"
+multiplayer_window.patients_busy = "Concurrido"
+multiplayer_window.patients_battle = "Batalla"
+multiplayer_window.patients_calm_short = "pacientes: tranquilo"
+multiplayer_window.patients_busy_short = "pacientes: concurrido"
+multiplayer_window.patients_battle_short = "pacientes: batalla"
+multiplayer_window.saved_everywhere = "La partida de cada jugador la ha guardado: %s."
+multiplayer_window.levels_map_facts = "%d x %d casillas, %d hospitales, %d parcelas en venta"
+multiplayer_window.not_in_multiplayer = "No en una partida multijugador: cambiaría la partida solo en tu ordenador, y la partida de todos debe seguir igual."
+multiplayer_window.object_room_busy = "Ahora no: esa sala se está construyendo o cambiando."
+multiplayer_window.sabotage_pick = "Haz clic en un nivel para ver lo que hace. Se te pregunta antes de comprar nada."
+multiplayer_window.sabotage_confirm = "¿Usar %s (L%d) contra %s por $%d? Pagas cuando se haga, y nunca sabrán quién lo envió."
+tooltip.multiplayer_window.colour = "El color de tu hospital: los jugadores con el mismo color construyen un hospital juntos. Haz clic para elegirlo (el anfitrión también elige el de los bots)"
+tooltip.multiplayer_window.team = "Tu equipo: el mismo equipo gana junto, equipos distintos compiten por los objetivos y pueden hacerse golpes bajos. Haz clic para cambiarlo (el anfitrión también cambia el de los bots). Clic derecho: el equipo anterior."
+tooltip.multiplayer_window.levels_players = "El mapa para este número de jugadores. Haz clic para más jugadores, clic derecho para menos. Cada número tiene su mapa: otra ciudad, o la misma ciudad con más parcelas en venta."
+tooltip.multiplayer_window.show_password = "Mostrar la contraseña tal como se escribió. Si no, aparece con asteriscos, para que los directos y vídeos no la revelen."
+tooltip.multiplayer_window.patients = "Cuántos pacientes llegan a cada hospital"
+tooltip.multiplayer_window.patients_calm = "Tantos como recibe un hospital en un jugador (comparte la ciudad con tres hospitales del ordenador)"
+tooltip.multiplayer_window.patients_busy = "El doble de los que recibe un hospital en un jugador"
+tooltip.multiplayer_window.patients_battle = "Cuatro veces los que recibe un hospital en un jugador: una carrera frenética"
+tooltip.multiplayer_window.staff_note = "Cada mes cada hospital recibe las mismas personas para contratar, con otros nombres, así que contratar no le quita a nadie a otro hospital."
+tooltip.toolbar.rooms_missing = "%d tipos de sala que necesitan tus pacientes aún no están construidos (los 0 rojos de la ventana de construcción)"
+tooltip.build_room_window.count_have = "Tu hospital tiene %d."
+tooltip.build_room_window.count_missing = "Aún ninguna, y tus pacientes necesitan una. El número rojo del botón de construir cuenta estos tipos: no es un límite."
+tooltip.build_room_window.count_optional = "Aún ninguna. Las salas de formación y los departamentos de investigación son opcionales, así que su 0 sigue verde."
+tooltip.town_map.radiators = "Radiadores y mapa de calor: el suelo muestra los puntos cálidos y fríos"
+multiplayer_window.staff_caption = "Personal"
+multiplayer_window.staff_own = "Listas propias"
+multiplayer_window.staff_shared = "Una lista"
+multiplayer_window.staff_shared_short = "una lista de personal"
+tooltip.multiplayer_window.staff = "De dónde contratan los hospitales a su personal"
+tooltip.multiplayer_window.staff_shared = "Una lista para todos los hospitales: quien contrata primero a alguien se lo queda, los demás ven al siguiente"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Tu hospital en esta partida guardada. Haz clic para elegir otro que no tenga ningún otro jugador"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Inicio lento: activado"
+multiplayer_window.slow_start_off = "Inicio lento: desactivado"
+multiplayer_window.slow_start_short = "inicio lento"
+multiplayer_window.slow_start_left = "Inicio lento: %s durante %s, luego %s"
+multiplayer_window.slow_start_held = "Inicio lento: la velocidad sigue en %s durante %s más."
+multiplayer_window.slow_start_warning = "Inicio lento: en %s segundos la velocidad sube a %s."
+multiplayer_window.slow_start_next = "Inicio lento: la velocidad ahora es %s, durante %s."
+multiplayer_window.slow_start_over = "El inicio lento ha terminado: la velocidad ahora es %s."
+menu_options.minimap = "  MINIMAPA  "
+multiplayer_window.menu_scoreboard = "  MARCADOR  "
+multiplayer_window.scores_header = "Puntos (1000: objetivos cumplidos)"
+multiplayer_window.scores_title = "Clasificación final"
+multiplayer_window.scores_close = "Cerrar"
+tooltip.multiplayer_window.slow_start = "La partida empieza a la velocidad más lenta durante 5 minutos, luego va más lenta durante 5 minutos y después sigue a velocidad normal. Todos ven una cuenta atrás y reciben un aviso antes de cada cambio"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Controles táctiles"
+accessibility_window.quick_rooms_on = "Salas rápidas"
+tooltip.accessibility_window.touch_controls = "Activado: un dedo en una pantalla táctil tiene sus propios controles (un toque hace clic, una pulsación larga es un clic derecho, arrastrar mueve el mapa, botones más grandes y una barra de menú). Desactivado: un dedo funciona como el ratón."
+tooltip.accessibility_window.quick_rooms_on = "Activado: una sala nueva empieza con su tamaño mínimo en el centro de la pantalla, con botones - y + para su tamaño, y las ventanas se colocan al poner la puerta. Desactivado: dibujas la sala con el ratón, como en el juego original. Activado por defecto solo en Android."

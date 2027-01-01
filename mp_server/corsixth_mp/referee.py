@@ -12,7 +12,7 @@ Configuration (environment variables; the referee is off without BINARY):
   CORSIXTH_MP_REFEREE_DATA     Theme Hospital data folder (read only is enough)
   CORSIXTH_MP_REFEREE_LUA_CPATH, CORSIXTH_MP_REFEREE_LUA_PATH
                                where LuaSocket is, if not in the standard paths
-  CORSIXTH_MP_REFEREE_WORKDIR  scratch folder for configs and logs (default /tmp/corsixth-referee)
+  CORSIXTH_MP_REFEREE_WORKDIR  scratch folder for configs and logs (default /tmp/openth-referee)
 
 The referee and the bots get the server's whole environment, so also:
   CORSIXTH_MP_LEARN_DIR        bots learn from expert players' games there
@@ -40,7 +40,7 @@ class RefereeConfig:
     data: str
     lua_cpath: str = ""
     lua_path: str = ""
-    workdir: str = "/tmp/corsixth-referee"
+    workdir: str = "/tmp/openth-referee"
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "RefereeConfig | None":
@@ -53,7 +53,7 @@ class RefereeConfig:
                    data=env.get("CORSIXTH_MP_REFEREE_DATA", ""),
                    lua_cpath=env.get("CORSIXTH_MP_REFEREE_LUA_CPATH", ""),
                    lua_path=env.get("CORSIXTH_MP_REFEREE_LUA_PATH", ""),
-                   workdir=env.get("CORSIXTH_MP_REFEREE_WORKDIR", "/tmp/corsixth-referee"))
+                   workdir=env.get("CORSIXTH_MP_REFEREE_WORKDIR", "/tmp/openth-referee"))
 
 
 def _safe(name: str) -> str:
@@ -112,6 +112,22 @@ async def start_referee(config: RefereeConfig, port: int, room: str, token: str,
     return await _start_headless(config, port, room, token, script="referee.lua", what="referee",
                                  player_name="Referee",
                                  env_extra={"MP_REFEREE_ROOM": room, "MP_REFEREE_TOKEN": token})
+
+
+def bots_workdir(config: RefereeConfig, room: str, token: str) -> pathlib.Path:
+    """The folder of a room's shared bot game (start_bot_host): its log and
+    the control file the server adds the bots to."""
+    return pathlib.Path(config.workdir) / f"{_safe(room)}-bots-{token[:8]}"
+
+
+async def start_bot_host(config: RefereeConfig, port: int, room: str, token: str, control: str,
+                         mode: str) -> asyncio.subprocess.Process:
+    """Start one game for all the bots of `room` (scripts/multiplayer/
+    bot_host.lua). It reads the bots to connect from `control`, one line each
+    (BotHost.add), the first one written before it starts."""
+    extra = {"MP_BOT_ROOM": room, "MP_HOST_CONTROL": control, "MP_BOT_MODE": mode}
+    return await _start_headless(config, port, room, token, script="bot_host.lua", what="bots",
+                                 player_name="Bots", env_extra=extra)
 
 
 async def start_bot(config: RefereeConfig, port: int, room: str, token: str, name: str,

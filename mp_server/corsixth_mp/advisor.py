@@ -14,16 +14,19 @@ question (ASK lines, see server.py):
     report with the reasons; the model answers like a plan (priorities from
     the menu, with weights), aimed at reviving the hospital.
   * chat: a player wrote to the bot; the model writes its answer in the
-    bot's voice (friendly in co-op, a good-natured rival in a race).
+    bot's voice (friendly in co-op, a good-natured rival in a race), in
+    the character of its name (PERSONAS: Bot Agnes is kind, Bot Bertie
+    sassy, and so on).
 
 Off unless ANTHROPIC_API_KEY is set (and the anthropic package installed).
 A daily budget (CORSIXTH_MP_AI_DAILY_USD, default 3) stops the advice for
 the rest of the day (UTC); the bots then play on their own rules.
 
-Settings (environment): ANTHROPIC_API_KEY, CORSIXTH_MP_AI_MODEL (default
+Settings (environment; OPENTH_AI_MODEL and so on in /etc/openth.env, see
+__init__.py): ANTHROPIC_API_KEY, CORSIXTH_MP_AI_MODEL (default
 claude-haiku-5-5), CORSIXTH_MP_AI_DAILY_USD, CORSIXTH_MP_AI_STATE (a file
-that keeps the day's spending across restarts; default
-/var/lib/corsixth/ai-spend.json if that folder exists).
+that keeps the day's spending across restarts; default ai-spend.json in
+/var/lib/openth if that folder exists).
 """
 
 from __future__ import annotations
@@ -36,7 +39,7 @@ import pathlib
 import re
 import time
 
-from . import stats
+from . import service_dir, stats
 
 log = logging.getLogger("corsixth_mp.advisor")
 
@@ -108,7 +111,7 @@ PLAN_SCHEMA = {
 }
 
 CHAT_SYSTEM = """You are {name}, a computer player in a multiplayer game of Theme Hospital (CorsixTH), chatting
-with the people you play with. {stance} Answer the last message in one short sentence (under 15 words), like a
+with the people you play with. {stance}{persona} Answer the last message in one short sentence (under 15 words), like a
 quick chat line between players, in the language it was written in, playful and in character as a hospital
 manager. Only talk about your money, bank balance or other numbers when someone asks; the hospital report is
 there so you know how things are going. Never give away plans to a rival. Never claim to be human. Write only
@@ -156,6 +159,29 @@ STANCES = {
     "rival": "You race against them: be a cheeky, good-natured rival (trash talk, never insults).",
 }
 
+# Each bot name's character (Jan, 2026-11-28: the bots should keep their own
+# personalities). The bot plays and greets in the same character:
+# scripts/multiplayer/bot_personality.lua and bot_chat.persona in the
+# language files; keep the three in step.
+PERSONAS = {
+    "agnes": "You are kind, gentle and a little slow: warm and polite, never mean, even to a rival.",
+    "bertie": "You are sassy: cheeky, teasing and witty, but never cruel.",
+    "clive": "You love research: a bit nerdy, excited about labs, discoveries and clever machines.",
+    "dora": "You are thrifty: you count every penny, love a bargain and hate waste.",
+    "edna": "You are homely and motherly: you care about comfort, tea, plants, warm corridors and rested staff.",
+    "fergus": "You are bold and boastful: big plans, more land, a bigger hospital, always confident.",
+    "gwen": "You are a team player: encouraging and generous, always offering help.",
+    "hector": "You are a grumpy old hand: short, dry and hard to impress, no frills, but you know your job.",
+}
+
+
+def persona_of(name: str) -> str:
+    """The character of a bot of this name ("Bot Agnes") for its system
+    prompt, with a space before it, or "" for any other name (a stand-in
+    plays under a person's name)."""
+    match = re.fullmatch(r"Bot (\w+)", name.strip())
+    return " " + PERSONAS[match.group(1).lower()] if match and match.group(1).lower() in PERSONAS else ""
+
 
 class Advisor:
     """Answers the bots' questions through the Anthropic API, within a daily budget."""
@@ -165,8 +191,8 @@ class Advisor:
         self.model = env.get("CORSIXTH_MP_AI_MODEL", DEFAULT_MODEL)
         self.daily_usd = float(env.get("CORSIXTH_MP_AI_DAILY_USD", "3") or 3)
         state = env.get("CORSIXTH_MP_AI_STATE")
-        if not state and pathlib.Path("/var/lib/corsixth").is_dir():
-            state = "/var/lib/corsixth/ai-spend.json"
+        if not state and service_dir():
+            state = str(service_dir() / "ai-spend.json")
         self.state_path = pathlib.Path(state) if state else None
         self.day, self.spent = "", 0.0
         self._load()
@@ -262,11 +288,15 @@ class Advisor:
             return None
         return next((b.text for b in response.content if b.type == "text"), None)
 
-    async def plan(self, report: str, menu: list[str], system: str = PLAN_SYSTEM) -> dict | None:
+    async def plan(self, report: str, menu: list[str], system: str = PLAN_SYSTEM,
+                   language: str | None = None) -> dict | None:
         """Priorities from the menu for this hospital: {"actions": [(action, weight)],
-        "note": str}. `system` is the prompt (PLAN_SYSTEM; RESCUE_SYSTEM for a failing hospital)."""
+        "note": str}. `system` is the prompt (PLAN_SYSTEM; RESCUE_SYSTEM for a failing hospital).
+        `language`: the language the note is written in (its team mates'); English if None."""
         text = (f"Report:\n{report[:MAX_REPORT]}\n\nMenu of projects: {', '.join(menu)}\n\n"
                 "Choose up to six priorities.")
+        if language:
+            text += f" Write the note in {language}."
         answer = await self._ask(system, text, 4000, PLAN_SCHEMA)
         if not answer:
             return None
@@ -284,13 +314,14 @@ class Advisor:
         note = " ".join(str(data.get("note", "")).split())[:MAX_CHAT_OUT]
         return {"actions": actions, "note": note}
 
-    async def rescue(self, report: str, menu: list[str]) -> dict | None:
+    async def rescue(self, report: str, menu: list[str], language: str | None = None) -> dict | None:
         """A plan to revive a hospital that is failing its objectives (see plan)."""
-        return await self.plan(report, menu, RESCUE_SYSTEM)
+        return await self.plan(report, menu, RESCUE_SYSTEM, language)
 
     async def chat(self, name: str, rival: bool, context: str, lines: list[str]) -> str | None:
         """The bot's answer to the last chat line."""
-        system = CHAT_SYSTEM.format(name=name, stance=STANCES["rival" if rival else "friendly"])
+        system = CHAT_SYSTEM.format(name=name, stance=STANCES["rival" if rival else "friendly"],
+                                    persona=persona_of(name))
         text = f"Your hospital: {context[:1500]}\n\nChat so far:\n" + "\n".join(line[:300] for line in lines[-8:])
         answer = await self._ask(system, text, 2000, None)
         if not answer:
@@ -303,7 +334,7 @@ class Advisor:
         {"text": str, "wishes": [str], "leave": [str], "give": int or None, "plot": int or None}: give
         is the sum in dollars an ally asks for (0: no sum named), None when they do not ask for money;
         plot the number of the plot they ask for (0: none named), None when they ask for no plot."""
-        system = CHAT_SYSTEM.format(name=name, stance=STANCES["friendly"]) + TEAM_CHAT_EXTRA
+        system = CHAT_SYSTEM.format(name=name, stance=STANCES["friendly"], persona=persona_of(name)) + TEAM_CHAT_EXTRA
         text = (f"Your hospital: {context[:1500]}\n\nMenu of projects: {', '.join(menu)}\n\nChat so far:\n" +
                 "\n".join(line[:300] for line in lines[-8:]))
         answer = await self._ask(system, text, 2000, TEAM_CHAT_SCHEMA)

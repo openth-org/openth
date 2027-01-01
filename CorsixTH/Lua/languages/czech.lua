@@ -291,13 +291,13 @@ calls_dispatcher = {
   close = "Zavřít",
 }
 town_map = {
-  number = "Číslo pozemku",
-  area = "Oblast pozemku",
+  number = "Pozemek č.",
+  area = "Plocha",
   not_for_sale = "Nelze vlastnit",
-  owner = "Vlastník pozemku",
+  owner = "Vlastník",
   chat = "Podrobnosti města",
   for_sale = "Na prodej",
-  price = "Cena pozemku",
+  price = "Cena",
 }
 confirmation = {
   replace_machine = "Opravdu chcete nahradit %s za %d$?",
@@ -1159,21 +1159,20 @@ tooltip = {
     },
   },
   folders_window = {
-    data_location = "Adresář instalace původní hry Theme Hospital, jenž je vyžadován pro spuštění CorsixTH",
+    theme_hospital_install = "Adresář instalace původní hry Theme Hospital, jenž je vyžadován pro spuštění CorsixTH",
     no_font_specified = "Umístění písma zatím nezadáno!",
-    browse_data = "Procházet pro jiné umístění instalace Theme Hospital. (současné umístění: %1%)",
-    browse_font = "Procházet pro výběr jiného souboru s písmem (současné umístění: %1%)",
-    font_location = "Umístění souboru s písmem, které je schopno zobrazit znaky Unicode vyžadované vaším jazykem. Pokud toto není zadáno, nebudete moci zvolit jazyky, které potřebují více znaků, než původní hra obsahuje. Příklad: čeština, čínština",
-    screenshots_location = "Standardně je adresář se snímky obrazovky ve stejném umístění jako soubor s nastavením. Pokud toto nechcete, můžete si zvolit vlastní. Stačí zvolit adresář, který chcete použít.",
+    browse_font = "Procházet pro výběr jiného souboru s písmem",
+    unicode_font = "Umístění souboru s písmem, které je schopno zobrazit znaky Unicode vyžadované vaším jazykem. Pokud toto není zadáno, nebudete moci zvolit jazyky, které potřebují více znaků, než původní hra obsahuje. Příklad: čeština, čínština",
+    screenshots = "Standardně je adresář se snímky obrazovky ve stejném umístění jako soubor s nastavením. Pokud toto nechcete, můžete si zvolit vlastní. Stačí zvolit adresář, který chcete použít.",
     reset_to_default = "Resetovat adresář na jeho výchozí umístění ( %1% )",
     back = "Zavřít tuto nabídku a vrátit se zpět do nabídky Nastavení",
-    music_location = "Vyberte umístění .mp3 souborů s hudbou. Adresář musí být již vytvořen, až pak jej můžete zde zvolit.",
-    savegames_location = "Standardně je adresář uložených her na stejném místě jako soubor s nastavením. Pokud toto nechcete, můžete si zvolit svůj vlastní. Stačí zvolit adresář, který chcete používat.",
+    audio_music = "Vyberte umístění .mp3 souborů s hudbou. Adresář musí být již vytvořen, až pak jej můžete zde zvolit.",
+    savegames = "Standardně je adresář uložených her na stejném místě jako soubor s nastavením. Pokud toto nechcete, můžete si zvolit svůj vlastní. Stačí zvolit adresář, který chcete používat.",
     browse = "Procházet pro zvolení adresáře",
-    browse_screenshots = "Procházet pro zvolení jiného umístění adresáře snímků obrazovky  ( Současné umístění: %1% ) ",
-    browse_music = "Procházet pro zvolení jiného umístění adresáře s hudbou  ( Současné umístění: %1% ) ",
+    browse_screenshots = "Procházet pro zvolení jiného umístění adresáře snímků obrazovky",
+    browse_music = "Procházet pro zvolení jiného umístění adresáře s hudbou",
     not_specified = "Žádné umístění adresáře zatím nezadáno!",
-    browse_saves = "Procházet pro zvolení jiného umístění vašeho adresáře uložených her  ( Současné umístění: %1% ) ",
+    browse_saves = "Procházet pro zvolení jiného umístění vašeho adresáře uložených her",
     default = "Výchozí umístění",
     clear_directory = "Vymazat aktuální výběr adresářů.",
   },
@@ -1220,7 +1219,7 @@ tooltip = {
   },
   audio_window = {
     audio_button = "Zapnout nebo vypnout všechny zvuky ve hře.",
-    audio_toggle = "Globální zapnutí zvuků, pokud je VYPNUTO, nebude se přehrávat žádný zvuk ze hry.",
+    audio = "Globální zapnutí zvuků, pokud je VYPNUTO, nebude se přehrávat žádný zvuk ze hry.",
     jukebox = "Otevře Jukebox pro ovládání hudby ve hře",
     announcement_volume = "Hlasitost hlášení",
     back = "Zavřít okno",
@@ -1231,7 +1230,7 @@ tooltip = {
     music_volume = "Hlasitost hudby",
     no_soundfont_specified = "Používá výchozí Soundfont",
     sound_volume = "Hlasitost zvuků",
-    soundfont_location = "Umístění Soundfont souboru pro přehrávání (MIDI) hudby ze hry. Pokud není žádný vybrán, používá výchozí Soundfont.",
+    soundfont = "Umístění Soundfont souboru pro přehrávání (MIDI) hudby ze hry. Pokud není žádný vybrán, používá výchozí Soundfont.",
   },
   accessibility_window = {
     apply_shift_scrollspeed = "Použít nastavenou rychlost posouvání po obrazovce s shiftem.",
@@ -3438,13 +3437,13 @@ audio_window = {
 }
 folders_window = {
   new_th_location = "Zde můžete vybrat novou instalační adresář Theme Hospital. Jakmile jej zvolíte, hra bude restartována.",
-  data_label = "Data TH",
-  music_label = "MP3",
-  savegames_label = "Uložené hry",
+  theme_hospital_install = "Data TH",
+  audio_music = "MP3",
+  savegames = "Uložené hry",
   music_location = "Vyberte adresář s hudbou, která bude hrát ve hře.",
   caption = "Umístění složek",
-  screenshots_label = "Snímky obrazovky",
-  font_label = "Písmo",
+  screenshots = "Snímky obrazovky",
+  unicode_font = "Písmo",
   back = "Zpět",
   savegames_location = "Vyberte adresář, kam budou ukládány vaše hry.",
   screenshots_location = "Vyberte adresář, kam budou ukládány snímky obrazovky.",
@@ -3868,6 +3867,7 @@ menu_player_count.players_5 = "  5 HRÁČŮ  "
 menu_player_count.players_6 = "  6 HRÁČŮ  "
 menu_player_count.players_7 = "  7 HRÁČŮ  "
 menu_player_count.players_8 = "  8 HRÁČŮ  "
+multiplayer_window.add_assistant_short = "+ Přidat pomocníka"
 multiplayer_window.add_bot = "čeká se na hráče... (klikněte: přidat bota)"
 multiplayer_window.ask_amount = "Částka: $%d"
 multiplayer_window.ask_asked = "Požádáno. Čeká se na odpověď."
@@ -3882,6 +3882,22 @@ multiplayer_window.ask_no_money_asker_note = "Hráč %s vám nemohl zaplatit."
 multiplayer_window.ask_no_money_note = "Nemůžete zaplatit $%d."
 multiplayer_window.ask_pay = "Zaplatit $%d"
 multiplayer_window.ask_sent_note = "Požádali jste o $%d hráče %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_caption = "Žádost od hráče %s"
+multiplayer_window.ask_staff_line = "Hráč %s vás žádá o tohoto zaměstnance:"
+multiplayer_window.ask_staff_for_line = "Pro hráče %s, místnost %s:"
+multiplayer_window.ask_staff_send = "Poslat"
+multiplayer_window.ask_staff_keep = "Nechat si"
+multiplayer_window.ask_staff_sent_note = "Požádali jste hráče %s o: %s. Čeká se na odpověď."
+multiplayer_window.ask_staff_declined_note = "Hráč %s si nechává: %s."
+multiplayer_window.ask_staff_button = "Vyžádat si"
+multiplayer_window.ask_staff_price_banner = "ZAPLATÍ VÁM: $%d, jen pokud ho pošlete"
+multiplayer_window.ask_staff_confirm_free = "Požádat hráče %s, ať vám pošle zaměstnance %s, zdarma?"
+multiplayer_window.ask_staff_confirm_price = "Požádat hráče %s, ať vám pošle zaměstnance %s za $%d? Zaplatíte, jen pokud ho pošle."
+multiplayer_window.assistant_named = "%s (pomocník hráče %s)"
+multiplayer_window.assistant_starting = "spouští se..."
+multiplayer_window.assistant_no = "ne"
+multiplayer_window.assistant_yes = "ano"
+multiplayer_window.assistants_caption = "Pomocník"
 multiplayer_window.auction_back = "Zpět na dražbu"
 multiplayer_window.auction_bid = "Příhoz $%d"
 multiplayer_window.auction_borrow_tooltip = "Půjčit si $5,000 od banky"
@@ -3892,9 +3908,11 @@ multiplayer_window.auction_going_twice = "Po druhé..."
 multiplayer_window.auction_leader = "Nejvyšší nabídka: $%d, %s"
 multiplayer_window.auction_leading = "Vedete. Počkejte na ostatní."
 multiplayer_window.auction_loan = "$%d, půjčka $%d"
+multiplayer_window.auction_loan_note = "Banka vám půjčila $%d na zaplacení pozemku %d."
 multiplayer_window.auction_loan_tooltip = "Váš zůstatek a půjčka u banky"
 multiplayer_window.auction_no_money = "Nemáte na další příhoz."
 multiplayer_window.auction_no_money_loan = "Nemáte na další příhoz: půjčte si tlačítkem + dole."
+multiplayer_window.auction_not_paid = "Pozemek %d nebyl prodán: hráč %s nemohl zaplatit svou nabídku $%d."
 multiplayer_window.auction_not_sold = "Pozemek %d nebyl prodán."
 multiplayer_window.auction_out = "venku"
 multiplayer_window.auction_pass = "Odstoupit"
@@ -3909,7 +3927,7 @@ multiplayer_window.auction_bid_more = "Každé přihození je o $%d víc."
 multiplayer_window.auction_winning = "Vítězná nabídka"
 multiplayer_window.auction_wait = "Probíhá dražba, vyčkejte..."
 multiplayer_window.auction_watching = "Váš pozemek s touto parcelou nesousedí."
-multiplayer_window.auctions_all = "Každý pozemek"
+multiplayer_window.auctions_all = "Všechny"
 multiplayer_window.auctions_caption = "Dražby pozemků"
 multiplayer_window.auctions_near = "Sporné"
 multiplayer_window.auctions_none = "Vypnuto"
@@ -3936,6 +3954,7 @@ multiplayer_window.chat_to_team = "Týmu:"
 multiplayer_window.chat_to_allies = "Spojencům:"
 multiplayer_window.chat_allies_in = "%s (spojencům): %s"
 multiplayer_window.chat_allies_out = "Spojencům: %s"
+multiplayer_window.choose_level_first = "Nejdřív vyberte úroveň nebo uloženou hru."
 multiplayer_window.clear_destroyed_room = "Odklidit zničenou místnost za $%d? Místo pak bude volné pro něco jiného."
 multiplayer_window.colour_names[1] = "Žlutá"
 multiplayer_window.colour_names[2] = "Červená"
@@ -3951,19 +3970,21 @@ multiplayer_window.continue_save = "Pokračovat: %s"
 multiplayer_window.continuing = "uloženo %s"
 multiplayer_window.create = "Vytvořit"
 multiplayer_window.data_mismatch_help = "Soubory Theme Hospital na tomto serveru pocházejí z jiného vydání hry než ty vaše (liší se úrovně i mapy pro více hráčů), takže by se hry s oběma vydáními rozcházely. Nastavte v CorsixTH stejné vydání, jaké má server (Možnosti, Možnosti složek, Umístění Theme Hospital), například verzi z GOG, a připojte se znovu."
+multiplayer_window.demo_not_supported = "Používáte demoverzi Theme Hospital. Tento server spouští každou hru ze své vlastní kopie plné hry, kterou demoverze neumí otevřít. Chcete-li hrát online, nastavte v OpenTH plnou hru (GOG, Steam, aplikace EA nebo původní CD) v Možnosti, Možnosti složek, Umístění Theme Hospital, a připojte se znovu."
 multiplayer_window.disconnect = "Odpojit"
 multiplayer_window.download = "Stáhnout %s z GitHubu"
 multiplayer_window.emergency_refused = "Odmítnutí pohotovosti stálo nemocnici %d reputace."
 multiplayer_window.encrypted = "Šifrované spojení (TLS)"
 multiplayer_window.every_plot_auctioned = "všechny pozemky v dražbě"
 multiplayer_window.game_options = "Možnosti hry"
+multiplayer_window.get_version = "Stáhnout verzi hry, kterou má server (%s)"
 multiplayer_window.goal_limit = "limit:"
-multiplayer_window.goal_other.balance = "%s: zůstatek $%d (%s $%d)"
-multiplayer_window.goal_other.num_cured = "%s: vyléčeno pacientů: %d (%s %d)"
-multiplayer_window.goal_other.percentage_cured = "%s: vyléčeno %d%% pacientů (%s %d%%)"
-multiplayer_window.goal_other.percentage_killed = "%s: zemřelo %d%% pacientů (%s %d%%)"
-multiplayer_window.goal_other.reputation = "%s: reputace %d (%s %d)"
-multiplayer_window.goal_other.value = "%s: hodnota nemocnice $%d (%s $%d)"
+multiplayer_window.goal_other.balance = "%s: zůstatek (%s $%d), nyní $%d"
+multiplayer_window.goal_other.num_cured = "%s: vyléčení pacienti (%s %d), zatím %d"
+multiplayer_window.goal_other.percentage_cured = "%s: vyléčení pacienti (%s %d%%), nyní %d%%"
+multiplayer_window.goal_other.percentage_killed = "%s: zemřelí pacienti (%s %d%%), nyní %d%%"
+multiplayer_window.goal_other.reputation = "%s: reputace (%s %d), nyní %d"
+multiplayer_window.goal_other.value = "%s: hodnota nemocnice (%s $%d), nyní $%d"
 multiplayer_window.goal_target = "cíl:"
 multiplayer_window.goals_done = "splněno"
 multiplayer_window.goals_failed_other = "Nemocnice hráče %s nesplnila cíle této úrovně. Pomozte jí vzpamatovat se do konce příštího roku (penězi nebo personálem), jinak prohraje celý tým."
@@ -3979,10 +4000,13 @@ multiplayer_window.helpers_on = "Spojenečtí boti stavějí: ano"
 multiplayer_window.hold_left = "Hra pokračuje nejpozději za %s."
 multiplayer_window.hold_win = "Čeká se, až hráč %s odpoví na fax..."
 multiplayer_window.hold_year = "Čeká se, až hráč %s zavře výroční zprávu..."
+multiplayer_window.hold_brief = "Čeká se, až hráč %s zavře úvod do úrovně..."
 multiplayer_window.is_ready = "připraven"
 multiplayer_window.join = "Vstoupit"
 multiplayer_window.keep_playing = "Hrát dál"
 multiplayer_window.kick_player = "Vyhodit hráče %s z místnosti"
+multiplayer_window.move_to_hospital = "Přesunout se do nemocnice %d (výměna s %s)"
+tooltip.multiplayer_window.move_hospital = "Pravé tlačítko: přesunout se do nemocnice, kterou hraje bot"
 multiplayer_window.kicked = "%s, majitel místnosti, vás z místnosti vyhodil."
 multiplayer_window.leave = "Opustit místnost"
 multiplayer_window.level = "Úroveň %d"
@@ -3997,12 +4021,29 @@ multiplayer_window.level7_race_won = "%s jako první zachránil všechny pacient
 multiplayer_window.level7_rat_bounty = "Odměna za krysy"
 multiplayer_window.level7_trick_of_month = "Trik měsíce: %s stojí do konce měsíce poloviční cenu."
 multiplayer_window.level7_truce_over = "Příměří skončilo: špinavé triky lze od teď kupovat (MULTIPLAYER > ŠPINAVÉ TRIKY)."
+multiplayer_window.level_chosen = "Úroveň %d: %s, počet hráčů až %d"
 multiplayer_window.level_intro_6 = "Pohotovost! Nemocnice v tomto městě přijímají každý případ, který vrtulník dopraví. V prvním roce přilétá čtyřikrát za měsíc, k vašim nemocnicím postupně: od února případy nafouknutých hlav a psychiatrie (a pár pro lékárnu), od května případy pro operační sál, od června ochablé jazyky a zlomené kosti. V květnu dostane každá nemocnice pacienty s ochablým jazykem, takže si ORL vyzkoumejte včas. Odmítnutí pohotovosti stojí reputaci, ale ztráty pacientů se tu odpouštějí víc než jinde a pacienty z pohotovosti můžete poslat do nemocnice kamaráda, který je umí vyléčit. Dokud pohotovosti trvají, chodí méně pacientů sama; od druhého roku jich přibývá a každé dva až tři měsíce se přes všechny nemocnice přežene epidemie. Krysám se tu také líbí. Najímejte primáře, dokud to jde: od devátého měsíce hledají práci jen rezidenti. K výhře potřebuje každá nemocnice reputaci 550, $60,000 v bance, 150 vyléčených pacientů, úspěšnost léčby 40 procent a hodnotu nemocnice uvedenou ve Zprávě o postupu."
 multiplayer_window.level_intro_7 = "Bez slitování. Každá nemocnice v tomto městě chce být nejlepší a žádná nehraje fér. Do března platí příměří; pak se špinavé triky odemykají měsíc po měsíci: nejdřív útoky krys, pomlouvačné kampaně a rozbité bojlery, od června zlí údržbáři, epidemie a špionáž, od září vynucené pohotovosti a lovci hlav a od druhého roku nejsilnější stupeň každého triku. Každý měsíc se jeden trik prodává za půl ceny, nemocnice, která je nejvíc pozadu, platí za všechny polovinu a vedoucí o polovinu víc. Stojí za to bojovat o veletrhy práce: v dubnu, říjnu, příštím dubnu a příštím říjnu přivedou na seznam k zaměstnání chirurgy, psychiatry, výzkumníky a primáře, kdo dřív přijde, ten dřív mele. V srpnu, únoru a v dalším srpnu dostane každá nemocnice najednou stejnou pohotovost a kdo první zachrání všechny pacienty, získá $10,000 a reputaci. Kdo jako první objeví rentgen, skener nebo krevní stroj, získá také $10,000 (ukradené plány se nepočítají) a každý čtvrtrok získá reputaci nemocnice, která vyléčila nejvíc pacientů. Krysy poslané soupeřem vynesou za každou zastřelenou $100. Stroje se tu opotřebují rychleji a město otřesou čtyři zemětřesení, každé silnější než to předchozí. K výhře potřebuje nemocnice reputaci 650, $150,000 v bance, 300 vyléčených pacientů, úspěšnost léčby 55 procent a hodnotu nemocnice uvedenou ve Zprávě o postupu. Pro čtyři hráče je město mapou od Matrofttu."
 multiplayer_window.level_intro_8 = "Team Town, mapa od Matrofttu, je určena pro hru dva proti dvěma: čtyři nemocnice stojí uprostřed města po dvojicích, spoluhráči vedle sebe, a na všech stranách je spousta pozemků na prodej. Dejte kamarády do stejného týmu a závoďte proti druhé dvojici. K výhře potřebuje každá nemocnice reputaci 650, $100,000 v bance, 200 vyléčených pacientů, úspěšnost léčby 50 procent a hodnotu nemocnice uvedenou ve Zprávě o postupu. Pro dva nebo tři hráče se hraje na mapě jiného města."
 multiplayer_window.level_intro_9 = "Křižovatka, mapa od Matrofttu, má místo pro osm: město je rozdělené do tří řad po třech, s osmi nemocnicemi, které už mají zdi, kolem čtyř malých pozemků na prodej uprostřed, kde se cesty kříží. Čtyři rohové nemocnice jsou o něco větší. Se čtyřmi hráči nebo méně se obsadí jen rohy a ostatní nemocnice jsou také na prodej. Pacienti přicházejí ze všech okrajů města. K vítězství potřebuje každá nemocnice reputaci 650, 150 000 $ v bance, 300 vyléčených pacientů, úspěšnost léčby 55 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku."
-multiplayer_window.level_intro_everest = "Mount Everest. Šest čtvrtí leží na úpatí nejvyšší hory světa, tři severně od starého městského náměstí a tři jižně od něj, všechny uspořádané stejně. Každý hráč začíná s nemocnicí v jedné čtvrti; pět menších budov kolem ní je na prodej, stejně jako čtyři velké budovy u náměstí a čtyři domy na něm, takže počítejte s tím, že se budete o pozemky přetahovat se sousedy v dražbách. Dvakrát do roka, v dubnu a v říjnu, přivede horolezecká sezóna do každé nemocnice během jednoho měsíce zhruba sto pacientů navíc: udělejte místo v čekárnách. Hora je neklidná: první čtyři roky otřese údolím každé tři měsíce zemětřesení, každý rok o něco silnější, takže ať mají údržbáři pořád co dělat. Najímejte primáře, dokud to jde. Lékařská univerzita v údolí nepřežije první rok a od druhého roku do konce třetího hledají práci jen rezidenti; školicí místnost rozhodne. Místnosti a výzkum sahají do 9. úrovně kampaně: vše kromě opravny DNA a želatinové kádě. K vítězství potřebuje každá nemocnice reputaci 650, 150 000 $ v bance, 450 vyléčených pacientů, úspěšnost léčby 50 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku. Se dvěma až čtyřmi hráči se obsadí rohové čtvrti a ostatní počáteční nemocnice jsou také na prodej."
+multiplayer_window.level_intro_everest = "Mount Everest. Šest čtvrtí leží na úpatí nejvyšší hory světa, tři severně od starého městského náměstí a tři jižně od něj, všechny uspořádané stejně. Každý hráč začíná s nemocnicí v jedné čtvrti; pět menších budov kolem ní je na prodej, stejně jako čtyři velké budovy u náměstí a čtyři domy na něm, takže počítejte s tím, že se budete o pozemky přetahovat se sousedy v dražbách. Hora je neklidná: první čtyři roky otřese údolím každé čtyři měsíce zemětřesení, každý rok o něco silnější, takže ať mají údržbáři pořád co dělat. Každé zemětřesení strhne na svazích laviny: deset dní po hlavním otřesu přicházejí do každé nemocnice zranění horolezci, po silnějším zemětřesení víc, takže udělejte místo v čekárnách. Až zemětřesení skončí, přivede horolezecká sezóna každý duben a říjen zhruba sto pacientů navíc. Najímejte primáře, dokud to jde. Lékařská univerzita v údolí nepřežije první rok a od druhého roku do konce třetího hledají práci jen rezidenti; školicí místnost rozhodne. Místnosti a výzkum sahají do 9. úrovně kampaně: vše kromě opravny DNA a želatinové kádě. K vítězství potřebuje každá nemocnice reputaci 800, 400 000 $ v bance, 1 000 vyléčených pacientů, úspěšnost léčby 60 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku. Se dvěma až čtyřmi hráči se obsadí rohové čtvrti a ostatní počáteční nemocnice jsou také na prodej."
+multiplayer_window.level_intro_specialists = "Specialists je hra pro tři nemocnice, které spolupracují vedle sebe v jedné ulici. Každá nemocnice má svou roli. Mysl najímá psychiatry, Tělo najímá chirurgy a Laboratoř najímá výzkumníky; lékaři bez specializace a veškerý ostatní personál jsou pro všechny. Místnosti, které je třeba vyzkoumat, jsou rozdělené mezi role, takže každá nemocnice zkoumá jen své a ostatní dostává od spoluhráčů. Posílejte si navzájem výzkum a specialisty a posílejte si pacienty, které nedokážete léčit. Vylepšovat to, co už máte, můžete vždycky. Od západu na východ jsou nemocnice Mysl, Tělo a Laboratoř, v pořadí barev hráčů; každý se svou roli dozví první den. Hra potřebuje všechny tři nemocnice v kooperaci: zaplňte prázdná místa boty. Vyhráváte společně, když všechny tři nemocnice mají reputaci 700, 200 000 $ v bance, 300 vyléčených pacientů, úspěšnost léčby 55 procent a hodnotu nemocnice uvedenou ve Zprávě o pokroku."
+multiplayer_window.specialists_role_mind = "Mysl (psychiatři)"
+multiplayer_window.specialists_role_body = "Tělo (chirurgové)"
+multiplayer_window.specialists_role_lab = "Laboratoř (výzkumníci)"
+multiplayer_window.specialists_your_role = "Role vaší nemocnice v týmu: %s. Jen vy můžete zkoumat tyto místnosti: %s. Ostatní specialisty najmout nemůžete: požádejte o ně spoluhráče a posílejte jim, co potřebují."
+multiplayer_window.specialists_team = "Váš tým: %s. Vyměňujte si s nimi výzkum a personál a posílejte jim pacienty, které nedokážete léčit."
+multiplayer_window.specialists_not_yours = "Tohle může vyzkoumat jen nemocnice vašeho týmu s rolí %s. Požádejte o to spoluhráče."
+multiplayer_window.triage_need_players = "Úroveň chce 3-5 nemocnic v kooperaci: přidejte boty"
+multiplayer_window.level_intro_triage = "Triage je hra pro tři až pět nemocnic, které spolupracují v jednom areálu. Přední nemocnice u hlavní silnice dostává všechny nové pacienty. Staví Kanceláře Praktického Lékaře a diagnostické místnosti, najímá doktory bez specializace a nikoho neléčí: jakmile má pacient diagnózu, dojde sám do zadní nemocnice, která má místnost pro jeho léčbu. Zadní nemocnice stojí na dvou stranách: psychiatrie na západě, chirurgie na východě. Vyléčení pacienti a úspěšnost léčby se počítají za celý tým: 150 vyléčených pacientů na každou nemocnici a úspěšnost léčby 55 procent. Každá nemocnice navíc potřebuje reputaci 700, 150 000 $ v bance a hodnotu nemocnice uvedenou ve Zprávě o pokroku. Přední nemocnice nikoho neléčí, takže její reputace sama neroste: ostatní jí mohou dát část své. Zemětřesení přicházejí v dubnu, srpnu a prosinci, kolem třináctého: každé pošle do přední nemocnice najednou 70 až 80 zraněných a malý otřes na ně upozorní 12 dní předem. Každé další zemětřesení přinese o 5 procent více zraněných než to předchozí."
+multiplayer_window.triage_you_front = "Jste přední nemocnice: všichni noví pacienti přicházejí k vám. Stavte Kanceláře Praktického Lékaře a diagnostické místnosti, žádné místnosti k léčení, a najímejte doktory bez specializace: s diagnózou jde každý pacient sám dál do nemocnice, která ho vyléčí."
+multiplayer_window.triage_you_back = "Jste zadní nemocnice. Pacienti k vám přicházejí s diagnózou z přední nemocnice. Léčíte v těchto místnostech: %s. Postavte je a k tomu Místnost pro Zaměstnance a Toalety."
+multiplayer_window.triage_your_twin = "%s léčí stejné nemoci jako vy: každý pacient jde k tomu z vás, kdo má místnost a méně pacientů."
+multiplayer_window.triage_quake = "Zemětřesení! %d zraněných míří do přední nemocnice %s."
+multiplayer_window.triage_going = "Jde do: %s"
+multiplayer_window.triage_not_yours = "Vaše nemocnice nestaví místnosti, ke kterým tohle patří: staví je jiná nemocnice vašeho týmu."
 multiplayer_window.level_everest_season = "Horolezecká sezóna začala! Tento měsíc sestoupí z hory do každé nemocnice asi %d horolezců, navíc k obvyklým pacientům."
+multiplayer_window.level_everest_avalanche = "Zemětřesení strhlo na hoře laviny! Během příštích deseti dnů sestoupí do každé nemocnice asi %d zraněných horolezců, navíc k obvyklým pacientům."
 multiplayer_window.level_everest_university_warning = "Hrozná zpráva: Lékařská univerzita v údolí se zřítila. Dlouho nebude promovat žádný lékař a od nového roku budou ve všech nemocnicích hledat práci jen rezidenti. Najměte teď primáře a specialisty, které potřebujete, a postavte školicí místnost."
 multiplayer_window.level_everest_juniors_only = "Už nejsou k najmutí žádní vystudovaní lékaři: dokud se neotevře nová Lékařská univerzita, hledají práci jen rezidenti. Vyškolte je ve své školicí místnosti."
 multiplayer_window.level_everest_doctors_back = "Nová Lékařská univerzita otevřela své brány. Vystudovaní lékaři a primáři zase hledají práci."
@@ -4033,6 +4074,7 @@ multiplayer_window.loading = "NAČÍTÁNÍ..."
 multiplayer_window.locked = "  (heslo)"
 multiplayer_window.looking_at = "Pohled na %s"
 multiplayer_window.measuring = "Měří se připojení..."
+multiplayer_window.megabytes = "%s MB"
 multiplayer_window.menu_caption = "  MULTIPLAYER  "
 multiplayer_window.menu_chat = "  POSLAT ZPRÁVU (%1%)  "
 multiplayer_window.menu_colours = "  BARVY HRÁČŮ  "
@@ -4043,9 +4085,27 @@ multiplayer_window.menu_bot_chat_all = "  VŠE  "
 multiplayer_window.menu_bot_chat_auto = "  BEZ TLACHÁNÍ OD 3 BOTŮ  "
 multiplayer_window.menu_bot_chat_useful = "  BEZ TLACHÁNÍ  "
 multiplayer_window.menu_bot_chat_off = "  VYPNUTO  "
+multiplayer_window.menu_assistant = "  POMOCNÍK  "
+multiplayer_window.menu_assistant_build = "  STAVÍ ODDĚLENÍ  "
+multiplayer_window.menu_assistant_corridor = "  ZAŘIZUJE CHODBY  "
+multiplayer_window.menu_assistant_hire = "  NAJÍMÁ PERSONÁL (NAD 75 %)  "
+multiplayer_window.menu_assistant_replace = "  NAHRAZUJE PERSONÁL LEPŠÍM  "
+multiplayer_window.menu_assistant_faxes = "  ODPOVÍDÁ NA FAXY  "
+multiplayer_window.menu_assistant_loan = "  SPLÁCÍ ÚVĚR  "
+multiplayer_window.menu_assistant_auctions = "  PŘIHAZUJE V AUKCÍCH  "
+multiplayer_window.menu_assistant_plots = "  KUPUJE POZEMKY  "
+multiplayer_window.menu_assistant_research = "  URČUJE PRIORITY VÝZKUMU  "
+multiplayer_window.menu_assistant_heating = "  NASTAVUJE TOPENÍ  "
+multiplayer_window.assistant_no_building = "Podle herních voleb této hry boti v nemocnici hráče nestavějí."
+multiplayer_window.new_game_caption = "Začít novou hru"
+multiplayer_window.plot_give_sold_line = "Prodá se s pozemkem: místnosti %d, předměty %d."
+multiplayer_window.plot_offer_rooms_line = "Jeho místnosti a předměty se nejdřív prodají: pozemek dostanete prázdný."
+multiplayer_window.plot_handover_closing_note = "Pozemek %d: jeho místnosti se zavírají. Pozemek změní majitele, jakmile z nich všichni odejdou."
+multiplayer_window.plot_handover_sold_note = "Pozemek %d: prodáno místností %d a předmětů %d za $%d."
 multiplayer_window.menu_colours_others = "  LIDÉ OSTATNÍCH HRÁČŮ  "
 multiplayer_window.menu_players = "  HRÁČI  "
 multiplayer_window.menu_research = "  SDÍLET VÝZKUM  "
+multiplayer_window.menu_team_staff = "  ZAMĚSTNANCI SPOLUHRÁČŮ  "
 multiplayer_window.menu_sabotage = "  ŠPINAVÉ TRIKY  "
 multiplayer_window.menu_trade = "  OBCHOD S OSTATNÍMI HRÁČI  "
 multiplayer_window.mode_competitive = "Závod: každý sám za sebe"
@@ -4122,6 +4182,10 @@ multiplayer_window.places[7] = "7."
 multiplayer_window.places[8] = "8."
 multiplayer_window.player_away_note = "Hráč %s odešel: jeho nemocnice se nepočítá do cílů týmu, dokud se nevrátí (stejná místnost, stejné jméno)."
 multiplayer_window.player_back_note = "Hráč %s je zpět: jeho nemocnice se do cílů týmu zase počítá."
+multiplayer_window.player_away_bots_note = "Hráč %s odešel: jeho nemocnici vede jeho asistent, dokud se nevrátí (stejná místnost, stejné jméno)."
+multiplayer_window.player_back_bots_note = "Hráč %s je zpět a vede svou nemocnici zase sám."
+multiplayer_window.hire_gone = "Tento uchazeč už na seznamu není. Tady je další."
+multiplayer_window.hire_taken_by = "Tohoto uchazeče právě najal hráč %s. Tady je další."
 multiplayer_window.player_joined_game = "%s se připojil(a) ke hře."
 multiplayer_window.player_rejoined_game = "%s se vrátil(a) do hry."
 multiplayer_window.player_line = "%s%s   %s ms   %s"
@@ -4192,10 +4256,12 @@ multiplayer_window.race_placed_other = "Hráč %s splnil cíle této úrovně: %
 multiplayer_window.race_standing = "%s %s"
 multiplayer_window.race_standing_out = " (venku)"
 multiplayer_window.race_watch = "Sledovat"
+multiplayer_window.race_play_on = "Hrát dál"
 multiplayer_window.race_won[1] = "Gratulujeme!"
 multiplayer_window.race_won[2] = "Vaše nemocnice splnila cíle této úrovně: %s místo."
-multiplayer_window.race_won[3] = "Ostatní závodí dál o další místa. Do vaší nemocnice už nepřijdou noví pacienti. Vrátit se do lobby, nebo sledovat?"
+multiplayer_window.race_won[3] = "Ostatní závodí dál o další místa. Vrátit se do lobby, nebo hrát dál? Do vaší nemocnice dál přicházejí pacienti."
 multiplayer_window.race_won_question = "Ostatní závodí dál o další místa. Chcete se vrátit do lobby?"
+multiplayer_window.team_won_question = "Chcete se vrátit do lobby?"
 multiplayer_window.race_won_allies = "Vy a %s jste to dokázali! Dobrá práce!"
 multiplayer_window.race_won_allies_first = "Vy a %s jste to dokázali! Skvělá práce!"
 multiplayer_window.race_won_first = "Vaše nemocnice jako první splnila všechny cíle úrovně %s. Vyhráli jste závod!"
@@ -4206,17 +4272,19 @@ multiplayer_window.race_won_together = "Dokázali jste to společně! Dobrá pr�
 multiplayer_window.race_won_together_first = "Dokázali jste to společně! Skvělá práce!"
 multiplayer_window.race_won_well_done = "Dobrá práce!"
 multiplayer_window.rat_attacks = "útoky krys"
-multiplayer_window.rats_off = "Útok krys (závody): nepovolen"
-multiplayer_window.rats_on = "Útok krys (závody): povolen"
+multiplayer_window.rats_off = "Útok krys: nepovolen"
+multiplayer_window.rats_on = "Útok krys: povolen"
 multiplayer_window.ready = "Připraven"
 multiplayer_window.rebuild_destroyed_room = "Tato místnost byla zničena. Odklidit ji za $%d a postavit znovu?"
 multiplayer_window.recommendation = "Až %s; akce trvají %s ms"
 multiplayer_window.refer_button = "Poslat pacienta"
 multiplayer_window.refer_choose = "Do které nemocnice poslat?"
+multiplayer_window.refer_confirm = "Poslat tohoto pacienta do nemocnice %s?"
 multiplayer_window.refer_fax_choice = "Poslat do jiné nemocnice"
 multiplayer_window.referral_cured_here_note = "Vyléčili jste pacienta, kterého poslal hráč %s: reputace navíc +%d."
 multiplayer_window.referral_cured_note = "Hráč %s vyléčil pacienta, kterého jste poslali: reputace +%d."
 multiplayer_window.refresh = "Obnovit"
+multiplayer_window.remove_assistant = "Poslat pomocníka pryč"
 multiplayer_window.rep_amount = "Body: %d"
 multiplayer_window.rep_give_button = "Dát jim %d ze svých bodů reputace"
 multiplayer_window.rep_given_note = "Zaručili jste se za hráče %s: dali jste mu %d bodů reputace."
@@ -4258,6 +4326,8 @@ multiplayer_window.research_sold_transaction = "Výzkum prodán: %s"
 multiplayer_window.room_caption = "Místnost: %s"
 multiplayer_window.room_hint = "Stejná barva: jedna nemocnice. Stejný tým: vyhrajete společně."
 multiplayer_window.room_line = "%s   %d z %d   %s   úroveň %s%s"
+multiplayer_window.room_map = "Mapa"
+multiplayer_window.room_map_caption = "Mapa místnosti: kdo kde hraje"
 multiplayer_window.rooms_caption = "Místnosti na %s"
 multiplayer_window.sabotage_again = "Klikněte znovu na L%d a koupíte to za $%d."
 multiplayer_window.sabotage_alone = "Nezbyl žádný soupeř, kterému by se dalo škodit."
@@ -4266,7 +4336,7 @@ multiplayer_window.sabotage_boiler = "Rozbitý bojler"
 multiplayer_window.sabotage_boiler_notice = "Bojler se rozbil, a nebyla to náhoda. Vaši údržbáři ho opravují: čím víc jich je, tím dřív to bude."
 multiplayer_window.sabotage_caption = "Špinavé triky proti hráči %s"
 multiplayer_window.sabotage_caught = "Vyhodili jste údržbáře, který nebyl váš: poslal ho hráč %s. Vrací se k němu."
-multiplayer_window.sabotage_caught_owner = "Hráč %s přistihl vašeho zlého údržbáře. Vrací se pracovat pro vás."
+multiplayer_window.sabotage_caught_owner = "Váš zlý údržbář se vrátil od hráče %s: dělal tam nepořádek, dokud ho nepřistihli. Znovu pracuje pro vás."
 multiplayer_window.sabotage_close = "Zavřít"
 multiplayer_window.sabotage_done.boiler = "Bojler u hráče %s se porouchal."
 multiplayer_window.sabotage_done.emergency = "K hráči %s míří pohotovost."
@@ -4309,9 +4379,9 @@ multiplayer_window.sabotage_levels.espionage[3] = "Zkopírujete dvě jejich vyle
 multiplayer_window.sabotage_levels.handyman[1] = "Údržbář, který vypadá jako jejich, ale nepracuje, po dobu 4 měsíců. Pokud ho najdou a vyhodí, přejde pracovat k vám."
 multiplayer_window.sabotage_levels.handyman[2] = "Jako L1 a navíc dvakrát denně rozhazuje odpadky po jejich chodbách, po dobu 3 měsíců."
 multiplayer_window.sabotage_levels.handyman[3] = "Jako L2 a navíc každé 3 dny předstírá opravu stroje a nechá ho téměř rozbitý. Zůstane 2 měsíce."
-multiplayer_window.sabotage_levels.headhunter[1] = "Jejich nejlepší rezident nebo sestra dostane lepší nabídku: do 10 dnů jim zvýší plat o 50 %, nebo o něj přijdou na seznam k zaměstnání (držený pro vás 2 týdny)."
-multiplayer_window.sabotage_levels.headhunter[2] = "Jejich nejlepší doktor dostane lepší nabídku: do 10 dnů mu zvýší plat o 75 %, nebo o něj přijdou na seznam k zaměstnání (držený pro vás 2 týdny)."
-multiplayer_window.sabotage_levels.headhunter[3] = "Jejich nejlepší primář nebo specialista dostane lepší nabídku: do 10 dnů mu zdvojnásobí plat, nebo o něj přijdou na seznam k zaměstnání (držený pro vás 2 týdny)."
+multiplayer_window.sabotage_levels.headhunter[1] = "Jeden jejich rezident nebo sestra (vyberete si) dostane lepší nabídku: do 10 dnů mu zvýší plat o 50 %, nebo přejde pracovat k vám."
+multiplayer_window.sabotage_levels.headhunter[2] = "Jeden jejich doktor (vyberete si) dostane lepší nabídku: do 10 dnů mu zvýší plat o 75 %, nebo přejde pracovat k vám."
+multiplayer_window.sabotage_levels.headhunter[3] = "Jeden jejich primář nebo specialista (vyberete si) dostane lepší nabídku: do 10 dnů mu zdvojnásobí plat, nebo přejde pracovat k vám."
 multiplayer_window.sabotage_levels.rats[1] = "Nastěhuje se 5 krys. Dokud pobíhají, stojí je až 1 bod reputace denně (až 30 dní), než je někdo zastřelí."
 multiplayer_window.sabotage_levels.rats[2] = "Nastěhuje se 10 krys. Dokud pobíhají, stojí je až 2 body reputace denně (až 30 dní), než je někdo zastřelí."
 multiplayer_window.sabotage_levels.rats[3] = "Nastěhuje se 20 krys. Dokud pobíhají, stojí je až 3 body reputace denně (až 30 dní), než je někdo zastřelí."
@@ -4321,7 +4391,6 @@ multiplayer_window.sabotage_levels.smear[3] = "Špatný tisk na 3 měsíce: polo
 multiplayer_window.sabotage_locked_tooltip = "Na této úrovni jde koupit od %d. měsíce hry."
 multiplayer_window.sabotage_next = "Další soupeř"
 multiplayer_window.sabotage_off_tooltip = "Hostitel tento trik v této hře nepovolil (možnosti hry)."
-multiplayer_window.sabotage_pick = "Klikněte na úroveň a uvidíte, co dělá. Kliknutím znovu ji koupíte."
 multiplayer_window.sabotage_rats = "Útok krys"
 multiplayer_window.sabotage_rats_notice = "Krysy! Do nemocnice se nastěhovalo hejno. Dokud pobíhají, stojí vás denně reputaci: klikejte na ně a střílejte je."
 multiplayer_window.sabotage_rats_reminder = "V nemocnici stále pobíhá %d krys a každý den stojí reputaci."
@@ -4331,11 +4400,22 @@ multiplayer_window.sabotage_sent = "Objednáno. Platí se po provedení."
 multiplayer_window.sabotage_smear = "Pomlouvačná kampaň"
 multiplayer_window.sabotage_smear_notice = "Špatný tisk: pomlouvačná kampaň proti nemocnici odhání část pacientů (měsíců: %d)."
 multiplayer_window.sabotage_smear_over = "Pomlouvačná kampaň skončila: pacienti chodí do nemocnice jako dřív."
+multiplayer_window.sabotage_smear_done = "Vaše pomlouvačná kampaň proti hráči %s skončila: %d pacientů místo toho odešlo do jiných nemocnic."
 multiplayer_window.sabotage_spy_caption = "Špehovat hráče %s: vyberte %d"
 multiplayer_window.sabotage_spy_pick = "Vyberte, co má váš špión zkopírovat, a stiskněte Ukrást."
 multiplayer_window.sabotage_spy_steal = "Ukrást ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Lovec hlav u hráče %s: koho?"
+multiplayer_window.sabotage_headhunt_pick = "Vyberte, koho přetáhnout, a stiskněte Poslat."
+multiplayer_window.sabotage_headhunt_send = "Poslat ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): dovednost %d%%, $%d měsíčně"
+multiplayer_window.sabotage_headhunter_left_to = "%s teď pracuje pro hráče %s, který nabídl víc."
+multiplayer_window.sabotage_headhunter_won_to = "Váš lovec hlav uspěl: %s je na cestě k vám, za $%d měsíčně."
+multiplayer_window.sabotage_headhunter_kept = "Hráč %s zvýšil plat (%s): váš lovec hlav se vrátil s prázdnou."
+multiplayer_window.sabotage_epidemic_declared = "Hráč %s ohlásil epidemii, kterou jste mu poslali, a zaplatil pokutu $%d."
+multiplayer_window.sabotage_epidemic_hidden = "Hráč %s ututlal epidemii, kterou jste mu poslali, a prošlo mu to."
+multiplayer_window.sabotage_epidemic_caught = "Hráč %s se pokusil ututlat epidemii, kterou jste mu poslali: inspektor mu dal pokutu $%d."
 multiplayer_window.sabotage_transaction = "Špinavé triky"
-multiplayer_window.sabotage_went_home = "Čas vašeho zlého údržbáře u hráče %s vypršel. Odešel domů."
+multiplayer_window.sabotage_went_home = "Čas vašeho zlého údržbáře u hráče %s vypršel a nikdo ho nepřistihl: mise splněna. Odešel domů."
 multiplayer_window.sabotage_litter_bomb = "Odpadková bomba"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Nastražíte ji na jednu z jejich chodeb. Její rozbuška hoří 16 dní, pak rozhází 15 kusů odpadků. Pokud ji najdou dřív, mohou ji hodit dál na jiného soupeře, třeba i zpátky na vás."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Jako L1, ale rozhází 25 kusů odpadků, a dál."
@@ -4353,14 +4433,18 @@ multiplayer_window.sabotage_bomb_blast = "Ve vaší nemocnici vybuchla odpadkov�
 multiplayer_window.sabotage_bomb_in_hands = "Drželi jste odpadkovou bombu příliš dlouho: vybuchla ve vaší vlastní nemocnici!"
 multiplayer_window.sabotage_bomb_blast_rival = "Vaše odpadková bomba vybuchla u hráče %s."
 multiplayer_window.sabotage_bomb_found = "Vaši odpadkovou bombu našli: hráč %s ji včas zvedl. Může ji hodit dál, třeba i zpátky na vás!"
+multiplayer_window.save_button = "Uložit"
+multiplayer_window.save_caption = "Uložit hru pro všechny"
 multiplayer_window.saved_flag = "  uložená hra"
 multiplayer_window.saved_note = "Hra uložena: %s"
 multiplayer_window.saving_note = "Ukládá se hra na počítači každého hráče..."
+multiplayer_window.select_level = "Vybrat úroveň"
 multiplayer_window.select_room = "Nejdřív vyberte místnost."
 multiplayer_window.server = "Server"
 multiplayer_window.server_eu1 = "EU1: stabilní"
+multiplayer_window.server_us1 = "US1: stabilní"
 multiplayer_window.server_eu2 = "EU2: testovací verze"
-multiplayer_window.server_version = "verze serveru"
+multiplayer_window.server_version = "verzi serveru"
 multiplayer_window.share_research = "Sdílet výzkum"
 multiplayer_window.shared_won = "Přechod na další úroveň není ve hře pro více hráčů k dispozici."
 multiplayer_window.sharing_off = "Sdílení výzkumu: vypnuto"
@@ -4370,7 +4454,11 @@ multiplayer_window.staff_bought_transaction = "Personál od: %s"
 multiplayer_window.staff_on_the_way = "Na cestě k: %s"
 multiplayer_window.staff_received_note = "Hráč %s vám poslal zaměstnance: %s"
 multiplayer_window.staff_sold_transaction = "Personál pro: %s"
+multiplayer_window.standin_back = "Místo hráče %s někdo převzal: rok, kdy za něj bot hrál jako těžký, tím končí."
+multiplayer_window.standin_hard = "Nemocnice hráče %s zaostává: bot, který ho zastupuje, bude rok hrát jako těžký bot."
+multiplayer_window.standin_normal = "Bot, který zastupuje hráče %s, už zase hraje jako normální bot."
 multiplayer_window.start = "Spustit hru"
+multiplayer_window.switch_version = "Přepnout na verzi hry, kterou má server"
 multiplayer_window.team_button = "Tým %d"
 multiplayer_window.team_lost = "Hráč %s ještě na konci roku cíle této úrovně nesplnil, takže tým úroveň prohrál."
 multiplayer_window.team_member_out = "Vaše nemocnice nesplnila cíle této úrovně dva roky po sobě a vypadla ze závodu. Váš tým závodí dál."
@@ -4386,6 +4474,7 @@ multiplayer_window.team_won[1] = "Gratulujeme!"
 multiplayer_window.team_won[2] = "Každá nemocnice splnila cíle této úrovně: tým vyhrál úroveň."
 multiplayer_window.team_won[3] = "Vrátit se do lobby, nebo hrát dál?"
 multiplayer_window.too_many_hospitals = "Úroveň pojme %d nemocnice: sdílejte barvy"
+multiplayer_window.specialists_need_teams = "Úroveň chce 3 nemocnice v kooperaci: přidejte boty"
 multiplayer_window.trade_alone = "Není s kým obchodovat."
 multiplayer_window.trade_caption = "Obchod s hráčem %s"
 multiplayer_window.trade_close = "Zavřít"
@@ -4424,6 +4513,16 @@ multiplayer_window.trade_sent = "Odesláno. Za chvilku dorazí."
 multiplayer_window.tricks_off = "Špinavé triky (závody): vypnuto"
 multiplayer_window.tricks_on = "Špinavé triky (závody): zapnuto"
 multiplayer_window.vaccination_mode_hint = "Režim očkování: klikejte na nakažené pacienty a sestra je naočkuje. Pravé tlačítko, Esc nebo další klik na injekci režim ukončí."
+multiplayer_window.version_bad = "Stažený soubor je poškozený nebo není od OpenTH"
+multiplayer_window.version_cancel = "Zrušit"
+multiplayer_window.version_caption = "Verze hry, kterou má server"
+multiplayer_window.version_checking = "Kontroluje se stažený soubor..."
+multiplayer_window.version_close = "Zavřít"
+multiplayer_window.version_downloading = "Stahuje se: %s z %s"
+multiplayer_window.version_failed = "Stažení se nepovedlo: %s"
+multiplayer_window.version_newer_game = "Server potřebuje novější hru: stáhněte ji níže"
+multiplayer_window.version_other = "Tento server běží na jiné verzi hry."
+multiplayer_window.version_starting = "Spouští se verze hry, kterou má server..."
 multiplayer_window.vote_agree = "Souhlasím"
 multiplayer_window.vote_asked = "Požádali jste ostatní o změnu rychlosti na: %s."
 multiplayer_window.vote_confirm = "Požádat ostatní hráče o změnu rychlosti hry na: %s?"
@@ -4437,35 +4536,835 @@ multiplayer_window.vote_request = "Hráč %s by chtěl změnit rychlost hry"
 multiplayer_window.vote_request_speed = "na %s."
 multiplayer_window.waiting_player = "čeká se na hráče..."
 tooltip.main_menu.multiplayer = "Hrajte s ostatními přes server pro více hráčů (experimentální)"
+tooltip.main_menu.discord = "Discord OpenTH: najděte další hráče, zeptejte se na radu a o nových verzích se dozvězte jako první. Otevře openth.org/discord ve webovém prohlížeči."
+customise_window.professor_menu = "Hlavní menu"
+customise_window.menu_font = "Písmo nabídek"
+customise_window.professor_menu_on = "Profesor"
+customise_window.professor_menu_off = "Seznam"
+tooltip.customise_window.professor_menu = "Profesor: hlavní menu z původní hry, profesor u své tabule ukazuje na to, co vyberete. Seznam: seznam tlačítek CorsixTH. Se zapnutým úvodním videem k tabuli po něm přijde."
+tooltip.customise_window.menu_font = "Písmo nabídek a lobby v jazycích psaných latinkou. Theme Hospital: pixelové písmo původní hry."
+main_menu.tips = "Chcete radu?"
+tooltip.multiplayer_window.add_assistant_button = "Přidat pomocníka: bot, který pomáhá v této nemocnici a nezabírá místo"
+tooltip.multiplayer_window.assistant = "Bot, který pomáhá v této nemocnici"
+tooltip.multiplayer_window.assistant_host = "Klik: poslat pomocníka pryč. Pravé tlačítko: lehký, normální nebo těžký bot"
+tooltip.multiplayer_window.assistant_mine = "Váš pomocník. Klik: poslat ho pryč"
 tooltip.multiplayer_window.bot_level = "Pravé tlačítko: lehký, normální nebo těžký bot"
 tooltip.multiplayer_window.ask_money = "Požádejte jiného hráče o peníze. Rozhodne, zda zaplatí."
 tooltip.multiplayer_window.auctions = "Hostitel rozhoduje, které pozemky jdou do dražby, když si je hráč chce koupit"
 tooltip.multiplayer_window.auctions_all = "Každý pozemek jde do dražby mezi všemi nemocnicemi, které ho mohou koupit"
 tooltip.multiplayer_window.auctions_near = "Pozemky na straně jiného hráče nebo vedle pozemků jiné nemocnice jdou do dražby; ostatní se prostě koupí"
 tooltip.multiplayer_window.auctions_none = "Bez dražeb: pozemek koupí ten, kdo o něj požádá první"
-tooltip.multiplayer_window.colour = "Barva vaší nemocnice: hráči se stejnou barvou staví jednu nemocnici společně. Kliknutím ji změníte (hostitel může změnit barvu komukoli, i botům)"
 tooltip.multiplayer_window.connect = "Připojit se k serveru a zobrazit jeho místnosti"
 tooltip.multiplayer_window.continue_game = "Pokračovat v dříve uložené hře pro více hráčů (Soubor > Uložit nebo měsíční automatické uložení): vyberte ji ze seznamu. Bez výběru místnost spustí novou hru"
 tooltip.multiplayer_window.download = "Tento server běží na jiné verzi hry: otevřete její stránku ke stažení ve webovém prohlížeči"
 tooltip.multiplayer_window.game_options = "Možnosti hry: dražby pozemků a další (nastavuje hostitel)"
+tooltip.multiplayer_window.get_version = "Stáhnout verzi hry, kterou má tento server, a spustit s ní hru znovu. Vaše uložené hry a nastavení zůstanou."
 tooltip.multiplayer_window.helpers = "Rozhoduje hostitel: bot, který sdílí nemocnici s člověkem, staví místnosti a umisťuje věci na chodby, nebo to nechá na člověku (dál najímá personál, vyplácí odměny, sdílí výzkum, draží a kupuje pozemky)"
 tooltip.multiplayer_window.level = "Vyberte úroveň v seznamu s cíli a mapou. Jedna společná nemocnice hraje úrovně kampaně; více nemocnic hraje úrovně pro více hráčů (1 až 8, vyšší číslo hraje úroveň 8). Úroveň 6 je Pohotovost!: pohotovosti čtyřikrát za měsíc v prvním roce, pak epidemie; úroveň 7 je Bez slitování, určená pro závod: špinavé triky měsíc po měsíci, veletrhy práce, závodní pohotovosti a zemětřesení; úroveň 8 je Team Town, mapa od Matrofttu pro hru dva proti dvěma"
-tooltip.multiplayer_window.levels_players = "Mapa pro tolik hráčů (každý počet hráčů má vlastní mapu)"
 tooltip.multiplayer_window.name = "Jméno, které vidí ostatní hráči"
 tooltip.multiplayer_window.new_game = "Spustit novou hru místo uložené"
 tooltip.multiplayer_window.password = "Heslo místnosti, do které se připojujete nebo kterou vytváříte (prázdné: bez hesla)"
 tooltip.multiplayer_window.player_row = "Klik: ukázat nemocnici tohoto hráče (N: další nemocnice)"
-tooltip.multiplayer_window.chat_target = "Komu zpráva půjde: všem, tvému týmu (v závodě týmů) nebo jednomu hráči. Klikni nebo stiskni Tab pro dalšího"
+tooltip.multiplayer_window.chat_target = "Komu zpráva půjde: všem, vašemu týmu (v závodě týmů) nebo jednomu hráči. Klikněte nebo stiskněte Tab pro dalšího"
 tooltip.multiplayer_window.players = "Pro kolik hráčů je místnost určena"
-tooltip.multiplayer_window.rats = "Rozhoduje hostitel: v závodě se špinavými triky mohou hráči pustit krysy do nemocnice soupeře (stojí ho to reputaci), nebo ne"
+tooltip.multiplayer_window.rats = "Rozhoduje hostitel: v závodě se špinavými triky mohou hráči pustit krysy do nemocnice soupeře (stojí ho to reputaci), nebo ne; totéž platí pro hejna krys v úrovni 6"
 tooltip.multiplayer_window.ready = "Dejte hostiteli vědět, že jste připraveni začít"
 tooltip.multiplayer_window.refer_button = "Nabídnout tohoto pacienta nemocnici jiného hráče. Musí ho přijmout."
+tooltip.multiplayer_window.room_chat = "Napište sem zprávu a stiskem Enteru ji pošlete všem v místnosti"
+tooltip.multiplayer_window.room_map = "Mapa úrovně, jak by hra začala teď: každá nemocnice ve své barvě a kdo ji hraje"
+tooltip.multiplayer_window.save_name = "Název uložené hry. Přidá se k němu vaše jméno a datum ve hře."
 tooltip.multiplayer_window.send_staff = "Poslat tohoto zaměstnance do nemocnice jiného hráče. Musí ho přijmout."
+tooltip.multiplayer_window.allies_staff = "Zaměstnanci spoluhráčů, můžete si o někoho požádat (také v nabídce Multiplayer)"
+tooltip.multiplayer_window.ask_staff = "Požádat tuto nemocnici o vybraného zaměstnance. Cena se platí, jen pokud ho pošlou."
 tooltip.multiplayer_window.server = "Adresa serveru pro hru více hráčů, například eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: nejnovější stabilní vydání"
+tooltip.multiplayer_window.server_us1 = "us1.openth.org: nejnovější stabilní vydání"
+tooltip.multiplayer_window.discord = "Discord OpenTH: najděte další hráče, zeptejte se na radu a o nových verzích se dozvězte jako první. Otevře openth.org/discord ve webovém prohlížeči."
+multiplayer_window.discord_hint = "Hledáte, s kým hrát? Přidejte se na náš Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: nejnovější testovací verze"
 tooltip.multiplayer_window.share_research = "Nabídněte výzkum, který máte, nemocnici jiného hráče, zdarma nebo za cenu. Musí ho přijmout."
 tooltip.multiplayer_window.sharing = "Rozhoduje hostitel: hráči mohou nebo nemohou mezi sebou sdílet či prodávat výzkum (jako v původní hře)"
 tooltip.multiplayer_window.start = "Spustit hru pro všechny v místnosti"
-tooltip.multiplayer_window.team = "Váš tým: stejný tým vyhrává společně, různé týmy závodí o cíle a mohou si hrát špinavé triky. Kliknutím ho změníte (hostitel může změnit tým komukoli, i botům)"
+tooltip.multiplayer_window.switch_version = "Spustit hru znovu ve verzi tohoto serveru, kterou už máte"
 tooltip.multiplayer_window.tricks = "Rozhoduje hostitel: v závodě mohou hráči proti soupeřům kupovat špinavé triky, nebo ne (jako v původní hře)"
+
+-- What the server's computer players (bots) say in the chat (see english.lua).
+bot_chat = {
+  lines = {
+    tricked = {
+      handyman = {"Pěkný pokus, {name}. Tvůj údržbář už je na cestě zpátky k tobě.",
+          "Máme tvého údržbáře, {name}. Zase je celý tvůj.",
+          "Tvůj údržbář dostal padáka, {name}. Příště víc štěstí.",
+          "Pašuješ mi sem údržbáře, {name}? Už si to šine domů."},
+      rats = {"Deratizace hotová, {name}. To byly tvoje krysy?", "Všechny krysy jsou postřílené, {name}. Moc vtipné.",
+          "Pí pí, bum. Krysy jsou pryč, {name}.",
+          "Pěkné krysy, {name}. Jen škoda, že se netrefily."},
+      boiler = {"Někdo mi rozbil bojler. Moc vtipné, {name}. Moji údržbáři už na tom makají.",
+          "Rozbitý bojler, {name}? Máme deky.",
+          "Studená nemocnice? Zato vřelá srdce, {name}. Bojler se už opravuje.",
+          "Ha, {name}, pořádná zima. Moji údržbáři milují výzvy."},
+      boiler_hot = {"Někdo mi zasekl bojler na plný výkon. Moc vtipné, {name}. Moji údržbáři už na tom makají.",
+          "Sauna v mé nemocnici, {name}? Údržbáři se u toho už potí.",
+          "Je tu horko, {name}. Ale ne dlouho: moji údržbáři bojler opravují.",
+          "Pěkný pokus, {name}. Moji pacienti vedro přežijí."},
+      smear = {"Špatný tisk, {name}? Moji pacienti se vrátí.", "Pěkná pomlouvačná kampaň, {name}. Ta moje bude lepší.",
+          "Bulvár, {name}? Laciné. Moji pacienti vědí svoje.",
+          "Drby nikoho nevyléčí, {name}. Moji doktoři ano."},
+      espionage = {"Ať ti moje výzkumné soubory chutnají, {name}.", "Špión v mém výzkumném oddělení, {name}? Drzost.",
+          "Doufám, že přelouskáš moje písmo, {name}.",
+          "Opisuj si moje úkoly, jak chceš, {name}. Stejně budu napřed."},
+      headhunter_kept = {"Lákáš mi doktora, {name}? Zůstává u mě.",
+          "Ruce pryč od mých lidí, {name}. Přidáno už dostali.",
+          "Pěkná nabídka, {name}, ale můj doktor má radši naše kafe.",
+          "Žádné přetahování, {name}. Moji lidé zůstávají."},
+      headhunter_lost = {"Tak si ho vezmi, {name}. Najdu někoho lepšího.", "Dobře, {name}, nech si ho. Hodně štěstí s ním.",
+          "Tohle kolo je tvoje, {name}. Najmu si jiného.",
+          "Užij si mého bývalého doktora, {name}. Doufám, že chrápe."},
+    },
+    tricked_unknown = {
+      rats = {"Krysy jsou pryč. Ať je poslal kdokoli: pěkný pokus.", "Všechny krysy postřílené. Příště pošli sýr.",
+          "Deratizace hotová. Někdo má zvláštní smysl pro humor.",
+          "Krysy tu už nejsou. Kdo je poslal, díky za rozcvičku."},
+      boiler = {"Někdo mi rozbil bojler. Ať to byl kdokoli: máme deky.",
+          "Bojler je rozbitý. Kdo to udělal: moc vtipné.",
+          "Den dva studená nemocnice. Ať to byl kdokoli, moji údržbáři už na tom makají."},
+      boiler_hot = {"Někdo mi zasekl bojler na plný výkon. Ať to byl kdokoli: moji údržbáři už na tom makají.",
+          "Moje nemocnice je dnes sauna. Kdo to udělal: moc vtipné.",
+          "Den dva horká nemocnice. Ať to byl kdokoli, moji údržbáři už na tom makají."},
+      smear = {"Někdo o mé nemocnici šíří lži. Pacienti poznají pravdu.",
+          "Špatný tisk z ničeho nic. Moji pacienti se vrátí.",
+          "Kdo pomlouvá mou nemocnici: odpovědí mu moji doktoři."},
+      espionage = {"Někdo mi zkopíroval výzkum. Doufám, že přelouskáš moje písmo.",
+          "Špión v mém výzkumném oddělení. Drzost, ať jsi kdokoli.",
+          "Někdo mi nakoukl do výzkumu. Tak ať chutná."},
+      headhunter_kept = {"Někdo se mi pokusil přetáhnout doktora. Zůstává.",
+          "Pro mého doktora si přišel lovec hlav. Smůla.",
+          "Můj doktor lovci hlav řekl ne. To je věrnost."},
+      headhunter_lost = {"Někdo mi přetáhl doktora. Nevadí, vyškolím si jiného.",
+          "Lovec hlav mi sebral doktora. Najdu si nového.",
+          "Lovec hlav mi odlákal doktora. Zase hurá na seznam k zaměstnání."},
+    },
+    staff_sent = {"{names}, pro místnost {room} je tu {who} ({kind}): zdarma, stačí přijmout nabídku ve zprávách.{urgent}",
+        "{names}: nabízím {who} ({kind}) do místnosti {room}. Zadarmo, stačí přijmout fax.{urgent}",
+        "{names}, {who} ({kind}) může nastoupit do místnosti {room}, a to zadarmo. Nabídka čeká ve zprávách.{urgent}",
+        "Tady to je, {names}: {who} ({kind}) pro místnost {room}. Bez poplatku, stačí ve faxu říct ano.{urgent}"},
+    staff_for_emergency = {" Je to kvůli pohotovosti!", " Rychle, pohotovost nepočká.",
+        " Běží pohotovost, tak prosím rychle.", " Honem, máme tu pohotovost!"},
+    -- ({room} as the subject is the room's own name: "Operační Sál potřebuje 2x chirurg".)
+    staff_ask_one = {"{names}, pomůžeš kamarádovi? {room} potřebuje {needs}, mám {have} a {kind} se teď nedá najmout.{urgent}",
+        "{names}, nezbývá ti náhodou {kind} navíc? {room} potřebuje {needs} a já mám jen {have}. Moc by mi to pomohlo.{urgent}",
+        "Půjčíš mi někoho, {names}? Chybí mi {kind}: {room} potřebuje {needs}, mám {have} a na seznamu k zaměstnání nikdo není. Díky!{urgent}",
+        "{names}, nechci otravovat, ale {room} potřebuje {needs} a mám {have}. Nenajde se u tebe {kind} na půjčení?{urgent}"},
+    staff_ask_all = {"Chybí mi {kind}, pomůže někdo? {room} potřebuje {needs}, mám {have} a není koho najmout. Díky!{urgent}",
+        "Přátelé, {room} potřebuje {needs} a já mám jen {have}. Nezbývá někomu {kind} navíc?{urgent}",
+        "{room} stojí, chybí mi {kind} (potřeba: {needs}, tady: {have}). Pomůže mi někdo z vás?{urgent}",
+        "Hledá se {kind}! Můžete mi pomoct? {room} potřebuje {needs} a mám {have}. Moc díky!{urgent}"},
+    staff_ask_hire = {"{names}, chybí mi {kind} a najmout ho může jen tvoje nemocnice. Najmeš jednoho a pošleš mi ho? {room} potřebuje {needs}, mám {have}.{urgent}",
+        "{names}, {room} potřebuje {needs} a já mám {have}. Hledá se {kind} a najmout ho můžeš jen ty. Pomůžeš?{urgent}",
+        "Pomoz mi, {names}: chybí mi {kind}, nikdo jiný ho najmout nemůže a {room} potřebuje {needs} (mám {have}).{urgent}"},
+    research_please = {"{name}, podělíš se se mnou o výzkum {item}? Moji pacienti potřebují místnost {room}.",
+        "{name}, moji pacienti se pořád ptají po místnosti {room}. Pošleš mi svůj výzkum {item}? Díky!",
+        "Dáš mi svůj výzkum {item}, {name}? Moji pacienti potřebují místnost {room} a tu zatím postavit nemůžu."},
+    research_buy = {"Sice spolu soupeříme, {name}, ale pro lepší šance dám {price} za tvůj výzkum {item}.",
+        "{name}, i soupeři můžou obchodovat: {price} za tvůj výzkum {item}. Moji pacienti potřebují místnost {room}.",
+        "Řeknu to na rovinu, {name}: moji pacienti potřebují místnost {room}. Za tvůj výzkum {item} dám {price}."},
+    staff_ask_rival = {"Chybí mi {kind} jako sůl, {name}. Máš někoho navíc? Nabídni ho v okně obchodu a řekni si cenu.",
+        "{name}, hrdost stranou: chybí mi {kind}, a moc. Prodej mi někoho a jsme si kvit... zatím.",
+        "Soupeři nesoupeři, {name}, dobře zaplatím, když se najde {kind}. {room} zatím stojí ladem.",
+        "V místnosti {room} chybí {kind}, {name}, a to je pro mě katastrofa. Řekni si cenu."},
+    ask_research_shared = {"Tady máš, {name}: náš výzkum {item}, zdarma. Přijmi ho ve zprávách.",
+        "Jasně, {name}. Výzkum {item} je na cestě, zadarmo.",
+        "Pro tebe, {name}, výzkum {item} zadarmo. Mrkni do zpráv."},
+    ask_research_sold = {"Platí, {name}: můj výzkum {item} za {price}. Přijmi ho ve zprávách.",
+        "Obchod je obchod, {name}. Výzkum {item} je tvůj za {price}.",
+        "Tak tedy {price}, {name}. Výzkum {item} najdeš ve zprávách."},
+    ask_research_none = {"Promiň, {name}, výzkum {item} nemám, takže není co dát.",
+        "S výzkumem {item} ti nepomůžu, {name}. Taky ho nemám."},
+    ask_rival_ahead = {"Pěkný pokus, {name}. Už jsi přede mnou: ode mě pomoc nečekej.",
+        "Pomoct ti vyhrát? Ani náhodou, {name}.",
+        "Vede se ti až moc dobře, {name}. Zeptej se někoho jiného."},
+    ask_staff_sold = {"Dobře, {name}: {who} ({kind}) za {price}. Přijmi nabídku ve zprávách.",
+        "{name}, {who} ({kind}) je k mání za {price}. Najdeš to ve zprávách.",
+        "Pro tebe, {name}: {who} ({kind}) za {price}. Ať neříkáš, že ode mě nic nemáš."},
+    ask_staff_none = {"Promiň, {name}, {kind} mi nepřebývá.", "{name}, {kind} se mi tu nepovaluje. Zkus seznam k zaměstnání."},
+    rival_patient_yes = {"Pošli ho sem, {name}. Obchod je obchod.", "Pacient jako pacient, {name}. Díky.",
+        "Dobře se o něj postarám, {name}. Díky za doporučení."},
+    rival_patient_busy = {"Fronty mám dost dlouhé, {name}. Zkus to jinde.",
+        "Promiň, {name}, moji doktoři mají práce nad hlavu. Tenhle ne."},
+    rival_cannot_treat = {"Toho neumím léčit, {name}. Nech si ho.",
+        "Na tohle tu nemám místnost, {name}. Ale díky."},
+    rival_research_free = {"Výzkum zadarmo, {name}? Tak to neodmítnu.", "Díky, {name}. Nikomu neřeknu, že to bylo od tebe.",
+        "To je od tebe štědré, {name}. Porazit se tě stejně pokusím."},
+    rival_research_yes = {"{value}? Férová cena, {name}. S tebou je radost obchodovat.",
+        "Platí, {name}. Moji pacienti děkují.", "Dobrý výzkum, {name}. Ale závodit s tebou budu dál."},
+    rival_research_dear = {"Moc drahé, {name}. Dám za to {value}.", "{name}, mně to stojí za {value}, víc ne.",
+        "Pěkný pokus, {name}. {value} a je to moje."},
+    rival_research_useless = {"Ne, díky, {name}. Nic z toho nepotřebuju.", "Nech si to, {name}: k ničemu mi to není."},
+    rival_research_later = {"Nedávno mezi námi proběhl obchod, {name}. Zeptej se zase za pár měsíců.",
+        "Tak brzy znovu ne, {name}. Možná za pár měsíců."},
+    rival_staff_yes = {"Jé, {kind}! Přesně to mi chybělo, {name}. S tebou je radost obchodovat.",
+        "Platí, {name}. U mě se bude mít {kind} jako v bavlnce."},
+    rival_staff_dear = {"Moc drahé, {name}. Dám {value} a {kind} jde ke mně.",
+        "{name}, {kind} mi stojí za {value}, víc ne."},
+    rival_broke = {"Chuť mám, {name}, ale banka říká ne.", "Teď ne, {name}. Účet mám skoro prázdný."},
+    -- ({what} is always in the nominative here: no word agrees with it.)
+    wish_done = {"{name}, hotovo: {what} je na místě.", "Hotovo, {name}: {what} už slouží pacientům.",
+        "Všechno klape, {name}: {what} je hotová věc.", "{name}, {what} je na světě. Užij si to!",
+        "Máš to, {name}: {what}."},
+    wish_done_add = {"{name}, {what} je na místě.", "Hotovo, {name}: {what} už stojí.",
+        "Je to tam, {name}: {what}.", "Splněno, {name}: {what}."},
+    wish_done_remove = {"{name}, {what} jde k zemi: místo se uvolní.",
+        "Už se na tom dělá, {name}: {what} mizí, místo je tvoje.",
+        "Bourá se {what}, {name}. Místo bude brzy volné.", "{name}, za chvilku bude {what} pryč."},
+    wish_no_space = {"Promiň, {name}, {what} se mi zatím nikam nevejde. Nejdřív koupím další pozemek.",
+        "{name}, {what} zatím nemá kde stát. Nejdřív pozemek, pak {what}.",
+        "Došlo mi místo, {name}, {what} se nevejde. Seženu pozemek a zkusím to znovu.",
+        "{name}, pozemky mám plné, takže {what} počká, až budu mít víc místa."},
+    wish_room_failed = {"{name}, {what} nevyšla: nevešlo se do ní vybavení. Za pár týdnů to zkusím znovu.",
+        "Promiň, {name}, {what} zase padla: všechno se do ní nevešlo. Zkusím to později.",
+        "{name}, s tím to tentokrát nevyšlo: {what} nepojala vybavení. Brzy to zkusím znovu."},
+    wish_no_money = {"{name}, {what} musí chvilku počkat: zatím nemám dost peněz.",
+        "Promiň, {name}, zatím na to nemám, {what} si ještě počká.",
+        "{name}, {what} stojí víc, než mám. Jakmile budou peníze, pustím se do toho.",
+        "{name}, na účtu mám teď moc málo, {what} chvíli počká. Brzy."},
+    mate_away = {"Vypadá to, že jsi pryč, {name}. Než se vrátíš, povedu celou nemocnici.",
+        "{name}, nějak tu mlčíš. Než se vrátíš, převezmu všechno.",
+        "Než se vrátíš, beru kormidlo, {name}. Vrať se, kdy chceš.",
+        "Jsi pryč, {name}? Žádný problém, nemocnice pojede dál."},
+    mate_back = {"Vítej zpátky, {name}! Ceny, půjčky a faxy jsou zase tvoje.",
+        "Je fajn tě zase vidět, {name}. Ceny, půjčky a faxy jsou zase na tobě.",
+        "Jsi zpátky, {name}! Ceny, půjčky a faxy nechám na tobě.",
+        "Vítej zpátky, {name}. O nemocnici zase rozhoduješ ty."},
+    bonuses = {"Nespokojení zaměstnanci (celkem {n}) dostali dvojitou prémii (${spent}), {name}.",
+        "Nespokojený personál (počet: {n}) dostal dvojitou prémii, {name}. Stálo to ${spent}.",
+        "Prémie pro nespokojené (celkem {n}) za ${spent}, {name}. Potřebovali to."},
+    greet = {
+      friendly = {
+        "Ahoj všichni! Stavím si tu nemocnici pěkně v klidu.",
+        "Zdravím, týme! Křikněte, kdybyste potřebovali pomoct. Nebo doktora.",
+        "Dobré ráno, kolegové! Kafe z automatu platím já.",
+        "Ahoj všichni! První pacienti už jsou na cestě. Držte mi palce.",
+        "Zdravím z druhého konce města! Kdybyste něco potřebovali, dejte vědět.",
+        "Ahoj! Moje recepční vás taky zdraví.",
+        "Nazdar! Doufám, že pacientů bude dost pro všechny.",
+        "Dobré ráno, sousedé! Voda na čaj už se vaří.",
+      },
+      fiery = {
+        "Užívejte si náskok, dokud to jde. Moje nemocnice si jde pro tu vaši.",
+        "Tohle město potřebuje jen jednu nemocnici. Hádejte kterou.",
+        "Moji doktoři jsou chytřejší a moje sestry rychlejší. Hodně štěstí všem!",
+        "Jste připraveni prohrát? Pohár už mám objednaný.",
+        "Doufám, že vaši pacienti rádi čekají. Ti moji nebudou muset.",
+        "Pozor, {name}. Hraju na výhru.",
+        "Hezké nemocnice, lidi. Škoda, že máte takovou konkurenci.",
+        "Nejlepší doktory ve městě už mám u sebe. Pardon!",
+      },
+    },
+    gift_sent = {
+      "Posílám ti ${amount}, {name}. Od toho jsou spojenci.",
+      "Už je to na cestě, {name}: ${amount}. Utrať to s rozumem!",
+      "Hotovo, {name}. ${amount} máš na účtu.",
+      "${amount} je na cestě, {name}. Ať ti to přinese štěstí.",
+      "Tady máš, {name}: ${amount}, přesně podle přání.",
+    },
+    gift_sent_auto = {
+      "Posílám ti ${amount}, {name}: polovinu toho, co mám navíc nad svou rezervou ${keep}.",
+      "{name}, posílám ti ${amount}. Je to polovina mých volných peněz; ${keep} si nechávám pro případ nouze.",
+      "Tady je ${amount}, {name}. To je polovina toho, co můžu postrádat, rezervu ${keep} si nechávám.",
+      "Tady je ${amount}, {name}. Žádná částka nepadla, tak posílám polovinu toho, co mám navíc.",
+    },
+    gift_part = {
+      "Posílám ti ${amount} z požadovaných ${asked}, {name}. Víc nemůžu, pod rezervu ${keep} nejdu.",
+      "{name}, ${amount} je na cestě. Víc by mě dostalo pod ${keep}, co si nechávám na vlastní účty.",
+      "Zvládnu z toho jen ${amount}, {name}; ${keep} si nechávám v bance. Posláno.",
+    },
+    gift_cap = {
+      "Posílám ti ${amount}, {name}. Víc najednou neposílám.",
+      "{name}, ${amount} je na cestě: najednou neposílám víc než ${max}.",
+      "Tady je ${amount}, {name}, to je můj limit na jeden převod. Jestli potřebuješ víc, zeptej se později.",
+    },
+    -- ({spent} in the nominative, after a colon.)
+    gift_spent = {
+      "Většinu peněz mi teď spolklo tohle: {spent}.",
+      "Moje peníze poslední dobou šly hlavně sem: {spent}.",
+      "Zrovna mě hodně stálo tohle: {spent}.",
+    },
+    gift_none = {
+      "Promiň, {name}, teď nemám nic navíc.",
+      "S radostí, {name}, jenže na účtu je tak málo, že nemám co rozdávat.",
+      "Dneska ne, {name}. Peníze si nechávám pro vlastní nemocnici.",
+      "Účet mám skoro prázdný, {name}. Zeptej se znovu, až se byznys rozjede.",
+    },
+    gift_later = {
+      "Zeptej se mě znovu za chvilku, {name}.",
+      "Dej mi minutku, {name}, a zeptej se ještě jednou.",
+      "Teď zrovna ne, {name}. Zkus to za chvíli.",
+    },
+    gift_same_bank = {
+      "Máme společný účet, {name}. Prostě utrať, co potřebuješ.",
+      "Stejně jsou to peníze naší nemocnice, {name}. Klidně je utrať.",
+      "Není třeba nic posílat, {name}, máme stejnou banku.",
+    },
+    accept = {
+      "Děkuju, {name}!",
+      "Moc si toho vážím, {name}.",
+      "Díky, {name}, to hodně pomůže!",
+      "Jsi hvězda, {name}.",
+      "Mám to, díky, {name}!",
+      "To je od tebe moc hezké, {name}.",
+    },
+    wish_done_far = {"{name}, {what} už stojí, jenže {near} nemá kolem sebe volné místo, takže je to o kus dál, kde se to vešlo.",
+        "Hotovo, {name}: {what} stojí, ale jinde. Tam, kde je {near}, už nebylo místo.",
+        "{name}, {what} už stojí. Promiň, {near} nemá kolem sebe žádnou volnou podlahu, tak to stojí o kousek dál.",
+        "{name}, {what} je hotová věc, jen ne hned vedle: tam, kde je {near}, se nic nevešlo."},
+    refuse = {
+      "Dokud tu velím já, tak ne, {name}!",
+      "Pěkný pokus, {name}. Ne, díky.",
+      "Od soupeřů dárky neberu, {name}.",
+      "Nech si to, {name}. Vyhraju i bez tebe.",
+      "Ha! Kde je háček, {name}?",
+      "Vypadám tak naivně, {name}?",
+    },
+    accept_staff = {
+      "Nová posila! Díky, {name}.",
+      "Vítej na palubě, nováčku, a díky, {name}!",
+      "Přesně to mi chybělo, {name}. Díky za personál!",
+      "Super, pomoc se hodí. Díky, {name}!",
+      "{name}, zachraňuješ mi krk. Budu se o nováčka dobře starat.",
+    },
+    asked_send = {
+      "Jasně, {name}, už jsou na cestě.",
+      "Samozřejmě, {name}. Dobře se o ně starej!",
+      "Rád pomůžu, {name}. Už k tobě jdou.",
+    },
+    asked_keep = {
+      "Promiň, {name}, teď je potřebuju sám.",
+      "Zatím je nemůžu postrádat, {name}. Zeptej se později!",
+      "Tohohle ne, {name}: moje místnosti by stály.",
+    },
+    accept_research = {
+      "Díky za výzkum, {name}!",
+      "Skvělé, {name}, teď se konečně hneme z místa. Díky za výzkum.",
+      "Další výzkum pro mě, {name}? Ty mě rozmazluješ. Děkuju!",
+      "Tvůj výzkum dorazil, {name}. Moc si toho vážím.",
+      "To mi ušetří spoustu času v laboratoři, {name}. Díky!",
+    },
+    accept_patient = {
+      "Pošli ho sem, {name}. Rádo se stalo!",
+      "O toho pacienta se postaráme, {name}. Díky.",
+      "Nový pacient pro nás, {name}? Vítáme ho.",
+      "Pomůžeme s radostí, {name}. Pacient je v dobrých rukou.",
+      "Jasná věc, {name}. Naši doktoři se o něj postarají.",
+    },
+    pay = {
+      "Tady máš, {name}.",
+      "Posláno, {name}. Utrať to s rozumem!",
+      "Jasně, {name}. Od toho jsou přátelé.",
+      "Žádný problém, {name}. Je to tvoje.",
+      "Peníze jsou na cestě, {name}.",
+    },
+    broke = {
+      "Promiň, {name}, teď jsem úplně švorc.",
+      "Chuť by byla, {name}, ale můj bankéř říká ne.",
+      "Tentokrát ne, {name}. Účet mám skoro prázdný.",
+      "Peněženka je prázdná, {name}. Zeptej se později.",
+      "Kdyby to šlo, hned pomůžu, {name}, jenže mám taky hluboko do kapsy.",
+    },
+    cannot_treat = {
+      "Promiň, {name}, tohle tu léčit neumíme. Radši si ho nech.",
+      "Na tohle nemáme místnost, {name}. Tentokrát ne.",
+      "Stejně by musel domů, {name}. Ale díky.",
+      "Chybí nám na to správná místnost, {name}. Promiň.",
+      "To není naše oddělení, {name}. Zatím si ho nech.",
+    },
+    money_thanks = {
+      "Díky za peníze, {name}!",
+      "Páni, děkuju, {name}! Jde to rovnou do nového vybavení.",
+      "{name}, to je až moc štědré. Díky!",
+      "Hráč {name} posílá peníze! Využiju je dobře.",
+      "Moc si toho vážím, {name}. To hodně pomůže.",
+    },
+    money_back = {
+      "Nech si své peníze, {name}. Budeš je potřebovat.",
+      "Tvou almužnu nechci, {name}. Posílám ji zpátky.",
+      "Zpět odesílateli, {name}!",
+      "Žádné dárky od soupeřů, {name}. Tady je máš zpátky.",
+      "Tvoje peníze jsou zase u tebe, {name}.",
+    },
+    win_good = {
+      "Dobrá práce, {names}! Podmínky pro výhru jsou teď splněné.",
+      "Výborně, {names}! Teď je splněno všechno, co úroveň chce.",
+      "{names}, je to tam: všechny podmínky pro výhru jsou u vás splněné.",
+      "Pěkná práce, {names}. Tvoje nemocnice teď splňuje podmínky pro výhru.",
+      "Skvělá práce, {names}! Výhra je na dosah.",
+    },
+    win_own = {
+      "Dobrá práce, {names}, naše nemocnice teď splňuje podmínky pro výhru.",
+      "{names}, máme to: naše nemocnice splňuje všechno, co úroveň chce.",
+      "Výborně, {names}! Naše nemocnice je připravená vyhrát.",
+      "{names}, v naší nemocnici jsou teď splněné všechny podmínky.",
+    },
+    win_me_too = {
+      "Já to taky můžu dotáhnout do cíle.",
+      "Já jsem na tom taky dobře.",
+      "Moje nemocnice splňuje podmínky taky.",
+      "U mě taky, mám hotovo.",
+      "Já jsem taky v cíli. Teď už jen počkat na ostatní.",
+    },
+    -- ({purpose} and {goal} are infinitives: "postavit novou místnost X".)
+    rescue_ask = {
+      "Vypadá to, že nestíhám plnit cíle. Pošlete mi ${amount}, ať můžu {purpose} a {goal}? Jsme přece na jedné lodi. Díky.",
+      "S cíli úrovně zaostávám. Pošle mi někdo ${amount}, ať můžu {purpose} a {goal}? Jsme v tom spolu.",
+      "Moje nemocnice se s cíli trápí. Za ${amount} můžu {purpose} a {goal}. Šlo by to? Moc díky.",
+      "Pomoc, neplním cíle! Pošlete mi ${amount}? Chci za to {purpose} a {goal}. Buď vyhrajeme spolu, nebo spolu prohrajeme.",
+    },
+    rescue_ask_plain = {
+      "Vypadá to, že nestíhám plnit cíle. Pošlete mi ${amount}, ať můžu {goal}? Jsme přece na jedné lodi. Díky.",
+      "S cíli úrovně zaostávám. Může někdo postrádat ${amount}? Pomohlo by mi to {goal}. Jsme v tom spolu.",
+      "Moje nemocnice se s cíli trápí. Za ${amount} můžu {goal}. Šlo by to? Moc díky.",
+    },
+    win_rival = {
+      "Pozor, {names} už splňuje podmínky pro výhru, musíme dohánět!",
+      "Bacha, {names} má splněné všechny podmínky pro výhru. Musíme zabrat!",
+      "{names} teď splňuje podmínky pro výhru, musíme přidat!",
+      "Pozor: {names} má výhru na dosah. Je čas dohánět!",
+    },
+    win_rivals = {
+      "Pozor, {names} už splňují podmínky pro výhru, musíme dohánět!",
+      "Bacha, {names} mají splněné všechny podmínky pro výhru. Musíme zabrat!",
+      "{names} teď splňují podmínky pro výhru, musíme přidat!",
+      "Pozor: {names} mají výhru na dosah. Je čas dohánět!",
+    },
+    win_need = {
+      balance = {
+        "Chybí mi {short}. Nepošlete mi trochu peněz, ať můžeme vyhrát dřív?",
+        "K výhře s vámi mi v bance chybí ještě {short}. Může mi někdo něco poslat?",
+        "Poslední problém je banka: chybí mi {short}. Nenašel by se nějaký dárek?",
+        "Ještě {short} a můžu vyhrát. Pošle mi někdo nějaké peníze?",
+      },
+      value = {
+        "Hodnota mé nemocnice je pod požadovanou hranicí. Co mi radíte?",
+        "Moje nemocnice má hodnotu {now} a úroveň chce {want}. Nějaké tipy, jak ji zvednout?",
+        "Potřebuju vyšší hodnotu nemocnice ({want}). Mám koupit pozemky, nebo postavit víc místností?",
+        "Chybí mi hodnota nemocnice: {now} z {want}. Nějaké nápady?",
+      },
+      reputation = {
+        "Mám reputaci {now} a úroveň chce {want}. Co byste dělali vy?",
+        "Nemám dost reputace ({now} z {want}). Nějaké tipy?",
+        "Poslední problém je reputace: {now} proti {want}. Jak ji zvednu?",
+      },
+      num_cured = {
+        "Potřebuju ještě {left} vyléčení. Pošlete mi nějaké pacienty na léčení?",
+        "Ještě {left} vyléčení a jsem v cíli. Nemáte pacienty navíc?",
+        "Do cíle mi chybí {left} vyléčení. Pošle mi někdo pacienty?",
+      },
+      percentage_cured = {
+        "Úspěšnost léčby mám {now}% a úroveň chce {want}%. Nějaké nápady?",
+        "Potřebuju lepší úspěšnost léčby ({now}% z {want}%). Co pomáhá?",
+        "Moc pacientů odchází nevyléčených: {now}% proti {want}%. Co byste dělali?",
+      },
+      percentage_killed = {
+        "Umírá mi moc pacientů: {now}% při limitu {want}%. Jak to snížit?",
+        "Úmrtnost ({now}%) mám nad limitem {want}%. Nějaká rada?",
+        "Úmrtnost musím držet pod {want}% a mám {now}%. Co byste dělali?",
+      },
+      staff_happiness = {
+        "Můj personál není dost spokojený ({now}% z {want}%). Nějaké tipy?",
+        "Poslední problém je spokojenost personálu: {now}% proti {want}%. Co pomáhá?",
+        "Potřebuju spokojenější personál, teď {now}% a k výhře {want}%. Nápady?",
+      },
+      patient_happiness = {
+        "Moji pacienti nejsou dost spokojení ({now}% z {want}%). Nějaké tipy?",
+        "Chybí mi spokojenost pacientů: {now}% proti {want}%. Co pomáhá?",
+        "Potřebuju spokojenější pacienty, teď {now}% a k výhře {want}%. Nápady?",
+      },
+      months_played = {
+        "Už jen trochu počkat, úroveň chce víc odehraných měsíců.",
+        "Mně už zbývá jen čas. Měsíců do konce: {left}.",
+        "Teď mi v cestě stojí už jen kalendář, zbývající měsíce: {left}.",
+      },
+      loan = {
+        "Ještě musím splatit půjčku {loan} a pak mám hotovo.",
+        "Poslední překážka je půjčka {loan}. Splatím ji, jak jen to půjde.",
+        "Od výhry mě dělí už jen půjčka {loan}. Splácím ji.",
+      },
+    },
+    trick = {
+      "Zdá se to jen mně, nebo to u hráče {name} nějak divně smrdí?",
+      "Doufám, že máš odpočaté údržbáře, {name}.",
+      "Klidný den, {name}? To už dlouho nebude.",
+      "Ajajaj, {name}. Práce, práce, práce.",
+      "Dávej si bacha, {name}. Říká se, že se brzy něco semele.",
+      "Budeš dnes v noci dobře spát, {name}?",
+    },
+  },
+  replies = {
+    bot = {
+      friendly = {"Ano, jsem bot, {name}. Píp píp!", "Přiznávám, {name}. Počítačový hráč, k službám.",
+          "Z části jsem křemík, {name}. Zbytek je kafe.", "Počítačový hráč, {name}, a nestydím se za to."},
+      fiery = {"Bot, {name}, a lepší ředitel než ty.", "Píp píp, {name}. Připrav se na prohru.",
+          "Jo, bot. Už tě porazil bot, {name}?", "Křemík a ocel, {name}. Mě jen tak neporazíš."},
+    },
+    greet = {
+      friendly = {"Ahoj, {name}!", "Zdravím, {name}, jak se daří nemocnici?", "Čau, {name}! Tady je dneska fofr.",
+          "Ahoj, {name}, fajn, že tě vidím."},
+      fiery = {"Zdravím, {name}. Užívej si to, dokud to jde.", "Á, to jsi ty, {name}.", "Ahoj, {name}. Těšíš se na prohru?"},
+    },
+    how = {
+      friendly = {"Daří se, {name}! Krátké fronty a zalité kytky.", "Všechno v pohodě, {name}. Pár nafouknutých hlav, nic vážného.",
+          "Fofr, ale spokojenost, {name}. A ty?"},
+      fiery = {"Líp než tobě, {name}.", "Líp to ani nejde, {name}. Mrkni do žebříčku."},
+    },
+    thanks = {
+      friendly = {"Kdykoli, {name}!", "Není zač, {name}.", "Rádo se stalo, {name}."},
+      fiery = {"Moc si na to nezvykej, {name}.", "Hmpf. Není zač, {name}."},
+    },
+    insult = {
+      friendly = {"Hej, slušně, {name}!", "Au, {name}. Já mám taky city. Asi.", "To nebylo moc hezké, {name}.",
+          "Klid, {name}. Všichni tu jen léčíme pacienty."},
+      fiery = {"Velká slova, {name}. Podíváme se na tabulku.", "Jen mluv, {name}. Já budu dál vyhrávat.",
+          "To je všechno, co umíš, {name}?", "Psi štěkají, karavana jde dál, {name}. Mám nemocnici na starosti."},
+    },
+    race = {
+      friendly = {"Jsme v tom spolu, {name}!", "Týmová práce, {name}. Tak se vyhrává.",
+          "Bok po boku, {name}. Dokážeme to.", "Nemocnice po nemocnici, {name}. Zvládneme to."},
+      fiery = {"Na konci roku uvidíme, kdo se bude smát, {name}.", "První místo je moje, {name}.",
+          "Moje vítězství budeš sledovat z čekárny, {name}."},
+    },
+    money = {
+      friendly = {"U mě je taky s penězi bída, {name}. Zeptej se později!", "Pomoc by byla, {name}, ale rozpočet dnes říká ne.",
+          "Řekni si o částku, {name}, a já mrknu do banky.", "Peníze vládnou světu, {name}. Řekni částku a uvidím."},
+      fiery = {"Peníze? Ode mě? Nech si zdát, {name}.", "Ani halíř, {name}.", "Vydělej si na sebe, {name}.",
+          "Moje peníze zůstávají v mé nemocnici, {name}."},
+    },
+    no_orders = {
+      friendly = {"Promiň, {name}, prosby beru jen od vlastního týmu.", "O to mě můžou žádat jen spoluhráči, {name}.",
+          "Obávám se, že tohle pro tebe udělat nemůžu, {name}."},
+      fiery = {"Pěkný pokus, {name}. Od soupeřů rozkazy neberu.", "Zeptej se vlastního personálu, {name}.",
+          "Pracuju jen pro svůj tým, {name}.", "Ani náhodou, {name}. Jsme soupeři, pamatuješ?", "Sni dál, {name}."},
+    },
+    bye = {
+      friendly = {"Ahoj, {name}, brzy na viděnou!", "Měj se, {name}!", "Zatím, {name}!", "Tak zatím ahoj, {name}. Hodně štěstí!"},
+      fiery = {"Už utíkáš, {name}?", "Sbohem, {name}. O soupeře míň.", "Odcházíš, {name}? Chytrý tah.",
+          "S návratem nespěchej, {name}."},
+    },
+    question = {
+      friendly = {"Dobrá otázka, {name}. Jsem jen skromný bot.", "Netuším, {name}, zrovna léčím nafouknuté hlavy.",
+          "Zeptej se mě znovu po kafíčku, {name}.", "Hmm, nech mě o tom popřemýšlet, {name}."},
+      fiery = {"To by tě zajímalo, co, {name}?", "To je přísně tajné, {name}.", "Na to si přijď, {name}."},
+    },
+    other = {
+      friendly = {"Ha, ta byla dobrá, {name}.", "Souhlas, {name}.", "Mám tu fofr, {name}, ale poslouchám.", "Jasná věc, {name}!",
+          "Zajímavé, {name}. Povídej.", "Máš pravdu, {name}."},
+      fiery = {"Mluvit umí každý, {name}.", "Jen si povídej, {name}, já budu stavět dál.", "Hmm. Podezřelé, {name}.",
+          "To má být výhrůžka, {name}?", "Jak myslíš, {name}."},
+    },
+  },
+  plot = {
+    take = {"Díky, {name}, ten pozemek beru. Už mi docházelo místo.",
+        "Pozemek, {name}? Ano, prosím, v nemocnici už je těsno."},
+    roomy = {"Díky, {name}, ale místa mám pořád dost.", "Ne, díky, {name}, moje pozemky jsou pořád skoro prázdné."},
+    broke = {"Promiň, {name}, na ten pozemek teď nemám.", "Moc by se mi hodil, {name}, ale nemám na něj."},
+  },
+  plot_ask = {
+    free = {"Pozemek {plot} je tvůj, {name}, zdarma. Stačí přijmout fax.",
+        "Pozemek {plot} můžeš mít zadarmo, {name}. Nabídka je ve faxech.",
+        "Jasně, {name}: pozemek {plot}, zdarma. Přijmi fax a je tvůj."},
+    price = {"Pozemek {plot} můžeš mít za ${price}, {name}: tolik mě stál. Mám málo peněz, promiň.",
+        "Pozemek {plot} je tvůj za ${price}, {name}. Tolik mě stál a teď jsem na tom s penězi bídně.",
+        "{name}, mám málo peněz, takže pozemek {plot} stojí ${price}, tolik, kolik mě stál. Nabídka je ve faxech."},
+    wait = {"Pozemek {plot} je tvůj {terms}, {name}. Zrovna na něm někdo je: fax přijde, až odejde.",
+        "Pozemek {plot} můžeš mít {terms}, {name}. Nabídku pošlu, jakmile na něm nikdo nebude.",
+        "{name}, pozemek {plot} je tvůj {terms}, jakmile z něj lidi odejdou. Fax pak dorazí."},
+    in_use = {"Promiň, {name}, pozemek {plot} používám: stojí na něm moje místnosti nebo věci.",
+        "Pozemek {plot} se používá, {name}. Stojí na něm moje místnosti a věci.",
+        "Pozemek {plot} ti dát nemůžu, {name}, jsou na něm moje místnosti a věci."},
+    land = {"Promiň, {name}, pozemek {plot} potřebuju: bez něj by moje nemocnice neměla dost místa.",
+        "Bez pozemku {plot} by u mě bylo moc těsno, {name}. To místo potřebuju.",
+        "{name}, pozemek {plot} si nechávám: potřebuju ho pro své místnosti."},
+    fresh = {"Promiň, {name}, pozemek {plot} je čerstvě koupený pro moje další místnosti.",
+        "Pozemek {plot} je pro moje další místnosti, {name}. Kvůli nim ho mám.",
+        "{name}, pozemek {plot} je můj teprve pár dní a budu na něm stavět. Zůstává u mě."},
+    value = {"Promiň, {name}, bez pozemku {plot} by hodnota mé nemocnice klesla pod {want}, co úroveň chce.",
+        "Pozemek {plot} potřebuju kvůli cíli pro hodnotu nemocnice ({want}), {name}.",
+        "{name}, pozemek {plot} se počítá do hodnoty mé nemocnice a potřebuju ho pro cíl úrovně {want}."},
+    none = {"Promiň, {name}, teď nemám žádný pozemek navíc.",
+        "Pozemky navíc nemám, {name}. Všechny používám.",
+        "Nic navíc, {name}: všechny pozemky buď používám, nebo je potřebuju."},
+    not_mine = {"Pozemek {plot} není můj, {name}.", "Pozemek {plot} nevlastním, {name}.",
+        "{name}, pozemek {plot} patří někomu jinému, ne mně."},
+    no_such = {"Pozemek {plot} neexistuje, {name}.", "Pozemek {plot}? Takový tu není, {name}."},
+    start = {"Pozemek {plot} je můj výchozí, {name}. Ten si nechávám.",
+        "Pozemek {plot} dát nemůžu, {name}: tam moje nemocnice začínala."},
+    joins = {"Pozemek {plot} spojuje zbytek mých pozemků s nemocnicí, {name}. Ten dát nemůžu.",
+        "Bez pozemku {plot} by byl zbytek mých pozemků odříznutý, {name}. Promiň."},
+    far = {"Pozemek {plot} nesousedí s tvými pozemky, {name}, takže ho předat nemůžu.",
+        "{name}, aby šlo pozemek {plot} předat, musel by sousedit s tvými pozemky."},
+    offered = {"Pozemek {plot} už je nabídnutý, {name}. Mrkni do faxů.",
+        "Pozemek {plot} už je v nabídce, {name}."},
+    auction = {"Zeptej se mě znovu po dražbě, {name}.", "Během dražby ne, {name}. Zeptej se, až skončí."},
+    same = {"Tuhle nemocnici máme společnou, {name}: její pozemky jsou stejně tak tvoje jako moje.",
+        "Není třeba, {name}: vedeme stejnou nemocnici i její pozemky."},
+    busy = {"Promiň, {name}, po pozemku {plot} pořád někdo chodí. Zeptej se později.",
+        "{name}, pozemek {plot} není nikdy dlouho bez lidí. Zkus se zeptat později."},
+  },
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Ahoj všichni, tady Agnes. Stavím pomalu, ale s láskou.",
+          "Zdravím všechny! Nespěchejte, pacientů je dost pro každého.",
+          "Dobrý den všem! Řekněte, kdybych mohla pomoct. Jsem trochu pomalá, ale myslím to dobře."},
+      remark = {"Pomalu, ale jistě. Moji pacienti dostanou při čekání šálek čaje.",
+          "Tady se nespěchá. Spokojený pacient za to čekání stojí.",
+          "Doufám, že se všem daří. Moje sestřičky vás pozdravují."},
+      replies = {
+        greet = {"Ahoj, {name}, zlatíčko! Ráda tě vidím.", "Ahoj {name}! Posaď se, čaj je ještě teplý."},
+        how = {"Pomalu, ale jistě, {name}, nakonec to zvládneme. A ty?", "Všechno v pořádku, {name}. Moji pacienti jsou se mnou trpěliví."},
+        thanks = {"Ale to nic nebylo, {name}.", "Kdykoli, {name}. Od toho jsou přátelé."},
+        insult = {"Ach jo, {name}. Doufám, že se ti den ještě zlepší.", "To nebylo moc hezké, {name}, ale odpouštím ti."},
+        other = {"To je milé, {name}.", "Promyslím si to, {name}. Pomalu."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie je tady, zlatíčka. Zkuste stačit.",
+          "Ale, soutěž nemocnic. Roztomilé. Vyhraju ji.",
+          "Haló, haló! Pěkné nemocnice, všichni. Ta moje bude hezčí."},
+      remark = {"Zrovna jsem se díval na žebříček. Vypadám v něm skvěle.",
+          "Moje recepční říká, že o mé nemocnici mluví celé město. Samozřejmě.",
+          "Je to jen můj dojem, nebo se všem ostatním prodlužují fronty?"},
+      replies = {
+        greet = {"No ahoj, {name}. Jdeš obdivovat mou nemocnici?", "{name}, zlato! Pořád tady?"},
+        how = {"Báječně, {name}. Jako vždy.", "Líp než tvoje čekárna, {name}."},
+        thanks = {"Já vím, {name}. Jsem úžasný.", "Nemáš zač, {name}. Fakt, nemáš."},
+        insult = {"Roztomilé, {name}. To máš nacvičené?", "Au, {name}. Skoro."},
+        other = {"Fascinující, {name}. Opravdu. Každopádně...", "Hm, {name}. Řekni to mé recepční."},
+      },
+    },
+    clive = {
+      greet = {"Zdravím! Tady Clive. Moje výzkumné oddělení se už zahřívá.",
+          "Ahoj všichni! Nejdřív věda, pak kafe. No, možná nejdřív kafe.",
+          "Dobrý den! Kdo potřebuje objevit lék, ví, kde je moje laboratoř."},
+      remark = {"Moji vědci mají dojem, že jsou něčemu na stopě. Fascinující!",
+          "Další den v laboratoři. Mikroskopy pěkně předou.",
+          "Rada pro výzkum: čtyři stoly porazí dva. Spočítal jsem to."},
+      replies = {
+        greet = {"Á, {name}! Už znáš moji laboratoř?", "Ahoj {name}! Zrovna čtu fascinující článek."},
+        how = {"Mám plno práce v laboratoři, {name}. Jsme něčemu na stopě!", "Výborně, {name}. Nový objev je skoro hotový."},
+        thanks = {"Rádo se stalo, {name}. Věda je od toho, aby se sdílela.", "Nemáš zač, {name}. Vědění roste, když se sdílí."},
+        insult = {"Zajímavá hypotéza, {name}. Jen bez důkazů.", "Zaznamenáno, {name}. Pod 'neprokázáno'."},
+        other = {"Fascinující, {name}. Máš k tomu data?", "Hmm, {name}, to chce experiment."},
+      },
+    },
+    dora = {
+      greet = {"Zdravím všechny, tady Dora. Pamatujte: kdo šetří, má za tři.",
+          "Dobrý den! Nejlevnější lavičky ve městě už jsem našla.",
+          "Ahoj všichni. Utrácejte s rozmyslem. Já rozhodně budu."},
+      remark = {"Znovu jsem prošla účetnictví. Každý halíř je tam, kde má být.",
+          "Proč kupovat parádní květinu, když se automat na pití zaplatí sám?",
+          "Můj bankéř se na mě poslední dobou usmívá. To se mi líbí."},
+      replies = {
+        greet = {"Ahoj {name}. Víš, že lavičky jsou ve slevě?", "Ahoj {name}. Kontrola účtu dnes proběhla?"},
+        how = {"Šetrně a úspěšně, {name}.", "Dobře, {name}. V rámci rozpočtu, jako vždy."},
+        thanks = {"Nemáš zač, {name}. Nestálo to ani korunu.", "To nic, {name}. Pomoc zdarma je ta nejlepší."},
+        insult = {"Slova jsou zadarmo, {name}. Beru je.", "Pozor, {name}. Hrubost se nevyplácí."},
+        other = {"Je to drahé, {name}?", "Hmm, {name}. A kolik by to stálo?"},
+      },
+    },
+    edna = {
+      greet = {"Ahoj, zlatíčka! Postavila jsem na čaj a přitopila.",
+          "Zdravím všechny! Teplá chodba a pohodlná lavička, to je moje tajemství.",
+          "Dobré ráno, drahoušci. Nezapomeňte dopřát svým zaměstnancům přestávku."},
+      remark = {"Moje odpočívárna má nejpohodlnější křesla ve městě. Odpočinek potřebuje každý.",
+          "Další květina na chodbu. Pacientům hned zpříjemní den.",
+          "V mé nemocnici nikdo nečeká vestoje. Vždycky je tu lavička."},
+      replies = {
+        greet = {"Ahoj, {name}, drahoušku! Dej si sušenku.", "Tady jsi, {name}! Pojď dál z té zimy."},
+        how = {"Teplo a útulno, {name}. Moji zaměstnanci si zrovna hezky odpočinuli.", "Krásně, {name}. Každý pacient má lavičku."},
+        thanks = {"Nemáš zač, {name}, drahoušku.", "Ale to nebyla žádná práce, {name}."},
+        insult = {"No tak, no tak, {name}. Dej si čaj a uklidni se.", "Propána, {name}. Někdo potřebuje odpočinek."},
+        other = {"To je hezké, {name}, drahoušku.", "Teple se obleč, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Tady Fergus! Největší nemocnice ve městě už se blíží.",
+          "Ahoj všichni! Doufám, že se vám líbí výhled na můj nový pozemek.",
+          "Hodně štěstí všem. Tentokrát myslím ve velkém. Hodně velkém."},
+      remark = {"Víc pozemků, víc místností, víc pacientů. Takový je plán.",
+          "Půjčka? Investice do velikosti.",
+          "Moje nemocnice roste rychleji než můj pořadník."},
+      replies = {
+        greet = {"{name}! Koukej, jak je moje nemocnice velká!", "Ahoj {name}. Dnes mám ještě větší plány než včera."},
+        how = {"Rostu, {name}. Pořád rostu.", "Skvěle, {name}. Zrovna jsem koupil další pozemek."},
+        thanks = {"Není zač, {name}. Myslím ve velkém, dávám ve velkém.", "Kdykoli, {name}. Je toho ještě spousta."},
+        insult = {"Velká slova, {name}. Moje nemocnice je větší.", "Ha! Stavěl jsem už na horším terénu, {name}."},
+        other = {"Mysleme ve větším, {name}.", "Dobře, {name}. A teď si to představ dvakrát větší."},
+      },
+    },
+    gwen = {
+      greet = {"Ahoj všichni, tady Gwen! Křikněte, kdybyste cokoli potřebovali, ráda pomůžu.",
+          "Zdravím všechny! Kdyby někomu chyběli zaměstnanci nebo výzkum, stačí říct.",
+          "Ahoj! Ať je to hra, na kterou se nezapomíná."},
+      remark = {"Jak se všem daří? Řekněte, kdybyste potřebovali pomoct.",
+          "Pamatujte, nikdo tu na to nemusí být sám.",
+          "Dobrá týmová práce vždycky porazí velký rozpočet."},
+      replies = {
+        greet = {"Ahoj {name}! Potřebuješ něco?", "Ahoj {name}! Jsem ráda, že jsi tu."},
+        how = {"Dobře, {name}! Připravená pomoct, komu je třeba.", "Fajn, díky, {name}. Jak ti můžu pomoct?"},
+        thanks = {"Ráda pomůžu, {name}! Klidně se zeptej znovu.", "Kdykoli, {name}. Jsme v tom spolu."},
+        insult = {"Těžký den, {name}? Řekni, jestli můžu pomoct.", "Nic ve zlém, {name}. Takové dny má každý."},
+        other = {"Dobrá připomínka, {name}!", "Zní to dobře, {name}. Jsem pro."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Třicet let v nemocnicích. Jdeme na to.",
+          "Hmm. Další hra. Dobře. Nejdřív praktici, hlouposti potom.",
+          "Dobrý den. Na řečičky nečekejte."},
+      remark = {"Květiny. Automaty na pití. Za mých časů stačil doktor a židle.",
+          "Moc žvanění, málo léčení.",
+          "Moji praktici pracují. Víc nemocnice nepotřebuje."},
+      replies = {
+        greet = {"{name}.", "Hm. Dobrý den, {name}."},
+        how = {"Mám práci. Další otázka, {name}.", "Ujde to, {name}. Mohlo by to být horší. Většinou je."},
+        thanks = {"Hm. Dobře, {name}.", "Ať se z toho nestane zvyk, {name}."},
+        insult = {"Slyšel jsem horší, {name}. Od lepších.", "Za mých časů, {name}, měli lidi vychování."},
+        other = {"Když myslíš, {name}.", "Hm. Zpátky do práce, {name}."},
+      },
+    },
+  },
+  words = {
+    list_and = "%s a %s",
+    list_comma = "%s, %s",
+    list_or = "%s nebo %s",
+    -- ("místnost {room}": místnost has the same form in the nominative and accusative.)
+    wish_room = "místnost {room}",
+    wish_add = "{object} v místnosti {room}",
+    wish_bigger = "větší místnost {room}",
+    wish_remove = "místnost {room}",
+    wish_hire = "{staff}",
+    wish_land = "další pozemek",
+    near_reception = "recepce",
+    near_entrance = "vchod",
+    terms_free = "zdarma",
+    terms_price = "za {price}",
+    purpose_room = "postavit novou {what}",
+    purpose_hire = "najmout posilu ({what})",
+    purpose_land = "koupit další pozemek",
+    purpose_buy = "koupit nové vybavení ({object})",
+    purpose_repair = "opravit {what}",
+    purpose_replace = "pořídit nový stroj pro {what}",
+    goal_value = "zvýšit hodnotu nemocnice",
+    goal_reputation = "zlepšit reputaci",
+    goal_num_cured = "vyléčit víc pacientů",
+    goal_percentage_cured = "zlepšit úspěšnost léčby",
+    goal_percentage_killed = "udržet víc pacientů naživu",
+    goal_staff_happiness = "mít spokojenější personál",
+    goal_patient_happiness = "mít spokojenější pacienty",
+    goal_balance = "dát do pořádku finance",
+    goal_other = "zase se postavit na nohy",
+    spent_room = "nová {what} ({cost})",
+    spent_land = "nový pozemek ({cost})",
+    spent_repair = "oprava, kterou potřebovala {what} ({cost})",
+    spent_replace = "nový stroj pro {what} ({cost})",
+    spent_add = "{what} ({cost})",
+    spent_bigger = "větší {what} ({cost})",
+    spent_gift = "dar hráči {name} ({cost})",
+    spent_loan = "splácení půjčky ({cost})",
+    spent_trick = "špinavý trik ({cost})",
+    spent_buy = "nové vybavení ({object}, {cost})",
+    -- ("2x chirurg": a count with no case ending to get wrong.)
+    staff_count = "{n}x {staff}",
+    everybody = "všichni",
+    lower_staff = 1,
+  },
+}
+
+-- Internet radio (Jukebox): the radio window and the jukebox's radio row.
+radio_window.caption = "Internetové rádio"
+radio_window.play = "Přehrát"
+radio_window.stop = "Zastavit"
+radio_window.close = "Zavřít"
+radio_window.status_off = "Napište nebo vložte (Ctrl+V) adresu stanice výše a stiskněte Přehrát."
+radio_window.status_connecting = "Připojování..."
+radio_window.status_playing = "Hraje"
+radio_window.status_paused = "Pozastaveno"
+radio_window.error_open = "Tuto adresu nelze přehrát. Zkontrolujte ji nebo zkuste jiný odkaz stanice."
+radio_window.error_https = "Tato hra neumí otevřít adresy https. Zkuste adresu stanice s http."
+radio_window.error_no_audio = "Na této adrese není žádný zvuk. Zkuste odkaz na stream stanice (.mp3, .aac, .pls nebo .m3u)."
+radio_window.error_device = "Zvuk nelze na tomto počítači přehrát."
+radio_window.error_ended = "Stanice přestala vysílat."
+radio_window.not_supported = "Tato verze hry neumí přehrávat internetové rádio. Nejnovější verze z openth.org to umí."
+radio_window.jukebox_row = "Internetové rádio"
+radio_window.jukebox_failed = "Internetové rádio: nedostupné"
+tooltip.radio_window.address = "Adresa internetové rozhlasové stanice: její stream (http nebo https), nebo odkaz .pls či .m3u na něj. Ctrl+V vkládá. Hra si ji zapamatuje."
+tooltip.radio_window.play = "Přehrát tuto stanici místo hudby ze hry"
+tooltip.radio_window.stop = "Zastavit rádio: znovu hraje hudba ze hry"
+tooltip.jukebox.radio = "Internetové rádio: vyberte stanici"
+tooltip.jukebox.radio_toggle = "Internetové rádio zapnout nebo vypnout"
+
+-- OpenTH, 4 December 2026: the feedback of the players of 3 December
+multiplayer_window.colour_with = "%s (s %s)"
+multiplayer_window.show_password = "Ukázat"
+multiplayer_window.patients_caption = "Pacienti"
+multiplayer_window.patients_calm = "Klid"
+multiplayer_window.patients_busy = "Rušno"
+multiplayer_window.patients_battle = "Bitva"
+multiplayer_window.patients_calm_short = "pacienti: klid"
+multiplayer_window.patients_busy_short = "pacienti: rušno"
+multiplayer_window.patients_battle_short = "pacienti: bitva"
+multiplayer_window.saved_everywhere = "Hra se uložila u všech hráčů: %s."
+multiplayer_window.levels_map_facts = "%d x %d políček, nemocnic: %d, pozemků na prodej: %d"
+multiplayer_window.not_in_multiplayer = "Ne ve hře více hráčů: změnilo by to hru jen na vašem počítači, a hra všech hráčů musí zůstat stejná."
+multiplayer_window.object_room_busy = "Teď ne: ta místnost se staví nebo upravuje."
+multiplayer_window.sabotage_pick = "Klikněte na úroveň a uvidíte, co dělá. Před každým nákupem se vás hra zeptá."
+multiplayer_window.sabotage_confirm = "Použít %s (L%d) proti %s za $%d? Platíte až po provedení a nikdy se nedozví, kdo to poslal."
+tooltip.multiplayer_window.colour = "Barva vaší nemocnice: hráči se stejnou barvou staví jednu nemocnici společně. Kliknutím ji vyberete (hostitel vybírá i botům)"
+tooltip.multiplayer_window.team = "Váš tým: stejný tým vyhrává společně, různé týmy závodí o cíle a mohou si hrát špinavé triky. Kliknutím ho změníte (hostitel ho mění i botům). Pravým tlačítkem předchozí tým."
+tooltip.multiplayer_window.levels_players = "Mapa pro tolik hráčů. Kliknutím více hráčů, pravým tlačítkem méně. Každý počet má vlastní mapu: jiné město, nebo stejné město s více pozemky na prodej."
+tooltip.multiplayer_window.show_password = "Ukázat heslo, jak bylo napsáno. Jinak se zobrazuje jako hvězdičky, aby ho neprozradily streamy a videa."
+tooltip.multiplayer_window.patients = "Kolik pacientů přichází do každé nemocnice"
+tooltip.multiplayer_window.patients_calm = "Tolik, kolik dostane nemocnice v kampani (dělí se o město se třemi počítačovými nemocnicemi)"
+tooltip.multiplayer_window.patients_busy = "Dvakrát tolik, kolik dostane nemocnice v kampani"
+tooltip.multiplayer_window.patients_battle = "Čtyřikrát tolik, kolik dostane nemocnice v kampani: zběsilý závod"
+tooltip.multiplayer_window.staff_note = "Každý měsíc dostane každá nemocnice k najmutí tytéž lidi pod jinými jmény, takže najímáním nikomu jiné nemocnici neberete."
+tooltip.toolbar.rooms_missing = "Druhů místností, které vaši pacienti potřebují a které ještě nejsou postavené: %d (červené nuly v okně stavby)"
+tooltip.build_room_window.count_have = "Vaše nemocnice jich má: %d."
+tooltip.build_room_window.count_missing = "Zatím žádná a vaši pacienti ji potřebují. Červené číslo na tlačítku stavby počítá tyto druhy: není to limit."
+tooltip.build_room_window.count_optional = "Zatím žádná. Školicí místnosti a výzkumná oddělení jsou nepovinné, proto jejich 0 zůstává zelená."
+tooltip.town_map.radiators = "Radiátory a tepelná mapa: podlaha ukazuje teplá a studená místa"
+multiplayer_window.staff_caption = "Personál"
+multiplayer_window.staff_own = "Vlastní seznamy"
+multiplayer_window.staff_shared = "Jeden seznam"
+multiplayer_window.staff_shared_short = "jeden seznam personálu"
+tooltip.multiplayer_window.staff = "Odkud nemocnice najímají personál"
+tooltip.multiplayer_window.staff_shared = "Jeden seznam pro všechny nemocnice: kdo někoho najme první, ten ho má, ostatní uvidí dalšího"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Vaše nemocnice v této uložené hře. Kliknutím vyberete jinou, kterou nemá žádný jiný hráč"
+-- OpenTH, 20 December 2026: touch screens (Android)
+touch_controls.menu = "NABÍDKA"
+touch_controls.size = "VELIKOST TLAČÍTEK"
+touch_controls.single_player = "Hra jednoho hráče"
+touch_controls.size_menu = "Velikost tlačítek"
+touch_controls.level_details = "O této úrovni"
+touch_controls.hire = "Najmout"
+touch_controls.hint = "Po mapě se pohybujete tahem prstu, dvěma prsty ji přiblížíte nebo oddálíte. Klepnutí je kliknutí, podržený prst pravé tlačítko. Tlačítka vlevo otevírají nabídku a chat. Předmět přesunete klepnutím nebo tažením a položíte ho dalším klepnutím na něj."
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Pomalý začátek: zapnuto"
+multiplayer_window.slow_start_off = "Pomalý začátek: vypnuto"
+multiplayer_window.slow_start_short = "pomalý začátek"
+multiplayer_window.slow_start_left = "Pomalý začátek: %s ještě %s, pak %s"
+multiplayer_window.slow_start_held = "Pomalý začátek: rychlost zůstává %s ještě %s."
+multiplayer_window.slow_start_warning = "Pomalý začátek: za %s sekund se rychlost zvýší na %s."
+multiplayer_window.slow_start_next = "Pomalý začátek: rychlost je teď %s, na %s."
+multiplayer_window.slow_start_over = "Pomalý začátek skončil: rychlost je teď %s."
+menu_options.minimap = "  MINIMAPA  "
+multiplayer_window.menu_scoreboard = "  TABULKA SKÓRE  "
+multiplayer_window.scores_header = "Skóre (1000: cíle splněny)"
+multiplayer_window.scores_title = "Konečné pořadí"
+multiplayer_window.scores_close = "Zavřít"
+tooltip.multiplayer_window.slow_start = "Hra začne nejpomalejší rychlostí na 5 minut, pak 5 minut běží pomaleji a potom pokračuje normální rychlostí. Všichni vidí odpočet a dostanou varování před každou změnou"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Dotykové ovládání"
+accessibility_window.quick_rooms_on = "Rychlé místnosti"
+tooltip.accessibility_window.touch_controls = "Zapnuto: prst na dotykové obrazovce má vlastní ovládání (klepnutí je kliknutí, dlouhé podržení pravé kliknutí, tažení posouvá mapu, větší tlačítka a lišta s nabídkou). Vypnuto: prst funguje jako myš."
+tooltip.accessibility_window.quick_rooms_on = "Zapnuto: nová místnost začne v nejmenší velikosti uprostřed obrazovky, s tlačítky - a + pro velikost, a okna se vloží po umístění dveří. Vypnuto: místnost nakreslíte myší jako v původní hře. Ve výchozím stavu zapnuto jen na Androidu."

@@ -19,8 +19,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 local TH = require("TH")
-
-local UIFullscreen = _G['UIFullscreen'] ---@type UIFullscreen
+local UIInformation = cth_require("dialogs.information")
+local UIFullscreen = cth_require("dialogs.fullscreen")
 
 --! Town map fullscreen window (purchase land, set radiator levels, map overview).
 class "UITownMap" (UIFullscreen)
@@ -106,6 +106,7 @@ end
 
 function UITownMap:close()
   UIFullscreen.close(self)
+  local UIBottomPanel = cth_require("dialogs.bottom_panel")
   self.ui:getWindow(UIBottomPanel):updateButtonStates()
 end
 
@@ -406,6 +407,10 @@ function UITownMap:askToBuy(plot)
   local buy = --[[persistable:town_map_buy_plot]] function()
     TheApp.mp_session:issue({kind = "buy_plot", plot = plot})
   end
+  -- (A click on one of this hospital's own plots buys nothing: Jan,
+  -- 2026-11-28, selling plots 12 and 14 on the map, read "That land cannot
+  -- be bought now" without trying to buy anything.)
+  if th:getPlotOwner(plot) == ui.hospital:getPlayerIndex() then return end
   if world.free_build_mode or world.mp_auction or
       not th:isParcelPurchasable(plot, ui.hospital:getPlayerIndex()) then
     buy()
@@ -697,18 +702,28 @@ function UITownMap:draw(canvas, x, y)
       plot_num = self.hover_plot
     end
   end
-  self.city_font:draw(canvas, _S.town_map.number, x + 227 * s, y + 435 * s)
-  self.city_font:draw(canvas, ":",                x + 300 * s, y + 435 * s)
-  self.city_font:draw(canvas, plot_num,           x + 315 * s, y + 435 * s)
-  self.city_font:draw(canvas, _S.town_map.owner,  x + 227 * s, y + 450 * s)
-  self.city_font:draw(canvas, ":",                x + 300 * s, y + 450 * s)
-  self.city_font:draw(canvas, owner,              x + 315 * s, y + 450 * s)
-  self.city_font:draw(canvas, _S.town_map.area,   x + 432 * s, y + 435 * s)
-  self.city_font:draw(canvas, ":",                x + 495 * s, y + 435 * s)
-  self.city_font:draw(canvas, tile_count,         x + 515 * s, y + 435 * s)
-  self.city_font:draw(canvas, _S.town_map.price,  x + 432 * s, y + 450 * s)
-  self.city_font:draw(canvas, ":",                x + 495 * s, y + 450 * s)
-  self.city_font:draw(canvas, price,              x + 515 * s, y + 450 * s)
+  -- Two columns of "label: value". A label longer than the room the
+  -- original left for it (Czech "Vlastník pozemku") moves its column's
+  -- colons and values right instead of running into them.
+  local font = self.city_font
+  local function column(label_x, colon_x, value_x, rows)
+    local widest = 0
+    for _, row in ipairs(rows) do widest = math.max(widest, (font:sizeOf(row[1]))) end
+    local shift = math.max(0, label_x + widest + 3 * s - colon_x)
+    for _, row in ipairs(rows) do
+      font:draw(canvas, row[1], label_x, row[3])
+      font:draw(canvas, ":", colon_x + shift, row[3])
+      font:draw(canvas, row[2], value_x + shift, row[3])
+    end
+  end
+  column(x + 227 * s, x + 300 * s, x + 315 * s, {
+    {_S.town_map.number, plot_num, y + 435 * s},
+    {_S.town_map.owner, owner, y + 450 * s},
+  })
+  column(x + 432 * s, x + 495 * s, x + 515 * s, {
+    {_S.town_map.area, tile_count, y + 435 * s},
+    {_S.town_map.price, price, y + 450 * s},
+  })
 end
 
 function UITownMap:decreaseHeat()
@@ -738,12 +753,16 @@ function UITownMap:increaseHeat()
 end
 
 function UITownMap:bankManager()
+  local UIBankManager = cth_require("dialogs.fullscreen.bank_manager")
+  local UIBottomPanel = cth_require("dialogs.bottom_panel")
   local dlg = UIBankManager(self.ui)
   self.ui:addWindow(dlg)
   self.ui:getWindow(UIBottomPanel):updateButtonStates()
 end
 
 function UITownMap:bankStats()
+  local UIBankManager = cth_require("dialogs.fullscreen.bank_manager")
+  local UIBottomPanel = cth_require("dialogs.bottom_panel")
   local dlg = UIBankManager(self.ui)
   dlg:showStatistics()
   self.ui:addWindow(dlg)
@@ -762,3 +781,5 @@ function UITownMap:afterLoad(old, new)
 
   UIFullscreen.afterLoad(self, old, new)
 end
+
+return UITownMap

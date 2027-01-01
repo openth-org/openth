@@ -20,29 +20,29 @@ SOFTWARE. --]]
 
 local TH = require("TH")
 
-corsixth.require("entities.humanoids.patient")
-corsixth.require("entities.humanoids.staff.doctor")
-corsixth.require("entities.humanoids.staff.nurse")
-corsixth.require("entities.humanoids.staff.handyman")
-corsixth.require("entities.humanoids.staff.receptionist")
-corsixth.require("entities.humanoids.vip")
-corsixth.require("entities.humanoids.grim_reaper")
-corsixth.require("entities.humanoids.inspector")
-corsixth.require("entities.rat")
-corsixth.require("staff_profile")
-corsixth.require("hospital")
-corsixth.require("hospitals.player_hospital")
-corsixth.require("hospitals.ai_hospital")
-corsixth.require("cheats")
-corsixth.require("epidemic")
-corsixth.require("calls_dispatcher")
-corsixth.require("mp_session")
-corsixth.require("research_department")
-corsixth.require("entity_map")
-corsixth.require("date")
-corsixth.require("announcer")
-corsixth.require("endconditions")
-corsixth.require("earthquake")
+cth_require("entities.humanoids.patient")
+cth_require("entities.humanoids.staff.doctor")
+cth_require("entities.humanoids.staff.nurse")
+cth_require("entities.humanoids.staff.handyman")
+cth_require("entities.humanoids.staff.receptionist")
+cth_require("entities.humanoids.vip")
+cth_require("entities.humanoids.grim_reaper")
+cth_require("entities.humanoids.inspector")
+cth_require("entities.rat")
+cth_require("staff_profile")
+cth_require("hospital")
+cth_require("hospitals.player_hospital")
+cth_require("hospitals.ai_hospital")
+cth_require("cheats")
+cth_require("epidemic")
+cth_require("calls_dispatcher")
+cth_require("mp_session")
+cth_require("research_department")
+cth_require("entity_map")
+local Date = cth_require("date")
+cth_require("announcer")
+cth_require("endconditions")
+cth_require("earthquake")
 
 --- Manages entities, rooms, and the date.
 class "World"
@@ -56,7 +56,6 @@ local World = _G["World"] ---@type World
 function World:World(app, free_build_mode)
   local CallsDispatcher = _G["CallsDispatcher"] ---@type CallsDispatcher
   local EntityMap = _G["EntityMap"] ---@type EntityMap
-  local Date = _G["Date"] ---@type Date
   local PlayerHospital = _G["PlayerHospital"] ---@type PlayerHospital
   local AIHospital = _G["AIHospital"] ---@type AIHospital
   local Earthquake = _G["Earthquake"] ---@type Earthquake
@@ -77,9 +76,10 @@ function World:World(app, free_build_mode)
   self.rooms = {} -- List that can have gaps when a room is deleted, so use pairs to iterate.
   self.entity_map = EntityMap(self.map)
 
-  -- Time
+  -- Time. A new game starts at "Slower" (tick_rates; Argus: Normal is too
+  -- quick for a start); a multiplayer game takes the server's speed.
   self.hours_per_tick = 1
-  self.tick_rate = 3
+  self.tick_rate = 12
   self.tick_timer = 0
   self.game_date = Date() -- Current date in the game.
 
@@ -133,14 +133,20 @@ function World:World(app, free_build_mode)
         bot_hospitals = coop.bot_hospitals, bot_levels = coop.bot_levels, auctions_off = coop.auctions_off,
         auctions_all = coop.auctions_all,
         tricks_off = coop.tricks_off, tricks_anytime = coop.tricks_anytime, sharing_off = coop.sharing_off,
-        helpers_off = coop.helpers_off, rats_on = coop.rats_on}
+        helpers_off = coop.helpers_off, rats_on = coop.rats_on, patients = coop.patients,
+        staff_shared = coop.staff_shared}
     self.mp_local_index = coop.local_index
+    -- (TRIAGE: which hospital may build which rooms, before the hospitals
+    -- are made; mp_triage.)
+    self.mp_triage = corsixth.require("mp_triage").plan(self, coop.players)
     for i = 1, coop.players do
       local hospital = PlayerHospital(self, avail_rooms, coop.names[i] or ("PLAYER " .. i), i)
       -- Every hospital's opening countdown runs in the simulation, the same
       -- way as the watch window (dialogs/watch.lua), which only one peer has.
       local rate = math.floor((100 * Date.hoursPerDay()) / 13)
       hospital.mp_opening = {tick_rate = rate, tick_timer = rate, open_timer = 12}
+      -- Its own plots (the map gives player i plot i), not single player's {1}.
+      hospital.ownedPlots = MultiplayerSession.ownedPlots(self, hospital)
       self.hospitals[i] = hospital
     end
   else
@@ -560,14 +566,28 @@ function World:spawnPointFor(hospital)
   return spawns[math.random(1, #spawns)]
 end
 
+--! Multiplayer co-op: does `hospital` get new patients? It must be open; in
+--! a race, one out of it gets none, but a winner who stays on the level does
+--! (Jan, 2026-11-21: Argus won, stayed, and no patient came any more).
+function World:mpTakesPatients(hospital)
+  if not (hospital and hospital.opened) then return false end
+  if not hospital.mp_place then return true end
+  return hospital.mp_place_how == "won" and hospital.win_declined == true
+end
+
 --! Multiplayer co-op: the hospital a new patient goes to. Patients are
 --! shared out in turn; one whose turn falls on a hospital that is not open
 --! yet goes to the next open one instead of being lost (a player who opened
 --! early is not left without patients while the others have not).
 --!return a hospital, or nil if none is open
 function World:_coopPatientHospital()
+  -- (TRIAGE: every new patient goes to the front hospital, mp_triage.)
+  if self.mp_triage then
+    local front = self.hospitals[self.mp_triage.front]
+    return self:mpTakesPatients(front) and front or nil
+  end
   local chosen = self:chooseHospitalForPatient(nil)
-  if chosen and chosen.opened and not chosen.mp_place then
+  if chosen and self:mpTakesPatients(chosen) then
     -- (Competitive: a rival's smear campaign sends some elsewhere.)
     return MultiplayerSession.sabotage.smearRedirect(self, chosen) or chosen
   end
@@ -577,7 +597,7 @@ function World:_coopPatientHospital()
   for step = 1, players do
     local hospital = self.hospitals[(start - 1 + step) % players + 1]
     -- (Competitive: a hospital out of the race gets no more patients.)
-    if hospital and hospital.opened and not hospital.mp_place then return hospital end
+    if self:mpTakesPatients(hospital) then return hospital end
   end
   return nil
 end
@@ -657,7 +677,7 @@ function World:spawnVIP(name, hospital)
   vip.name = name
   vip.enter_deaths = hospital.num_deaths
   vip.enter_visitors = hospital.num_visitors
-  vip.enter_cures = hospital.num_cured
+  vip.enter_cures = corsixth.require("mp_triage").vipCures(hospital)
   vip.enter_patients = #hospital.patients
   -- VIP's room visit chance is 50% if total rooms in hospital is less than 80 (makes a math.random with 0 and 1 possibilities).
   -- Else decided by total rooms / 40 (0, 1, 2 [33%]; 0, 1, 2, 3 [25%] etc)
@@ -703,6 +723,13 @@ function World:makeAvailableStaff(month)
       assert(ind >= 0, "Staff amount " .. info.conf .. " not existent (should at least be given by base_config).")
       num = cfg_staff_levels[ind][info.conf]
       ind = ind - 1
+    end
+    -- Multiplayer: always a handyman to hire. The original multiplayer map 0
+    -- (CROSSROADS, TEAM TOWN) offers none from month 18 on, so a hospital that
+    -- lost its last one could never have another (Jan, 2026-12-23). Here and
+    -- not in the level's settings, which a saved game keeps.
+    if num < 1 and info.class == "Handyman" and (self.mp_coop or self.app and self.app.mp_session) then
+      num = 1
     end
 
     local StaffProfile = _G["StaffProfile"] ---@type StaffProfile
@@ -750,17 +777,32 @@ end
 --! {profile, ...}}. In multiplayer with a hospital each, every hospital has
 --! its own: each month the same people as the others' (copyProfile), so
 --! hiring takes nobody from another hospital. The players of one hospital
---! share its list. Otherwise (single player, one shared hospital): the
---! world's list.
+--! share its list. Otherwise (single player, one shared hospital, or the
+--! room's option of one list for all: mp_coop.staff_shared): the world's.
 function World:staffPool(hospital)
   hospital = hospital or self:getUIHospital()
-  if not self.mp_coop or not hospital then return self.available_staff end
+  -- (SPECIALISTS: always a list of its own, without the other roles'
+  -- specialists, mp_specialists.filterProfile. TRIAGE: without the
+  -- specialists of the other side, mp_triage.filterProfile.)
+  local specialists = corsixth.require("mp_specialists")
+  local roles = specialists.settings(self)
+  local triage = self.mp_triage and corsixth.require("mp_triage")
+  if not self.mp_coop or not hospital or (self.mp_coop.staff_shared and not roles and not triage) then
+    return self.available_staff
+  end
   if hospital.available_staff_made ~= self.available_staff_made or not hospital.available_staff then
     local index = self:getHospitalIndex(hospital) or 1
     local pool = {}
     for class, group in pairs(self.available_staff) do
       local copies = {}
-      for i, profile in ipairs(group) do copies[i] = copyProfile(profile, index) end
+      -- (TRIAGE: the front hospital's nurses' list is empty, mp_triage.mayHire.)
+      if not triage or triage.mayHire(self, index, class) then
+        for i, profile in ipairs(group) do
+          copies[i] = copyProfile(profile, index)
+          if roles then specialists.filterProfile(self, index, copies[i]) end
+          if triage then triage.filterProfile(self, index, copies[i]) end
+        end
+      end
       pool[class] = copies
     end
     hospital.available_staff = pool
@@ -1128,6 +1170,7 @@ end
 
 --- Set the blue filter according to whether the user can build or not.
 function World:updateScreenBlueFilter()
+  -- (Multiplayer holds have a lighter tint of their own: MultiplayerSession.drawHoldTint.)
   self.app.video:setBlueFilterActive(not self.user_actions_allowed and not self:isMustPauseActive())
 end
 
@@ -1172,20 +1215,32 @@ local outside_temperatures = {
    4.75 / 50, -- December
 }
 
-local Date = _G["Date"] ---@type Date
 local start_date = Date()
+
+--! Is it still the first hour of the game?
+function World:atStartDate()
+  return self.game_date == start_date
+end
 
 --- World ticks (every 18ms) are translated to game ticks (or hours) depending
 --- on the current speed of the game. There are 50 hours in a TH day.
 function World:onTick()
   if self.map.level_number == "MAP EDITOR" then return end
 
+  local session = self.app.mp_session
+  if session and session.start_shown ~= self then
+    -- Multiplayer: the date stands still while the people read the briefing
+    -- (MultiplayerSession:startBriefingHold), so once for this world, and
+    -- at once (a reload: before its next step).
+    session.start_shown = self
+    self:_mpShowStart(session)
+  end
   if self.tick_timer == 0 then
     if self.autosave_next_tick then
       self:_executeAutosave()
       self.autosave_next_tick = false
     end
-    if self.game_date == start_date then
+    if self.game_date == start_date and not session then
       if not self.ui.start_tutorial then
         local UIWatch = _G["UIWatch"] ---@type UIWatch
         self.ui:addWindow(UIWatch(self.ui, "initial_opening"))
@@ -1201,7 +1256,6 @@ function World:onTick()
     end
   end
   -- The session lives on the App, not the World, so it is never saved.
-  local session = self.app.mp_session
   if session and self:_mpTick(session) then return end
   if self.hours_per_tick > 0 and self.floating_dollars then
     for obj in pairs(self.floating_dollars) do
@@ -1229,6 +1283,26 @@ local MP_STEP_FRAMES = 3
 function World:_mpStepFrames(speed)
   local rate = (tick_rates[speed] or tick_rates.Normal)[2]
   return math.min(rate, MP_STEP_FRAMES)
+end
+
+--! Multiplayer: the opening countdown and the level's briefing of a new
+--! game, as in single player. After a reload in the first hour (a repair,
+--! a player joining) only the briefing, if the game still waits for this
+--! player to read it (the countdowns: MultiplayerLobby.showOwnWatches).
+function World:_mpShowStart(session)
+  if not self:atStartDate() or session.observer then return end
+  local hold = self.mp_hold
+  if not self.mp_briefed then
+    if not self.ui.start_tutorial then
+      local UIWatch = _G["UIWatch"] ---@type UIWatch
+      self.ui:addWindow(UIWatch(self.ui, "initial_opening"))
+    end
+    self.ui:showBriefing()
+  elseif hold and hold.kind == "brief" and session.hold_done_sent ~= hold.id and
+      hold.waiting[self:getHospitalIndex(self.ui.hospital)] and
+      not MultiplayerSession.briefingShown(self.ui) then
+    self.ui:showBriefing()
+  end
 end
 
 --! Game hours the coming step advances (part of the simulation: the same
@@ -1372,6 +1446,7 @@ function World:_advanceHours(hours, tick_earthquake)
     if self.mp_coop then
       self:_tickCoopOpenings()
       self:_tickCoopTransfers()
+      if self.mp_triage then corsixth.require("mp_triage").tick(self) end
     end
     self.map:onTick()
     -- Multiplayer co-op: every player's radiators run at their own setting.
@@ -1420,20 +1495,21 @@ end
 function World:_patientsCanArrive()
   if not self.mp_coop then return self.hospitals[1].opened end
   for _, hospital in ipairs(self.hospitals) do
-    if hospital.opened and not hospital.mp_place then return true end
+    if self:mpTakesPatients(hospital) then return true end
   end
   return false
 end
 
 --! Multiplayer co-op: the player hospital whose turn it is for an event
 --! ("vip", "emergency"), in hospital order.
-function World:_coopTurn(event)
+--!param skip (function) optional: true for a hospital that has no turn
+function World:_coopTurn(event, skip)
   self.mp_turns = self.mp_turns or {}
   local turn = self.mp_turns[event] or 0
   -- (Competitive: hospitals out of the race are skipped.)
   for _ = 1, self.mp_coop.players do
     turn = turn % self.mp_coop.players + 1
-    if not self.hospitals[turn].mp_place then break end
+    if not self.hospitals[turn].mp_place and not (skip and skip(self.hospitals[turn])) then break end
   end
   self.mp_turns[event] = turn
   return self.hospitals[turn]
@@ -1492,19 +1568,29 @@ function World:_tickCoopTransfers()
       if patient.tile_x ~= t.x or patient.tile_y ~= t.y then patient:setTile(t.x, t.y) end
       local to = self.hospitals[t.to]
       patient.mp_in_transit = nil
+      patient.mp_transfer_walk = nil
       patient.speed = "normal"
       -- (Who referred them: reputation for both once they are cured,
-      -- MultiplayerSession.referralCured.)
-      patient.mp_referred_by = t.from
+      -- MultiplayerSession.referralCured. TRIAGE sent them on by itself:
+      -- mp_sent_on, and no note for every patient.)
+      -- (TRIAGE: the front hospital stays the one that sent them on, if a
+      -- back hospital sends them on again.)
+      if not (t.triage and patient.mp_sent_on and patient.mp_referred_by) then
+        patient.mp_referred_by = t.from
+      end
+      patient.mp_sent_on = t.triage or nil
       patient:setHospital(to)
+      if t.triage then corsixth.require("mp_triage").arrived(to, patient) end
       if patient.diagnosed and patient.disease then
         patient:setNextAction(SeekRoomAction(patient.disease.treatment_rooms[1]):enableTreatmentRoom())
       end
       patient:updateDynamicInfo()
       local session = self.app.mp_session
       if session then session.log("referred patient #" .. patient.mp_id .. " arrived at hospital " .. t.to) end
-      MultiplayerSession.tellPlayer(self, to, _S.multiplayer_window.patient_arrived_note:format(
-          self.hospitals[t.from] and self.hospitals[t.from].name or "?"))
+      if not t.triage then
+        MultiplayerSession.tellPlayer(self, to, _S.multiplayer_window.patient_arrived_note:format(
+            self.hospitals[t.from] and self.hospitals[t.from].name or "?"))
+      end
     elseif t and staff.mp_saboteur then
       -- A rival's evil handyman (competitive) walks in: not on the payroll.
       if staff.tile_x ~= t.x or staff.tile_y ~= t.y then staff:setTile(t.x, t.y) end
@@ -1512,16 +1598,33 @@ function World:_tickCoopTransfers()
       staff.mp_transfer_walk = nil
       MultiplayerSession.sabotage.arrived(self, staff)
     elseif t then
-      if staff.tile_x ~= t.x or staff.tile_y ~= t.y then staff:setTile(t.x, t.y) end
+      -- (Still in a room of the old hospital, or at an object there: the
+      -- walk was cut short, by an order of that room once the work that
+      -- must happen was done. Taken out of the room and put down at the
+      -- new hospital as move_staff does, PickupAction; a tile changed
+      -- under him left a surgeon sent from a GP's desk at that desk, the
+      -- room's doctor still. Jan, 2026-12-12.)
+      local stuck = staff:getRoom() or staff.user_of
+      if not stuck and (staff.tile_x ~= t.x or staff.tile_y ~= t.y) then staff:setTile(t.x, t.y) end
       local to = self.hospitals[t.to]
       staff.mp_in_transit = nil
       staff.mp_transfer_walk = nil
       local session = self.app.mp_session
-      if session then session.log("transferred staff #" .. staff.mp_id .. " arrived at hospital " .. t.to) end
+      if session then
+        session.log("transferred staff #" .. staff.mp_id .. " arrived at hospital " .. t.to ..
+            (stuck and " (taken out of a room of the old hospital)" or ""))
+      end
       to.staff[#to.staff + 1] = staff
       staff:setHospital(to)
       to:notifyOfStaffChange(staff)
-      staff:onPlaceInCorridor()
+      if stuck then
+        staff.pickup = true
+        local pickup = PickupAction(self.ui)
+        pickup.mp_place = {t.x, t.y}
+        staff:setNextAction(pickup, true)
+      else
+        staff:onPlaceInCorridor()
+      end
       MultiplayerSession.tellPlayer(self, to,
           _S.multiplayer_window.staff_arrived_note:format(staff.profile:getFullName()))
     end
@@ -1631,8 +1734,13 @@ function World:onEndDay()
   --check if it's time for a VIP visit
   if self.game_date:isSameDay(self.next_vip_date) then
     -- Multiplayer co-op: the players' hospitals take turns.
-    local vip_hospital = self.mp_coop and self:_coopTurn("vip") or local_hospital
-    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) then
+    -- (TRIAGE: not to a hospital that has had hardly any patients yet,
+    -- mp_triage.mayHaveVip.)
+    local triage = self.mp_triage and corsixth.require("mp_triage")
+    local vip_hospital = self.mp_coop and
+        self:_coopTurn("vip", triage and function(h) return not triage.mayHaveVip(h) end) or local_hospital
+    if #self.rooms > 0 and vip_hospital:hasReceptionDesk(true) and
+        not (triage and not triage.mayHaveVip(vip_hospital)) then
       vip_hospital:createVip()
     else
       self.next_vip_date = self:_generateNextVipDate()
@@ -1646,6 +1754,8 @@ function World:onEndDay()
   if self.map.level_config.mp_events then corsixth.require("mp_levels").onEndDay(self) end
   -- Competitive: poached doctors kept on the hiring list, smear campaigns.
   if self.mp_coop and self.mp_coop.competitive then MultiplayerSession.sabotage.daily(self) end
+  -- Plots handed to another player once their rooms are empty.
+  if self.mp_plot_handovers then MultiplayerSession.finishPlotHandovers(self) end
 
   -- Maybe it's time for an emergency?
   if self.game_date:monthOfGame() == self.next_emergency_month and
@@ -1654,8 +1764,10 @@ function World:onEndDay()
     -- multiplayer co-op the windows differ between peers; ask the hospital.)
     local busy
     if self.mp_coop then
-      -- The players' hospitals take turns.
-      local_hospital = self:_coopTurn("emergency")
+      -- The players' hospitals take turns. (TRIAGE: not the front hospital,
+      -- which cures nobody; mp_triage.mayHaveEmergency.)
+      local triage = self.mp_triage and corsixth.require("mp_triage")
+      local_hospital = self:_coopTurn("emergency", triage and function(h) return not triage.mayHaveEmergency(h) end)
       busy = local_hospital.mp_opening or local_hospital.emergency or local_hospital.epidemic
     else
       busy = self.ui:getWindow(UIWatch)
@@ -1851,8 +1963,7 @@ function World:onEndMonth()
     if hospital and (money > 0 or level == "hard") then
       hospital.balance = hospital.balance + money
       if level == "hard" then
-        hospital.reputation = math.min(hospital.reputation + World.MP_BOT_HARD_REPUTATION,
-            hospital.reputation_max or 1000)
+        MultiplayerSession.changeReputation(hospital, World.MP_BOT_HARD_REPUTATION)
       end
       paid[#paid + 1] = bot_index
     end
@@ -1887,9 +1998,25 @@ function World:_prepareSpawnDates(first_game_month)
 
   -- Decide on number of visitors
   local number_of_spawns = math.ceil(self.spawn_rate)
-  -- Multiplayer co-op: the patients are shared out between the players'
-  -- hospitals, so there are as many as each would get alone.
-  if self.mp_coop then number_of_spawns = number_of_spawns * self.mp_coop.players end
+  -- Multiplayer: the patients are shared out between the players'
+  -- hospitals. A single player hospital shares the level's with the
+  -- campaign's 3 computer rivals (World:chooseHospitalForPatient: a quarter
+  -- each); the room's Patients option gives each hospital 1, 2 or 4 times
+  -- that (mp_coop.patients; 4, the level's whole number each, before
+  -- 4 December 2026 and in games saved before).
+  if self.mp_coop then
+    local pace = self.mp_coop.patients or 4
+    if pace == 4 then
+      number_of_spawns = number_of_spawns * self.mp_coop.players
+    else
+      number_of_spawns = math.ceil(self.spawn_rate * self.mp_coop.players * pace / 4)
+    end
+    -- (TRIAGE: every one of them comes to the front hospital, whose GP's
+    -- offices see each patient several times: fewer, mp_triage.spawns.)
+    if self.mp_triage then
+      number_of_spawns = corsixth.require("mp_triage").spawns(number_of_spawns, self.mp_coop.players)
+    end
+  end
   -- If Roujin's Challenge is on, add a fixed bonus to the spawn pool for this player.
   if local_hospital.hosp_cheats:isCheatActive("spawn_rate_cheat") then
     local roujin_bonus = 40
@@ -2150,9 +2277,11 @@ function World:_mpPlaceFax(hosp, how, place)
   else
     message = {{text = S.race_out[1]}, {text = S.race_out[2]:format(place)}, {text = S.race_out[3]}}
   end
+  -- (A winner who stays plays on and still gets patients, World:mpTakesPatients;
+  -- a hospital out of the race only watches.)
   message.choices = {
     {text = S.back_to_lobby, choice = "mp_leave_game"},
-    {text = S.race_watch, choice = "stay_on_level"},
+    {text = how == "won" and S.race_play_on or S.race_watch, choice = "stay_on_level"},
   }
   -- Only this hospital's player sees it (and answers it: fax_choice).
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, hosp)
@@ -2213,6 +2342,7 @@ function World:_mpRaceCheckOver()
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, nil, true)
   MultiplayerSession.startHold(self, "win", self.next_message_id)
   self.ui.bottom_panel:openLastMessage()
+  self:_mpShowFinalScores()
 end
 
 --! A race of teams: the teams in it (their numbers, 1-4), in order.
@@ -2394,6 +2524,15 @@ function World:_mpTeamRaceCheckOver()
     self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, hosp)
     if self.ui.hospital == hosp then self.ui.bottom_panel:openLastMessage() end
   end
+  self:_mpShowFinalScores()
+end
+
+--! Multiplayer: the race is over: the final standings in big letters in the
+--! middle of the screen (dialogs/resizables/multiplayer_scores.lua), on
+--! this screen only (nothing in the game changes).
+function World:_mpShowFinalScores()
+  local final = rawget(_G, "UIMultiplayerFinalScores")
+  if final then final.show(self) end
 end
 
 --! Multiplayer: the video for a player whose game ends ("win" or "lose").
@@ -2460,7 +2599,7 @@ function World:_mpTeamWon()
   -- the single player value 0 would answer it at once.)
   self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, nil, nil, true)
   MultiplayerSession.startHold(self, "win", self.next_message_id)
-  self.ui.bottom_panel:openLastMessage()
+  MultiplayerSession.showWin(self, self.next_message_id)
 end
 
 --- Process that the given player number won the game.
@@ -2487,7 +2626,7 @@ function World:winGame(player_no)
     self.hospitals[player_no].game_won = true
     self.ui.bottom_panel:queueMessage("information", message, nil, nil, 2, callback)
     MultiplayerSession.startHold(self, "win", self.next_message_id)
-    self.ui.bottom_panel:openLastMessage()
+    MultiplayerSession.showWin(self, self.next_message_id)
     return
   end
   if player_no == 1 then -- Player won. TODO: Needs to be changed for multiplayer
@@ -2526,8 +2665,30 @@ function World:winGame(player_no)
     end
     self.hospitals[player_no].game_won = true
     self:previousSpeed()
-    self.ui.bottom_panel:queueMessage("information", message, nil, 0, 2, callback)
-    self.ui.bottom_panel:openLastMessage()
+    local bottom_panel = self.ui.bottom_panel
+    bottom_panel:queueMessage("information", message, nil, 0, 2, callback)
+    local queued = bottom_panel.message_queue[#bottom_panel.message_queue]
+    local icon = queued and queued.message == message and queued.drawer_icon
+    -- As in the original game, the level won movie comes first, ending with
+    -- the letter typed out on its paper and answered there: the tick for the
+    -- first choice, the cross to stay on the level. If the movie is skipped,
+    -- or cannot be played, the letter is the fax.
+    local chosen
+    local function after_movie()
+      -- This fax (others may have come since), unless another game was
+      -- loaded meanwhile.
+      if not icon or self.ui.app.world ~= self or
+          not bottom_panel:showMessageIcon(icon) then
+        return
+      end
+      if chosen then
+        icon:removeMessage(chosen)
+      else
+        icon:openMessage()
+      end
+    end
+    self.ui.app.moviePlayer:playWinLevelMovie(after_movie,
+        {text[1], text[2], text[3]}, function(answer) chosen = answer end)
   end
 end
 
@@ -2537,7 +2698,9 @@ end
 --- Text to show in the fax, text that accompanies the "continue"-choice the player
 --- has, and whether it is the "return_to_main_menu" choice or the "accept_new_level" choice.
 --- @param player_no (integer) Which player that will see the message.
---- @return string, string, string # The texts.
+--- @return string[] choices The strings of the three choices.
+--- @return string next_text The string what to do next.
+--- @return string next_name The name of what to do next.
 function World:getCampaignWinningText(player_no)
   local text = {}
   local choice_text, choice
@@ -2734,7 +2897,7 @@ end
 --- @param y1 (integer) Y-cordinate of first tile's Lua tile coordinates.
 --- @param x2 (integer) X-cordinate of second tile's Lua tile coordinates.
 --- @param y2 (integer) Y-cordinate of second tile's Lua tile coordinates.
---- @return integer, boolean # The distance of the shortest path, or false if there is no path.
+--- @return (integer | boolean) # The distance of the shortest path, or false if there is no path.
 function World:getPathDistance(x1, y1, x2, y2)
   return self.pathfinder:findDistance(x1, y1, x2, y2)
 end
@@ -2834,6 +2997,7 @@ function World:getFreeBench(x, y, distance)
         return true
       end
     end
+    return false
   end)
   return bench, rx, ry, bench_distance
 end
@@ -3915,8 +4079,8 @@ function World:afterLoad(old, new)
   if old < 17 then
     -- Added another object
     local pathsep = package.config:sub(1, 1)
-    local _, shield = pcall(corsixth.require, "objects" .. pathsep .. "radiation_shield")
-    local _, shield_b = pcall(corsixth.require, "objects" .. pathsep .. "radiation_shield_b")
+    local _, shield = pcall(cth_require, "objects" .. pathsep .. "radiation_shield")
+    local _, shield_b = pcall(cth_require, "objects" .. pathsep .. "radiation_shield_b")
     shield.slave_type = shield_b
     shield.slave_type.master_type = shield
 
@@ -4292,6 +4456,10 @@ function World:afterLoad(old, new)
     self.entities_to_destroy = {}
   end
 
+  -- Multiplayer: each hospital's own plots, and no handyman on another's
+  -- land (games saved before 2026-11-24 had plot 1 in every hospital's list).
+  if self.mp_coop then MultiplayerSession.checkPlots(self) end
+
   -- Savegame version housekeeping
   if not self.original_savegame_version then
     self.original_savegame_version = old
@@ -4477,10 +4645,28 @@ local near_rat_pixel_radius = 24
 --- map origin). Compares against each nearby rat's drawn pixel position rather
 --- than the tile it is anchored to, which can be up to a tile away while it
 --- scurries.
+--- May the player of `hospital` shoot this rat? Their own rat (one sent to
+--- them is theirs), else one on their land: the rule of the multiplayer
+--- shoot_rat command (mp_session.lua, ours()).
+--- @param hospital (Hospital) the player's hospital
+--- @param rat (Rat) the rat
+--- @return (boolean)
+function World:mayShootRat(hospital, rat)
+  if rat.mp_in_transit then return false end
+  if rat.hospital then return rat.hospital == hospital end
+  if rat.tile_x then return hospital:isInHospital(rat.tile_x, rat.tile_y) and true or false end
+  return false
+end
+
+--- In multiplayer only rats the player may shoot count (`hospital`, their
+--- own: a rat of theirs, or one on their land), as the shoot_rat command
+--- allows (Argus, 2026-11-22: the cursor turned into a crosshair over rats on
+--- other hospitals' land too, and the shot did nothing).
 --- @param x (number) x-coordinate on the screen
 --- @param y (number) y-coordinate on the screen
+--- @param hospital (Hospital) optional: only rats this hospital may shoot
 --- @return (boolean) Whether a rat is near the cursor.
-function World:isNearRat(x, y)
+function World:isNearRat(x, y, hospital)
   local tile_x, tile_y = self.map:ScreenToWorld(x, y)
   tile_x, tile_y = math.floor(tile_x), math.floor(tile_y)
   local radius_sq = near_rat_pixel_radius * near_rat_pixel_radius
@@ -4493,7 +4679,7 @@ function World:isNearRat(x, y)
           local rx, ry = self.map:WorldToScreen(rat.tile_x, rat.tile_y)
           local px, py = rat.th:getPosition()
           local ddx, ddy = x - (rx + px), y - (ry + py)
-          if ddx * ddx + ddy * ddy <= radius_sq then
+          if ddx * ddx + ddy * ddy <= radius_sq and (not hospital or self:mayShootRat(hospital, rat)) then
             return true
           end
         end

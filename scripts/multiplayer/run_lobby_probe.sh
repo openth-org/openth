@@ -129,6 +129,9 @@
 #
 # Needs LuaSocket (LUASOCKET_TREE, a LuaRocks tree containing it) and python3.
 set -euo pipefail
+# (Many games at once on one test machine, on purpose: the server adds bots
+# whatever its load, Server._bots_fit.)
+export CORSIXTH_MP_BOT_CPU_MAX="${CORSIXTH_MP_BOT_CPU_MAX:-10000}" CORSIXTH_MP_BOT_MEM_SPARE_MB="${CORSIXTH_MP_BOT_MEM_SPARE_MB:--100000}"
 if [[ $# -ne 2 ]]; then
   echo "Usage: $0 BINARY GAME_DATA" >&2
   exit 2
@@ -151,7 +154,7 @@ export MP_LUA_PATH="$LUASOCKET_TREE/share/lua/$lua_ver/?.lua"
 
 # By default a server is started here. MP_EXTERNAL_SERVER=host:port uses a
 # running one instead (e.g. the Docker container); MP_SERVER_LOG_CMD then
-# prints its log for the checks (e.g. "docker logs corsixth-mp-server").
+# prints its log for the checks (e.g. "docker logs openth-server").
 # All test players connect from one address, above the default limit of 8.
 if [[ -n "${MP_EXTERNAL_SERVER:-}" ]]; then
   export MP_SERVER="$MP_EXTERNAL_SERVER"
@@ -164,7 +167,7 @@ else
     export CORSIXTH_MP_REFEREE_LUA_CPATH="$MP_LUA_CPATH" CORSIXTH_MP_REFEREE_LUA_PATH="$MP_LUA_PATH"
     export MP_REFEREE_PROBE_SCENARIO="crowd=busy;staff=busy;edit=busy;cardio=none;epi=busy;wreck=none;lang=busy;assist=none" # the probes' own start, see below
   fi
-  PYTHONPATH="$source_dir/mp_server" python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
+  CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
     --log-level INFO --max-per-address 96 --max-connections 128 > "$out/server.log" 2>&1 &
   server_pid=$!
   trap 'kill $server_pid 2>/dev/null || true' EXIT
@@ -246,7 +249,7 @@ run_probe paul MP_ROLE=join MP_ROOM=events MP_STEPS=1600 MP_DRAW_EVERY=3   MP_UI
 # when the cover-up ends early: an infected patient left, or none are left).
 run_probe ella MP_ROLE=host MP_ROOM=epi MP_COOP=1 MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="20:openhospital" & pids+=($!)
 sleep 1
-run_probe finn MP_ROLE=join MP_ROOM=epi MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="30:openhospital;300:epidemic;320:answerfax:epidemy:2:wait;360:vaccmode;365:vaccmode;370:vaccmode;375:vaccmode:esc;380:vaccmode;385:vaccmode:right;400:vaccinate;600:answerfax:report:1:wait" & pids+=($!)
+run_probe finn MP_ROLE=join MP_ROOM=epi MP_SCENARIO=busy MP_STEPS=7500   MP_UI_SCRIPT="30:openhospital;300:epidemic;320:answerfax:epidemy:2:wait;360:vaccmode;365:vaccmode;370:vaccmode;375:vaccmode:esc;380:vaccmode;385:vaccmode:right;400:vaccinate;550:vacccount;600:answerfax:report:1:wait" & pids+=($!)
 
 # Offers (co-op): patients referred from the patient window and from a
 # "no treatment" fax, a nurse offered for $3,000; offers accepted and declined in the
@@ -334,7 +337,7 @@ run_probe otto MP_ROLE=join MP_ROOM=wreck MP_STEPS=900 MP_SCENARIO=none & pids+=
 # hosting this time (each gets their own hospital back by name).
 (
   run_probe sara MP_ROLE=host MP_ROOM=savegame MP_COOP=1 MP_STEPS=400 \
-    MP_UI_SCRIPT="20:openhospital;60:buy:bench;80:hire:Doctor;120:uierror;300:mpsave" & a=$!
+    MP_UI_SCRIPT="20:openhospital;60:buy:bench;80:hire:Doctor;120:uierror;300:mpsavebox:Final round" & a=$!
   sleep 1
   run_probe tom MP_ROLE=join MP_ROOM=savegame MP_STEPS=400 \
     MP_UI_SCRIPT="30:openhospital;90:hire:Nurse;290:staleui" & b=$!
@@ -413,9 +416,10 @@ if [[ "${MP_REFEREE:-0}" == 1 ]]; then
    sleep 1
    run_probe vera-back MP_NAME=vera MP_ROLE=join MP_ROOM=back MP_STEPS=1500 MP_REJOIN=1) & pids+=($!)
   # Assistants (check 37): each adds one to their own hospital.
-  run_probe yuri MP_ROLE=host MP_ROOM=assist MP_COOP=1 MP_LEVEL=2 MP_PLAYERS=2 MP_WAIT_PLAYERS=4 MP_ASSISTANT=1     MP_SCENARIO=none MP_STEPS=600 MP_UI_SCRIPT="40:openhospital;550:hospitals" & pids+=($!)
+  # yuri switches building off for his (ASSISTANT menu), zoe lets hers answer faxes.
+  run_probe yuri MP_ROLE=host MP_ROOM=assist MP_COOP=1 MP_LEVEL=2 MP_PLAYERS=2 MP_WAIT_PLAYERS=4 MP_ASSISTANT=1     MP_SCENARIO=none MP_STEPS=600 MP_UI_SCRIPT="40:openhospital;100:assistant:build=0;550:hospitals" & pids+=($!)
   sleep 1
-  run_probe zoe MP_ROLE=join MP_ROOM=assist MP_ASSISTANT=1 MP_SCENARIO=none MP_STEPS=600     MP_UI_SCRIPT="50:openhospital;560:hospitals" & pids+=($!)
+  run_probe zoe MP_ROLE=join MP_ROOM=assist MP_ASSISTANT=1 MP_SCENARIO=none MP_STEPS=600     MP_UI_SCRIPT="50:openhospital;120:assistant:faxes=1;560:hospitals" & pids+=($!)
 fi
 for pid in "${pids[@]}"; do wait "$pid" || true; done
 
@@ -430,10 +434,39 @@ import pathlib, re, sys
 out = pathlib.Path(sys.argv[1])
 with_referee = sys.argv[2] == '1' 
 def log(n): return (out / n / 'log.txt').read_text()
+def bot_logs(root):
+    """(room, name, text) of each bot. A bot alone writes <room>-bot-*/bot.log;
+    the bots of a shared game (bot_host.lua) write one <room>-bots-*/bots.log,
+    each line after the bot's name: a bot's text is its own lines and the
+    game's (the session's "multiplayer:" lines, which the leader writes)."""
+    for p in sorted(root.glob('*-bot-*/bot.log')):
+        text = p.read_text(errors='replace')
+        m = re.search(r'^\[([^\]]+)\]', text, re.M)
+        if m: yield p.parent.name.split('-bot-')[0], m.group(1), text
+    for p in sorted(root.glob('*-bots-*/bots.log')):
+        lines = p.read_text(errors='replace').splitlines()
+        names = []
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] ', line)
+            if m and m.group(1) != 'host' and m.group(1) not in names: names.append(m.group(1))
+        own = {n: [] for n in names}
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] (.*)', line)
+            if m and m.group(1) in own and not m.group(2).startswith('multiplayer: '):
+                own[m.group(1)].append(line)
+            elif not m or m.group(1) in own:
+                for n in names: own[n].append(line)
+        for n in names:
+            yield p.parent.name.split('-bots-')[0], n, '\n'.join(own[n]) + '\n'
 def result(n):
     m = re.search(r'RESULT: (.*)', log(n)); return m.group(1) if m else 'no result'
 def applied(n):
-    return [l for l in log(n).splitlines() if re.search(r'multiplayer: step \d+: peer', l)]
+    # (Not the "done" for the level's briefing a new game waits for at its
+    # start, 2026-12-14: every player sends one.)
+    lines = log(n).splitlines()
+    over = next((i for i, l in enumerate(lines) if re.search(r'hold \d+ \(brief\) over', l)), -1)
+    return [l for i, l in enumerate(lines) if re.search(r'multiplayer: step \d+: peer', l)
+            and not (i < over and ' hold_done ' in l)]
 def is_ok(line):
     # (A fax answer is logged with what it answered: "-> ok (emergency: accept_emergency)".)
     return re.search(r'-> ok( \(.*\))?$', line) is not None
@@ -688,6 +721,8 @@ okv = modes == [('button', 'true', 'epidemic_hover'), ('button', 'false', 'defau
 oke = oke and okv
 print(f"18. Co-op epidemic:         {result('finn')}; cover up, vaccination, result fax: {oke}; commands {' '.join(kinds_e)}; "
       f"vaccination mode by button, Esc and right-click: {okv}")
+vacc = re.findall(r'UI: vaccination at step \d+: (.*)', fl)
+print(f"                            vaccination: {vacc[-1] if vacc else '-'}")
 fail |= not oke
 if not oke: bad.append("oke")
 
@@ -810,7 +845,8 @@ fail |= not ok29
 if not ok29: bad.append("ok29")
 
 lv30 = re.search(r"UI: levels listed \[(.*?)\]; map drawn: (\w+); shared level 3: (.*?); chosen: level (\d+), room name kept: (\w+)", log('kai'))
-ok30 = bool(lv30 and len(lv30.group(1).split(' | ')) == 10 and lv30.group(1).endswith('CUTTHROAT | MOUNT EVEREST | TEAM TOWN | CROSSROADS')
+ok30 = bool(lv30 and len(lv30.group(1).split(' | ')) == 12
+            and lv30.group(1).endswith('CUTTHROAT | MOUNT EVEREST | TEAM TOWN | CROSSROADS | SPECIALISTS | TRIAGE')
             and lv30.group(2) == 'true' and lv30.group(3) == 'LARGECHESTER' and lv30.groups()[3:] == ('6', 'true'))
 print(f"30. Level browser:          {lv30.groups() if lv30 else '-'}")
 fail |= not ok30
@@ -847,8 +883,11 @@ if not ok33: bad.append("ok33")
 # The year end waits for everybody's annual report.
 closed35 = {n: re.findall(r'UI: closed the annual report at step (\d+) \(game hours (\d+)\)', log(n))
             for n in ('wes', 'xan')}
-box35 = re.findall(r'UI: hold box at step (\d+) \(game hours (\d+)\): (.*)', log('xan'))
-gone35 = re.findall(r'UI: hold box gone at step (\d+) \(game hours (\d+)\)(?: \| (.*))?', log('xan'))
+# (The year's box only: a new game waits for the briefing first, a step or two here.)
+box35 = [b for b in re.findall(r'UI: hold box at step (\d+) \(game hours (\d+)\): (.*)', log('xan'))
+         if 'annual report' in b[2]]
+gone35 = [g for g in re.findall(r'UI: hold box gone at step (\d+) \(game hours (\d+)\)(?: \| (.*))?', log('xan'))
+          if box35 and int(g[0]) > int(box35[0][0])]
 # (The box says when the game goes on by itself, three minutes at most, and
 # counts down: "The game goes on in 2:58 at the latest.")
 def clock35(text):
@@ -1013,11 +1052,14 @@ fail |= not ok12
 if not ok12: bad.append("ok12")
 
 sa, to, t2, s2 = log('sara'), log('tom'), log('tom-2'), log('sara-2')
-saved_s = re.search(r"SAVED savegame (\S+) at step (\d+): (.*)", sa)
-saved_t = re.search(r"SAVED savegame (\S+) at step (\d+): (.*)", to)
+# Sara saved through the name box (the level's name in it to start with) as
+# "Final round": both games name the file after it, her and the game date.
+saved_s = re.search(r"SAVED (Final round sara y\d+-m\d\d-d\d\d) at step (\d+): (.*)", sa)
+saved_t = re.search(r"SAVED (Final round sara y\d+-m\d\d-d\d\d) at step (\d+): (.*)", to)
+save_box = re.search(r"UI: save box at step \d+ with '(.+)'", sa)
 loaded_t = re.search(r"LOADED: loaded the shared save at step (\d+); playing (\S+) \(hospital (\d)\): (.*)", t2)
 loaded_s = re.search(r"LOADED: loaded the shared save at step (\d+); playing (\S+) \(hospital (\d)\): (.*)", s2)
-same_save = bool(saved_s and saved_t and saved_s.group(2, 3) == saved_t.group(2, 3))
+same_save = bool(saved_s and saved_t and saved_s.group(1, 2, 3) == saved_t.group(1, 2, 3) and save_box)
 # The state right after loading (money reads 39654.0 once loaded: same value).
 def at_load(text):
     m = re.search(r"multiplayer: loaded the shared save at step (\d+) \(\d+ bytes\): (.*)", text)
@@ -1038,7 +1080,8 @@ ok11 = (same_save and same_load and seats and clicks_ok and chat_ok and result('
 # server log has the error.
 ui_error = bool(re.search(r"room 'savegame': state of 'sara' .*ERROR at step 1[2-3]\d in the screen tick: .*probe: an error in the screen tick", server))
 ok11 = ok11 and ui_error
-print(f"11. Save and continue:      saved at step {saved_t.group(2) if saved_t else '-'} on both: {same_save}; error reported: {ui_error}; "
+print(f"11. Save and continue:      saved at step {saved_t.group(2) if saved_t else '-'} on both as '{saved_t.group(1) if saved_t else '-'}' "
+      f"(box had '{save_box.group(1) if save_box else '-'}'): {same_save}; error reported: {ui_error}; "
       f"continued from it: {same_load}; own hospitals: {seats}; clicks after load: {clicks_ok}; chat key after load: {chat_ok}; {result('tom-2')} / {result('sara-2')}; "
       f"commands after it: {' '.join(kinds11)}")
 fail |= not ok11
@@ -1161,15 +1204,27 @@ if with_referee:
     hosp37 = re.search(r'UI: hospitals at step \d+ .*', log('yuri'))
     names37 = re.findall(r'\[\d+ ([A-Z +]+?) opened=', hosp37.group(0)) if hosp37 else []
     added37 = re.findall(r"room 'assist': '(\w+)' adds '([\w ]+)' to help '(\w+)'", server)
+    # The switches (Argus and Jan, 2026-11-21): the same in both games, and
+    # yuri's assistant draws no room after building went off.
+    jobs37 = [re.findall(r'\[\d+ [A-Z +]+? opened=.*? assistant=([\w:,]+)[ \]]', log(n)) for n in ('yuri', 'zoe')]
+    switched37 = jobs37[0] == jobs37[1] and len(jobs37[0]) == 2 and 'build:0' in jobs37[0][0] and         'faxes:0' in jobs37[0][0] and 'build:1' in jobs37[0][1] and 'faxes:1' in jobs37[0][1]
+    stopped37 = []
+    for room37, _, text in bot_logs(out / 'referee'):
+        if room37 != 'assist':
+            continue
+        if 'building: off' in text:
+            stopped37.append('drawing a' not in text.split('building: off', 1)[1])
     ok37 = (all(lines37) and lines37[1].group(1) == '4' and lines37[1].group(2) == '0'
             and zoe37.startswith('yuri (host)') and ' | zoe ' in zoe37 and 'Bot' not in zoe37
-            and len(side37) >= 2 and side37[0].startswith('Bot ') and side37[1].startswith('Bot ')
-            and len(names37) == 2 and names37[0].startswith('YURI + BOT') and names37[1].startswith('ZOE + BOT')
+            and len(side37) >= 2 and side37[0].startswith('yes (Bot ') and side37[1].startswith('yes (Bot ')
+            # (A hospital is named after its people, not its assistant: Jan, 2026-11-28.)
+            and names37 == ['YURI', 'ZOE']
             and sorted((a, c) for a, _, c in added37) == [('yuri', 'yuri'), ('zoe', 'zoe')]
             and all(result(n).startswith('IN SYNC through step 600') for n in ('yuri', 'zoe'))
-            and int(confirmed_after('assist')) >= 500)
+            and int(confirmed_after('assist')) >= 500
+            and switched37 and stopped37 == [True])
     print(f"37. Assistants:             zoe's lines {lines37[1].groups()[:2] if lines37[1] else '-'}: {zoe37[:120]}; "
-          f"column {side37}; "
+          f"column {side37}; switches {jobs37[0]} / {jobs37[1]}; building stopped {stopped37}; "
           f"hospitals {names37}; added {added37}; {result('yuri')} / {result('zoe')}; "
           f"referee confirmed {confirmed_after('assist')}")
     fail |= not ok37

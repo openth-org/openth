@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -28,11 +28,15 @@ class "UIMultiplayerSabotage" (UIResizable)
 ---@operator call: UIMultiplayerSabotage
 local UIMultiplayerSabotage = _G["UIMultiplayerSabotage"] ---@type UIMultiplayerSabotage
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg      = Colours.PanelDefault,
   button  = Colours.PanelDefault,
   title   = Colours.Title,
   caption = Colours.Caption,
+  setting = Colours.Setting,
+  setting_active = Colours.SettingActive,
 }
 
 local WIDTH = 500
@@ -43,8 +47,8 @@ local INFO_H = 56 -- the box saying what the chosen level does
 --!param target (Hospital) optional: the rival to play tricks on
 function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   local sabotage = MultiplayerSession.sabotage
-  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 92
-  self:UIResizable(ui, WIDTH, height, col.bg)
+  local height = 40 + #sabotage.KINDS * ROW + INFO_H + 52
+  self:UIResizable(ui, WIDTH, height, GREEN.bg)
   self.esc_closes = true
   self.resizable = false
   self.on_top = true
@@ -54,18 +58,22 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self.world = ui.app.world
   self.hospital = ui.hospital
   self.target = target or self:_nextTarget(nil)
+  local col = MultiplayerSession.windowColours(GREEN, self.world, self.target)
+  self:setColour(col.bg)
   self.white_font = ui.app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   self.info = S.sabotage_pick
 
-  self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
-  self.title_panel.lowered = true
   if not self.target then
+    self.title_panel = self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
+    self.title_panel.lowered = true
     self.title_panel:setLabel(S.sabotage_alone)
     self:addBevelPanel(WIDTH - 130, height - 45, 110, 30, col.button):setLabel(S.sabotage_close)
         :makeButton(0, 0, 110, 30, nil, self.close)
     return
   end
-  self.title_panel:setLabel(S.sabotage_caption:format(self.target.name))
+  -- The rival and the buttons to change it, as in the trade window (Argus,
+  -- 2026-11-28: one header for all, no "Next rival" below).
+  self.who_panel = MultiplayerSession.addTargetHeader(self, self.target, self.previousRival, self.nextRival)
 
   local y = 40
   for _, kind in ipairs(sabotage.KINDS) do
@@ -77,7 +85,7 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
     self.level_buttons[kind] = {}
     for level in ipairs(prices) do
       self.level_buttons[kind][level] = self:addBevelPanel(x0 + (level - 1) * (w + 6), y, w, 26, col.button)
-          :makeButton(0, 0, w, 26, nil, function() self:choose(kind, level) end)
+          :makeButton(0, 0, w, 26, nil, --[[persistable:mp_sabotage_choose]] function() self:choose(kind, level) end)
     end
     y = y + ROW
   end
@@ -86,13 +94,11 @@ function UIMultiplayerSabotage:UIMultiplayerSabotage(ui, target)
   self:addBevelPanel(20, self.info_y, WIDTH - 40, INFO_H, col.caption).lowered = true
   y = y + INFO_H + 10
 
-  self:addBevelPanel(20, y + 5, 180, 30, col.button):setLabel(S.sabotage_next)
-      :makeButton(0, 0, 180, 30, nil, self.nextRival)
-  self.status_panel = self:addBevelPanel(20, y + 45, WIDTH - 160, 25, col.bg)
+  self.status_panel = self:addBevelPanel(20, y + 5, WIDTH - 160, 25, col.bg)
   self.status_panel:setLabel("")
   self.status_panel.lowered = true
   self.status_panel:setVisible(false) -- (shown with a message)
-  self:addBevelPanel(WIDTH - 130, y + 42, 110, 30, col.button):setLabel(S.sabotage_close)
+  self:addBevelPanel(WIDTH - 130, y + 2, 110, 30, col.button):setLabel(S.sabotage_close)
       :makeButton(0, 0, 110, 30, nil, self.close)
 end
 
@@ -147,8 +153,9 @@ function UIMultiplayerSabotage:_nextTarget(current)
   end
 end
 
-function UIMultiplayerSabotage:nextRival()
-  local target = self:_nextTarget(self.target)
+--!param target (Hospital) optional: this rival instead of the next one
+function UIMultiplayerSabotage:nextRival(target)
+  target = target or self:_nextTarget(self.target)
   if target and target ~= self.target then
     local ui = self.ui
     self:close()
@@ -156,27 +163,48 @@ function UIMultiplayerSabotage:nextRival()
   end
 end
 
+--! The rival before this one (wrapping), as nextRival goes the other way.
+function UIMultiplayerSabotage:previousRival()
+  local h = MultiplayerSession.stepTarget(self.world, self.target, -1,
+      function(other) return self.world:mpRivals(self.hospital, other) and not other.mp_place end)
+  if h then return self:nextRival(h) end
+end
+
 function UIMultiplayerSabotage:draw(canvas, x_, y_)
   UIResizable.draw(self, canvas, x_, y_)
   MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
+  MultiplayerSession.drawTargetFrame(canvas, self, self.who_panel, x_, y_)
   if not self.info_y then return end
   local s = TheApp.gfx:getUIScale()
   local x, y = self.x * s + x_, self.y * s + y_
   self.white_font:drawWrapped(canvas, self.info, x + 28 * s, y + (self.info_y + 6) * s, (WIDTH - 56) * s)
 end
 
---! A level button: the first click says what it does and what it costs,
---! a second click on the same one buys it.
+--! A level button: what it does, and a question whether to buy it, yes or
+--! no (a second click used to buy it: players clicked on and on and bought
+--! four evil handymen, 3 December 2026). Espionage, the headhunter and the
+--! litter bomb go on to a window of their own instead (what to steal, whom
+--! to tempt away, where to put it), which asks enough.
 function UIMultiplayerSabotage:choose(kind, level)
   local S = _S.multiplayer_window
-  if self.chosen_kind == kind and self.chosen_level == level then
-    self.chosen_kind, self.chosen_level = nil, nil
-    self.info = S.sabotage_pick
-    return self:buy(kind, level)
-  end
+  local sabotage = MultiplayerSession.sabotage
   self.chosen_kind, self.chosen_level = kind, level
   self.info = S["sabotage_" .. kind] .. " L" .. level .. ": " .. S.sabotage_levels[kind][level]
-  self:setStatus(S.sabotage_again:format(level, MultiplayerSession.sabotage.price(self.world, self.hospital, kind, level)))
+  self:setStatus("")
+  if kind == "espionage" or kind == "headhunter" or kind == "litter_bomb" or not self.target then
+    return self:buy(kind, level)
+  end
+  -- (What cannot be done is said at once, without a question.)
+  local why = sabotage.refusal(self.world, self.hospital, self.target, kind, level)
+  if why then
+    self.ui:playSound("wrong2.wav")
+    self:setStatus(why)
+    return
+  end
+  local text = S.sabotage_confirm:format(S["sabotage_" .. kind], level, self.target.name,
+      sabotage.price(self.world, self.hospital, kind, level))
+  self.ui:addWindow(UIConfirmDialog(self.ui, false, text,
+      --[[persistable:multiplayer_sabotage_confirm]] function() self:buy(kind, level) end))
 end
 
 function UIMultiplayerSabotage:setStatus(text)
@@ -198,6 +226,11 @@ function UIMultiplayerSabotage:buy(kind, level)
   if kind == "espionage" then
     -- The player picks what to steal first.
     self.ui:addWindow(UIMultiplayerSpy(self.ui, self, level))
+    return
+  end
+  if kind == "headhunter" then
+    -- The player picks whom to tempt away first (Jan, 2026-11-28).
+    self.ui:addWindow(_G["UIMultiplayerHeadhunt"](self.ui, self, level))
     return
   end
   if kind == "litter_bomb" then
@@ -231,6 +264,7 @@ function UIMultiplayerSpy:UIMultiplayerSpy(ui, tricks, level)
   local S = _S.multiplayer_window
   local sabotage = MultiplayerSession.sabotage
   local height = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 35 + 75
+  local col = MultiplayerSession.windowColours(GREEN, tricks.world, tricks.target)
   self:UIResizable(ui, SPY_WIDTH, height, col.bg)
   self.esc_closes = true
   self.resizable = false
@@ -248,18 +282,18 @@ function UIMultiplayerSpy:UIMultiplayerSpy(ui, tricks, level)
   self.rows = {}
   for row = 1, SPY_ROWS do
     local y = 40 + (row - 1) * (SPY_ROW_H + 2)
-    local panel = self:addBevelPanel(20, y, SPY_WIDTH - 40, SPY_ROW_H, Colours.Setting, nil, nil, nil,
-        Colours.SettingActive)
+    local panel = self:addBevelPanel(20, y, SPY_WIDTH - 40, SPY_ROW_H, col.setting, nil, nil, nil,
+        col.setting_active)
     self.rows[row] = panel:makeToggleButton(0, 0, SPY_WIDTH - 40, SPY_ROW_H, nil,
-        function(window, state) window:toggleRow(row, state) end)
+        --[[persistable:mp_sabotage_toggle_row]] function(window, state) window:toggleRow(row, state) end)
   end
   local y = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 5
   self.page_panel = self:addBevelPanel(20, y, 230, 28, col.caption)
   self.page_panel.lowered = true
   self:addBevelPanel(260, y, 65, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(335, y, 65, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 65, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_page_more]] function(window) window:turnPage(1) end)
   self.status_panel = self:addBevelPanel(20, height - 72, SPY_WIDTH - 40, 22, col.bg)
   self.status_panel.lowered = true
   self.status_panel:setLabel(S.sabotage_spy_pick)
@@ -332,6 +366,172 @@ function UIMultiplayerSpy:steal()
   self:close()
 end
 
+--! Headhunter: the rival's staff a headhunter of this level may tempt away,
+--! with their kind, specialisms, skill and pay, the most skilled first; the
+--! player picks one before the headhunter goes (Jan, 2026-11-28: as with
+--! espionage). The one picked leaves for the player's hospital unless the
+--! rival pays their rise (sabotage.headhunt, sabotage.poached).
+class "UIMultiplayerHeadhunt" (UIResizable)
+
+---@class UIMultiplayerHeadhunt: UIResizable
+---@operator call: UIMultiplayerHeadhunt
+local UIMultiplayerHeadhunt = _G["UIMultiplayerHeadhunt"] ---@type UIMultiplayerHeadhunt
+
+-- (560: a consultant's four specialisms with skill and pay fit in English.)
+local HUNT_WIDTH = 560
+
+--! Is this staff profile flag set (1, true; not 0 or nil)?
+local function has(v) return v ~= nil and v ~= 0 and v ~= false end
+
+--! A translated string's text (a string proxy otherwise prints as
+--! "<LocalisedString> Current value:Nurse"; Jan's eu2 screenshot, 2026-11-28).
+local function plain(s)
+  return (tostring(s):gsub("^<LocalisedString> Current value:", ""))
+end
+
+--! `word` cut to its first four letters and a dot ("Psychiatrist": "Psyc.").
+local function shortWord(word)
+  local short, n = "", 0
+  for ch in word:gmatch("[\1-\127\194-\244][\128-\191]*") do
+    if n == 4 then return short .. "." end
+    short, n = short .. ch, n + 1
+  end
+  return word
+end
+
+--!param tricks (UIMultiplayerSabotage) the dirty tricks window it came from
+--!param level (integer) the headhunter level bought
+function UIMultiplayerHeadhunt:UIMultiplayerHeadhunt(ui, tricks, level)
+  local S = _S.multiplayer_window
+  local sabotage = MultiplayerSession.sabotage
+  local height = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 35 + 75
+  local col = MultiplayerSession.windowColours(GREEN, tricks.world, tricks.target)
+  self:UIResizable(ui, HUNT_WIDTH, height, col.bg)
+  self.esc_closes = true
+  self.resizable = false
+  self.on_top = true
+  self:setDefaultPosition(0.5, 0.25)
+  self.default_button_sound = "selectx.wav"
+  self.tricks, self.level = tricks, level
+  self.world, self.hospital, self.target = tricks.world, tricks.hospital, tricks.target
+  self.staff = sabotage.headhuntCandidates(self.target, level)
+  self.picked, self.page = nil, 1
+
+  self:addBevelPanel(20, 10, HUNT_WIDTH - 40, 20, col.title)
+      :setLabel(S.sabotage_headhunt_caption:format(self.target.name)).lowered = true
+  self.rows = {}
+  for row = 1, SPY_ROWS do
+    local y = 40 + (row - 1) * (SPY_ROW_H + 2)
+    local panel = self:addBevelPanel(20, y, HUNT_WIDTH - 40, SPY_ROW_H, col.setting, nil, nil, nil,
+        col.setting_active)
+    panel:setLabel("") -- (its font, to measure the lines: _showPage)
+    self.rows[row] = panel:makeToggleButton(0, 0, HUNT_WIDTH - 40, SPY_ROW_H, nil,
+        --[[persistable:mp_sabotage_pick_row]] function(window, state) window:pickRow(row, state) end)
+  end
+  local y = 40 + SPY_ROWS * (SPY_ROW_H + 2) + 5
+  self.page_panel = self:addBevelPanel(20, y, HUNT_WIDTH - 190, 28, col.caption)
+  self.page_panel.lowered = true
+  self:addBevelPanel(HUNT_WIDTH - 160, y, 65, 28, col.button):setLabel(S.research_previous)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_pick_back]] function(window) window:turnPage(-1) end)
+  self:addBevelPanel(HUNT_WIDTH - 85, y, 65, 28, col.button):setLabel(S.research_next)
+      :makeButton(0, 0, 65, 28, nil, --[[persistable:mp_sabotage_pick_more]] function(window) window:turnPage(1) end)
+  self.status_panel = self:addBevelPanel(20, height - 72, HUNT_WIDTH - 40, 22, col.bg)
+  self.status_panel.lowered = true
+  self.status_panel:setLabel(S.sabotage_headhunt_pick)
+  self:addBevelPanel(20, height - 45, 240, 30, col.button)
+      :setLabel(S.sabotage_headhunt_send:format(sabotage.price(self.world, self.hospital, "headhunter", level)))
+      :makeButton(0, 0, 240, 30, nil, self.send)
+  self:addBevelPanel(HUNT_WIDTH - 140, height - 45, 120, 30, col.button):setLabel(S.sabotage_close)
+      :makeButton(0, 0, 120, 30, nil, self.close)
+  self:_showPage()
+end
+
+function UIMultiplayerHeadhunt:draw(canvas, x_, y_)
+  UIResizable.draw(self, canvas, x_, y_)
+  MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
+end
+
+--! A member of staff's line: name, kind and specialisms, skill, pay.
+--!param fits (function, optional) whether a line fits its row; a line that
+--! does not gets its kind and specialisms shortened, the last first.
+function UIMultiplayerHeadhunt.rowText(staff, fits)
+  local T = _S.staff_title
+  local p = staff.profile
+  local kinds = {}
+  if p.humanoid_class == "Nurse" then
+    kinds[1] = T.nurse
+  else
+    kinds[1] = has(p.is_consultant) and T.consultant or has(p.is_junior) and T.junior or T.doctor
+    if has(p.is_surgeon) then kinds[#kinds + 1] = T.surgeon end
+    if has(p.is_psychiatrist) then kinds[#kinds + 1] = T.psychiatrist end
+    if has(p.is_researcher) then kinds[#kinds + 1] = T.researcher end
+  end
+  for i, k in ipairs(kinds) do kinds[i] = plain(k) end
+  local name, skill, wage = plain(p:getFullName()), math.floor((p.skill or 0) * 100 + 0.5), math.floor(p.wage or 0)
+  local function line()
+    return plain(_S.multiplayer_window.sabotage_headhunt_row:format(name, table.concat(kinds, ", "), skill, wage))
+  end
+  local text = line()
+  for i = #kinds, 1, -1 do
+    if not fits or fits(text) then break end
+    kinds[i] = shortWord(kinds[i])
+    text = line()
+  end
+  return text
+end
+
+function UIMultiplayerHeadhunt:_pages()
+  return math.max(1, math.ceil(#self.staff / SPY_ROWS))
+end
+
+function UIMultiplayerHeadhunt:_showPage()
+  local first = (self.page - 1) * SPY_ROWS
+  local scale = TheApp.gfx:getUIScale()
+  for row, button in ipairs(self.rows) do
+    local staff = self.staff[first + row]
+    local panel = button.panel_for_sprite
+    local function fits(text) return panel.label_font:sizeOf(text) <= (panel.w - 8) * scale end
+    button:setLabel(staff and UIMultiplayerHeadhunt.rowText(staff, fits) or "")
+    button:enable(staff ~= nil)
+    if (staff ~= nil and self.picked == staff) ~= (button.toggled or false) then button:toggle() end
+  end
+  self.page_panel:setLabel(_S.multiplayer_window.research_page:format(self.page, self:_pages()))
+end
+
+function UIMultiplayerHeadhunt:turnPage(delta)
+  self.page = math.min(self:_pages(), math.max(1, self.page + delta))
+  self:_showPage()
+end
+
+--! Pick a member of staff (one only: another click picks another), or drop them.
+function UIMultiplayerHeadhunt:pickRow(row, state)
+  local staff = self.staff[(self.page - 1) * SPY_ROWS + row]
+  if not staff then return end
+  if state then
+    self.picked = staff
+  elseif self.picked == staff then
+    self.picked = nil
+  end
+  self:_showPage()
+end
+
+--! Send the headhunter after the one picked: a command, checked again when
+--! it runs (they may have left or got busy since).
+function UIMultiplayerHeadhunt:send()
+  local S = _S.multiplayer_window
+  local session = TheApp.mp_session
+  if not session then return end
+  if not self.picked then
+    self.ui:playSound("wrong2.wav")
+    self.status_panel:setLabel(S.sabotage_headhunt_pick)
+    return
+  end
+  session:issue({kind = "sabotage", trick = "headhunter", level = self.level,
+      to = self.world:getHospitalIndex(self.target), staff = self.picked.mp_id})
+  if self.tricks.setStatus then self.tricks:setStatus(S.sabotage_sent) end
+  self:close()
+end
+
 --! Placing a litter bomb, as an object is placed (UIPlaceObjects): the bomb's
 --! blueprint on the tile under the mouse, the floor marked green where it
 --! can go and red where not (Argus). A click on a corridor of a rival's
@@ -358,6 +558,7 @@ local FLAG_ALTPAL = 16
 --! hospital holds, to throw on.
 function UIMultiplayerLitterBomb:UIMultiplayerLitterBomb(ui, opts)
   local S = _S.multiplayer_window
+  local col = GREEN -- (a bar while placing: the view shows whose hospital)
   self:UIResizable(ui, BOMB_W, BOMB_H, col.bg)
   self.resizable = false
   self.on_top = true

@@ -4,7 +4,7 @@ from corsixth_mp import release_post
 
 BODY = """Test build of CorsixTH with network multiplayer for **Windows 64-bit, Linux and macOS**, from the branch `mp/team-hospitals` at 03fbbe02: a pixel font for other alphabets.
 
-**Windows:** download `CorsixTH-Multiplayer-test-03fbbe02-win64.zip`, unzip it. SHA-256: `3ecc`
+**Windows:** download `OpenTH-test-03fbbe02-win64.zip`, unzip it. SHA-256: `3ecc`
 
 **Play:** main menu, Multiplayer, **EU2: test builds** (`eu2.openth.org:47800` runs this build) and your name. Full guide: [PLAYING.md](https://example.org/PLAYING.md).
 
@@ -24,9 +24,9 @@ def release(**changes):
         "body": BODY,
         "prerelease": True,
         "published_at": "2026-11-18T11:45:00Z",
-        "assets": [{"name": "CorsixTH-Multiplayer-test-03fbbe02-win64.zip"},
-                   {"name": "CorsixTH-Multiplayer-03fbbe02-linux-x86_64.tar.gz"},
-                   {"name": "CorsixTH-Multiplayer-03fbbe02-macos-arm64.zip"}],
+        "assets": [{"name": "OpenTH-test-03fbbe02-win64.zip"},
+                   {"name": "OpenTH-03fbbe02-linux-x86_64.tar.gz"},
+                   {"name": "OpenTH-03fbbe02-macos-arm64.zip"}],
     }
     r.update(changes)
     return r
@@ -51,8 +51,8 @@ def test_post_has_whats_new_and_where_to_play():
 
 
 def test_missing_platform_is_named():
-    assets = [{"name": "CorsixTH-Multiplayer-test-03fbbe02-win64.zip"},
-              {"name": "CorsixTH-Multiplayer-03fbbe02-linux-x86_64.tar.gz"}]
+    assets = [{"name": "OpenTH-test-03fbbe02-win64.zip"},
+              {"name": "OpenTH-03fbbe02-linux-x86_64.tar.gz"}]
     assert release_post.platforms(assets) == "Windows, Linux (macOS still being built)"
     assert release_post.platforms([]) == "none yet"
 
@@ -87,5 +87,30 @@ def test_with_webhook_posts_once(monkeypatch):
     monkeypatch.setattr(release_post, "fetch_release", lambda repo, tag, token: release())
     posted = []
     monkeypatch.setattr(release_post, "post", lambda url, payload: posted.append((url, payload)))
+    monkeypatch.setattr(release_post, "webhook_guild", lambda url: "1")
     assert release_post.main(["--tag", "mp-test-03fbbe02"]) == 0
     assert len(posted) == 1 and json.dumps(posted[0][1])
+
+
+def test_post_line_in_the_notes_replaces_an_older_one():
+    link = "https://discord.com/channels/1/2/3"
+    assert release_post.message_link("1", {"channel_id": "2", "id": "3"}) == link
+    assert release_post.message_link("", {"channel_id": "2", "id": "3"}) == ""
+    once = release_post.with_post_line(BODY, link)
+    assert once.endswith("\n\n<!-- discord-post: https://discord.com/channels/1/2/3 -->\n")
+    assert once.startswith(BODY.rstrip())
+    again = release_post.with_post_line(once, "https://discord.com/channels/1/2/4")
+    assert again.count("discord-post") == 1 and again.endswith("/4 -->\n")
+
+
+def test_posted_address_goes_into_the_release_notes(monkeypatch):
+    monkeypatch.setenv("DISCORD_RELEASES_WEBHOOK", "https://discord.example/api/webhooks/1/x")
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(release_post, "fetch_release", lambda repo, tag, token: release(id=42))
+    monkeypatch.setattr(release_post, "post", lambda url, payload: {"channel_id": "20", "id": "30"})
+    monkeypatch.setattr(release_post, "webhook_guild", lambda url: "10")
+    kept = []
+    monkeypatch.setattr(release_post, "record_link",
+                        lambda repo, rel, link, token: kept.append((rel["id"], link)))
+    assert release_post.main(["--tag", "mp-test-03fbbe02"]) == 0
+    assert kept == [(42, "https://discord.com/channels/10/20/30")]

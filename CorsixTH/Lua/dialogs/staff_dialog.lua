@@ -18,14 +18,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
+local UIConfirmDialog = cth_require("dialogs.confirm_dialog")
+local Window = cth_require("window")
+
 -- Test for hit within the view circle
 local --[[persistable:staff_dialog_is_in_view_circle]] function is_in_view_circle(x, y, is_handyman)
   local s = TheApp.gfx:getUIScale()
   local circle_center_y = is_handyman and 276 * s or 248 * s
   return (x - 55 * s)^2 + (y - circle_center_y)^2 < (39 * s)^2
 end
-
-local Window = _G['Window'] ---@type Window
 
 --! Individual staff information dialog
 class "UIStaff" (Window)
@@ -63,8 +64,8 @@ function UIStaff:getParcelText()
 end
 
 function UIStaff:UIStaff(ui, staff)
-  local Handyman = _G["Handyman"] ---@type Handyman
-  local Doctor = _G["Doctor"] ---@type Doctor
+  local Handyman = cth_require("entities.humanoids.staff.handyman")
+  local Doctor = cth_require("entities.humanoids.staff.doctor")
 
   self:Window()
 
@@ -141,6 +142,24 @@ function UIStaff:UIStaff(ui, staff)
     icon:makeButton(0, 0, iw, ih, nil, self.sendToPlayer)
         :setTooltip(_S.tooltip.multiplayer_window.send_staff)
   end
+  -- A team mate's staff: the same icon asks for them (as "Ask for them" in
+  -- the team mates' staff screen; Jan, eu2 2026-12-13: he saw Clive's idle
+  -- surgeon and had to open that screen to ask for him).
+  local ask_icon = false
+  if TheApp.mp_session and world and world.mp_coop and staff.hospital and staff.hospital ~= ui.hospital and
+      ui.hospital and world:mpMayTrade(ui.hospital, staff.hospital) and
+      not world:mpRivals(ui.hospital, staff.hospital) then
+    local ix, iy, iw, ih = 90, 191, 33, 21
+    if class.is(staff, Handyman) then iy = 218 end
+    local icon = self:addColourPanel(ix, iy, iw, ih, 48, 16, 74)
+    icon.custom_draw = --[[persistable:staff_ask_icon_draw]] function(panel, canvas, x, y)
+      local s = TheApp.gfx:getUIScale()
+      _G.UIMultiplayerTrade.drawSendIcon(canvas, x + panel.x * s, y + panel.y * s, s, panel.w, panel.h)
+    end
+    icon:makeButton(0, 0, iw, ih, nil, self.askForStaff)
+        :setTooltip(_S.tooltip.multiplayer_window.ask_staff)
+    ask_icon = true
+  end
 
   self:makeTooltip(_S.tooltip.staff_window.name, 33, 19, 172, 42)
   self:makeTooltip(_S.tooltip.staff_window.happiness, 113,  49, 204,  74)
@@ -180,8 +199,38 @@ function UIStaff:UIStaff(ui, staff)
     end
   end, 17, 211 + offset, 92, 286 + offset)
 
-  -- Co-op: another player's staff can be looked at, not directed.
-  MultiplayerSession.viewOnly(self, staff.hospital)
+  -- Co-op: another player's staff can be looked at, not directed (but a
+  -- team mate's asked for).
+  MultiplayerSession.viewOnly(self, staff.hospital, ask_icon and {self.askForStaff} or nil)
+end
+
+--! Multiplayer co-op: ask the team mate whose staff this is to send them
+--! over, for free (their answer comes as with the team mates' staff
+--! screen's ask, UIStaffManagement:askForStaff).
+function UIStaff:askForStaff()
+  local staff, ui = self.staff, self.ui
+  local world = ui.app.world
+  local from = ui.hospital
+  if not (staff.hospital and from) or staff.hospital == from or staff.mp_offer or staff.mp_in_transit or
+      staff.fired or not MultiplayerSession.actionsAreCommands() then
+    ui:playSound("wrong2.wav")
+    return
+  end
+  local cat = staff.humanoid_class
+  local profile = staff.profile
+  if cat == "Doctor" and profile then
+    if (profile.is_surgeon or 0) >= 1 then cat = "Surgeon"
+    elseif (profile.is_psychiatrist or 0) >= 1 then cat = "Psychiatrist"
+    elseif (profile.is_researcher or 0) >= 1 then cat = "Researcher" end
+  end
+  local S = _S.multiplayer_window
+  local to = world:getHospitalIndex(staff.hospital)
+  local name = profile and profile:getFullName() or "?"
+  ui:playSound("selectx.wav")
+  ui:addWindow(UIConfirmDialog(ui, false, S.ask_staff_confirm_free:format(staff.hospital.name, name),
+      --[[persistable:staff_window_ask_confirm]] function()
+    TheApp.mp_session:issue({kind = "ask_staff", to = to, staff = staff.mp_id, cat = cat, price = 0})
+  end))
 end
 
 function UIStaff:getStaffPosition(dx, dy)
@@ -257,7 +306,7 @@ function UIStaff:draw(canvas, x_, y_)
     end
   end
 
-  local Doctor = _G["Doctor"] ---@type Doctor
+  local Doctor = cth_require("entities.humanoids.staff.doctor")
   if class.is(self.staff, Doctor) then
     -- Junior / Doctor / Consultant marker
     if profile.is_junior then
@@ -283,7 +332,7 @@ function UIStaff:draw(canvas, x_, y_)
 end
 
 function UIStaff:onMouseDown(button, x, y)
-  local Handyman = _G["Handyman"] ---@type Handyman
+  local Handyman = cth_require("entities.humanoids.staff.handyman")
   self.do_scroll = button == "left" and is_in_view_circle(x, y, class.is(self.staff, Handyman))
   return Window.onMouseDown(self, button, x, y)
 end
@@ -296,7 +345,7 @@ function UIStaff:onMouseUp(button, x, y)
   local repaint = Window.onMouseUp(self, button, x, y)
   local s = TheApp.gfx:getUIScale()
   -- Test for hit within the view circle and name box
-  local Handyman = _G["Handyman"] ---@type Handyman
+  local Handyman = cth_require("entities.humanoids.staff.handyman")
   local hit_namebox = x > self.tooltip_regions[1].x * s and x < self.tooltip_regions[1].r * s
                       and y > self.tooltip_regions[1].y * s and y < self.tooltip_regions[1].b * s
   if button == "right" and is_in_view_circle(x, y, class.is(self.staff, Handyman))
@@ -339,7 +388,7 @@ function UIStaff:onMouseUp(button, x, y)
 end
 
 function UIStaff:onMouseMove(x, y, dx, dy)
-  local Handyman = _G["Handyman"] ---@type Handyman
+  local Handyman = cth_require("entities.humanoids.staff.handyman")
   self.do_scroll = self.do_scroll and is_in_view_circle(x, y, class.is(self.staff, Handyman))
   return Window.onMouseMove(self, x, y, dx, dy)
 end
@@ -360,7 +409,6 @@ function UIStaff:pickupStaff()
 end
 
 function UIStaff:fireStaff()
-  local UIConfirmDialog = _G["UIConfirmDialog"] ---@type UIConfirmDialog
   self.ui:addWindow(UIConfirmDialog(self.ui, false, _S.confirmation.sack_staff, --[[persistable:staff_dialog_confirm_sack]] function()
     if MultiplayerSession.actionsAreCommands() then
       TheApp.mp_session:issue({kind = "fire_staff", staff = self.staff.mp_id})
@@ -447,7 +495,7 @@ function UIStaff:doMoreRepairing()
 end
 
 function UIStaff:openStaffManagement()
-  local UIStaffManagement = _G["UIStaffManagement"] ---@type UIStaffManagement
+  local UIStaffManagement = cth_require("dialogs.fullscreen.staff_management")
   local dlg = UIStaffManagement(self.ui)
   -- Make sure that the dialog managed to create itself properly.
   -- For example, if using the demo files closed will be true because the dialog could not be loaded.
@@ -459,7 +507,7 @@ function UIStaff:openStaffManagement()
 end
 
 function UIStaff:hitTest(x, y)
-  local Handyman = _G["Handyman"] ---@type Handyman
+  local Handyman = cth_require("entities.humanoids.staff.handyman")
   return Window.hitTest(self, x, y) or is_in_view_circle(x, y, class.is(self.staff, Handyman))
 end
 
@@ -474,3 +522,5 @@ function UIStaff:afterLoad(old, new)
     self.face_parts = TheApp.gfx:loadRaw("Face01V", 65, 1350, nil, "Data", "MPalette.dat", false, { flags = DrawFlags.Nearest })
   end
 end
+
+return UIStaff

@@ -19,9 +19,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 local TH = require("TH")
+local Window = cth_require("window")
 local math_floor
     = math.floor
-local Window = _G['Window'] ---@type Window
 
 --! Invisible window which handles placing a `Staff` member in the world.
 class "UIPlaceStaff" (Window)
@@ -45,14 +45,29 @@ function UIPlaceStaff:UIPlaceStaff(ui, profile, x, y)
   self.allow_in_rooms = not profile:isType("Receptionist")
   self.anim = TH.animation()
   self.anim:setLayer(5, profile.layer5)
-  local Humanoid = _G["Humanoid"] ---@type Humanoid
+  local Humanoid = cth_require("entities.humanoid")
   local idle_anim = Humanoid.getIdleAnimation(profile.humanoid_class)
   self.anim:setAnimation(self.world.anims, idle_anim)
   local _, ghost = ui.app.gfx:getPalette("MPalette.dat")
   local grey_scale = self.world.anims.Alt32_GreyScale
   self.world.anims:setAnimationGhostPalette(idle_anim, ghost, grey_scale)
-  self:onCursorWorldPositionChange(x, y)
+  if ui.app.touch_seen then
+    -- Touch screens: in the middle of the screen (the cursor is where the
+    -- hire button was), held like an object being placed: a tap brings them,
+    -- a tap on them puts them down, a drag on them moves them (ageekhere,
+    -- 2026-12-21: "placing staff has the same free camera issue").
+    local w, h = ui.app.video:getRenderSize()
+    x, y = w / 2, h / 2
+  end
+  self:setTileAt(x, y)
   self:Window()
+end
+
+--! Holds the person over the tile under a screen point.
+function UIPlaceStaff:setTileAt(x, y)
+  x, y = self.ui:ScreenToWorld(x, y + 14)
+  self.tile_x = math_floor(x)
+  self.tile_y = math_floor(y)
 end
 
 function UIPlaceStaff:close()
@@ -96,9 +111,15 @@ function UIPlaceStaff:close()
 end
 
 function UIPlaceStaff:onCursorWorldPositionChange(x, y)
-  x, y = self.ui:ScreenToWorld(x, y + 14)
-  self.tile_x = math_floor(x)
-  self.tile_y = math_floor(y)
+  local app = self.ui.app
+  if app.touch_seen then
+    -- A finger: they move only with a tap or a drag that started on them
+    -- (Touch.objectStays); where they were before a tap decides whether it
+    -- puts them down (onMouseUp).
+    if cth_require("touch").objectStays(app) then return end
+    if app.touch_tap == true then self.tap_from_x, self.tap_from_y = self.tile_x, self.tile_y end
+  end
+  self:setTileAt(x, y)
 end
 
 local flag_cache = {}
@@ -161,11 +182,23 @@ function UIPlaceStaff:onMouseUp(button, x, y)
       return true
     elseif button == "left" then
       self:onMouseMove(x, y)
+      -- A finger's first tap only brought them here; a tap on them (or the
+      -- same spot again) puts them down.
+      local app = self.ui.app
+      if app.touch_tap == true and (self.tap_from_x ~= self.tile_x or self.tap_from_y ~= self.tile_y) then
+        return true
+      end
       if self:_isValidStaffPlacement() then
+        -- Multiplayer: no command goes out while the games are being put
+        -- back in sync (MultiplayerSession:issue only says to wait), so the
+        -- person stays in hand. (Jan, 2026-11-28: a consultant he put down
+        -- during a repair of his game was never shown again on his screen.)
+        local held = TheApp.mp_session and TheApp.mp_session.held
         if self.mp_moving then
           -- Multiplayer: every peer moves them when the command runs.
           TheApp.mp_session:issue({kind = "move_staff", staff = self.mp_moving.mp_id,
               x = self.tile_x, y = self.tile_y})
+          if held then return true end
           self.mp_sent = true
           self.ui:playSound("plac_st2.wav")
         elseif self.staff then
@@ -177,6 +210,7 @@ function UIPlaceStaff:onMouseUp(button, x, y)
               index = self.mp_pool_index or 0,
               key = MultiplayerSession.staffProfileKey(self.profile),
               x = self.tile_x, y = self.tile_y})
+          if held then return true end
           self.profile = nil
         else
           local entity = self.world:newEntity(self.profile.humanoid_class, 2, 2)
@@ -209,3 +243,5 @@ function UIPlaceStaff:onMouseUp(button, x, y)
     end
   end
 end
+
+return UIPlaceStaff

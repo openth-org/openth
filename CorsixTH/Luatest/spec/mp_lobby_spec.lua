@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -20,6 +20,8 @@ SOFTWARE. --]]
 
 require("corsixth")
 require("class_test_base")
+require("date")
+require("mp_session")
 require("mp_lobby")
 
 local MultiplayerLobby = _G["MultiplayerLobby"]
@@ -77,6 +79,30 @@ describe("MultiplayerLobby", function()
     assert.equal("Slower", MultiplayerLobby.clampSpeed("Slower", "Normal"))
     assert.equal("Normal", MultiplayerLobby.clampSpeed("And then some more", "Normal"))
     assert.equal("Max speed", MultiplayerLobby.clampSpeed("Speed Up", "Max speed"))
+  end)
+
+  it("names a save after its name, the saver and the game date, fit for any file system", function()
+    assert.equal("TEAM TOWN Jan y3-m12-d21", MultiplayerLobby.saveLabel("TEAM TOWN", "Jan", 3, 12, 21))
+    assert.equal("Final round Argus y1-m03-d05", MultiplayerLobby.saveLabel("  Final  round ", "Argus", 1, 3, 5))
+    -- Russian and Ukrainian letters in Latin ones; a name in capitals stays in capitals.
+    assert.equal("Alyona", MultiplayerLobby.fileSafe("Алёна"))
+    assert.equal("ZHENYA Yizhak", MultiplayerLobby.fileSafe("ЖЕНЯ Їжак"))
+    assert.equal("Bolnitsa Matroftt y2-m01-d30",
+        MultiplayerLobby.saveLabel("Больница", "Matroftt", 2, 1, 30))
+    -- Characters a file name cannot have go; a name with nothing left is left out.
+    assert.equal("Jan's room no 1", MultiplayerLobby.fileSafe("Jan's room: no. 1?"))
+    assert.equal("ab-b_c", MultiplayerLobby.fileSafe('a/b\\-b_c<>|*"'))
+    assert.equal("y4-m06-d01", MultiplayerLobby.saveLabel("医院", nil, 4, 6, 1))
+    assert.equal("CROSSROADS y4-m06-d01", MultiplayerLobby.saveLabel("CROSSROADS", "", 4, 6, 1))
+    -- The date the save box starts with is not written twice (Jan, 2026-11-21);
+    -- another date typed into the name stays.
+    assert.equal("MOUNT EVEREST Jan y1-m07-d16",
+        MultiplayerLobby.saveLabel("MOUNT EVEREST y1-m07-d16", "Jan", 1, 7, 16))
+    assert.equal("MOUNT EVEREST y1-m07-d15 Jan y1-m07-d16",
+        MultiplayerLobby.saveLabel("MOUNT EVEREST y1-m07-d15", "Jan", 1, 7, 16))
+    -- At most 40 letters of the name, 20 of the player.
+    local long = MultiplayerLobby.saveLabel(string.rep("x", 60), string.rep("p", 30), 1, 1, 1)
+    assert.equal(string.rep("x", 40) .. " " .. string.rep("p", 20) .. " y1-m01-d01", long)
   end)
 
   it("parses server addresses", function()
@@ -142,6 +168,13 @@ describe("MultiplayerLobby", function()
     assert.is_false(MultiplayerLobby.chatShown("useful", hello, bot))
     assert.is_true(MultiplayerLobby.chatShown("useful", answer, bot))
     assert.is_false(MultiplayerLobby.chatShown("off", answer, bot))
+    -- A bot's answer to this player (re=, or a private line) shows even
+    -- with BOT CHAT off; an answer to somebody else and small talk do not.
+    assert.is_true(MultiplayerLobby.chatShown("off", {text = "yes", re = "2"}, bot, 1, 2))
+    assert.is_true(MultiplayerLobby.chatShown("off", {text = "psst", to = "2"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "yes", re = "3"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "team", to = "2,3", team = "1"}, bot, 1, 2))
+    assert.is_false(MultiplayerLobby.chatShown("off", {text = "hi", re = "2", banter = "1"}, bot, 1, 2))
     -- The default ("auto", or "all" from before it): no small talk once the
     -- game has three bots or more; "every" shows it anyway.
     for _, setting in ipairs({"auto", "all"}) do
@@ -286,6 +319,34 @@ describe("MultiplayerLobby", function()
     assert.same({1, 3, 2, 4}, layout.colours)
   end)
 
+  it("goes back to the main menu with a word when the demo's files cannot open the server's game", function()
+    local saved = {app = rawget(_G, "TheApp"), S = rawget(_G, "_S"), load = rawget(_G, "LoadGame"),
+        persist = package.loaded.persist}
+    local menu_message
+    local app = {using_demo_files = true, mp_starting = 1, mp_starting_ms = 1,
+        loadMainMenu = function(_, message) menu_message = message end}
+    rawset(_G, "TheApp", app)
+    rawset(_G, "_S", {multiplayer_window = {demo_not_supported = "Needs the full game"}})
+    rawset(_G, "LoadGame", function() end) -- refused: no new world
+    package.loaded.persist = {decompress = function(data) return data end}
+    local lobby, t = make_lobby()
+    app.mp_lobby = lobby
+    t.inbox = {"WELCOME id=1 proto=1"}
+    lobby:poll()
+    local ok, err = pcall(lobby._loadShared, lobby, {}, 0, "save")
+    rawset(_G, "TheApp", saved.app)
+    rawset(_G, "_S", saved.S)
+    rawset(_G, "LoadGame", saved.load)
+    package.loaded.persist = saved.persist
+    assert.is_true(ok, tostring(err))
+    assert.same({"Needs the full game"}, menu_message)
+    assert.equal("closed", lobby.state)
+    assert.is_true(t.closed)
+    assert.equal("QUIT", t.sent[#t.sent])
+    assert.is_nil(app.mp_lobby)
+    assert.is_nil(app.mp_starting)
+  end)
+
   it("leaves a room and asks for the room list again", function()
     local lobby, t = make_lobby()
     t.inbox = {"WELCOME id=1 proto=1", "JOINED max=2 mode=shared owner=1 peer=1 room=r"}
@@ -295,6 +356,26 @@ describe("MultiplayerLobby", function()
     assert.is_nil(lobby.room)
     assert.equal("LIST", t.sent[#t.sent])
     assert.equal("LEAVE", t.sent[#t.sent - 1])
+  end)
+
+  it("sends its state to the server's log when held for a desync another game found", function()
+    local lobby, t = make_lobby()
+    local sent = {}
+    local session = {lobby = lobby, step = 1703, world = {},
+        send_diagnostics = function(step, text) sent[#sent + 1] = {step, text} end}
+    local saved_app, saved_diag = rawget(_G, "TheApp"), MultiplayerSession.diagnostics
+    _G.TheApp = {mp_session = session}
+    MultiplayerSession.diagnostics = function() return "state" end
+    lobby:_onHOLD({why = "desync", step = "1703"})
+    assert.same({{1703, "state"}}, sent)
+    assert.equal("HELD step=1703", t.sent[#t.sent])
+    -- (The game that found it sent its state then; a rejoin is no desync.)
+    session.desync = {step = 1703}
+    lobby:_onHOLD({why = "desync", step = "1703"})
+    session.desync = nil
+    lobby:_onHOLD({why = "rejoin", step = "1703"})
+    assert.equal(1, #sent)
+    _G.TheApp, MultiplayerSession.diagnostics = saved_app, saved_diag
   end)
 
   it("offers an assistant to one's own hospital, the owner's to anybody's", function()
@@ -326,10 +407,13 @@ describe("MultiplayerLobby", function()
       lobby.summary.assisted = "1"
       assert.is_true(lobby:mayAddAssistant(2))
       lobby.summary.starting = nil
-      -- Not once the game has its most players (8, assistants too).
+      -- A full room of eight still has room for her assistant: it takes no
+      -- place. Not once the game has its most players (16, assistants too).
       for peer = 4, 8 do lobby.players[peer] = {peer = tostring(peer), name = "P" .. peer, bot = "1"} end
+      assert.is_true(lobby:mayAddAssistant(2))
+      for peer = 9, 16 do lobby.players[peer] = {peer = tostring(peer), name = "P" .. peer, bot = "1"} end
       assert.is_false(lobby:mayAddAssistant(2))
-      lobby.players[8] = nil
+      lobby.players[16] = nil
       assert.is_true(lobby:mayAddAssistant(2))
       -- Not in a saved game.
       lobby.room.free = nil
@@ -337,5 +421,41 @@ describe("MultiplayerLobby", function()
     end)
     rawset(_G, "_S", saved)
     assert(ok, err)
+  end)
+
+  -- eu2 2026-12-23: one player had Fractured Bones for men and women; every
+  -- such patient put their game out of sync with the others'.
+  describe("the rules every player shares", function()
+    local function make_app()
+      return {
+        config = {grant_wage_increase = true, free_build_mode = false, player_name = "Boku",
+          disable_fractured_bones_females = false, alien_dna_only_by_emergency = false,
+          alien_dna_must_stand = false, alien_dna_can_knock_on_doors = true},
+        diseases = {alien_dna = {must_stand = false, only_emergency = false}},
+      }
+    end
+
+    it("are the same whatever a player has set, and theirs come back", function()
+      local lobby, app = make_lobby(), make_app()
+      lobby:shareRules(app, {grant_wage_increase = "0", free_build_mode = "0"})
+      assert.is_true(app.config.disable_fractured_bones_females)
+      assert.is_true(app.config.alien_dna_only_by_emergency)
+      assert.is_true(app.config.alien_dna_must_stand)
+      assert.is_false(app.config.alien_dna_can_knock_on_doors)
+      assert.is_false(app.config.grant_wage_increase)
+      assert.are.same({must_stand = true, only_emergency = true}, app.diseases.alien_dna)
+      assert.are.equal("Boku", app.config.player_name)
+      lobby:restoreRules(app)
+      assert.are.same(make_app(), app)
+      lobby:restoreRules(app) -- (nothing left to restore)
+      assert.are.same(make_app(), app)
+    end)
+
+    it("are the game's defaults", function()
+      local defaults = require("config_finder").config_defaults()
+      for name, value in pairs(MultiplayerLobby.PATIENT_RULES) do
+        assert.are.equal(defaults[name], value)
+      end
+    end)
   end)
 end)

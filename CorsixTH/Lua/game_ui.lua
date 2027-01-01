@@ -18,8 +18,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-corsixth.require("ui")
-corsixth.require("announcer")
+cth_require("ui")
+cth_require("announcer")
+local Window = cth_require("window")
+local Minimap = cth_require("minimap")
 
 local UI = _G['UI'] ---@type UI
 
@@ -273,10 +275,12 @@ function GameUI:draw(canvas)
   -- colour, drawn by the engine just before each person).
   local markers_by_engine = app.mp_session and MultiplayerSession.setFloorMarkers(self)
   local zoom = self:getEffectiveZoom()
-  local dx = self.screen_offset_x +
-      math.floor((0.5 - math.cosmetic_random()) * self.shake_screen_intensity * shake_screen_max_movement * 2)
-  local dy = self.screen_offset_y +
-      math.floor((0.5 - math.cosmetic_random()) * self.shake_screen_intensity * shake_screen_max_movement * 2)
+  local dx, dy = self.screen_offset_x, self.screen_offset_y
+  if self.shake_screen_intensity > 0 then
+    local shake = self.shake_screen_intensity * shake_screen_max_movement * 2
+    dx = dx + math.floor((0.5 - math.cosmetic_random()) * shake)
+    dy = dy + math.floor((0.5 - math.cosmetic_random()) * shake)
+  end
   if canvas:scale(zoom) then
     app.map:draw(canvas, dx, dy, math.ceil(scr_w / zoom), math.ceil(scr_h / zoom), 0, 0)
     canvas:scale(1)
@@ -288,6 +292,13 @@ function GameUI:draw(canvas)
   if app.mp_session and not markers_by_engine then
     MultiplayerSession.drawMarkers(self, canvas, dx, dy, zoom)
   end
+  if app.mp_session then
+    MultiplayerSession.drawHoldTint(self, canvas, scr_w, scr_h)
+    -- (The scoreboard, when this player has it on: under the windows.)
+    local scores = rawget(_G, "UIMultiplayerFinalScores")
+    if scores then scores.drawBoard(self, canvas, scr_w, scr_h) end
+  end
+  Minimap.draw(self, canvas)
   Window.draw(self, canvas, 0, 0) -- NB: not calling UI.draw on purpose
   self:drawTooltip(canvas)
   -- Multiplayer: the map is there, the first step not yet (MultiplayerLobby.isStarting):
@@ -504,8 +515,8 @@ function GameUI:onCursorWorldPositionChange()
   local y = math.floor(self.screen_offset_y + self.cursor_y / zoom)
   local entity = nil
   local is_near_rat = false
-  local overwindow = self:hitTest(self.cursor_x, self.cursor_y)
-  if self.do_world_hit_test and not overwindow then
+  local over_window = self:overWindow(self.cursor_x, self.cursor_y)
+  if self.do_world_hit_test and not over_window then
     entity = self.app.map.th:hitTestObjects(x, y)
     if self.do_world_hit_test ~= true then
       -- limit to non-door objects in room
@@ -515,8 +526,16 @@ function GameUI:onCursorWorldPositionChange()
     end
   end
   if entity and self:_isRivals(entity) then entity = nil end
-  if entity == nil and self.do_world_hit_test and not overwindow then
-    is_near_rat = self.app.world:isNearRat(x, y)
+  -- (Multiplayer: another player's rat is theirs to shoot, in co-op too; no
+  -- crosshair, no shot sound, no refused command.)
+  if entity and class.is(entity, Rat) and self.app.world.mp_coop and
+      not self.app.world:mayShootRat(self.hospital, entity) then
+    entity = nil
+  end
+  if entity == nil and self.do_world_hit_test and not over_window then
+    -- (Multiplayer: only rats this player may shoot.)
+    local world = self.app.world
+    is_near_rat = world:isNearRat(x, y, world.mp_coop and self.hospital or nil)
   end
   if entity ~= self.cursor_entity or is_near_rat ~= self.cursor_near_rat then
     -- Stop displaying hoverable moods for the old entity
@@ -568,7 +587,7 @@ function GameUI:onCursorWorldPositionChange()
   wx = math.floor(wx)
   wy = math.floor(wy)
   local room
-  if not overwindow and wx > 0 and wy > 0 and wx < self.app.map.width and wy < self.app.map.height then
+  if not over_window and wx > 0 and wy > 0 and wx < self.app.map.width and wy < self.app.map.height then
     room = self.app.world:getRoom(wx, wy)
   end
   -- Find the room associated with the current entity (Usually only applies to doors)
@@ -634,6 +653,24 @@ function GameUI:onCursorWorldPositionChange()
   return Window.onCursorWorldPositionChange(self, self.cursor_x, self.cursor_y)
 end
 
+function GameUI:overWindow(x, y)
+  if self:hitTest(x, y) then
+    -- Over open window
+    return true
+  end
+  if self.menu_bar:hitTestBar(x, y) then
+    -- Over top menu bar
+    return true
+  end
+  for i = #self.menu_bar.open_menus, 1, -1 do
+    if self.menu_bar.open_menus[i]:hitTest(x, y, 0) then
+      -- Over open top menu
+      return true
+    end
+  end
+  return Minimap.hit(self, x, y)
+end
+
 local UpdateCursorPosition = TH.cursor.setPosition
 
 local highlight_x, highlight_y
@@ -643,6 +680,7 @@ local highlight_x, highlight_y
 function GameUI:onWindowActive(gain)
   if gain == 0 then
     self.tick_scroll_amount_mouse = false
+    Minimap.letGo()
   end
   UI.onWindowActive(self, gain)
 end
@@ -655,12 +693,13 @@ function GameUI:onMouseMove(x, y, dx, dy)
 
   local repaint = UpdateCursorPosition(self.app.video, x, y)
   if self.app.moviePlayer.playing then
-    self.app.moviePlayer:mouseMove(x, y) -- (the win letter's buttons light up)
+    self.app.moviePlayer:onMouseMove(x, y)
     return false
   end
 
   self.cursor_x = x
   self.cursor_y = y
+  if Minimap.move(self, x, y) then return true end
   if self:onCursorWorldPositionChange() or self.simulated_cursor then
     repaint = true
   end
@@ -752,8 +791,18 @@ function GameUI:onMouseMove(x, y, dx, dy)
   return repaint
 end
 
+function GameUI:onMouseDown(code, x, y)
+  -- (The mini-map's clicks reach neither the map nor an object or room being
+  -- placed; the click that catches the mouse again is not its.)
+  if not self.mouse_released and not self.app.moviePlayer.playing and Minimap.down(self, code, x, y) then
+    return true
+  end
+  return UI.onMouseDown(self, code, x, y)
+end
+
 function GameUI:onMouseUp(code, x, y)
-  if self.app.moviePlayer.playing then
+  if Minimap.up(code) then return true end
+  if self.app.moviePlayer.playing or self.movie_click then
     return UI.onMouseUp(self, code, x, y)
   end
 
@@ -1220,9 +1269,10 @@ function UI:togglePlayAnnouncements()
 end
 
 function UI:togglePlayMusic()
-  if not self.app.audio.background_music then
+  local audio = self.app.audio
+  if not audio.background_music and not audio.radio_on then
     self.app.config.play_music = true
-    self.app.audio:playRandomBackgroundTrack() -- play
+    audio:startMusic() -- play (the radio if that is the chosen music)
   else
     self.app.config.play_music = false
     self.app.audio:stopBackgroundTrack() -- stop
@@ -1523,7 +1573,12 @@ function GameUI:showBriefing()
   elseif self.app.world.map.level_intro then
     text = {self.app.world.map.level_intro}
   end
-  self:addWindow(UIInformation(self, text))
+  local window = UIInformation(self, text)
+  -- (Multiplayer: a new game stands still until it is closed,
+  -- MultiplayerSession:startBriefingHold.)
+  window.mp_briefing = true
+  self:addWindow(window)
+  return window
 end
 
 --! Offers a confirmation window to quit the game and return to main menu

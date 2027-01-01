@@ -28,7 +28,7 @@ get improved. On the other hand it appears that the research is
 stored for future use anyway.
 --]]
 
---! Manages all things related to research for one hospital.
+--- Manages all things related to research for one hospital.
 class "ResearchDepartment"
 
 ---@class ResearchDepartment
@@ -69,6 +69,27 @@ local function research_pairs(t)
 end
 ResearchDepartment.orderedPairs = research_pairs
 
+--! May this hospital discover `object` by its own research? (Multiplayer
+--! SPECIALISTS: only its role's, mp_specialists; TRIAGE: only what its own
+--! rooms need, mp_triage; elsewhere always.)
+local function may_discover(hospital, object)
+  return corsixth.require("mp_specialists").mayDiscover(hospital, object) and
+      corsixth.require("mp_triage").mayDiscover(hospital, object)
+end
+
+--! May this hospital improve machine `object`? (Multiplayer TRIAGE: only
+--! one its own rooms may have, mp_triage; elsewhere always.)
+local function may_improve(hospital, object)
+  return corsixth.require("mp_triage").mayDiscover(hospital, object)
+end
+
+--! May this hospital put research into `area`? (Multiplayer TRIAGE: the
+--! front hospital diagnosis equipment and improvements only, the back ones
+--! everything else, mp_triage.mayResearch; elsewhere always.)
+local function may_research(hospital, area)
+  return corsixth.require("mp_triage").mayResearch(hospital, area)
+end
+
 function ResearchDepartment:ResearchDepartment(hospital)
   self.hospital = hospital
   self.world = hospital.world
@@ -80,7 +101,7 @@ function ResearchDepartment:ResearchDepartment(hospital)
   self:initResearch()
 end
 
--- Initialize research for the level.
+--- Initialize research for the level.
 function ResearchDepartment:initResearch()
   local hospital = self.hospital
   local cfg_objects = self.world.map.level_config.objects
@@ -97,14 +118,15 @@ function ResearchDepartment:initResearch()
         strength_imp = 0,
         cost_imp = 0,
       }
-      if cfg_objects[object.thob].StartAvail == 0 then
+      if cfg_objects[object.thob].StartAvail == 0 and may_discover(hospital, object) then
         if object.research_category == "cure" then
           cure = object
         elseif object.research_category == "diagnosis" then
           diagnosis = object
         end
       end
-      if object.default_strength and cfg_objects[object.thob].StartAvail == 1 then
+      if object.default_strength and cfg_objects[object.thob].StartAvail == 1 and
+          may_improve(hospital, object) then
         improve = object
       end
     end
@@ -135,11 +157,16 @@ function ResearchDepartment:initResearch()
     improvements = {frac = improve and 20 or 0, points = 0, current = improve},
     specialisation = {frac = 20, points = 0, current = drain},
   }
+  -- (Multiplayer TRIAGE: an area this hospital may not research gets
+  -- nothing, mp_triage.mayResearch.)
+  for area, cat in research_pairs(policy) do
+    if not may_research(hospital, area) then cat.frac, cat.current = 0, nil end
+  end
   local sum = 0
   for _, cat in research_pairs(policy) do
     sum = sum + cat.frac
   end
-  if sum == 20 then
+  if sum == policy.specialisation.frac then
     -- No research to be done
     policy.specialisation.frac = 0
     policy.total = 0
@@ -175,7 +202,7 @@ function ResearchDepartment:checkAutomaticDiscovery(month)
   end
 end
 
---! Find a disease (if it exists) on which research can be concentrated and concentrate on it.
+--- Find a disease (if it exists) on which research can be concentrated and concentrate on it.
 function ResearchDepartment:setResearchConcentration()
   local casebook = self.hospital.disease_casebook
   if self.research_policy.specialisation.current ~= self.drain then
@@ -189,8 +216,8 @@ function ResearchDepartment:setResearchConcentration()
   end
 end
 
---! Function that redistributes research points from a finished category to
---! all the other categories.
+--- Function that redistributes research points from a finished category to
+--- all the other categories.
 function ResearchDepartment:redistributeResearchPoints()
   local sum, all_finished = 0, true
   local policy = {"cure", "diagnosis", "drugs", "improvements"}
@@ -250,12 +277,14 @@ function ResearchDepartment:redistributeResearchPoints()
   end
 end
 
---[[! Finds out what to research next in the given research area.
-!param category The research area. One of cure, diagnosis, drugs,
-improvements and specialisation
---]]
+--- Finds out what to research next in the given research area.
+--- @param category ("cure" | "diagnosis" | "drugs" | "improvements" | "specialisation") The research area.
 function ResearchDepartment:nextResearch(category)
   local current = self.research_policy[category].current
+  -- Nothing researched in this area (all of it done): nothing to move on
+  -- from. (A discovery from outside the research department, a multiplayer
+  -- ally's shared machine, came here with no current target.)
+  if not current then return end
   -- First make sure that the current research target actually has been discovered.
   -- Otherwise don't do anything.
   if not (current.drug or self.research_progress[current].discovered) then
@@ -280,7 +309,7 @@ function ResearchDepartment:nextResearch(category)
     local max_strength = self.world.map.level_config.gbv.MaxObjectStrength
     local min_strength = max_strength
     for object, progress in research_pairs(self.research_progress) do
-      if object.default_strength then
+      if object.default_strength and may_improve(hospital, object) then
         -- Don't improve those that already have the max strength
         if progress.start_strength < max_strength then
           if progress.discovered and progress.start_strength < min_strength then
@@ -294,7 +323,8 @@ function ResearchDepartment:nextResearch(category)
     end
   else
     for object, progress in research_pairs(self.research_progress) do
-      if object.research_category == category and not progress.discovered then
+      if object.research_category == category and not progress.discovered and
+          may_discover(hospital, object) then
         self.research_policy[category].current = object
       end
     end
@@ -316,6 +346,7 @@ function ResearchDepartment:nextResearch(category)
       :format(_S.research.categories[category])})
 
     -- Notify any research window
+    local UIResearch = _G["UIResearch"] ---@type UIResearch
     local window = self.world.ui:getWindow(UIResearch)
     if window then
       window:updateCategories()
@@ -323,12 +354,11 @@ function ResearchDepartment:nextResearch(category)
   end
 end
 
---[[ Returns how many points are required to discover something
-about the given thing.
-It may be an object or a drug, being improved or researched.
-If this thing cannot be processed nil is returned.
-!param thing The thing to check, either a drug or an object.
---]]
+--- Returns how many points are required to discover something
+--- about the given thing.
+--- It may be an object or a drug, being improved or researched.
+--- If this thing cannot be processed nil is returned.
+--- @param thing any The thing to check, either a drug or an object.
 function ResearchDepartment:getResearchRequired(thing)
   local required
   local level_config = self.world.map.level_config
@@ -362,8 +392,8 @@ function ResearchDepartment:getResearchRequired(thing)
   return required
 end
 
---! This function will give research points to the treatment of the illness of an autopsied patient.
---!param target_room_id (string) The name of the room
+--- This function will give research points to the treatment of the illness of an autopsied patient.
+--- @param target_room_id (string) The name of the room
 function ResearchDepartment:addResearchPointsForAutopsy(target_room_id)
   local level_config = self.world.map.level_config
   local room_discovery = self.hospital.room_discoveries[target_room_id]
@@ -374,7 +404,7 @@ function ResearchDepartment:addResearchPointsForAutopsy(target_room_id)
   -- Find an object within this room that needs research points.
   for object, _ in research_pairs(room_discovery.room.objects_needed) do
     local research = self.research_progress[TheApp.objects[object]]
-    if research and not research.discovered then
+    if research and not research.discovered and may_discover(self.hospital, TheApp.objects[object]) then
       local required = self:getResearchRequired(TheApp.objects[object])
       -- Research points are added as according to the level config.
       local advance = required * level_config.gbv.AutopsyRschPercent / 100
@@ -389,9 +419,9 @@ function ResearchDepartment:addResearchPointsForAutopsy(target_room_id)
   end
 end
 
---! Add some more research points to research progress.
---! It will be divided according to the research policy into the different research areas.
---!param points (integer) The total amount of points before applying any level specific divisors to add to research.
+--- Add some more research points to research progress.
+--- It will be divided according to the research policy into the different research areas.
+--- @param points (integer) The total amount of points before applying any level specific divisors to add to research.
 function ResearchDepartment:addResearchPoints(points)
   local level_config = self.world.map.level_config
   -- Divide the points into the different areas. If total is not at 100 %
@@ -435,9 +465,8 @@ function ResearchDepartment:addResearchPoints(points)
   end
 end
 
---[[ Called when it is time to improve a drug's strength or cost.
-!param drug The drug to improve, table taken from world.available_diseases
---]]
+--- Called when it is time to improve a drug's strength or cost.
+--- @param drug any The drug to improve, table taken from world.available_diseases
 function ResearchDepartment:improveDrug(drug)
   local disease = self.hospital.disease_casebook[drug.disease.id]
   local level_config = self.world.map.level_config
@@ -463,20 +492,20 @@ function ResearchDepartment:improveDrug(drug)
     return improvement
   end
 
-  -- Decrease the cost of the drug
-  -- Set to 10%, provides good balance vs number of steps on the effectiveness ladder
+  --- Decrease the cost of the drug
+  --- Set to 10%, provides good balance vs number of steps on the effectiveness ladder
   local function decreaseDrugCost()
     local new_cost = math.max(min_drug_cost, math.floor(disease.drug_cost * 0.9))
     disease.drug_cost = new_cost
   end
 
-  -- Improve a drug's effectiveness
+  --- Improve a drug's effectiveness
   local function improveEffectiveness()
     local improve_rate = level_config.gbv.DrugImproveRate
     disease.cure_effectiveness = math.min(100, disease.cure_effectiveness + improve_rate)
   end
 
-  -- Work out how to proceed with the next drug research
+  --- Work out how to proceed with the next drug research
   local function decideNextResearch()
     -- Check if the player's research specialisation is still valid.
     -- Note, once a drug is 100% effective, it can no longer be specialised.
@@ -511,9 +540,8 @@ function ResearchDepartment:improveDrug(drug)
   end
 end
 
---[[ Called when it is time to improve a machine's strength or cost.
-!param machine The machine to improve, table taken from TheApp.objects
---]]
+--- Called when it is time to improve a machine's strength or cost.
+--- @param machine (Machine) The machine to improve, table taken from TheApp.objects
 function ResearchDepartment:improveMachine(machine)
   local research_info = self.research_progress[machine]
   -- Improving strength and cost should alternate
@@ -561,10 +589,9 @@ function ResearchDepartment:improveMachine(machine)
   self.hospital:giveAdvice({_A.research.machine_improved:format(machine.name)})
 end
 
---[[ Updates the dynamic info for each matching machine found in the player's
-hospital rooms.
-!param machine_id The machine ID for determining matches.
---]]
+--- Updates the dynamic info for each matching machine found in the player's
+---hospital rooms.
+--- @param machine_id # The machine ID for determining matches.
 function ResearchDepartment:updateMachinesDynamicInfo(machine_id)
   for _, room in research_pairs(self.world.rooms) do
     if room.hospital == self.hospital then
@@ -578,18 +605,17 @@ function ResearchDepartment:updateMachinesDynamicInfo(machine_id)
   end
 end
 
---[[ Called when it is time to discover an object. This may currently only
-happen from research.
-!param object The object to discover, a table from TheApp.objects
-!param automatic If true the discovery was not made by
-the player's research department.
---]]
+--- Called when it is time to discover an object. This may currently only
+--- happen from research.
+--- @param object (Object) The object to discover, a table from `TheApp.objects`
+--- @param automatic (boolean) If true the discovery was not made by the player's research department.
 function ResearchDepartment:discoverObject(object, automatic)
   self.research_progress[object].discovered = true
 
   -- Go through all rooms to see if another one can be made available.
   for _, room_disc in research_pairs(self.hospital.room_discoveries) do
-    if not room_disc.is_discovered then
+    -- (Multiplayer TRIAGE: a room this hospital may not build stays hidden.)
+    if not room_disc.is_discovered and not room_disc.mp_forbidden then
       local room = room_disc.room
       local unveil_room = true
       for needed, _ in research_pairs(room.objects_needed) do
@@ -614,7 +640,7 @@ function ResearchDepartment:discoverObject(object, automatic)
         -- a machine that requires an improvement, switch the current policy.
         if (not current_improvement_research or current_improvement_research.dummy) then
           for research_object, progress in research_pairs(self.research_progress) do
-            if research_object.default_strength then
+            if research_object.default_strength and may_improve(self.hospital, research_object) then
               -- Don't improve those that already have the max strength
               if progress.start_strength < max_strength then
                 if progress.discovered and progress.start_strength < min_strength then
@@ -632,9 +658,8 @@ function ResearchDepartment:discoverObject(object, automatic)
   self:nextResearch(object.research_category)
 end
 
---[[ Called when it is time to discover a disease (i.e. after diagnosis in the GP)
-!param disease The disease to discover, a table from world.available_diseases
---]]
+--- Called when it is time to discover a disease (i.e. after diagnosis in the GP)
+--- @param disease Disease The disease to discover, a table from world.available_diseases
 function ResearchDepartment:discoverDisease(disease)
   self.hospital.disease_casebook[disease.id].discovered = true
   local index = #self.hospital.discovered_diseases + 1
@@ -647,16 +672,15 @@ function ResearchDepartment:discoverDisease(disease)
   -- If we're not researching any drug right now, and the newest discovery was
   -- a disease that requires a drug, switch the current policy.
   if (not current_drug_research or current_drug_research.dummy) and
-      casebook_disease.drug then
+      casebook_disease.drug and may_research(self.hospital, "drugs") then
     self.research_policy.drugs.current = casebook_disease
   end
   self:setResearchConcentration()
 end
 
---[[! It also costs to research.
-TODO: This is now just $3 per day and doctor (if at 100%),
-what should it be?
---]]
+--- It also costs to research.
+--- TODO: This is now just $3 per day and doctor (if at 100%),
+--- what should it be?
 function ResearchDepartment:researchCost()
   local acc_cost = self.hospital.acc_research_cost
   local fraction = 0
@@ -683,16 +707,17 @@ function ResearchDepartment:researchCost()
   self.hospital.acc_research_cost = acc_cost
 end
 
---[[ Concentrates research on a given disease.
-Concentrating on a machine will improve it if it's been discovered
-and help researching it otherwise.
-Concentrating on a drug will improve the drug provided the pharmacy
-is discovered. Otherwise it will research the cabinet.
-TODO: Make it possible to concentrate on psychological diseases
-if the psychiatry hasn't been discovered.
-!param disease_id The id of the disease to focus on.
---]]
+--- Concentrates research on a given disease.
+--- Concentrating on a machine will improve it if it's been discovered
+--- and help researching it otherwise.
+--- Concentrating on a drug will improve the drug provided the pharmacy
+--- is discovered. Otherwise it will research the cabinet.
+--- TODO: Make it possible to concentrate on psychological diseases
+--- if the psychiatry hasn't been discovered.
+--- @param disease_id any The id of the disease to focus on.
 function ResearchDepartment:concentrateResearch(disease_id)
+  -- (Multiplayer TRIAGE: not the front hospital, mp_triage.mayResearch.)
+  if not may_research(self.hospital, "specialisation") then return end
   local book_entry = self.hospital.disease_casebook[disease_id]
   -- First set flags so that the casebook shows the right thing.
   if book_entry.concentrate_research then
@@ -737,6 +762,14 @@ function ResearchDepartment:concentrateResearch(disease_id)
     end
     assert(object, "An object that was about to be improved or discovered"..
     "could not be found")
+    -- (SPECIALISTS: another role's object is not this hospital's to discover.)
+    if not self.research_progress[object].discovered and not may_discover(self.hospital, object) then
+      book_entry.concentrate_research = nil
+      self.research_policy.specialisation.current = self.drain
+      corsixth.require("mp_specialists").notYours(self.hospital, object)
+      corsixth.require("mp_triage").notYours(self.hospital, object)
+      return
+    end
     if book_entry.drug and self.research_progress[object].discovered then
       -- A drug should be improved
       self.research_policy.specialisation.current = book_entry
@@ -756,4 +789,7 @@ function ResearchDepartment:afterLoad(old, new)
     self.research_policy.total = self.research_policy['global']
     self.research_policy['global'] = nil
   end
+  -- (Multiplayer TRIAGE: games from before the research areas went by the
+  -- hospital's part, 2026-12-19; nothing changes for later ones.)
+  corsixth.require("mp_triage").limitResearch(self)
 end

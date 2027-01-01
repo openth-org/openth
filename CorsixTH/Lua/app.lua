@@ -32,7 +32,8 @@ local SDL = require("sdl")
 -- and add compatibility code in afterLoad functions
 -- Recommended: Also replace/Update the summary comment
 
-local SAVEGAME_VERSION = 270 -- Adjust random announcement delay
+-- Vaccinate walking patients; drop the mark on patients leaving
+local SAVEGAME_VERSION = 272
 
 --- Controls the main CorsixTH application
 class "App"
@@ -49,6 +50,7 @@ function App:App()
   self.config = {}
   self.hotkeys = {}
   self.runtime_config = {}
+  self.touch = false -- a finger on a touch screen (touch.lua)
   self.key_modifiers = {}
   self.gfx = {}
   self.eventHandlers = {
@@ -120,7 +122,8 @@ function App:init()
   print("")
   print("---------------------------------------------------------------")
   print("")
-  print("Welcome to CorsixTH " .. self:getReleaseString() .. "!")
+  print("Welcome to OpenTH " .. self:getOpenTHVersion() .. " (CorsixTH " ..
+      self:getReleaseString() .. ")!")
   print("")
   print("---------------------------------------------------------------")
   print("")
@@ -131,7 +134,7 @@ function App:init()
 
   -- Prereq 1: C++ and lua sides are compatible
   local compile_opts = TH.GetCompileOptions()
-  local api_version = corsixth.require("api_version")
+  local api_version = cth_require("api_version")
   if api_version ~= compile_opts.api_version then
     api_version = api_version or 0
     compile_opts.api_version = compile_opts.api_version or 0
@@ -154,7 +157,7 @@ function App:init()
       "For reference, the error loading the config file was: " .. conf_err)
   end
   self:fixConfig()
-  corsixth.require("filesystem")
+  cth_require("filesystem")
   local good_install_folder, error_message, charset = self:checkInstallFolder()
   self.good_install_folder = good_install_folder
   self.level_dir = self:getFullPath("Levels", true)
@@ -184,7 +187,9 @@ function App:init()
   self.video:setBlueFilterActive(false)
   SDL.wm.setIconWin32()
 
-  self.caption = "CorsixTH"
+  -- (The engine names the window CorsixTH when it makes it.)
+  self.caption = "OpenTH"
+  self.video:setCaption(self.caption)
   if self.config.track_fps then
     SDL.trackFPS(true)
     SDL.limitFPS(false)
@@ -194,9 +199,8 @@ function App:init()
   self:initGamelogFile()
 
   -- Prereq 2: Load and initialise the graphics subsystem
-  corsixth.require("persistance")
-  corsixth.require("graphics")
-  local Graphics = _G["Graphics"] ---@type Graphics
+  cth_require("persistance")
+  local Graphics = cth_require("graphics")
 
   local gfx_set = good_install_folder and (self.using_demo_files and "demo" or "full") or "base"
   self.gfx = Graphics(self, gfx_set, charset)
@@ -231,11 +235,13 @@ function App:init()
 
   math.randomseed(os.time() + SDL.getTicks())
 
-  -- Separate stream for cosmetic choices (screen shake, sound variants,
-  -- tips...), so that rendering and audio never consume gameplay randomness.
-  -- See cosmetic_random.lua.
+  -- Choices that only change what the player sees or hears (screen shake,
+  -- sounds, tips, ...) draw from their own stream, so that drawing and audio
+  -- leave the game's random numbers alone. See cosmetic_random.lua.
   strict_declare_global "math.cosmetic_random"
-  math.cosmetic_random = corsixth.require("cosmetic_random")(os.time() + SDL.getTicks())
+  local newCosmeticRandom = cth_require("cosmetic_random")
+  math.cosmetic_random = newCosmeticRandom(os.time() + SDL.getTicks())
+
   -- The following psuedo-random number generators are based on different
   -- disritubtion algorithms. For explanations and how to use them see the Wiki
 
@@ -305,8 +311,7 @@ function App:init()
   end
 
   -- Load audio
-  corsixth.require("audio")
-  local Audio = _G["Audio"] ---@type Audio
+  local Audio = cth_require("audio")
   self.audio = Audio(self)
   if not self:verifyPlayerMusicDir() then
     self.config.audio_music = nil
@@ -315,17 +320,15 @@ function App:init()
   self.audio:init()
 
   -- Load movie player
-  corsixth.require("movie_player")
-  local MoviePlayer = _G["MoviePlayer"] ---@type MoviePlayer
+  local MoviePlayer = cth_require("movie_player")
   self.moviePlayer = MoviePlayer(self, self.audio, self.video)
   if good_install_folder then
     self.moviePlayer:init()
   end
 
   -- Load strings before UI and before additional Lua
-  corsixth.require("strings")
-  corsixth.require("string_extensions")
-  local Strings = _G["Strings"] ---@type Strings
+  local Strings = cth_require("strings")
+  cth_require("string_extensions")
   self.strings = Strings(self)
   self.strings:init()
   local language_load_success, language_error = self:initLanguage()
@@ -344,7 +347,7 @@ function App:init()
   self:fixHotkeys()
 
   -- Load map before world
-  corsixth.require("map")
+  cth_require("map")
 
   -- Load additional Lua before world
   if good_install_folder then
@@ -353,10 +356,10 @@ function App:init()
     self.anims = self.gfx:loadAnimations("Data", "V")
     self.animation_manager = AnimationManager(self.anims)
     self.walls = self:loadLuaFolder("walls")
-    corsixth.require("entity")
-    corsixth.require("entities.humanoid")
-    corsixth.require("entities.object")
-    corsixth.require("entities.machine")
+    cth_require("entity")
+    cth_require("entities.humanoid")
+    cth_require("entities.object")
+    cth_require("entities.machine")
 
     local Object = _G["Object"] ---@type Object
 
@@ -373,23 +376,23 @@ function App:init()
       Object.processTypeDefinition(v)
     end
 
-    corsixth.require("room")
+    cth_require("room")
     self.rooms = self:loadLuaFolder("rooms")
 
-    corsixth.require("humanoid_action")
+    cth_require("humanoid_action")
     self.humanoid_actions = self:loadLuaFolder("humanoid_actions")
 
     local diseases = self:loadLuaFolder("diseases")
     self.diseases = self:loadLuaFolder("diagnosis", nil, diseases)
 
     -- Load world before UI
-    corsixth.require("world")
+    cth_require("world")
   end
 
   -- Load UI
-  corsixth.require("ui")
+  cth_require("ui")
   if good_install_folder then
-    corsixth.require("game_ui")
+    cth_require("game_ui")
     self.ui = UI(self, true)
   else
     self.ui = UI(self, true)
@@ -409,7 +412,8 @@ function App:init()
   -- Load main menu (which creates UI)
   local function callback_after_movie()
     self:loadMainMenu()
-    self.audio:playRandomBackgroundTrack()
+    -- (The internet radio if the player left it on, else a track.)
+    self.audio:startMusic()
     -- (A build downloaded from a multiplayer server: it started, and joins
     -- the server it was downloaded for.)
     corsixth.require("mp_pack").afterStart(self)
@@ -456,12 +460,29 @@ function App:init()
   -- Finished init, save any config changes applied
   TheApp:saveConfig()
   TheApp:saveHotkeys()
+  -- (A build downloaded from a multiplayer server has loaded: it starts again
+  -- next time, also when the game closes during the intro.)
+  corsixth.require("mp_pack").started(self)
 
-  -- (Not when the game restarted to join a server as another build.)
-  if self.config.play_intro and not corsixth.require("mp_pack").rejoinPending(self) then
-    self.moviePlayer:playIntro(callback_after_movie)
-  else
+  -- The professor comes to his chart (the original's movie, MMENU1) when his
+  -- is the main menu, after the intro when that is on (Jan: with the intro
+  -- off, he came no more), unless a game is loading at once.
+  local function after_intro()
+    if self.config.professor_menu and not self.command_line.load and
+        not self.command_line.continue then
+      self.moviePlayer:playMenuMovie(false, callback_after_movie)
+    else
+      callback_after_movie()
+    end
+  end
+
+  -- (Neither when the game restarted to join a server as another build.)
+  if corsixth.require("mp_pack").rejoinPending(self) then
     callback_after_movie()
+  elseif self.config.play_intro then
+    self.moviePlayer:playIntro(after_intro)
+  else
+    after_intro()
   end
   return true
 end
@@ -627,7 +648,8 @@ function App:verifyPlayerMusicDir(path)
 end
 
 --- Initialises the application's language based on the player's choice.
---- @return boolean, string? # Whether successful and possibly an error message
+--- @return boolean # Whether successful and possibly an error message
+--- @return string? # Possibly an error message
 function App:initLanguage()
   -- Make sure that we can actually show the desired language.
   -- If we can't, work out the most common issue and reset to a revert to a
@@ -731,14 +753,16 @@ function App:loadMainMenu(message)
   self.map = nil
 
   local UI = _G["UI"] ---@type UI
-  local UIMainMenu = _G["UIMainMenu"] ---@type UIMainMenu
   local UITipOfTheDay = _G["UITipOfTheDay"] ---@type UITipOfTheDay
   local UIInformation = _G["UIInformation"] ---@type UIInformation
 
   self.ui = UI(self, false)
   self.ui:setMenuBackground()
-  self.ui:addWindow(UIMainMenu(self.ui))
-  self.ui:addWindow(UITipOfTheDay(self.ui))
+  local menu = self.ui:openMainMenu()
+  -- (The professor's menu opens the tips when they are asked for.)
+  if not menu.tips_when_asked then
+    self.ui:addWindow(UITipOfTheDay(self.ui))
+  end
 
   -- Show update window if there's an update
   self:checkForUpdates()
@@ -813,7 +837,8 @@ end
 --- Reads the given file name as a Lua chunk from the Campaign folders
 --- A correct campaign definition contains "name", "description", "levels", and "winning_text".
 --- @param campaign_file (string) Full path of the file to read.
---- @return (table?, string?) file_content, error_message
+--- @return (table?) file_content
+--- @return (string?) error_message
 function App:readCampaignFile(campaign_file)
   local chunk, err = loadfile_envcall(campaign_file)
   if not chunk then
@@ -829,7 +854,8 @@ end
 --- Values in the returned table: "path", "level_file", "name", "map_file", "briefing", and "end_praise".
 --- @param level (string) Full path or name of the file to read.
 --- @param campaign_dir (string) Folder of the parent campaign file
---- @return (table?, string?) level_info, error_message
+--- @return (table?) level_info
+--- @return (string?) error_message
 function App:readLevelFile(level, campaign_dir)
   local filename = self:_checkOrFind(level, campaign_dir)
   local file, err = io.open(filename and filename or "")
@@ -1190,6 +1216,12 @@ function App:fixConfig()
         value = os.getenv("USER") or os.getenv("USERNAME")
       end
       value = value and value:match('^%s*(.*%S)') or ""
+      if (value:len() == 0 or value == "PLAYER") and TH.GetCompileOptions().os == "android" then
+        -- (A phone has no user name: a name of its own, not everybody's
+        -- PLAYER, also where PLAYER was saved before; changed in the
+        -- Multiplayer window. Jan, 2026-12-20.)
+        value = ("Player %03d"):format(os.time() % 1000)
+      end
       if value:len() == 0 then -- unless that is also empty
         value = "PLAYER"
       end
@@ -1205,14 +1237,24 @@ end
 
 function App:saveConfig()
   local conf_path = self.command_line["config-file"] or "config.txt"
-  require('config_finder').save_config(conf_path, self.config)
+  local config = self.config
+  -- (A multiplayer game plays by common rules, MultiplayerLobby:shareRules:
+  -- the file keeps the player's own.)
+  local lobby = self.mp_session and self.mp_session.lobby
+  if lobby and lobby.saved_config then
+    config = {}
+    for k, v in pairs(self.config) do config[k] = v end
+    for k, v in pairs(lobby.saved_config) do config[k] = v end
+  end
+  require('config_finder').save_config(conf_path, config)
 end
 
 --- Tries to open the given file or a file in OS's temp dir.
--- Returns the file handler, and true if it was written to the intended file.
+--- Returns the file handler, and true if it was written to the intended file.
 --- @param file (string) The full path of the intended file
 --- @param mode (string) The mode in which the file is opened, defaults to write
---- @return any, boolean # File handle and whether the handle is valid.
+--- @return any # File handle if data was written.
+--- @return boolean handle_is_valid
 function App:writeToFileOrTmp(file, mode)
   local f, err = io.open(file, mode or "w")
   if err then
@@ -1327,17 +1369,45 @@ function App:dispatch(evt_type, ...)
   end
 end
 
+--! Android: while this player is in a multiplayer room or game, the app
+--! keeps running behind other apps, with a notification saying so (Java's
+--! GameService; Jan, 2026-12-21: his room was gone after he switched apps to
+--! attach a screenshot). Told only when it changes.
+function App:keepRunningForMultiplayer()
+  local lobby = self.mp_lobby
+  local want = self.mp_session ~= nil or
+      (lobby ~= nil and (lobby.state == "in_room" or lobby.state == "in_game"))
+  if want == (self.android_keep_running or false) then return end
+  self.android_keep_running = want
+  local ok, sdl = pcall(require, "sdl")
+  -- (An older engine has no androidMessage: nothing to do.)
+  if ok and type(sdl) == "table" and sdl.androidMessage then
+    sdl.androidMessage(0x8001, want and 1 or 0)
+  end
+end
+
 function App:onTick(...)
-  if (not self.moviePlayer.playing) then
+  if self.audio.radio_on then self.audio:radioTick() end
+  self:keepRunningForMultiplayer()
+  if self.touch then cth_require("touch").tick(self) end
+  -- (A video during a multiplayer game, a win's: the game goes on under it.
+  -- It answered nothing before, so the others waited for this player, and
+  -- the server closed the connection after 20 seconds on the letter.)
+  local movie = self.moviePlayer.playing
+  if not movie or (self.mp_session and self.world) then
     -- Multiplayer desync repair: save or load between game ticks.
     local session = self.mp_session
     -- Rejoining: no world yet to read the network, so read it here.
     if session and not self.world then session:poll() end
     if session and self.world then
       session:checkStall(self.world)
-      session:checkMapClicks(self.world)
-      session:checkDesyncNotice()
-      session:checkPendingMovie(self)
+      if movie then
+        session:checkMovieAnswered(self)
+      else
+        session:checkMapClicks(self.world)
+        session:checkDesyncNotice()
+        session:checkPendingMovie(self)
+      end
     end
     if session and session.lobby and (session.load_data or
         (session.save_at and session.step >= session.save_at) or
@@ -1347,7 +1417,10 @@ function App:onTick(...)
     if self.world then
       self.world:onTick(...)
     end
-    if session then
+    if movie then
+      -- (The screen is the video's.)
+      return true
+    elseif session then
       -- In multiplayer an error in the screen's own tick (sounds, adviser,
       -- scrolling) must not stop this game, and with it everybody's: the
       -- tick handler would be disconnected. Report it and carry on.
@@ -1423,8 +1496,37 @@ function App:getFPS()
   end
 end
 
-function App:onKeyDown(...)
-  return self.ui:onKeyDown(...)
+function App:onKeyDown(rawchar, ...)
+  -- Android's back button (trapped, android/app/src/main/AndroidManifest.xml:
+  -- else it ends the game). The finger menu open: back one menu; in a game
+  -- with no window Esc closes: the finger menu opens; else it is Esc.
+  if type(rawchar) == "string" and rawchar:lower() == "ac back" then
+    local ui = self.ui
+    local finger_menu = rawget(_G, "UITouchMenu")
+    local open = finger_menu and ui:getWindow(finger_menu)
+    if open then
+      open:goBack()
+      return true
+    end
+    local closable = false
+    for _, window in ipairs(ui.windows or {}) do
+      if window.esc_closes then closable = true end
+    end
+    -- The main menu for fingers (touch_start_menu.lua): back from Single
+    -- player, when no window over it closes first.
+    local start = rawget(_G, "UITouchStartMenu")
+    local start_menu = start and ui:getWindow(start)
+    if start_menu and not closable and #start_menu.path > 0 then
+      start_menu:goBack()
+      return true
+    end
+    if finger_menu and self.world and ui.menu_bar and not closable then
+      finger_menu.toggle(ui)
+      return true
+    end
+    rawchar = "Escape"
+  end
+  return self.ui:onKeyDown(rawchar, ...)
 end
 
 function App:onKeyUp(...)
@@ -1439,24 +1541,49 @@ function App:onTextInput(...)
   return self.ui:onTextInput(...)
 end
 
-function App:onMouseUp(...)
-  return self.ui:onMouseUp(...)
+-- (touch: the event comes from a finger on a touch screen, see touch.lua;
+-- with the touch controls off, config touch_controls = false, the finger is
+-- the mouse.)
+function App:onMouseUp(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  if touch or self.touch then
+    return cth_require("touch").up(self, code, x, y)
+  end
+  return self.ui:onMouseUp(code, x, y)
 end
 
-function App:onMouseDown(...)
-  return self.ui:onMouseDown(...)
+function App:onMouseDown(code, x, y, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  self.touch_input = touch and true or nil -- (the last pointer was a finger)
+  if touch then
+    return cth_require("touch").down(self, code, x, y)
+  end
+  return self.ui:onMouseDown(code, x, y)
 end
 
-function App:onMouseMove(...)
-  return self.ui:onMouseMove(...)
+function App:onMouseMove(x, y, dx, dy, touch)
+  if touch and self.config.touch_controls == false then touch = nil end
+  self.touch_input = touch and true or nil
+  if touch then
+    return cth_require("touch").move(self, x, y, dx, dy)
+  end
+  return self.ui:onMouseMove(x, y, dx, dy)
 end
 
 function App:onMouseWheel(...)
   return self.ui:onMouseWheel(...)
 end
 
-function App:onWindowActive(...)
-  return self.ui:onWindowActive(...)
+function App:onWindowActive(gain, ...)
+  -- Android: losing focus means the app is leaving the screen, and Android
+  -- will pause the game; the multiplayer server is told, so it waits for
+  -- this player (MultiplayerLobby:setAway).
+  local menu = rawget(_G, "UITouchMenu")
+  if menu and menu.onAndroid and menu.onAndroid() then
+    local lobby = self.mp_lobby or (self.mp_session and self.mp_session.lobby)
+    if lobby and lobby.setAway then lobby:setAway(gain == 0) end
+  end
+  return self.ui:onWindowActive(gain, ...)
 end
 
 --- Window has been resized by the user.
@@ -1499,15 +1626,20 @@ function App:onSoundOver(...)
   return self.audio:onSoundPlayed(...)
 end
 
+-- (A touch screen's pinch goes to touch.lua: the map follows the fingers.
+-- Elsewhere, a trackpad's, the game's own zoom momentum.)
 function App:onPinchBegin(...)
+  if self.touch_seen then return cth_require("touch").pinchBegin(self) end
   return self.ui:onPinchBegin(...)
 end
 
 function App:onPinchUpdate(...)
+  if self.touch_seen then return cth_require("touch").pinchUpdate(self, ...) end
   return self.ui:onPinchUpdate(...)
 end
 
 function App:onPinchEnd(...)
+  if self.touch_seen then return cth_require("touch").pinchEnd(self) end
   return self.ui:onPinchEnd(...)
 end
 
@@ -1546,7 +1678,7 @@ function App:checkInstallFolder()
     local user_dir = os.getenv("HOME") or os.getenv("USERPROFILE")
     local win_home_dir = nil;
     local config_path =
-        corsixth.require("config_finder").config_filename:match("(.*[/\\])")
+        cth_require("config_finder").config_filename:match("(.*[/\\])")
     if os.getenv("HOMEDRIVE") and os.getenv("HOMEPATH") then
       win_home_dir = os.getenv("HOMEDRIVE") .. os.getenv("HOMEPATH")
       if win_home_dir == user_dir then win_home_dir = nil; end
@@ -1669,6 +1801,7 @@ function App:checkInstallFolder()
   return true, #corrupt ~= 0 and corrupt or nil, charset
 end
 
+---@return string?
 function App:findSoundFont()
   local data_dir = self:getInstalledPath()
 
@@ -1733,8 +1866,8 @@ end
 
 --- Get a level file.
 --- @param path (string) Full path of the level file, or a Theme Hospital level filename
---- @return If the file could be found, the data of the file, else a
---        tuple 'nil', and an error description
+--- @return string? # If the file could be found, the data of the file, else `nil`.
+--- @return string? # An error description in case the file could not be found.
 function App:readMapDataFile(path)
   local data
   if path:match(pathsep) then
@@ -1767,7 +1900,7 @@ function App:loadLuaFolder(dir, no_results, append_to)
 
   for file in lfs.dir(path) do
     if file:match("%.lua$") then
-      local status, result = pcall(corsixth.require, dir .. file:sub(1, -5))
+      local status, result = pcall(cth_require, dir .. file:sub(1, -5))
       if not status then
         print("Error loading " .. dir .. file .. ":\n" .. tostring(result))
       else
@@ -1844,6 +1977,7 @@ local release_table = {
   {major = 0, minor = 70, revision = 0, patch = "", version = 253},
   {major = 0, minor = 70, revision = 1, patch = "", version = 254},
   {major = 0, minor = 70, revision = 2, patch = "", version = 255},
+  {major = 0, minor = 70, revision = 3, patch = "", version = 256},
 }
 
 --- Retrieve the current savegame version as defined in the application.
@@ -1874,6 +2008,13 @@ function App:getReleaseData(savegame_version)
     end
   end
   return release_data
+end
+
+--- OpenTH's own version number, the one players see (Lua/openth_version.lua),
+--- e.g. "1.6.0". The CorsixTH release string below stays underneath it.
+--- @return string
+function App:getOpenTHVersion()
+  return cth_require("openth_version")
 end
 
 --- Provides the release (or development) string for a given savegame version
@@ -2140,14 +2281,14 @@ function App:afterLoad()
 
   local Object = _G["Object"] ---@type Object
   if old < 87 then
-    local new_object = corsixth.require("objects.gates_to_hell")
+    local new_object = cth_require("objects.gates_to_hell")
     Object.processTypeDefinition(new_object)
     self.objects[new_object.id] = new_object
     self.world:newObjectType(new_object)
   end
 
   if old < 114 then
-    local rathole_type = corsixth.require("objects.rathole")
+    local rathole_type = cth_require("objects.rathole")
     Object.processTypeDefinition(rathole_type)
     self.objects[rathole_type.id] = rathole_type
     self.world:newObjectType(rathole_type)
@@ -2308,12 +2449,14 @@ function App:gamelogHeader()
   table.sort(comp_details)
   local compiled = string.format("Compiled with %s\nSDL renderer: %s\n",
       table.concat(comp_details, ", "), self.video:getRendererDetails())
-  local running = string.format("%s run with api version: %s, game version: %s, savegame version: %s\n",
-      compile_opts.jit or _VERSION, tostring(corsixth.require("api_version")),
-      self:getReleaseString(), tostring(SAVEGAME_VERSION))
+  local running = string.format("%s run with api version: %s, game version: OpenTH %s (CorsixTH %s), savegame version: %s\n",
+      compile_opts.jit or _VERSION, tostring(cth_require("api_version")),
+      self:getOpenTHVersion(), self:getReleaseString(), tostring(SAVEGAME_VERSION))
   return (compiled .. running)
 end
 
 -- Do not remove, for savegame compatibility < r1891
 local app_confirm_quit_stub = --[[persistable:app_confirm_quit]] function()
 end
+
+return App

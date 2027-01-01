@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -40,13 +40,15 @@ local col = {
   active  = Colours.SettingActive,
 }
 
-local WIDTH, HEIGHT = 600, 440
+local WIDTH, HEIGHT = 600, 470
 local ROWS = 12
 -- The preview: 2 pixels a tile on a 128 tile map (256 pixels; a bigger map
--- in the same space).
-local MAP_X, MAP_Y, TILE = 200, 75, 2
+-- in the same space), under the button that picks it (the map for how many
+-- players: right above the map it changes, Master Hellish, 2026-12-03).
+local MAP_X, MAP_Y, TILE = 200, 100, 2
+local LIST_Y, PLAYERS_Y = 70, 70
 local INFO_X = MAP_X + 128 * TILE + 10
-local TEXT_Y, TEXT_ROWS = 340, 4
+local TEXT_Y, TEXT_ROWS = MAP_Y + 128 * TILE + 10, 4
 local SCROLL_W = 20
 
 -- The preview's colours: each player's starting plot in their hospital's
@@ -77,26 +79,16 @@ end
 --! hospital -> "ANN + BEN"}, from the players' colours and teams the way the
 --! game start works them out (MultiplayerLobby.layout).
 function UIMultiplayerLevels.roomMap(lobby)
-  local level = tonumber(lobby.room and lobby.room.level) or 1
-  local peers, colour_of, team_of = {}, {}, {}
-  for peer, p in pairs(lobby.players or {}) do
-    peers[#peers + 1] = peer
-    colour_of[peer], team_of[peer] = tonumber(p.colour) or 1, tonumber(p.team) or 1
-  end
-  table.sort(peers)
-  local mp_levels = corsixth.require("mp_levels")
-  local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
-    return mp_levels.hospitalTiles(TheApp, count, level)
-  end)
-  local mode = lobby.summary and lobby.summary.mode or layout.mode
-  local shared = not MultiplayerLobby.hospitalEach(mode)
+  local layout, level = lobby:roomLayout()
+  local shared = layout.shared
   local map = {level = level, count = shared and 1 or math.max(2, layout.count), shared = shared,
       colours = {}, names = {}}
-  for _, peer in ipairs(peers) do
+  for _, peer in ipairs(layout.peers) do
     local index = shared and 1 or layout.peer_hospital[peer]
     local name = lobby.players[peer].name or "?"
     map.names[index] = map.names[index] and (map.names[index] .. " + " .. name) or name
-    map.colours[index] = map.colours[index] or (shared and colour_of[peer]) or layout.colours[index]
+    map.colours[index] = map.colours[index] or (shared and (tonumber(lobby.players[peer].colour) or 1)) or
+        layout.colours[index]
   end
   return map
 end
@@ -128,16 +120,19 @@ function UIMultiplayerLevels:UIMultiplayerLevels(ui, level, players, room)
   local S = _S.multiplayer_window
 
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(S.levels_caption).lowered = true
-  self.several_button = self:addBevelPanel(20, 40, 175, 25, col.row, nil, nil, nil, col.active)
-      :setLabel(S.levels_several):makeToggleButton(0, 0, 175, 25, nil, function() self:setShared(false) end)
-  self.shared_button = self:addBevelPanel(200, 40, 175, 25, col.row, nil, nil, nil, col.active)
-      :setLabel(S.levels_shared):makeToggleButton(0, 0, 175, 25, nil, function() self:setShared(true) end)
-  self.players_button = self:addBevelPanel(WIDTH - 200, 40, 180, 25, col.button):setLabel("")
-      :makeButton(0, 0, 180, 25, nil, self.buttonPlayers):setTooltip(_S.tooltip.multiplayer_window.levels_players)
+  local half = math.floor((WIDTH - 50) / 2)
+  self.several_button = self:addBevelPanel(20, 40, half, 25, col.row, nil, nil, nil, col.active)
+      :setLabel(S.levels_several):makeToggleButton(0, 0, half, 25, nil, function() self:setShared(false) end)
+  self.shared_button = self:addBevelPanel(WIDTH - 20 - half, 40, half, 25, col.row, nil, nil, nil, col.active)
+      :setLabel(S.levels_shared):makeToggleButton(0, 0, half, 25, nil, function() self:setShared(true) end)
+  -- (A click the next number of players, a right click the one before.)
+  self.players_button = self:addBevelPanel(MAP_X, PLAYERS_Y, 128 * TILE, 25, col.button):setLabel("")
+      :makeButton(0, 0, 128 * TILE, 25, nil, self.buttonPlayers, nil, function() self:buttonPlayers(-1) end)
+      :setTooltip(_S.tooltip.multiplayer_window.levels_players)
   self.rows = {}
   for i = 1, ROWS do
     -- (A name too long for its row ends in "...".)
-    self.rows[i] = self:addBevelPanel(20, MAP_Y + (i - 1) * 22, 170, 20, col.row, nil, nil, nil, col.active)
+    self.rows[i] = self:addBevelPanel(20, LIST_Y + (i - 1) * 22, 170, 20, col.row, nil, nil, nil, col.active)
         :setLabel(""):setAutoClip(true):makeToggleButton(0, 0, 170, 20, nil, function() self:select(i) end)
   end
   -- The briefing scrolls (a scrollbar as in the game's other lists, or the
@@ -146,10 +141,12 @@ function UIMultiplayerLevels:UIMultiplayerLevels(ui, level, players, room)
   bar_base.lowered = true
   self.scrollbar = bar_base:makeScrollbar(col.row, function() self.skip = self.scrollbar.value - 1 end,
       1, 1, TEXT_ROWS, 1)
-  self:addBevelPanel(20, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
-      :makeButton(0, 0, 150, 30, nil, self.close)
-  self.choose_button = self:addBevelPanel(WIDTH - 220, HEIGHT - 40, 200, 30, col.button):setLabel("")
+  -- (Choose on the left, Back on the right, as in the room's other windows:
+  -- Argus, 2026-11-28.)
+  self.choose_button = self:addBevelPanel(20, HEIGHT - 40, 200, 30, col.button):setLabel("")
       :makeButton(0, 0, 200, 30, nil, self.buttonChoose)
+  self:addBevelPanel(WIDTH - 170, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
+      :makeButton(0, 0, 150, 30, nil, self.close)
   self:setShared(self.shared)
 end
 
@@ -169,7 +166,7 @@ function UIMultiplayerLevels:_roomView(ui, lobby)
   self.skip = 0
   local S = _S.multiplayer_window
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(S.room_map_caption).lowered = true
-  self:addBevelPanel(20, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
+  self:addBevelPanel(WIDTH - 170, HEIGHT - 40, 150, 30, col.button):setLabel(S.back)
       :makeButton(0, 0, 150, 30, nil, self.close)
   self:_updateRoomMap()
 end
@@ -184,7 +181,11 @@ end
 
 function UIMultiplayerLevels:onTick()
   local lobby = self.lobby
-  if lobby then
+  if not lobby then
+    -- (Browsing levels for a new room: the lobby's connection still has to
+    -- answer the server.)
+    MultiplayerLobby.keepAlive()
+  else
     lobby:poll()
     if lobby.state == "in_game" then return end -- (the game's screen replaced this one)
     if lobby.state ~= "in_room" then
@@ -224,9 +225,18 @@ function UIMultiplayerLevels:setShared(shared)
 end
 
 function UIMultiplayerLevels:select(i)
+  -- (Only a level the list has: the campaign has more than the multiplayer
+  -- list, whose rows below its last are hidden.)
+  if i < 1 or i > self:count() then return end
   self.level = i
   self.skip = 0
   self.players = math.min(self.wanted_players, self.levels.maxHospitals(i))
+  -- (A level for a fixed number of hospitals, SPECIALISTS: only that map.)
+  local fixed = not self.shared and self.levels.LEVELS[i] and self.levels.LEVELS[i].players
+  if fixed then self.players = fixed end
+  -- (A level for at least so many hospitals, TRIAGE: not a smaller map.)
+  local least = not self.shared and self.levels.LEVELS[i] and self.levels.LEVELS[i].min_players
+  if least then self.players = math.max(self.players, least) end
   -- The scrollbar: one step a row of the briefing.
   local s = TheApp.gfx:getUIScale()
   local _, text = self:details()
@@ -234,14 +244,18 @@ function UIMultiplayerLevels:select(i)
   self.scrollbar:setRange(1, math.max(count or 1, TEXT_ROWS), TEXT_ROWS, 1)
   for k, row in ipairs(self.rows) do row:setToggleState(k == i) end
   self.choose_button.panel_for_sprite:setLabel(_S.multiplayer_window.levels_choose:format(i))
-  self.players_button.panel_for_sprite:setLabel(_S.multiplayer_window.levels_map_players:format(self.players))
+  self.players_button.panel_for_sprite:setLabel("<   " ..
+      _S.multiplayer_window.levels_map_players:format(self.players) .. "   >")
 end
 
 --! The map shown: for 2, 3, 4 players or (a level with room for more) up to 8:
---! the next one.
-function UIMultiplayerLevels:buttonPlayers()
-  self.players = self.players % self.levels.maxHospitals(self.level) + 1
-  if self.players < 2 then self.players = 2 end
+--! the next one (`step` -1: the one before).
+function UIMultiplayerLevels:buttonPlayers(step)
+  local most = self.levels.maxHospitals(self.level)
+  if not self.shared and self.levels.LEVELS[self.level].players then return end
+  -- (2 .. most, round; TRIAGE from its least.)
+  local least = not self.shared and self.levels.LEVELS[self.level].min_players or 2
+  self.players = (self.players - least + (step == -1 and -1 or 1)) % (most - least + 1) + least
   self.wanted_players = self.players
   self:select(self.level)
 end
@@ -266,7 +280,7 @@ end
 
 --! Back to the lobby with this level.
 function UIMultiplayerLevels:buttonChoose()
-  UIMultiplayer.chooseLevel(self.level)
+  UIMultiplayer.chooseLevel(self.level, self.shared)
   self:close()
 end
 
@@ -276,18 +290,24 @@ function UIMultiplayerLevels:close()
   if TheApp.mp_lobby and (TheApp.mp_lobby.state == "connected" or TheApp.mp_lobby.state == "in_room") then
     self.ui:addWindow(UIMultiplayer(self.ui))
   else
-    self.ui:addWindow(UIMainMenu(self.ui))
+    self.ui:openMainMenu()
   end
 end
 
---! A level's name: the campaign town, or the multiplayer map's name (a
---! level with events of its own on another level's map says so).
-function UIMultiplayerLevels:levelName(i)
-  if self.shared then return plain(_S.level_names[i] or i):upper() end
-  local name = self.levels.levelName(TheApp, self.players, i) or tostring(i)
-  local def = self.levels.LEVELS[i]
+--! A level's name: the campaign town (`shared`: one shared hospital), or the
+--! multiplayer map's name for this many players (a level with events of its
+--! own on another level's map says so). Also for the lobby's Start new game.
+function UIMultiplayerLevels.nameOf(level, shared, players)
+  if shared then return plain(_S.level_names[level] or level):upper() end
+  local levels = corsixth.require("mp_levels")
+  local name = levels.levelName(TheApp, players, level) or tostring(level)
+  local def = levels.LEVELS[levels.clamp(level)]
   if def.scenario and not def.name then name = plain(_S.multiplayer_window.levels_events):format(name) end
   return name
+end
+
+function UIMultiplayerLevels:levelName(i)
+  return UIMultiplayerLevels.nameOf(i, self.shared, self.players)
 end
 
 --! The map file of the level shown (Levels folder): a campaign level's, or
@@ -302,13 +322,18 @@ end
 function UIMultiplayerLevels:preview()
   local file, players = self:mapFile()
   local room = self.room
+  -- (An original map the level changes as it loads, as the game will have
+  -- it: SPECIALISTS' ninth plot showed as eight, Jan, 2026-12-16.)
+  local def = not self.shared and self.levels.LEVELS[self.level]
+  local patch = def and def.map_patch and file:find("^LEVEL%.L") and def
   -- (A room's: the colours as its players chose them.)
-  local key = file .. "/" .. players
+  local key = file .. "/" .. players .. (patch and ("/" .. patch.map_patch) or "")
   if room then
     for i = 1, players do key = key .. "/" .. tostring(room.colours[i]) end
   end
   if self.previews[key] ~= nil then return self.previews[key] end
   local ok, data = pcall(TheApp.readDataFile, TheApp, "Levels", file)
+  if ok and patch then data = self.levels.patchMap(patch, data) end
   local th = ok and type(data) == "string" and require("TH").map()
   if not (th and th:load(data)) then
     self.previews[key] = false
@@ -317,12 +342,13 @@ function UIMultiplayerLevels:preview()
   -- (A map for more players than shown: the others' plots are for sale.)
   local owners = math.min(th:getPlayerCount(), players)
   local w, h = th:size()
-  local rows = {}
+  local rows, plots = {}, {}
   for y = 1, h do
     local runs, run = {}, nil
     for x = 1, w do
       local f = th:getCellFlags(x, y)
       local plot = f.parcelId or 0
+      plots[plot] = true
       local c
       if plot == 0 then
         c = f.passable and GROUND or NATURE
@@ -346,6 +372,13 @@ function UIMultiplayerLevels:preview()
     rows[y] = runs
   end
   rows.size = math.max(w, h)
+  -- (What the info column says about the map: its size, the hospitals'
+  -- starting plots and the plots for sale. Squally, 2026-12-03: are the maps
+  -- for 8 bigger, or only more starts on the same land?)
+  rows.w, rows.h, rows.owners, rows.for_sale = w, h, owners, 0
+  for plot in pairs(plots) do
+    if plot > owners then rows.for_sale = rows.for_sale + 1 end
+  end
   self.previews[key] = rows
   return rows
 end
@@ -356,43 +389,147 @@ function UIMultiplayerLevels:details()
   if self.shared then
     local intro = _S.introduction_texts["level" .. self.level]
     intro = intro and (plain(intro):gsub("//", " "):gsub("^%s+", "")) or ""
-    return {S.levels_shared_note:format(self.level)}, intro
+    return {S.levels_shared_note:format(self.level), self:mapFacts()}, intro
   end
   local def = self.levels.LEVELS[self.level]
   local g = def.goals
   local lines = {
     S.levels_money:format(amount(def.cash)), S.levels_goals,
     S.levels_goal_reputation:format(g.reputation), S.levels_goal_balance:format(amount(g.balance)),
-    S.levels_goal_value:format(amount(g.value)), S.levels_goal_cured:format(g.cured),
+    -- (TRIAGE: patients cured is the team's goal, per hospital in the game.)
+    S.levels_goal_value:format(amount(g.value)),
+    S.levels_goal_cured:format(def.scenario == "triage" and g.cured * self.players or g.cured),
     S.levels_goal_cure_rate:format(g.cure_rate),
   }
   -- (A map a player made: who.)
   if def.map_author and self.levels.ownMap(def, self.players) then
     table.insert(lines, 1, S.levels_map_by:format(def.map_author))
   end
+  table.insert(lines, 1, self:mapFacts())
   local text = plain(S.levels_from_campaign):format(plain(_S.level_names[def.campaign] or def.campaign):upper(),
       def.campaign)
   if def.intro then text = text .. " " .. plain(S[def.intro]) end
   return lines, text
 end
 
+--! The map shown in a line: "128 x 128 tiles, 4 hospitals, 6 plots for
+--! sale" (or "" if it cannot be read).
+function UIMultiplayerLevels:mapFacts()
+  local rows = self:preview()
+  if not rows then return "" end
+  return _S.multiplayer_window.levels_map_facts:format(rows.w, rows.h, rows.owners, rows.for_sale)
+end
+
+--! Draws the map's preview `size` screen pixels square at (x, y); false if
+--! the map cannot be read.
+function UIMultiplayerLevels:drawMap(canvas, x, y, size)
+  local rows = self:preview()
+  if not rows then return false end
+  local tile = size / (rows.size or 128)
+  for ty, runs in ipairs(rows) do
+    for _, run in ipairs(runs) do
+      local c = run[3]
+      local rx, ry = math.floor((run[1] - 1) * tile), math.floor((ty - 1) * tile)
+      canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + rx, y + ry,
+          math.floor((run[1] - 1 + run[2]) * tile) - rx, math.max(1, math.floor(ty * tile) - ry))
+    end
+  end
+  return true
+end
+
+-- The finger form (dialogs/touch_form.lua; Jan, 2026-12-21: "the map
+-- previews are still small ... May be good to simplify it"): the map as tall
+-- as the screen on the left, the rows beside it (who plays where in a room;
+-- the levels and Choose in the browser), and a row for the level's facts
+-- and briefing, which are a page of their own.
+
+--! The form shows the map beside its rows (not on the text's page).
+function UIMultiplayerLevels:touchFormMap()
+  return not self.touch_details
+end
+
+--! The form's rows: the window's own, a room's hospitals (colour and who),
+--! and the row for the text.
+function UIMultiplayerLevels:touchFormRows(rows)
+  if self.touch_details then
+    -- (The text's page: only Choose, under the text.)
+    local out = {}
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.button == self.choose_button then
+          cell.primary = true
+          out[#out + 1] = {cells = {cell}}
+        end
+      end
+    end
+    return out
+  end
+  local details = {text = _S.touch_controls.level_details, x = 0, w = 200, more = true,
+    action = function() self.touch_details = true end}
+  local out = {}
+  if self.room then
+    for i = 1, self.room.count do
+      out[#out + 1] = {cells = {{text = self.room.names[i] or "-", x = 0, w = 1,
+        swatch = MultiplayerSession.colourRGB(self.room.colours[i] or i)}}}
+    end
+    out[#out + 1] = {cells = {details}}
+    return out
+  end
+  -- The browser: the two lists' switch, the map's number of players,
+  -- Choose with the text's row, then the levels two to a row.
+  local level_of = {}
+  for i, btn in ipairs(self.rows or {}) do level_of[btn.panel_for_sprite] = i end
+  local levels, choose, others = {}, nil, {}
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if level_of[cell.panel] then
+        levels[#levels + 1] = cell
+      elseif cell.button == self.choose_button then
+        choose = cell
+      else
+        others[#others + 1] = cell
+      end
+    end
+  end
+  local switch, players = {}, nil
+  for _, cell in ipairs(others) do
+    if cell.button == self.players_button then players = cell else switch[#switch + 1] = cell end
+  end
+  if #switch > 0 then out[#out + 1] = {cells = switch} end
+  if players then out[#out + 1] = {cells = {players}} end
+  -- (Choose in gold: what to tap once a level is picked. Jan, 2026-12-21.)
+  if choose then choose.primary = true end
+  out[#out + 1] = {cells = choose and {choose, details} or {details}}
+  for i = 1, #levels, 2 do
+    out[#out + 1] = {cells = {levels[i], levels[i + 1]}}
+  end
+  return out
+end
+
+--! The text's page: the map's facts, the goals and the briefing.
+function UIMultiplayerLevels:touchFormBody()
+  if not self.touch_details then return nil end
+  local lines, text = self:details()
+  local out = {}
+  for _, line in ipairs(lines) do
+    if tostring(line) ~= "" then out[#out + 1] = plain(line) end
+  end
+  out[#out + 1] = plain(text)
+  return table.concat(out, "  ")
+end
+
+--! Back from the text's page to the map (true: done).
+function UIMultiplayerLevels:touchFormBack()
+  if not self.touch_details then return false end
+  self.touch_details = nil
+  return true
+end
+
 function UIMultiplayerLevels:draw(canvas, x, y)
   UIResizable.draw(self, canvas, x, y)
   local s = TheApp.gfx:getUIScale()
   x, y = x + self.x * s, y + self.y * s
-  local rows = self:preview()
-  if rows then
-    local tile = 128 * TILE / (rows.size or 128) -- (pixels a tile: 2 on 128 tiles)
-    for ty, runs in ipairs(rows) do
-      for _, run in ipairs(runs) do
-        local c = run[3]
-        local rx, ry = math.floor((MAP_X + (run[1] - 1) * tile) * s), math.floor((MAP_Y + (ty - 1) * tile) * s)
-        canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + rx, y + ry,
-            math.floor((MAP_X + (run[1] - 1 + run[2]) * tile) * s) - rx,
-            math.max(1, math.floor((MAP_Y + ty * tile) * s) - ry))
-      end
-    end
-  else
+  if not self:drawMap(canvas, x + MAP_X * s, y + MAP_Y * s, 128 * TILE * s) then
     self.font:drawWrapped(canvas, _S.multiplayer_window.levels_no_map, x + (MAP_X + 10) * s,
         y + (MAP_Y + 100) * s, (128 * TILE - 20) * s, "center")
   end

@@ -8,8 +8,11 @@
 #      and an emergency (level 3) to max, max an epidemic (level 1) to kim;
 #      a second emergency for max is refused at once (one is on)
 #   2. the evil handyman walks over, drops litter and wears lou's cardiogram
-#      machine down; lou throws him out with the sack button and he walks
-#      back to kim and works there as an ordinary handyman
+#      machine down; lou gives him one of lou's plots (his staff window's plot
+#      button), throws him out with the sack button and he walks back to kim
+#      and works there as an ordinary handyman, on all of kim's land (with
+#      lou's plot he found no tile to go to at kim's: a stack overflow that
+#      stopped every game, Argus on MOUNT EVEREST 2026-11-23)
 #   3. a rat attack (level 2, lou against max): ten rats in max's hospital,
 #      max's reputation falls while they live; max shoots one
 #   4. the race: lou's hospital reaches the goals (test command) and takes
@@ -21,9 +24,9 @@
 #      the player's own and the evil handyman in it; nobody sees a rival's
 #      room outline, nor the blue floor of a room lou furnishes by hand
 #   6. the newer tricks, in room "tricks" (nia against oz): a headhunter
-#      (level 1) after oz's nurse, who leaves for nia's hiring list (every
-#      hospital has its own) when oz does not pay; nia hires them, and oz
-#      hires a nurse from oz's own list;
+#      (level 1) after the nurse nia picks in the headhunter window, who walks
+#      over to nia's hospital (stolen over, at the pay they asked for) when oz
+#      does not pay; both hire a nurse from their own lists later;
 #      a broken boiler (level 1), repaired; a smear campaign (level 1) that
 #      runs out at the month's end; espionage (level 3) copies two of oz's
 #      results. In room "tricks2" (pia against quin) quin pays the
@@ -43,6 +46,9 @@
 #
 # Needs LuaSocket (LUASOCKET_TREE, a LuaRocks tree containing it) and python3.
 set -euo pipefail
+# (Many games at once on one test machine, on purpose: the server adds bots
+# whatever its load, Server._bots_fit.)
+export CORSIXTH_MP_BOT_CPU_MAX="${CORSIXTH_MP_BOT_CPU_MAX:-10000}" CORSIXTH_MP_BOT_MEM_SPARE_MB="${CORSIXTH_MP_BOT_MEM_SPARE_MB:--100000}"
 if [[ $# -ne 2 ]]; then
   echo "Usage: $0 BINARY GAME_DATA" >&2
   exit 2
@@ -70,7 +76,7 @@ if [[ "${MP_REFEREE:-0}" == 1 ]]; then
   export CORSIXTH_MP_REFEREE_LUA_CPATH="$MP_LUA_CPATH" CORSIXTH_MP_REFEREE_LUA_PATH="$MP_LUA_PATH"
   export MP_REFEREE_PROBE_SCENARIO="race=light;tricks=light;tricks2=light;bombs=light" # the probes' own start on every hospital
 fi
-PYTHONPATH="$source_dir/mp_server" python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
+CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
   --log-level INFO --max-per-address 64 > "$out/server.log" 2>&1 &
 server_pid=$!
 trap 'kill $server_pid 2>/dev/null || true' EXIT
@@ -109,7 +115,7 @@ run_probe kim MP_ROLE=host MP_ROOM=race MP_MODE=competitive MP_PLAYERS=3 MP_LEVE
   MP_UI_SCRIPT="20:openhospital;100:sabotage:handyman:3:2;150:sabotage:emergency:3:3;160:sabotage:emergency:1:3;1100:goals:2:win;1110:wincheck;1200:goals:3:lose;1210:yearend;1260:yearend;1300:race;1310:players" & pids+=($!)
 sleep 1
 run_probe lou MP_ROLE=join MP_ROOM=race MP_STEPS=1400 MP_FURNISH_PACE=40 \
-  MP_UI_SCRIPT="30:openhospital;60:discover:cardiogram;80:room:cardiogram:4:4;250:sabotage:rats:2:3;560:furnishroom:gp:4:4;600:rivals;950:kickevil;1150:answerfax:information:1:wait" & pids+=($!)
+  MP_UI_SCRIPT="30:openhospital;60:discover:cardiogram;80:room:cardiogram:4:4;250:sabotage:rats:2:3;560:furnishroom:gp:4:4;600:rivals;900:evilparcel;950:kickevil;1150:answerfax:information:1:wait" & pids+=($!)
 sleep 1
 run_probe max MP_ROLE=join MP_ROOM=race MP_STEPS=1400 \
   MP_UI_SCRIPT="40:openhospital;200:sabotage:epidemic:1:1;240:race;600:race;610:rivals;650:shootrat;700:progress;710:progress:2;1300:race" & pids+=($!)
@@ -166,11 +172,12 @@ arrived = re.search(r'sabotage \(step \d+\): handyman #(\d+) arrived at hospital
 litter = len(re.findall(r'sabotage \(step \d+\): handyman #\d+ dropped litter', k))
 worn = re.findall(r'sabotage \(step \d+\): machine #\d+ worn down to \d+ uses', k)
 thrown = 'thrown out of hospital 2' in k and re.search(r'step \d+: peer 2 #\d+ fire_staff -> ok', k)
+plot = re.search(r'step \d+: peer 2 #\d+ handyman_parcel -> ok', k)
 back = arrived and re.search(r'transferred staff #%s arrived at hospital 1' % arrived.group(1), k)
 race1300 = re.search(r'UI: race at step 1300: .*my staff: (.*)', k)
-ok2 = bool(arrived and litter > 0 and worn and thrown and back and race1300 and 'Handyman' in race1300.group(1))
+ok2 = bool(arrived and litter > 0 and worn and plot and thrown and back and race1300 and 'Handyman' in race1300.group(1))
 print(f"2. Evil handyman:           arrived: {bool(arrived)}; litter dropped: {litter}; machines worn down: {len(worn)}; "
-      f"thrown out: {bool(thrown)}; works for kim now: {bool(back)} (kim's staff at 1300: {race1300.group(1) if race1300 else '-'})")
+      f"given lou's plot: {bool(plot)}; thrown out: {bool(thrown)}; works for kim now: {bool(back)} (kim's staff at 1300: {race1300.group(1) if race1300 else '-'})")
 fail |= not ok2
 
 rats = re.search(r'sabotage \(step \d+\): (\d+) rats let loose in hospital 3', k)
@@ -217,9 +224,11 @@ ok3 = ok3 and ok_v and outlines == 0
 fail |= not ok3
 
 o, q = log('oz'), log('quin')
-poached = 'headhunter after Nurse' in o and re.search(r'Nurse #\d+ left hospital 2 for the hiring list of hospital 1', o)
-kept_for_nia = (re.search(r'step 10\d\d: peer 2 #\d+ hire -> ok', o) and re.search(r'step 110\d: peer 1 #\d+ hire -> ok', o)
-                and 'promised to another hospital' not in o)
+poached = 'headhunter after Nurse' in o and re.search(r'Nurse #\d+ left hospital 2 for hospital 1 \(wage \$\d+\)', o)
+# (The nurse nia picked in the headhunter window, walked over to nia: not on a hiring list.)
+picked_nurse = re.search(r'dirty trick headhunter level 1 against hospital 2 at step \d+: .*\(picked ([^)]+)\)', log('nia'))
+kept_for_nia = (bool(picked_nurse) and re.search(r'step 10\d\d: peer 2 #\d+ hire -> ok', o) and
+                re.search(r'step 110\d: peer 1 #\d+ hire -> ok', o) and 'promised to another hospital' not in o)
 boiler = 'boiler of hospital 2 broken' in o and 'working properly again' in o
 smear = re.search(r'smear campaign against hospital 2 over: (\d+) patients', o)
 spied = re.search(r'hospital 1 spied on hospital 2: ([^\n]+)', o)
@@ -231,7 +240,7 @@ paid = 'accepted the pay rise' in q and 'left hospital 2' not in q and re.search
 spied1 = 'dirty trick espionage level 1 against hospital 2 at step 260: they know nothing that you do not' in log('pia')
 ok6 = bool(poached and kept_for_nia and boiler and smear and spied and spied.group(1).count(',') == 1 and paid and spied1
            and all(result(n).startswith('IN SYNC') for n in ('nia', 'oz', 'pia', 'quin')))
-print(f"6. Newer tricks:            poached: {bool(poached)}; kept for the buyer: {bool(kept_for_nia)}; boiler broken and repaired: {boiler}; "
+print(f"6. Newer tricks:            poached: {bool(poached)}; picked and gone to the buyer: {bool(kept_for_nia)}; boiler broken and repaired: {boiler}; "
       f"smear over: {smear.group(1) + ' sent elsewhere' if smear else '-'}; espionage L3: {spied.group(1) if spied else '-'}; "
       f"rise paid, nurse kept: {bool(paid)}; espionage L1 with nothing to copy refused: {spied1}; "
       f"{result('nia')} / {result('oz')} / {result('pia')} / {result('quin')}")

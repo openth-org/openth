@@ -75,16 +75,26 @@ zip, signs every library, Lua module and the app with the certificate and the
 hardened runtime, has Apple notarize it, staples the ticket to the app, runs
 the smoke tests, and replaces the zip on the release with the signed one (the
 SHA-256 in the release notes is updated). The signed zip is also kept as the
-run's artifact.
+run's artifact. A zip whose app is notarized already (a stable release made
+from a signed test build) is left as it is.
+
+GitHub's Macs are sometimes all busy. GitHub then gives the signing job up
+after about 15 minutes ("The job was not acquired by Runner of type hosted
+even after multiple attempts") and runs no other job of that run. So each
+signing run starts a watcher of its own (`sign-macos-watch.yml`, "macOS
+signing watch"), which waits for the signing run to end and then starts the
+workflow again for the same release, up to 16 times (about four hours). If
+all of them wait in vain, the last watcher fails with a message: then start
+the signing by hand as below.
 
 By hand (Actions > macOS signing > Run workflow, "Use workflow from" the
 release's tag; "publish" off keeps the signed zip only as an artifact), for
 example when a macOS zip was uploaded again later. GitHub offers this button
 only once the workflow is on the default branch (master).
 
-The certificate must never go to a self-hosted runner such as Iris's Mac:
+The certificate must never go to a self-hosted runner such as Jan's Mac:
 anything running on that machine could read it. The signing job asks for
-`macos-26`, one of GitHub's own machines (Iris's Mac has the labels
+`macos-26`, one of GitHub's own machines (Jan's Mac has the labels
 `self-hosted` and `macos-27`), and stops at once if it finds itself anywhere
 else. So never give a self-hosted runner the label `macos-26`.
 

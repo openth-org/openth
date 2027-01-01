@@ -59,6 +59,11 @@ eq(M.requirements({endconditions = {win_goals = {}, getAttribute = ec.getAttribu
 
 -- What a bot says it lacks: one requirement, the furthest away first, and a
 -- different one the next time.
+-- The bots' lines: bot_chat in english.lua.
+local BotChat = dofile((arg[1]:gsub("bot_manager%.lua$", "bot_chat.lua")))
+local EN_CHAT = assert(BotChat.load((arg[1]:gsub("scripts/multiplayer/bot_manager%.lua$",
+    "CorsixTH/Lua/languages/english.lua"))))
+
 local fill = function(line, vars) return (line:gsub("{(%w+)}", function(k) return vars[k] end)) end
 local manager = setmetatable({
   fill_in = fill, pick = function(list) return list[1] end,
@@ -201,6 +206,7 @@ do
   local bot = {world = tworld, gameDay = function() return today end, freeFloor = function() return free_floor end,
       freeTile = function(_, x, y) local p = plot_of(x) return owner[p] == 2 and y > (room_rows[p] or 0) end}
   local m = setmetatable({bot = bot, log = function() end, pick = function(l) return l[1] end, fill_in = fill,
+      chat = EN_CHAT, ref = function(_, _, text) return text end,
       no_space = {}, plot_bought = {}, plot_sent = {}}, M)
   local function ask(plot, asker_index) return m:plotRequest(asker_index or 1, plot, 15000, "ann") end
   local function gives(v, plot, price, what)
@@ -309,6 +315,21 @@ do
   tworld.mp_auction = {}
   keeps(ask(5), "auction", "during an auction")
   tworld.mp_auction = nil
+  -- The other way round: an ally offers it a plot (M:plotAnswer). Taken even
+  -- with most of its land free (Agnes and Fergus said no to free plots as
+  -- "roomy" while no room fitted, 2026-11-28); refused only when it cannot
+  -- pay, a loan included.
+  MultiplayerSession.landFill = function() return 0.29 end
+  MultiplayerSession.maxLoan = function() return 20000 end
+  MultiplayerSession.BOT_AUCTION_RESERVE = 5000
+  mine.balance, mine.loan = 2000, 0
+  local ok, line = m:plotAnswer({plot = 13, price = 0})
+  eq(ok, true, "a free plot, most of its land free: taken")
+  eq(line, EN_CHAT.plot.take[1], "the thanks")
+  eq((m:plotAnswer({plot = 13, price = 15000})), true, "a price it pays with a loan")
+  ok, line = m:plotAnswer({plot = 13, price = 30000})
+  eq(ok, false, "a price it cannot pay")
+  eq(line, EN_CHAT.plot.broke[1], "cannot pay")
   MultiplayerSession = nil
 end
 print("plot requests ok")
@@ -359,6 +380,28 @@ do
   eq(m:outOfSpace(st), false, "the last room without floor was a month ago")
 end
 print("rooms taken down ok")
+
+-- Another big room on scarce floor (M:bigCopyBlocked): with no land left to
+-- buy, a second operating theatre or ward only for a real queue, and only
+-- while floor stays free for GP's offices and diagnosis (Bot Agnes, level 5,
+-- 2026-12-10: four theatres and two wards on three plots, then no GP's office).
+do
+  local plot, free = 3, 200
+  local m = setmetatable({bot = {cheapestPlot = function() return plot end,
+      freeFloor = function() return free end}}, M)
+  local st = {day = 100, rooms = {operating_theatre = 1, gp = 2}, queue = {operating_theatre = 2, gp = 4}}
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "land to buy: as before")
+  st.day, plot = 101, nil
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6) ~= nil, true, "no land, a short queue: it waits")
+  eq(m:bigCopyBlocked(st, "gp", 4), nil, "small rooms never wait")
+  st.queue.operating_theatre = 8
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "a long queue, floor to spare: built")
+  free = M.FLOOR_KEEP + 30
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6) ~= nil, true, "less than FLOOR_KEEP left beside it: it waits")
+  st.rooms.operating_theatre = nil
+  eq(m:bigCopyBlocked(st, "operating_theatre", 6), nil, "the first one: always")
+end
+print("big rooms on scarce floor ok")
 
 -- The floor in one piece: a corridor 7 tiles long and 3 wide, the entrance at
 -- its west end, a room's door at its east end. A bench or drinks machine
@@ -545,12 +588,7 @@ do
   eq(M.priceText(12500), "$12,500", "price 12500")
   TheApp = saved
 
-  local bf = assert(io.open((arg[1]:gsub("bot_manager%.lua$", "bot.lua"))))
-  local bsrc = bf:read("*a")
-  bf:close()
-  local a = assert(bsrc:find("  research_please = {", 1, true))
-  local b = assert(bsrc:find("  -- Its answers to another bot's ask", a, true))
-  local lines = assert((loadstring or load)("return {" .. bsrc:sub(a, b - 1) .. "}"))()
+  local lines = EN_CHAT.lines
   for _, set in ipairs({"research_buy", "research_please", "staff_ask_rival"}) do
     for _, t in ipairs(lines[set]) do
       local text = t:gsub("{name}", "Bot Clive and ann"):gsub("{item}", "X-Ray"):gsub("{price}", "$3,500")
@@ -576,14 +614,84 @@ eq(M.planRoomWanted("ward", 1, 0), false, "plan: no second ward without a queue"
 eq(M.planRoomWanted("ward", 1, 3), true, "plan: a second ward for a queue")
 eq(M.planRoomWanted("ward", 2, 9), false, "plan: no third ward (COPIES)")
 eq(M.planRoomWanted("dna_fixer", 1, 9), false, "plan: one DNA fixer")
--- A hard bot's research (Jan, 2026-11-12): 70% cures, 27% diagnosis for two
--- years while cure machines are left; then the even split. Others: as set.
-local policy = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"}}
-eq(M.researchWanted(policy, 100, false), nil, "research: a normal bot leaves it")
-eq(M.researchWanted(policy, 100, true).cure, 70, "research: a hard bot, cures first")
-eq(M.researchWanted(policy, 100, true).diagnosis, 27, "research: then diagnosis")
-eq(M.researchWanted(policy, 800, true).cure, 20, "research: even after two years")
-eq(M.researchWanted({cure = {frac = 70}}, 100, true).cure, 20, "research: even once every cure is found")
+-- Research (Argus, 2026-11-28 and 2026-11-30): 100% over the areas left,
+-- none to specialisation. While diagnosis or cure equipment is left: 10%
+-- improvements, 50% drugs, 40% to diagnosis and cure in turns (diagnosis
+-- until it finds a room, then cure until it finds one); both done: 20%
+-- improvements, 80% drugs. A closed area's share goes to the largest open.
+do
+  local drain = {dummy = true}
+  local function sum(w)
+    local n = 0
+    for _, v in pairs(w) do n = n + v end
+    return n
+  end
+  local policy = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"},
+    drugs = {frac = 20, current = "d"}, improvements = {frac = 20, current = "z"},
+    specialisation = {frac = 20, current = drain}}
+  local w = M.researchWanted(policy, drain, {diagnosis = 0, cure = 0})
+  eq(sum(w), 100, "research: 100% in all")
+  eq(w.specialisation, 0, "research: none to specialisation")
+  eq(w.diagnosis, 40, "research: diagnosis's turn first")
+  eq(w.cure, 0, "research: cure waits for its turn")
+  eq(w.drugs, 50, "research: half to drugs")
+  eq(w.improvements, 10, "research: improvements 10%")
+  w = M.researchWanted(policy, drain, {diagnosis = 1, cure = 0})
+  eq(w.cure, 40, "research: a diagnosis room found, cure's turn")
+  eq(w.diagnosis, 0, "research: diagnosis waits")
+  w = M.researchWanted(policy, drain, {diagnosis = 1, cure = 1})
+  eq(w.diagnosis, 40, "research: a cure room found too, diagnosis again")
+  -- Nothing to research in drugs yet (the drain): its half to the turn's area.
+  local no_drug = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 20, current = "y"},
+    drugs = {frac = 20, current = drain}, improvements = {frac = 20, current = "z"},
+    specialisation = {frac = 20, current = drain}}
+  w = M.researchWanted(no_drug, drain, {diagnosis = 0, cure = 0})
+  eq(w.drugs, 0, "research: none to an area with nothing to research yet")
+  eq(w.diagnosis, 90, "research: its share to the largest open area")
+  eq(w.improvements, 10, "research: improvements still 10%")
+  -- Diagnosis done, cure left: cure has every turn.
+  local diag_done = {cure = {frac = 20, current = "x"}, diagnosis = {frac = 0},
+    drugs = {frac = 20, current = "d"}, improvements = {frac = 20, current = "z"}}
+  w = M.researchWanted(diag_done, drain, {diagnosis = 5, cure = 0})
+  eq(w.cure, 40, "research: the equipment left gets the 40%")
+  -- Both equipment areas done: 80% drugs, 20% improvements.
+  local equip_done = {cure = {frac = 0}, diagnosis = {frac = 0}, drugs = {frac = 20, current = "d"},
+    improvements = {frac = 20, current = "z"}, specialisation = {frac = 20, current = drain}}
+  w = M.researchWanted(equip_done, drain, {diagnosis = 5, cure = 5})
+  eq(w.drugs, 80, "research: equipment done, drugs 80%")
+  eq(w.improvements, 20, "research: equipment done, improvements 20%")
+  -- Fergus's and Clive's (the save of 2026-11-28): cures, diagnosis, drugs
+  -- done; improvements 20, specialisation 20, 40% in all.
+  local done = {cure = {frac = 0}, diagnosis = {frac = 0}, drugs = {frac = 0},
+    improvements = {frac = 20, current = "z"}, specialisation = {frac = 20, current = drain}}
+  w = M.researchWanted(done, drain, {diagnosis = 5, cure = 5})
+  eq(w.improvements, 100, "research: all of it to the area left")
+  eq(w.specialisation, 0, "research: specialisation lowered to nothing")
+  eq(M.researchWanted({cure = {frac = 0}, specialisation = {frac = 20, current = drain}}, drain), nil,
+      "research: nothing left to research, left alone")
+end
+
+-- Spending for the value (Argus, 2026-11-30): half the money goal in the
+-- bank (no money goal: 90% of the cures), the value short, from day 120;
+-- never the bank below half the money goal.
+do
+  local function state(day, bal_p, val_p, cured_p, balance)
+    local st = {day = day, balance = balance or 300000, goals = {}, goal_progress = {}}
+    if bal_p then st.goals.balance = {now = 400000 * bal_p, want = 400000}; st.goal_progress.balance = bal_p end
+    if val_p then st.goals.value = {now = 300000 * val_p, want = 300000}; st.goal_progress.value = val_p end
+    if cured_p then st.goals.num_cured = {now = 1000 * cured_p, want = 1000}; st.goal_progress.num_cured = cured_p end
+    return st
+  end
+  eq(M.valuePush(state(700, 0.9, 0.8)), true, "value: half the money in the bank, the value short")
+  eq(M.valuePush(state(700, 0.4, 0.8)), false, "value: not with less than half the money")
+  eq(M.valuePush(state(700, 0.9, 1)), false, "value: not once the value is met")
+  eq(M.valuePush(state(60, 0.9, 0.8)), false, "value: not in the first months")
+  eq(M.valuePush(state(700, nil, 0.8, 0.95)), true, "value: no money goal, 90% of the cures")
+  eq(M.valuePush(state(700, nil, 0.8, 0.5)), false, "value: no money goal, too few cures")
+  eq(M.valuePush(state(700, 0.9, nil)), false, "value: no value goal")
+  eq(M.valueSpare(state(700, 0.9, 0.8, nil, 300000), 3000), 100000, "value: spare above half the money goal")
+  eq(M.valueSpare(state(700, nil, 0.8, 0.95, 50000), 3000), 47000, "value: no money goal, above the reserve")
+end
 
 print("rivals ok")
 
@@ -625,6 +733,46 @@ do
   eq(loans, 1, "a month later: the loan again")
 end
 print("projects ok")
+
+-- Two bots in one hospital take turns (Bot:hospitalTurn, Jan, eu2
+-- 2026-12-22). Off its turn a bot does only what a team mate wished
+-- (M:requests), not its own plans; without a wish not even an assessment.
+do
+  local ran = {}
+  local function project(key, score)
+    return {key = key, score = score, cost = 100, run = function()
+      ran[#ran + 1] = key
+      return true
+    end}
+  end
+  local assessed = 0
+  local m = setmetatable({bot = {later = function(_, d) return 100 + d end, gameDay = function() return 100 end},
+      next_project = 0, failed = {}, no_space = {}, boost = {}, wishes = {}, history = {}, bought_last = {},
+      rand = function(a) return a end, log = function() end, note = function() end,
+      noteSpent = function() end, objectCount = function() return 0 end, tellWisher = function() end,
+      sendAskedStaff = function() return false end}, M)
+  function m.assess()
+    assessed = assessed + 1
+    return {day = 100, balance = 50000, loan = 0, max_loan = 0, hosp = {}}
+  end
+  function m.projects()
+    return {project("buy:bench", 30), project("room:toilets", 20), project("hire:Nurse", 10)}
+  end
+  m:requests()
+  eq(assessed, 0, "off its turn, no wish: nothing assessed")
+  eq(#ran, 0, "off its turn, no wish: nothing done")
+  m.wishes["room:toilets"] = {until_day = 160, had = 0}
+  m:requests()
+  eq(table.concat(ran, ","), "room:toilets", "off its turn: only the wish")
+  eq(m.wishes["room:toilets"], nil, "the wish is done")
+  m:requests()
+  eq(#ran, 1, "the same day: nothing more")
+  -- On its turn the whole list as before.
+  ran, m.next_project = {}, 0
+  m:doProject({day = 101, balance = 50000, loan = 0, max_loan = 0, hosp = {}})
+  eq(table.concat(ran, ","), "buy:bench", "on its turn: its best project")
+end
+print("turns ok")
 
 -- Junior doctors (Argus, 2026-11-14): a GP's office gets a better doctor at
 -- the weekly look; from the 4th month any junior at work is replaced; a
@@ -748,20 +896,44 @@ do
   m:defendBombs({day = 22, hosp = hosp})
   eq(issued[1] and issued[1].kind, "litter_bomb_pick", "one with 300 hours is picked up once noticed")
   -- Sharing a person's hospital, it leaves the bomb to them while they are
-  -- there; when they are away it picks it up.
+  -- in the game, also while they give no orders (Jan, 2026-11-21); once they
+  -- have left the game it picks it up.
   issued = {}
-  local here = true
-  m.bot.sharesWithPerson = function() return here end
+  local mates = {1}
+  m.bot.hospitalMates = function() return mates end
+  m.bot.sharesWithPerson = function() return false end -- (away: no orders for days)
   bomb.mp_bomb = {fuse = 300, throws = 3}
   m:defendBombs({day = 30, hosp = hosp})
   m:defendBombs({day = 32, hosp = hosp})
-  eq(#issued, 0, "the person there picks it up, not the bot")
-  here = false
+  eq(#issued, 0, "the person in the game picks it up, not the bot, even while away")
+  mates = {}
   m:defendBombs({day = 34, hosp = hosp}) -- (it notices the bomb a day or more later)
   m:defendBombs({day = 36, hosp = hosp})
-  eq(issued[1] and issued[1].kind, "litter_bomb_pick", "the person away: the bot picks it up")
+  eq(issued[1] and issued[1].kind, "litter_bomb_pick", "the person gone: the bot picks it up")
 end
 print("bombs left ok")
+
+-- Evil handymen (and rats) are left to the people of the hospital while one
+-- of them is in the game (Jan, 2026-11-21); once they have left, the bot
+-- throws him out when it notices him.
+do
+  local issued = {}
+  local mates = {1}
+  local m = setmetatable({bot = {hospitalMates = function() return mates end}, noticed = {},
+      rand = function(a) return a end, note = function() end,
+      issue = function(_, cmd) issued[#issued + 1] = cmd return true end}, M)
+  local st = {day = 100, saboteurs = {{mp_id = 5}}, rats = {}, hosp = {}}
+  m:defend(st)
+  st.day = 130
+  m:defend(st)
+  eq(#issued, 0, "a person of the hospital is in the game: the evil handyman is theirs")
+  mates = {}
+  m:defend(st) -- (noticed now, thrown out some days later)
+  st.day = 160
+  m:defend(st)
+  eq(issued[1] and issued[1].kind, "fire_staff", "nobody of the hospital left: the bot throws him out")
+end
+print("tricks left ok")
 
 -- A research room (Jan, 2026-11-14): none with nothing left to research; a
 -- kind of room the person sharing the hospital took away stays away.
@@ -852,3 +1024,348 @@ do
   eq(M.nurseSlack(8), 2, "8 nurse places, 2 spare")
 end
 print("spare doctors ok")
+
+-- Fewer staff than the rooms need (2026-12-10: one nurse for a pharmacy, a
+-- ward and a cardiogram for nine months, her hire at 10 below the benches):
+-- the patients waiting at those rooms raise the hire.
+eq(M.shortStaffScore(1, 0), 10, "a nurse short, nobody waiting: 10")
+eq(M.shortStaffScore(1, 14), 38, "a nurse short, 14 waiting at her rooms: above the benches")
+eq(M.shortStaffScore(1, 60), 50, "no higher than 40 for the queues")
+eq(M.shortStaffScore(2, nil), 12, "two short, no queue known")
+print("short staff ok")
+
+-- How far a room may be taken in (2026-12-10: an operating theatre built
+-- 6x7 by the experts' recipe was taken in to 6x6, and its things did not fit).
+do
+  local saved = rawget(_G, "TheApp")
+  local learned, Learned = M.learned, M.Learned
+  TheApp = {rooms = {{id = "operating_theatre", minimum_size = 6}, {id = "gp", minimum_size = 4}}}
+  M.learned, M.Learned = nil, nil
+  eq(M.shrinkTo("operating_theatre", true), 6, "land to buy, no recipe: its smallest")
+  eq(M.shrinkTo("operating_theatre", false), 7, "no land left: one more than its smallest")
+  M.learned = {}
+  M.Learned = {
+    recipe = function(_, id) if id == "operating_theatre" then return {w = 6, d = 7, objects = {}} end end,
+    extras = function() return {} end,
+  }
+  eq(M.shrinkTo("operating_theatre", true), 7, "the experts' 6x7 theatre: never below 7")
+  eq(M.shrinkTo("gp", true), 4, "no recipe for a GP's office: its smallest")
+  M.learned, M.Learned = learned, Learned
+  TheApp = saved
+end
+print("shrink sizes ok")
+
+-- An assistant's loan (Argus and Jan, 2026-11-21): in a month's last days,
+-- once a month, with more than $10,000 in the bank it repays what leaves at
+-- least $5,000.
+do
+  local today, month = {day = 25, last = 30}, 7
+  local date = {dayOfMonth = function() return today.day end, lastDayOfMonth = function() return today.last end,
+      monthOfGame = function() return month end}
+  local issued = {}
+  local m = setmetatable({bot = {world = {date = function() return date end}}, log = function() end, history = {},
+      note = function() end, noteSpent = function() end,
+      issue = function(_, cmd) issued[#issued + 1] = cmd return true end}, M)
+  m:assistantLoan({loan = 20000, balance = 30000, day = 200})
+  eq(#issued, 0, "not before the month's last days")
+  today.day = 28
+  m:assistantLoan({loan = 20000, balance = 30000, day = 203})
+  eq(issued[1] and issued[1].amount, -20000, "the whole loan, $10,000 left")
+  today.day = 29
+  m:assistantLoan({loan = 5000, balance = 30000, day = 204})
+  eq(#issued, 1, "once a month")
+  month, today.day = 8, 31
+  today.last = 31
+  m:assistantLoan({loan = 8000, balance = 10000, day = 235})
+  eq(#issued, 1, "not with $10,000 or less")
+  m:assistantLoan({loan = 8000, balance = 12345, day = 235})
+  eq(issued[2] and issued[2].amount, -5000, "in steps of $5000, leaving at least $5,000 (Argus, 2026-11-24)")
+end
+print("assistant loan ok")
+
+-- A staff room beside the research department (Argus, 2026-11-22): a
+-- hospital with research but its staff rooms far away wants another one.
+do
+  local researchers = 1
+  local hosp = {countStaffOfCategory = function(_, cat) return cat == "Researcher" and researchers or 0 end}
+  local function room(id, x, y)
+    return {hospital = hosp, is_active = true, door = {tile_x = x}, room_info = {id = id},
+        getEntranceXY = function() return x, y end}
+  end
+  local w = {rooms = {room("research", 50, 50), room("staff_room", 20, 20), room("gp", 52, 50)}}
+  eq(M.staffFarFromResearch(w, hosp), true, "staff room far from research")
+  w.rooms[#w.rooms + 1] = room("staff_room", 58, 55)
+  eq(M.staffFarFromResearch(w, hosp), false, "a staff room beside research")
+  eq(M.staffFarFromResearch({rooms = {room("staff_room", 20, 20)}}, hosp), false, "no research: nothing to say")
+  -- (Jan, 2026-11-28: a staff room 17 tiles from research is near enough,
+  -- and none is built for a research room without a researcher.)
+  w = {rooms = {room("research", 41, 88), room("staff_room", 59, 85)}}
+  eq(M.staffFarFromResearch(w, hosp), false, "17 tiles away is near enough")
+  w = {rooms = {room("research", 50, 50), room("staff_room", 20, 20)}}
+  researchers = 0
+  eq(M.staffFarFromResearch(w, hosp), false, "no researcher: no staff room for research")
+end
+print("staff room by research ok")
+
+-- A first staff room and toilets (M.comfortRooms): low while the opening
+-- rooms are not all there, then above a ward or an extra GP's office, and
+-- worth more the longer the hospital goes without them (2026-11-29: two bots
+-- without the model never built a staff room and their hospitals collapsed).
+do
+  local function state(rooms, n, fatigue, patients, toilet)
+    return {rooms = rooms, room_count = n, fatigue = fatigue or 0.2, patients = patients or 0, toilet = toilet or 0.3}
+  end
+  local basics = {gp = 1, pharmacy = 1, general_diag = 1}
+  eq(M.comfortRooms(state({gp = 1}, 2), true), nil, "two rooms: no staff room yet")
+  local early = M.comfortRooms(state({gp = 1, ward = 1, psych = 1}, 3), true)
+  eq(early < 10, true, "while opening: the pharmacy and diagnosis first")
+  local soon = M.comfortRooms(state(basics, 3), false)
+  eq(soon > 30, true, "after the basics: above a ward (about 20)")
+  local late = M.comfortRooms(state(basics, 8), false)
+  eq(late > 45, true, "eight rooms without one: above an extra GP's office (about 42)")
+  eq(late > soon, true, "worth more the longer it waits")
+  eq(M.comfortRooms(state({gp = 1, staff_room = 1}, 20, 1), false), nil, "one there: no first one")
+  eq(M.comfortRooms(state(basics, 40, 1), false), 75, "never above 75")
+  local _, toilets = M.comfortRooms(state(basics, 5, 0.2, 5), false)
+  eq(toilets, nil, "five patients: no toilets yet")
+  _, toilets = M.comfortRooms(state(basics, 5, 0.2, 20), false)
+  eq(toilets > 25, true, "twenty patients: toilets above a ward")
+  local _, opening_toilets = M.comfortRooms(state({gp = 1}, 3, 0.2, 20), true)
+  eq(opening_toilets < 10, true, "toilets wait for the opening rooms too")
+end
+print("staff room and toilets ok")
+
+-- More staff rooms for more staff (M.moreStaffRooms; Argus, 2026-11-28:
+-- Clive had one staff room for 56 staff, Argus three for 53).
+do
+  local function state(rooms, staff, fatigue)
+    return {rooms = rooms, staff_total = staff, fatigue = fatigue or 0.3}
+  end
+  eq(M.moreStaffRooms(state({gp = 1}, 56)), nil, "no staff room yet: the first one's rule (M.comfortRooms)")
+  eq(M.moreStaffRooms(state({staff_room = 1}, 18)), nil, "18 staff: one is enough")
+  local clive = M.moreStaffRooms(state({staff_room = 1}, 56))
+  eq(clive ~= nil and clive > 20, true, "56 staff, one staff room: another, soon")
+  eq(M.moreStaffRooms(state({staff_room = 3}, 53)), nil, "Argus's three for 53")
+  eq(M.moreStaffRooms(state({staff_room = 4}, 200)), nil, "at most four")
+  eq(M.moreStaffRooms(state({staff_room = 2}, 56)) < clive, true, "worth less with two there")
+end
+-- A room for a specialist when patients wait for it (Jan, 2026-11-29: an
+-- operating theatre only in March, when a surgeon came on the list).
+eq(M.patientsWaitFor({waiting_for = {operating_theatre = 1}}, {}, "operating_theatre"), true,
+    "a patient diagnosed for it in the hospital")
+eq(M.patientsWaitFor({waiting_for = {}}, {operating_theatre = 2.4}, "operating_theatre"), true,
+    "patients asking for it lately")
+eq(M.patientsWaitFor({waiting_for = {}}, {operating_theatre = 0.8}, "operating_theatre"), false,
+    "one undiagnosed patient who may need it: not yet")
+-- A radiator and a plant in every room (Jan, 2026-11-29).
+do
+  local e = M.comfortExtras("gp", {})
+  eq(e.radiator, 1, "a GP's office: a radiator")
+  eq(e.plant, 1, "and a plant")
+  eq(M.comfortExtras("ward", {radiator = 2}).radiator, 2, "more than one kept")
+  eq(M.comfortExtras("staff_room", {sofa = 3}).radiator, 1, "a staff room: a radiator too")
+end
+print("more staff rooms ok")
+
+-- Heating (Argus, 2026-11-28): the level back to medium a step a day; with
+-- it there, once a week the corridor radiator with hot patients around it
+-- (the heat map warm there) is sold; radiators put down lately keep others
+-- away from their corner for a while.
+do
+  local issued, notes = {}, {}
+  local warm = 0.45
+  local off = {}
+  local bot = {temperatureAround = function() return warm end, mayDo = function(_, job) return not off[job] end}
+  local m = setmetatable({bot = bot, issue = function(_, cmd) issued[#issued + 1] = cmd return true end,
+      note = function(_, line) notes[#notes + 1] = line end}, M)
+  local st = {hosp = {opened = true, heating = {}}, heat = 8, day = 100, hot_spots = {}, radiators = {}}
+  m:heating(st)
+  eq(issued[1] and issued[1].kind, "set_heat", "too warm a level: set")
+  eq(issued[1] and issued[1].level, 7, "one step down a day")
+  st.heat = 3
+  m:heating(st)
+  eq(issued[2] and issued[2].level, 4, "too cold a level: one step up")
+  st.heat = M.HEAT_LEVEL
+  st.radiators = {{e = {mp_id = 41}, x = 50, y = 50}, {e = {mp_id = 42}, x = 80, y = 80}}
+  st.hot_spots = {{51, 50}, {52, 51}, {50, 53}, {81, 80}}
+  off.corridor = true
+  m:heating(st)
+  eq(#issued, 2, "corridor things left to its people: the radiator kept")
+  off.corridor = nil
+  m:heating(st)
+  eq(issued[3] and issued[3].kind, "sell_object", "hot patients by a radiator: sold")
+  eq(issued[3] and issued[3].object, 41, "the one most of them stand by")
+  st.day = 103
+  m:heating(st)
+  eq(#issued, 3, "once a week")
+  st.day = 110
+  warm = 0.3
+  m:heating(st)
+  eq(#issued, 3, "the heat map not warm there: kept")
+  st.hosp.heating.heating_broke = true
+  st.heat = 8
+  m:heating(st)
+  eq(#issued, 3, "a broken boiler: nothing set")
+  m:noteRadiator(10, 10, 200)
+  eq(m:radiatorWaiting(15, 12, 205), true, "a radiator put down nearby lately: wait")
+  eq(m:radiatorWaiting(30, 30, 205), false, "far from it: no wait")
+  eq(m:radiatorWaiting(15, 12, 220), false, "two weeks later: no wait")
+end
+print("heating ok")
+
+-- What an assistant may take on (M:mayTake): Argus, 2026-12-16, "The
+-- assistant still buys heaters, even when the purchase of hallway items is
+-- disabled": a corridor radiator needs both switches, corridor and heating.
+do
+  local off = {}
+  local m = setmetatable({bot = {mayDo = function(_, job) return not off[job] end}, wishes = {}}, M)
+  eq(m:mayTake("buy:radiator@12,40", true, true), true, "all on: a radiator")
+  eq(m:mayTake("buy:radiator@12,40", true, false), false, "corridor things off: no radiator")
+  eq(m:mayTake("buy:bench@12,40", true, false), false, "corridor things off: no bench")
+  eq(m:mayTake("room:gp", true, false), true, "corridor things off: rooms still")
+  off.heating = true
+  eq(m:mayTake("buy:radiator@12,40", true, true), false, "heating off: no radiator")
+  eq(m:mayTake("buy:plant@12,40", true, true), true, "heating off: plants still")
+  off.heating = nil
+  eq(m:mayTake("buy:radiator@12,40", false, false), false, "building left to the person: no radiator")
+  eq(m:mayTake("room:gp", false, false), false, "building left to the person: no rooms")
+  eq(m:mayTake("buy:land", false, false), true, "land still")
+  off.plots = true
+  eq(m:mayTake("buy:land", true, true), false, "plots off: no land")
+  m.wishes["buy:radiator@12,40"] = true
+  eq(m:mayTake("buy:radiator@12,40", true, false), true, "a team mate's wish: done all the same")
+end
+print("assistant switches ok")
+
+-- A level goal that is not a whole number (Jan, 2026-11-29: on Lua 5.5 the
+-- day's routine stopped at "%d" for it, so his assistant hired nobody).
+eq(M.fmt("%s %d/%d", "value", 3, 87.2), "value 3/87", "a fraction for %d")
+eq(M.fmt("%d%%", 40), "40%", "whole numbers as before")
+print("format ok")
+
+-- Asking an ally for a specialist (Jan, 2026-12-12): the least senior one
+-- of that kind among the allies' staff, then the least skilled; one asked
+-- lately is not asked again. An ally asked sends one it can do without.
+do
+  local flag = function(p, f) return p[f] == 1 end
+  eq(M.seniority({is_junior = 1}, flag), 0, "a junior first")
+  eq(M.seniority({}, flag), 1, "then a doctor")
+  eq(M.seniority({is_consultant = 1}, flag), 2, "a consultant last")
+  local function staff(id, profile, surgeon)
+    return {mp_id = id, profile = profile, humanoid_class = "Doctor",
+        fulfillsCriterion = function(_, cat) return cat == "Surgeon" and surgeon end}
+  end
+  local cons = staff(1, {is_consultant = 1, skill = 0.1}, true)
+  local doc_hi = staff(2, {skill = 0.9}, true)
+  local doc_lo = staff(3, {skill = 0.5}, true)
+  local junior = staff(4, {is_junior = 1, skill = 0.3}, true)
+  local psych = staff(5, {is_junior = 1, skill = 0.1}, false)
+  local away = staff(6, {is_junior = 1, skill = 0.1}, true)
+  away.mp_in_transit = {to = 1}
+  local h2 = {staff = {cons, doc_hi, psych}}
+  local h3 = {staff = {doc_lo, away, junior}}
+  local m = setmetatable({bot = {flag = flag}, asked_staff = {}}, {__index = M})
+  function m.allies() return {{index = 2, hosp = h2}, {index = 3, hosp = h3}} end
+  local list = m:askableStaff({day = 100}, "Surgeon")
+  eq(#list, 4, "surgeons only, none on the way")
+  eq(list[1].staff, junior, "the junior first")
+  eq(list[1].ally.index, 3, "of hospital 3")
+  eq(list[2].staff, doc_lo, "then the less skilled doctor")
+  eq(list[3].staff, doc_hi, "then the other doctor")
+  eq(list[4].staff, cons, "the consultant last")
+  m.asked_staff[4] = 80
+  eq(m:askableStaff({day = 100}, "Surgeon")[1].staff, doc_lo, "the junior asked 20 days ago: not again yet")
+  eq(m:askableStaff({day = 200}, "Surgeon")[1].staff, junior, "two months later: again")
+
+  -- The answer: one of two surgeons with one theatre (two needed): kept,
+  -- unless another surgeon is on its hiring list (and it has the money).
+  local saved = rawget(_G, "TheApp")
+  TheApp = {rooms = {{id = "operating_theatre", required_staff = {Surgeon = 2}}}}
+  local mine = {balance = 50000}
+  local s1 = staff(11, {skill = 0.4}, true)
+  s1.hospital = mine
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 2 or 0 end
+  local w = {ui = {hospital = mine}, rooms = {{hospital = mine, room_info = {id = "operating_theatre"}}}}
+  function w.getEntityById(_, id) return id == 11 and s1 or nil end
+  local on_list = false
+  local b = {world = w, canHire = function(_, cat) return cat == "Surgeon" and on_list end,
+      gameDay = function() return 100 end}
+  local a = setmetatable({bot = b, asked_staff = {}, blocked_spec = {}}, {__index = M})
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "its last two surgeons for its theatre: kept")
+  on_list = true
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "another on its list: sent")
+  mine.balance = 1000
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "no money for another: kept")
+  mine.balance = 50000
+  on_list = false
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 3 or 0 end
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), true, "a third surgeon: spare, sent")
+  a.asked_staff[11] = 60
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "one it asked for itself 40 days ago: kept")
+  a.asked_staff[11] = nil
+  a.blocked_spec.Surgeon = {day = 90, room = "operating_theatre"}
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "a theatre waits to be built for one: kept")
+  a.blocked_spec.Surgeon = nil
+  -- (Money offered, the staff window's ask: one of two goes for six months'
+  -- pay, not for less, and never its last one.)
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 2 or 0 end
+  s1.profile.wage = 200
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 1000}), false, "five months' pay: kept")
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 1200}), true, "six months' pay: sent")
+  function mine.countStaffOfCategory(_, cat) return cat == "Surgeon" and 1 or 0 end
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon", price = 5000}), false, "its only surgeon: kept")
+  s1.hospital = {}
+  eq(a:staffAskAnswer({entity = 11, cat = "Surgeon"}), false, "not its own any more")
+  TheApp = saved
+end
+print("asking for staff ok")
+
+-- SPECIALISTS (Jan, 2026-12-12): a Mind or Body hospital's research room
+-- gets its researcher from the Lab (asked for like any specialist), and the
+-- hospital whose role hires a kind the team lacks hires one for them.
+do
+  local saved = {M.specialistsMayHire, M.spareStaff, M.shortStaff, M.emergencyRooms}
+  local mind, body, lab = {}, {}, {}
+  local roles = {[mind] = "Psychiatrist", [body] = "Surgeon", [lab] = "Researcher"}
+  M.specialistsMayHire = function(_, h, cat)
+    if not roles[h] then return nil end
+    return roles[h] == cat
+  end
+  local shorts = {[mind] = {{room = "research", cat = "Researcher", need = 1, have = 0, built = true,
+      building = false, emergency = false}}}
+  M.shortStaff = function(_, h) return shorts[h] or {} end
+  M.emergencyRooms = function() return {} end
+  local spare = 0
+  M.spareStaff = function() return spare end
+  local m = setmetatable({bot = {world = {}}}, {__index = M})
+  function m.allies() return {{index = 1, hosp = mind}, {index = 2, hosp = body}} end
+  eq(table.concat(m:hireForAllies({hosp = lab}), ","), "Researcher", "the Lab hires one for Mind's research room")
+  spare = 1
+  eq(#m:hireForAllies({hosp = lab}), 0, "one to spare: offered, none hired")
+  spare = 0
+  eq(#m:hireForAllies({hosp = body}), 0, "Body hires no researchers")
+  local asker = setmetatable({bot = {world = {}}, blocked_spec = {}}, {__index = M})
+  eq(#asker:lackedStaff({short = shorts[mind], hosp = mind, day = 10}), 1, "Mind asks the team for a researcher")
+  roles[mind] = nil
+  eq(#asker:lackedStaff({short = shorts[mind], hosp = mind, day = 10}), 0, "elsewhere a research room just waits")
+  eq(#m:hireForAllies({hosp = lab}), 0, "and nobody hires for it")
+  M.specialistsMayHire, M.spareStaff, M.shortStaff, M.emergencyRooms = saved[1], saved[2], saved[3], saved[4]
+end
+print("specialists for the team ok")
+
+-- One offer of a kind at a time (Jan, 2026-12-12: several bots offered him
+-- the same surgeon, and every ally sent the same research to everybody).
+do
+  local h = {mp_staff_offered = {Surgeon = 100}}
+  eq(M.offeredLately(h, "Surgeon", 110), true, "a surgeon offered 10 days ago: no other bot offers one")
+  eq(M.offeredLately(h, "Surgeon", 130), false, "30 days later: again")
+  eq(M.offeredLately(h, "Psychiatrist", 110), false, "another kind: not held back")
+  eq(M.offeredLately({}, "Surgeon", 110), false, "never offered")
+  local function icon(kind, to, items) return {message = {mp_offer = {kind = kind, to = to, items = items}}} end
+  local icons = {icon("research", 1, "a;b"), icon("research", 2, "c"), icon("staff", 1, nil), {message = "text"}}
+  local w = {ui = {bottom_panel = {allMessageIcons = function() return icons end}}}
+  local open = M.openResearchOffers(w, 1)
+  eq(open.a and open.b and not open.c and true or false, true, "research offered to hospital 1: a and b")
+  eq(next(M.openResearchOffers({ui = {}}, 1)), nil, "no message panel: nothing")
+end
+print("one offer at a time ok")

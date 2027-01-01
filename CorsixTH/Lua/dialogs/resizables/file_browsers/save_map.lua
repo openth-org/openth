@@ -18,7 +18,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local UIFileBrowser = _G['UIFileBrowser'] ---@type UIFileBrowser
+local UIInformation = cth_require("dialogs.information")
+local UIFileBrowser = cth_require("dialogs.resizables.file_browser")
+local FilteredFileTreeNode = UIFileBrowser.FilteredFileTreeNode
 
 --! Save Map Window
 class "UISaveMap" (UIFileBrowser)
@@ -34,15 +36,15 @@ local col_textbox = {
 }
 
 local col_highlight = {
-  red = 174,
-  green = 166,
-  blue = 218,
+  red = 127,
+  green = 178,
+  blue = 117,
 }
 
 local col_shadow = {
-  red = 134,
-  green = 126,
-  blue = 178,
+  red = 87,
+  green = 138,
+  blue = 77,
 }
 
 function UISaveMap:UISaveMap(ui)
@@ -99,6 +101,7 @@ end
 --! Try to save the game with given filename; if already exists, create confirmation window first.
 function UISaveMap:trySave(filename)
   if lfs.attributes(filename, "size") ~= nil then
+    local UIConfirmDialog = cth_require("dialogs.confirm_dialog")
     self.ui:addWindow(UIConfirmDialog(self.ui, false, _S.confirmation.overwrite_save, --[[persistable:save_map_confirmation]] function() self:doSave(filename) end))
   else
     self:doSave(filename)
@@ -119,3 +122,5 @@ function UISaveMap:doSave(filename)
     ui:addWindow(UIInformation(ui, {err}))
   end
 end
+
+return UISaveMap

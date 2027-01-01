@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -141,7 +141,13 @@ local function run()
     log("PACK PROBE: DONE")
     os.exit(0)
   end
-  w:buttonGetVersion()
+  if want ~= "download" then
+    -- A build it has already: no click, the game restarts as it by itself.
+    log("PACK PROBE: status " .. tostring(w.status_text))
+    wait_for("the switch by itself", function() return false end, 10)
+  else
+    w:buttonGetVersion()
+  end
   if want == "download" then
     local dl_window = window("UIMultiplayerDownload")
     local dl = dl_window.download

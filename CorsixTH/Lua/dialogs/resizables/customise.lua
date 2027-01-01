@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local UIResizable = _G['UIResizable'] ---@type UIResizable
+local UIResizable = cth_require("dialogs.resizable")
 
 --! Customise window used in the main menu and ingame.
 class "UICustomise" (UIResizable)
@@ -46,6 +46,11 @@ function UICustomise:UICustomise(ui, mode)
     { name = "movies" },
     -- Intro movie
     { name = "play_intro" },
+    -- Main menu: the professor's (the original game's) or the list of
+    -- buttons (CorsixTH's)
+    { name = "professor_menu", func = self.buttonProfessorMenu, custom_labels = true },
+    -- The menus' font (Graphics.MENU_FONTS), a list to pick from
+    { name = "menu_font", func = self.dropdownMenuFont, raised = true },
     -- Allow user actions when paused
     { name = "allow_user_actions_while_paused" },
     -- Alien DNA from emergencies only/must stand/can knock on doors
@@ -64,6 +69,36 @@ function UICustomise:UICustomise(ui, mode)
   }
 
   self:buildDialog()
+  self.buttons.menu_font:setLabel(Graphics.menuFontDef(ui.app.config.menu_font).name)
+end
+
+--! The menu font's list (Graphics.MENU_FONTS), open or closed.
+function UICustomise:dropdownMenuFont(app, button)
+  self.keep_open = true -- (no reload: the list stays open)
+  if not self.menu_font_dropdown then
+    local items = {}
+    for _, def in ipairs(Graphics.MENU_FONTS) do items[#items + 1] = {text = def.name} end
+    self.menu_font_dropdown = UIDropdown(self.ui, self, button, items, self.selectMenuFont,
+        Colours.SettingActive, Colours.Scrollbar)
+    self:addWindow(self.menu_font_dropdown)
+  else
+    button:setToggleState(false)
+    self.menu_font_dropdown:close()
+    self.menu_font_dropdown = nil
+  end
+end
+
+--! A menu font picked in the list: the windows are made again in it.
+function UICustomise:selectMenuFont(number)
+  local app = self.ui.app
+  app.config.menu_font = Graphics.MENU_FONTS[number].id
+  app:saveConfig()
+  -- The fonts of the windows already open (the tips beside the menu) made
+  -- again in the new one, as for a new language (Jan: the tips stayed in
+  -- the old font).
+  app.gfx:onChangeLanguage()
+  self.menu_font_dropdown = nil
+  self:reload()
 end
 
 function UICustomise:buttonAliens(app)
@@ -72,21 +107,27 @@ function UICustomise:buttonAliens(app)
   app.config.alien_dna_can_knock_on_doors = not app.config.alien_dna_can_knock_on_doors
 end
 
-function UICustomise:buttonBack()
-  self:close()
-  local window = UIOptions(self.ui, "menu")
-  self.ui:addWindow(window)
+function UICustomise:buttonProfessorMenu(app)
+  app.config.professor_menu = not app.config.professor_menu
+  -- The menu's background changes at once, the menu when this window closes.
+  if not app.world then self.ui:setMenuBackground() end
 end
 
 -- So that we can see the option has been changed reload the menu
 function UICustomise:reload()
+  if self.keep_open then
+    self.keep_open = nil
+    return
+  end
   local window = UICustomise(self.ui, "menu")
   self.ui:addWindow(window)
 end
 
 function UICustomise:close()
   UIResizable.close(self)
-  if self.mode == "menu" then
-    self.ui:addWindow(UIMainMenu(self.ui))
-  end
+  local UIOptions = cth_require("dialogs.resizables.options")
+  local window = UIOptions(self.ui, "menu")
+  self.ui:addWindow(window)
 end
+
+return UICustomise

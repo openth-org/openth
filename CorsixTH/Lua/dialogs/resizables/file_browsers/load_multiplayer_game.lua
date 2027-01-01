@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -51,12 +51,18 @@ function UILoadMultiplayerGame:choiceMade(name)
   self:close()
 end
 
+--! The lobby's connection keeps answering the server meanwhile.
+function UILoadMultiplayerGame:onTick()
+  MultiplayerLobby.keepAlive()
+  return UIFileBrowser.onTick(self)
+end
+
 function UILoadMultiplayerGame:close()
   UIResizable.close(self)
   -- Back to the lobby (its room list), or the main menu if it went away.
   if TheApp.mp_lobby and TheApp.mp_lobby.state == "connected" then
     self.ui:addWindow(UIMultiplayer(self.ui))
   else
-    self.ui:addWindow(UIMainMenu(self.ui))
+    self.ui:openMainMenu()
   end
 end

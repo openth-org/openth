@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -258,10 +258,15 @@ end
 --! counting for the team's goals until they rejoin (World:checkIfGameWon),
 --! else the others could never win. The remaining player with the lowest
 --! number sends it as a command, so every peer marks it at the same step.
+-- A hospital whose people all left while its assistant bots stay (bots = 1)
+-- is not away: the bots play it on as their own, its goals count and it bids
+-- at auctions; only no hold waits for it any more (MultiplayerSession.startHold;
+-- Jan, 2026-11-28: everybody waited for Matroftt, who had left, to close his
+-- annual report). That also in a race, where a person who left without an
+-- assistant gets a stand-in instead.
 function MultiplayerSession:_markPlayerAway(peer, name)
   local world = self.world
   if self.observer or not (world and world.mp_coop) then return end
-  if world.mp_coop.competitive and not world.mp_coop.teams then return end
   local lowest
   for _, p in ipairs(self.peers) do
     if p ~= 0 and (not lowest or p < lowest) then lowest = p end
@@ -271,15 +276,20 @@ function MultiplayerSession:_markPlayerAway(peer, name)
   local index = seats and seats[peer]
   if not index then return end
   -- A hospital run by a team (mode teamshared) is away only once all its
-  -- players are.
+  -- players are; its bots play on.
+  local bots = false
   for _, p in ipairs(self.peers) do
-    if p ~= peer and p ~= 0 and seats[p] == index then return end
+    if p ~= peer and p ~= 0 and seats[p] == index then
+      if not self:_peerIsBot(p) then return end
+      bots = true
+    end
   end
+  if world.mp_coop.competitive and not world.mp_coop.teams and not bots then return end
   -- (The player's name for the notice: the hospital keeps the name it
   -- started with, "BOT CLIVE" after Claude took Bot Clive's place and left.
   -- Jan, 2026-11-13.)
   name = name or (self.peer_name and self.peer_name(peer))
-  self:issue({kind = "player_away", seat = index, away = 1, name = name})
+  self:issue({kind = "player_away", seat = index, away = 1, name = name, bots = bots and 1 or nil})
 end
 
 --! The relay server found differing fingerprints at `step`.
@@ -300,7 +310,17 @@ function MultiplayerSession:requestSpeed(speed, confirmed)
     self.notify("Only the room owner changes the speed.")
     return true
   end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, self.max_speed) end
+  if speed ~= "Pause" then
+    speed = MultiplayerLobby.clampSpeed(speed, self.max_speed)
+    -- (The slow start holds the game at its phase's speed: slower or a
+    -- pause, yes; faster, no. The player is told how long still.)
+    local allowed = MultiplayerSession.allowedSpeed(self.world, speed, self.max_speed)
+    if allowed ~= speed then
+      self.notify(_S.multiplayer_window.slow_start_held:format(MultiplayerLobby.speedName(allowed),
+          MultiplayerSession.clock(MultiplayerSession.slowStartSecondsLeft(self.world) or 0)))
+      speed = allowed
+    end
+  end
   -- Commands: every peer changes speed at the same step (the lockstep
   -- steps depend on the speed below Normal, see World:_mpTick). Pausing and
   -- unpausing take effect at once; a new speed is put to the vote (unless
@@ -354,21 +374,21 @@ end
 --! with a bot one player could outvote another). Alone with bots, a player
 --! sets the speed at once.
 function MultiplayerSession:voterCount()
-  local players = self.lobby and self.lobby.players or {}
-  -- (Who is a bot now: the server's list of the running game, PLAYERS; a
-  -- place may have changed hands since the room's list.)
-  local bot_now = {}
-  for _, p in ipairs(self.lobby and self.lobby.game_players or {}) do
-    bot_now[p.peer] = p.bot
-  end
   local n = 0
   for _, p in ipairs(self.peers or {}) do
-    local player = players[p]
-    local bot = bot_now[p]
-    if bot == nil then bot = player ~= nil and player.bot == "1" end
-    if p ~= 0 and not bot then n = n + 1 end
+    if p ~= 0 and not self:_peerIsBot(p) then n = n + 1 end
   end
   return n
+end
+
+--! Is `peer` a bot? Who is a bot now: the server's list of the running game
+--! (PLAYERS), as a place may have changed hands since the room's list.
+function MultiplayerSession:_peerIsBot(peer)
+  for _, p in ipairs(self.lobby and self.lobby.game_players or {}) do
+    if p.peer == peer then return p.bot == true end
+  end
+  local player = self.lobby and self.lobby.players and self.lobby.players[peer]
+  return player ~= nil and player.bot == "1"
 end
 
 -- The game's start: its first step waits until the loading picture has been
@@ -479,19 +499,49 @@ end
 --! autosave, both in the simulation). Written between ticks, see
 --! MultiplayerLobby:serviceSaves.
 --!param kind (string) "save" or "autosave"
-function MultiplayerSession:requestLocalSave(kind)
+--!param info (table) a save's {name, by} (MultiplayerLobby:_writeLocalSave)
+function MultiplayerSession:requestLocalSave(kind, info)
   if self.observer or self.local_save then return end
-  self.local_save = {at = self.step + 1, kind = kind}
+  self.local_save = {at = self.step + 1, kind = kind, info = info}
 end
 
---! File > Save in a multiplayer game: every player's game saves at the same
---! game hour, so any of them can continue it later from the lobby.
-function MultiplayerSession.saveTogether()
+--! Every player's game saves at the same game hour, so any of them can
+--! continue it later from the lobby. The file is named after `name` (the
+--! level's name if none), this player and the game date.
+--!param name (string) the name the player gave the save, or nil
+function MultiplayerSession.saveTogether(name)
   local session = TheApp and TheApp.mp_session
   if not session then return false end
-  session:issue({kind = "save_game"})
+  local lobby = TheApp.mp_lobby
+  local cmd = {kind = "save_game", by = lobby and lobby.name or TheApp.config.player_name}
+  name = name and tostring(name):match("^%s*(.-)%s*$")
+  if name and name ~= "" then cmd.name = name:sub(1, 120) end
+  session:issue(cmd)
   session.notify(_S.multiplayer_window.saving_note)
   return true
+end
+
+--! File > Save (or its key) in a multiplayer game: a box for the save's name,
+--! the level's name and the game date to start with ("MOUNT EVEREST
+--! y1-m07-d16", Jan), then MultiplayerSession.saveTogether. False outside
+--! multiplayer.
+function MultiplayerSession.openSave(ui)
+  if not (TheApp and TheApp.mp_session) then return false end
+  local world = TheApp.world
+  local level = world and world.map and world.map.level_name
+  ui:addWindow(UIMultiplayerSave(ui, MultiplayerSession.saveStartName(level and tostring(level) or "",
+      world and world.game_date)))
+  return true
+end
+
+--! The name the save box starts with: the level's name and the game date,
+--! the name shortened so that both fit the box (30 characters).
+function MultiplayerSession.saveStartName(level, date)
+  if not date then return level end
+  local when = MultiplayerLobby.saveDate(date:year(), date:monthOfYear(), date:dayOfMonth())
+  level = level:sub(1, 30 - #when - 1):gsub("%s+$", "")
+  if level == "" then return when end
+  return level .. " " .. when
 end
 
 --! Is a player action now to be sent as a command (rather than done here)?
@@ -613,6 +663,7 @@ function MultiplayerSession:beforeStep()
     end
   end
   self:tickVote()
+  self:tickSlowStart()
   self:tickAuction()
   MultiplayerSession.sabotage.syncBombWindow(self, self.world)
   self:tickHold()
@@ -668,12 +719,16 @@ MultiplayerSession.rejection_texts = {
                      ["their reputation is full"] = "Their reputation cannot go any higher.",
                      ["monthly limit"] = "You have given as much reputation as you may this month."},
   sell_plot = {["not your plot"] = "That plot is not yours.",
+               ["being handed over"] = "That plot is being handed over to another player.",
                ["starting plot"] = "Your starting plot cannot be sold.",
                ["plot not empty"] = "You can only sell this plot when it is emptied of any items.",
                ["people on the plot"] = "You can only sell this plot when nobody is on it. Try again in a moment.",
                ["joins your land"] = "You cannot sell this plot: the rest of your land is joined to your hospital through it.",
                ["an auction is on"] = "Wait until the auction is over."},
   offer_plot = {["not your plot"] = "That plot is not yours.",
+                ["being handed over"] = "That plot is being handed over already.",
+                ["a room being built"] = "Finish the room being built or changed on that plot first.",
+                ["a destroyed room"] = "Clear away the destroyed room on that plot first.",
                 ["starting plot"] = "Your starting plot cannot be handed over.",
                 ["plot not empty"] = "You can only hand over this plot when it is emptied of any items.",
                 ["people on the plot"] = "You can only hand over this plot when nobody is on it. Try again in a moment.",
@@ -748,11 +803,21 @@ function MultiplayerSession:_tellRejected(cmd, why)
   if not text and why == "not on your team" then
     text = "Only your team mates can trade with you."
   end
+  -- (Offered once already: Jan offered a patient twice, eu2 2026-12-13.)
+  if not text and why == "already offered" then
+    text = "That is on offer already: wait for the answer."
+  end
   if not text and (why == "not enough money" or why == "loan limit") then
     text = "Not enough money for that."
   end
   if not text and cmd.kind == "sabotage" then
     text = _S.multiplayer_window.sabotage_refused:format(tostring(why))
+  end
+  -- (A script error: the long text with file names went into the player's
+  -- message list and ran out of its window, Argus 2026-12-13. The log has it.)
+  if not text and tostring(why):find("^error") then
+    self.log("rejected " .. tostring(cmd.kind) .. ": " .. tostring(why))
+    text = "That could not be done because of a game error (it is in the game's log)."
   end
   if not text and cmd.kind == "build_room" then
     text = "The room could not be built: " .. tostring(why) .. "."
@@ -1266,7 +1331,7 @@ end
 -- game. MultiplayerSession.markers: "all", "others" or "off" (the bars).
 --------------------------------------------------------------------------------
 
-MultiplayerSession.markers = "others" -- (a new sight: own people plain at first)
+MultiplayerSession.markers = "off" -- (TheApp.config.multiplayer_colour_tags: the MULTIPLAYER menu)
 
 -- The parts of big objects last drawn in a user's shirt colour
 -- (setFloorMarkers): back to their own when the use is over.
@@ -1339,20 +1404,148 @@ function MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, wx, 
   canvas:drawRect(canvas:mapRGB(c[1], c[2], c[3]), x + s, y + s, (w - 2) * s, (h - 2) * s)
 end
 
+--! The colours of a window that deals with `hospital`: `base` ({key =
+--! {red, green, blue}}, the window's greens) in that hospital's colour in a
+--! game with a hospital each (Jan, 2026-12-13: the trade, research, money
+--! and dirty tricks windows as the team mates' staff screen, to tell who is
+--! whom); `base` itself in other games or without the graphics.
+function MultiplayerSession.windowColours(base, world, hospital)
+  local colour = hospital and world and world.mp_coop and MultiplayerSession.hospitalColour(world, hospital)
+  local graphics = rawget(_G, "Graphics")
+  if not (colour and graphics and graphics.shadePanel) then return base end
+  local out = {}
+  for key, c in pairs(base) do out[key] = graphics.shadePanel(c, "colour" .. colour) end
+  return out
+end
+
 --! Colour tabs on both sides of a window's title (at 20, 10, 20 high).
 function MultiplayerSession.drawTitleTabs(canvas, window, x_, y_, hospital)
   MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, 6, 10, 10, 20)
   MultiplayerSession.drawColourTab(canvas, window, x_, y_, hospital, window.width - 16, 10, 10, 20)
 end
 
+--! Label `panel` with `long` (the player named), or with `short` where the
+--! long one is too wide for it (a long name, a long language).
+function MultiplayerSession.fitLabel(panel, long, short)
+  panel:setLabel(long)
+  local s = panel.apply_ui_scale and TheApp.gfx:getUIScale() or 1
+  local font = panel.label_font
+  if font and font.sizeOf and font:sizeOf(long) > (panel.w - 10) * s then panel:setLabel(short) end
+  return panel
+end
+
+--! The header of a window that deals with one other player: Previous, the
+--! player's name on their colour with "your ally" or "your rival" (and "a
+--! bot"), Next; at (20, 8) across the window, 26 high. The trade window's
+--! (Argus, 2026-11-13: who you deal with was shown in one place, the button
+--! to change it in another), and the research and dirty tricks windows'
+--! (Argus, 2026-11-28: one header for all three).
+--!param window (Window) its `world`, `hospital` and `width` set
+--!param target (Hospital) the other player
+--!param previous (function) the window's method for the player before
+--!param forward (function) the window's method for the player after
+--!return the name panel (MultiplayerSession.drawTargetFrame frames it)
+function MultiplayerSession.addTargetHeader(window, target, previous, forward)
+  local world, width = window.world, window.width
+  local S = _S.multiplayer_window
+  local c = world.mp_coop and MultiplayerSession.markerColour(world, target)
+  local band = c and {red = c[1], green = c[2], blue = c[3]} or Colours.Title
+  -- (A dark colour lightened: the name is black.)
+  if c and c[1] * 0.3 + c[2] * 0.59 + c[3] * 0.11 < 110 then
+    band = {red = math.floor((c[1] + 255) / 2), green = math.floor((c[2] + 255) / 2),
+        blue = math.floor((c[3] + 255) / 2)}
+  end
+  local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
+  local relation = world:mpRivals(window.hospital, target) and S.trade_rival or S.trade_ally
+  if bots[world:getHospitalIndex(target)] then relation = relation .. ", " .. S.trade_is_bot end
+  local button = MultiplayerSession.windowColours({button = Colours.PanelDefault}, world, target).button
+  window:addBevelPanel(20, 8, 76, 26, button):setLabel(S.trade_previous_player)
+      :makeButton(0, 0, 76, 26, nil, previous)
+  local who = window:addBevelPanel(102, 8, width - 204, 26, band)
+  -- (On a light colour the name is black: in the white menu font it could
+  -- not be read on the white hospital's colour, Jan 2026-12-01.)
+  local ui = window.ui
+  if c and MultiplayerSession.darkText(band) and ui and ui.tooltip_font then
+    who:setLabel("", ui.tooltip_font)
+  end
+  MultiplayerSession.fitLabel(who, S.trade_who:format(target.name, relation), target.name)
+  window:addBevelPanel(width - 96, 8, 76, 26, button):setLabel(S.trade_next_player_short)
+      :makeButton(0, 0, 76, 26, nil, forward)
+  return who
+end
+
+--! Whether text on a panel of colour `band` ({red, green, blue}) should be
+--! dark: on every light colour (only a darker one, the blue hospital's, keeps
+--! the white menu font).
+function MultiplayerSession.darkText(band)
+  return band.red * 0.3 + band.green * 0.59 + band.blue * 0.11 >= 140
+end
+
+--! A dark frame round the header's name panel (a lavender player stood out
+--! little from the window's own purple).
+function MultiplayerSession.drawTargetFrame(canvas, window, who, x_, y_)
+  if not who then return end
+  local s = TheApp.gfx:getUIScale()
+  local fx, fy = window.x * s + x_ + (who.x - 2) * s, window.y * s + y_ + (who.y - 2) * s
+  local fw, fh = (who.w + 4) * s, (who.h + 4) * s
+  local dark = canvas:mapRGB(48, 32, 64)
+  canvas:drawRect(dark, fx, fy, fw, 2 * s)
+  canvas:drawRect(dark, fx, fy + fh - 2 * s, fw, 2 * s)
+  canvas:drawRect(dark, fx, fy, 2 * s, fh)
+  canvas:drawRect(dark, fx + fw - 2 * s, fy, 2 * s, fh)
+end
+
+--! The hospital `step` places from `current` (1 the next, -1 the one
+--! before; wrapping), other than `current`, that `accept(h)` takes, or nil.
+function MultiplayerSession.stepTarget(world, current, step, accept)
+  local hospitals = world.hospitals
+  local n = world.mp_coop and world.mp_coop.players or 1
+  local start = current and world:getHospitalIndex(current) or 0
+  for k = 1, n do
+    local h = hospitals[(start - 1 + step * k) % n + 1]
+    if h and h ~= current and accept(h) then return h end
+  end
+end
+
 local icons -- (mp_icons.lua, loaded when first drawn)
 local icon_colours = setmetatable({}, {__mode = "k"}) -- canvas -> name -> mapped colours
+
+--! A copy of `icon` with the picture between columns x0 and x1 mirrored (the
+--! button's frame and its light stay as they are).
+local function mirror_icon(icon, x0, x1)
+  local runs = {}
+  local src = icon.runs
+  for i = 1, #src, 4 do
+    local x, len = src[i + 1], src[i + 3]
+    if x >= x0 and x + len - 1 <= x1 then x = x0 + x1 - (x + len - 1) end
+    runs[i], runs[i + 1], runs[i + 2], runs[i + 3] = src[i], x, src[i + 2], len
+  end
+  return {w = icon.w, h = icon.h, colours = icon.colours, runs = runs}
+end
+
+--! The icons, with the derived ones: a speed vote for a slower game shows
+--! << (the >> of fax_speed mirrored; Jan, 2026-11-21).
+local function load_icons()
+  local loaded = corsixth.require("mp_icons")
+  if loaded.fax_speed and not loaded.fax_speed_slow then
+    loaded.fax_speed_slow = mirror_icon(loaded.fax_speed, 9, 20)
+    loaded.fax_speed_slow_pressed = mirror_icon(loaded.fax_speed_pressed, 9, 20)
+  end
+  -- (Someone coming to this hospital: the send picture mirrored, inside its
+  -- frame. The staff list's button for a team mate's staff.)
+  if loaded.transferstuff and not loaded.transferstuff_in then
+    loaded.transferstuff_in = mirror_icon(loaded.transferstuff, 2, loaded.transferstuff.w - 3)
+    loaded.transferstuff_in_pressed = mirror_icon(loaded.transferstuff_pressed, 2, loaded.transferstuff.w - 3)
+  end
+  return loaded
+end
+MultiplayerSession.mirrorIcon = mirror_icon
 
 --! Draw one of the multiplayer icons (MATROFTT's pixel art, mp_icons.lua)
 --! with its top left corner at ix, iy, at UI scale s.
 --!param name (string) the icon, e.g. "fax_money" or "transferstuff_pressed"
 function MultiplayerSession.drawIcon(canvas, name, ix, iy, s)
-  icons = icons or corsixth.require("mp_icons")
+  icons = icons or load_icons()
   local icon = icons[name]
   if not icon then return end
   local mapped = icon_colours[canvas]
@@ -1873,6 +2066,16 @@ function MultiplayerSession:_paintOutlines()
   end
 end
 
+--! The outlines shown, painted again: a room's try to build where somebody
+--! stands (build_room, room_rebuild) draws its editor's blue floor on the same
+--! tiles and clears it when it gives up for now, which wiped the waiting
+--! room's outline on every screen until that person had moved away (Argus,
+--! eu2 2026-12-13: "the blueprint disappears until that person moves away").
+function MultiplayerSession.repaintOutlines()
+  local session = TheApp and TheApp.mp_session
+  if session and session.world and session.remote_blueprints then session:_paintOutlines() end
+end
+
 --! Run fn() with the outlines of showRemoteBlueprint off the map: they are
 --! no part of the game, and a save would keep them there for good. The blue
 --! floors come back afterwards; the own outline's walls and waiting editor
@@ -1924,7 +2127,8 @@ function MultiplayerSession.blockUnsupported(ui)
   if ui then
     ui:playSound("wrong2.wav")
     if ui.adviser then
-      ui.adviser:say({text = "This action is not available in multiplayer yet.", priority = 10})
+      -- (Why: the players of 3 December 2026 got the bare words again and again.)
+      ui.adviser:say({text = _S.multiplayer_window.not_in_multiplayer, priority = 10})
     end
   end
   return true
@@ -2118,10 +2322,35 @@ function handlers.sell_object(world, cmd)
   return true
 end
 
---! Save the game on every player's machine (File > Save): {}.
+--! Save the game on every player's machine (File > Save): {name, by}, the
+--! name the player gave it and who saved (both may be missing).
 function handlers.save_game(world, cmd) -- luacheck: ignore 212
   local session = TheApp and TheApp.mp_session
-  if session then session:requestLocalSave("save") end
+  if session then session:requestLocalSave("save", {name = cmd.name, by = cmd.by}) end
+  return true
+end
+
+--! A player's game has written the save (File > Save; the command comes from
+--! MultiplayerLobby:_writeLocalSave). Once every person's game has, each
+--! game says so, with their names. Only words on the screen: the game itself
+--! does not change. (Bots are left out: several may play in one game.)
+function handlers.game_saved(world, cmd) -- luacheck: ignore 212
+  local session = TheApp and TheApp.mp_session
+  if not session or session.observer then return true end
+  session.saved_by = session.saved_by or {}
+  session.saved_by[tonumber(cmd.peer) or 0] = true
+  -- (The people in the game now, as the server lists them: PLAYERS.)
+  local lobby = session.lobby or TheApp.mp_lobby
+  local names = {}
+  for _, p in ipairs(lobby and lobby.game_players or {}) do
+    if not p.bot and not p.standin and p.connected then
+      if not session.saved_by[p.peer] then return true end
+      names[#names + 1] = p.name
+    end
+  end
+  if #names == 0 then return true end
+  session.saved_by = nil
+  session.notify(_S.multiplayer_window.saved_everywhere:format(table.concat(names, ", ")))
   return true
 end
 
@@ -2149,7 +2378,7 @@ function handlers.set_speed(world, cmd)
   local session = TheApp.mp_session
   local speed = cmd.speed
   if speed ~= "Pause" and not known_speed(speed) then return false, "unknown speed" end
-  if speed ~= "Pause" then speed = MultiplayerLobby.clampSpeed(speed, session and session.max_speed) end
+  speed = MultiplayerSession.allowedSpeed(world, speed, session and session.max_speed)
   apply_speed(world, speed)
   if session and cmd.peer ~= session.peer_id then
     local name = session.peer_name and session.peer_name(cmd.peer) or "A player"
@@ -2221,6 +2450,17 @@ function MultiplayerSession:syncVote(world)
   }
   local icon = panel:addLocalMessage("mp_vote", message)
   icon.mp_vote = vote.id
+  icon.mp_vote_slower = MultiplayerSession.voteIsSlower(world, vote.speed) or nil
+end
+
+--! Does a vote for `speed` ask for a slower game than it runs at now (when
+--! paused: than it goes on at)? Its icon then shows << instead of >>.
+function MultiplayerSession.voteIsSlower(world, speed)
+  local now = world.mp_speed
+  if not now or now == "Pause" then now = world.mp_resume_speed or "Normal" end
+  local rank = {}
+  for i, name in ipairs(MultiplayerLobby.SPEEDS) do rank[name] = i end
+  return (rank[speed] or 0) < (rank[now] or 0)
 end
 
 --! The player answered the speed vote fax (UIFax:buttonChoice).
@@ -2272,6 +2512,135 @@ function MultiplayerSession:tickVote()
   self:syncVote(world)
 end
 
+--------------------------------------------------------------------------------
+-- Slow start, a game option ("slowstart"; ageekhere on Discord, Jan
+-- 2026-12-21): a new game runs at Slowest for five minutes, then at Slower
+-- for five more, and then goes on at Normal (or the room's fastest, if that
+-- is slower), so that everybody knows how much time they have to build.
+-- The minutes are play: they stand still while the game is paused, in a
+-- land auction or while it waits for somebody's briefing or report, and
+-- they are counted in steps, on every peer alike (as a vote's). Meanwhile
+-- nobody can go faster than the phase's speed (slower and pause, yes).
+-- Everybody is told SLOW_START_WARN_SECONDS before each change, and a box
+-- at the top of the screen shows the time left (UIMultiplayerSlowStart).
+-- The game keeps it in world.mp_slow_start: {phase, frames (world ticks of
+-- play in the phase), warned}, gone when the slow start is over.
+--------------------------------------------------------------------------------
+
+MultiplayerSession.SLOW_START = {
+  {speed = "Slowest", seconds = 300},
+  {speed = "Slower", seconds = 300},
+}
+MultiplayerSession.SLOW_START_AFTER = "Normal"
+MultiplayerSession.SLOW_START_WARN_SECONDS = 30
+local SLOW_START_TICK_MS = 18 -- a world tick
+
+local function slow_start_frames(seconds) return math.ceil(seconds * 1000 / SLOW_START_TICK_MS) end
+
+--! "2:41": minutes and seconds (the game's own string format knows %s and
+--! %d, not %02d).
+function MultiplayerSession.clock(seconds)
+  seconds = math.max(0, math.ceil(seconds))
+  return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+--! A new game with the slow start (MultiplayerLobby:_beginGame): the
+--! speed it starts at.
+function MultiplayerSession.startSlowStart(world)
+  world.mp_slow_start = {phase = 1, frames = 0}
+  return MultiplayerSession.SLOW_START[1].speed
+end
+
+--! The slow start's phase now ({speed, seconds}), or nil.
+local function slow_start_phase(world)
+  local slow = world and world.mp_slow_start
+  return slow and MultiplayerSession.SLOW_START[slow.phase]
+end
+
+--! The fastest speed the slow start allows now, or nil (none).
+function MultiplayerSession.slowStartCap(world)
+  local phase = slow_start_phase(world)
+  return phase and phase.speed
+end
+
+--! Seconds of play left in the slow start's phase, or nil (none).
+function MultiplayerSession.slowStartSecondsLeft(world)
+  local phase = slow_start_phase(world)
+  if not phase then return nil end
+  return math.max(0, phase.seconds - world.mp_slow_start.frames * SLOW_START_TICK_MS / 1000)
+end
+
+--! The speed after the slow start's phase: the next phase's, or Normal
+--! (capped at the room's fastest, `max_speed`).
+function MultiplayerSession.slowStartNext(world, max_speed)
+  local slow = world and world.mp_slow_start
+  local after = slow and MultiplayerSession.SLOW_START[slow.phase + 1]
+  return after and after.speed or MultiplayerLobby.clampSpeed(MultiplayerSession.SLOW_START_AFTER, max_speed)
+end
+
+--! `speed` as the game may run it: no faster than the room's fastest
+--! (`max_speed`) and the slow start's phase. "Pause" stays.
+function MultiplayerSession.allowedSpeed(world, speed, max_speed)
+  if speed == "Pause" then return speed end
+  speed = MultiplayerLobby.clampSpeed(speed, max_speed)
+  local cap = MultiplayerSession.slowStartCap(world)
+  if cap then speed = MultiplayerLobby.clampSpeed(speed, cap) end
+  return speed
+end
+
+--! Count the slow start's play (after every step's commands, on every peer):
+--! the warning before a change, and the change when a phase is over.
+function MultiplayerSession:tickSlowStart()
+  local world = self.world
+  local slow = world and world.mp_slow_start
+  if not slow then return end
+  local phase = MultiplayerSession.SLOW_START[slow.phase]
+  if not phase then
+    world.mp_slow_start = nil
+    self:syncSlowStart(world)
+    return
+  end
+  local speed = world.mp_speed or "Normal"
+  if speed ~= "Pause" and not world.mp_auction and not world.mp_hold then
+    slow.frames = slow.frames + (world._mpStepFrames and world:_mpStepFrames(speed) or 3)
+  end
+  local S = _S.multiplayer_window
+  local limit = slow_start_frames(phase.seconds)
+  local warn = MultiplayerSession.SLOW_START_WARN_SECONDS
+  if not slow.warned and slow.frames >= limit - slow_start_frames(warn) and slow.frames < limit then
+    slow.warned = true
+    self.notify(S.slow_start_warning:format(warn,
+        MultiplayerLobby.speedName(MultiplayerSession.slowStartNext(world, self.max_speed))))
+  end
+  if slow.frames >= limit then
+    local new_speed = MultiplayerSession.slowStartNext(world, self.max_speed)
+    slow.phase, slow.frames, slow.warned = slow.phase + 1, 0, nil
+    local after = MultiplayerSession.SLOW_START[slow.phase]
+    if not after then world.mp_slow_start = nil end
+    apply_speed(world, new_speed)
+    self.applied_this_step = true
+    self.log(string.format("slow start: phase %d over, speed %s", slow.phase - 1, new_speed))
+    local name = MultiplayerLobby.speedName(new_speed)
+    self.notify(after and S.slow_start_next:format(name, MultiplayerSession.clock(after.seconds)) or
+        S.slow_start_over:format(name))
+  end
+  self:syncSlowStart(world)
+end
+
+--! The box with the slow start's time left, while there is one (not for
+--! bots and the referee).
+function MultiplayerSession:syncSlowStart(world)
+  local ui = world and world.ui
+  local class_ = rawget(_G, "UIMultiplayerSlowStart")
+  if self.observer or self.abstains or not ui or not class_ or not ui.getWindow then return end
+  local box = ui:getWindow(class_)
+  if world.mp_slow_start and not box then
+    ui:addWindow(class_(ui))
+  elseif box and not world.mp_slow_start then
+    box:close()
+  end
+end
+
 --! Ask the others for a new speed: {speed, voters (the asker's count of
 --! players)}.
 function handlers.speed_vote(world, cmd)
@@ -2282,7 +2651,7 @@ function handlers.speed_vote(world, cmd)
   world.mp_vote_seq = (world.mp_vote_seq or 0) + 1
   world.mp_vote = {
     id = world.mp_vote_seq,
-    speed = MultiplayerLobby.clampSpeed(cmd.speed, session and session.max_speed),
+    speed = MultiplayerSession.allowedSpeed(world, cmd.speed, session and session.max_speed),
     peer = cmd.peer,
     voters = voters,
     need = math.floor(voters / 2) + 1, -- more than half
@@ -2357,10 +2726,22 @@ function handlers.build_room(world, cmd)
   local builder = corsixth.require("mp_room_builder")
   local hospital = world.hospitals[cmd.hospital or 1]
   if not hospital then return false, "no such hospital" end
+  -- (Not on a plot whose rooms are being sold to hand it over.)
+  if world.mp_plot_handovers and next(world.mp_plot_handovers) then
+    local th, flags = world.map.th, {}
+    local x0, y0 = tonumber(cmd.x) or 1, tonumber(cmd.y) or 1
+    for ty = y0, y0 + (tonumber(cmd.h) or 0) - 1 do
+      for tx = x0, x0 + (tonumber(cmd.w) or 0) - 1 do
+        local plot = th:getCellFlags(tx, ty, flags).parcelId
+        if plot and world.mp_plot_handovers[plot] then return false, "plot being handed over" end
+      end
+    end
+  end
   local room, why, dlg = builder.build(world, hospital, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry" -- the reserved outline stays visible meanwhile
   end
   local session = TheApp.mp_session
@@ -2443,6 +2824,7 @@ function handlers.room_edit(world, cmd)
     return false, "room is already being edited"
   end
   if not room.built or room.crashed or not room.is_active then return false, "room cannot be edited now" end
+  if room.mp_handover then return false, "room is being sold" end
   room.mp_edit = {peer = cmd.peer}
   room:tryToEdit() -- opens the editor at once if nobody is inside
   return true
@@ -2488,6 +2870,7 @@ function handlers.room_rebuild(world, cmd)
   if why == "people in the area" then
     builder.clearArea(world, cmd.x, cmd.y, cmd.w, cmd.h, cmd)
     cmd.max_retries = MultiplayerSession.MAX_CLEAR_RETRIES
+    MultiplayerSession.repaintOutlines()
     return false, "retry"
   end
   local session = TheApp.mp_session
@@ -2634,6 +3017,21 @@ function MultiplayerSession.reputationLeft(world, from)
   return math.max(0, MultiplayerSession.REP_MONTH_LIMIT - used)
 end
 
+--! Moves a hospital's reputation by `points` rating points (multiplayer
+--! rewards, dirty tricks, gifts between allies). The reputation is a credit
+--! over a weight (ReputationAccount); a point is worth weight / 500 credit.
+--! Hospital:changeReputationByPoints moves whole credits only, which early
+--! in a game (weight 20: a credit is 25 points) loses a rat attack's 14
+--! points entirely. These multiplayer events were made in points, so they
+--! move the credit by exactly that much, fractions included.
+function MultiplayerSession.changeReputation(hospital, points)
+  local account = hospital.reputation_account
+  if not account or points == 0 then return end
+  local ReputationAccount = cth_require("reputation")
+  account:applyDelta(points * account.weight / ReputationAccount.rating_neutral, 0)
+  hospital:updateReputation()
+end
+
 --! How many points `from` can give `to` now (0 to REP_MAX_GIVE), and why not
 --! more: "reputation too low" (the giver's floor), "their reputation is
 --! full" (the receiver's top) or "monthly limit".
@@ -2663,8 +3061,8 @@ function handlers.give_reputation(world, cmd)
   local month = world:date():monthOfGame()
   local given = from.mp_rep_given
   local used = given and given.month == month and given.points or 0
-  from:unconditionalChangeReputation(-amount)
-  to:unconditionalChangeReputation(amount)
+  MultiplayerSession.changeReputation(from, -amount)
+  MultiplayerSession.changeReputation(to, amount)
   from.mp_rep_given = {month = month, points = used + amount}
   cmd.resolved = amount .. " points"
   MultiplayerSession.tellPlayer(world, from, S.rep_given_note:format(to.name, amount))
@@ -2735,7 +3133,7 @@ end
 --! Move a member of staff from one player's hospital to another's: they walk
 --! over and start work there on arrival.
 --!return true, or false and a reason
-function MultiplayerSession.transferStaff(world, from, to, staff)
+function MultiplayerSession.transferStaff(world, from, to, staff, quiet)
   local x, y = arrival_tile(world, to)
   if not x then return false, "no room at the other hospital" end
 
@@ -2767,8 +3165,12 @@ function MultiplayerSession.transferStaff(world, from, to, staff)
 
   local window = world.ui and world.ui:getWindow(UIStaffManagement)
   if window then window:updateStaffList() end
-  MultiplayerSession.tellPlayer(world, to,
-      _S.multiplayer_window.staff_received_note:format(from.name, "") .. staff.profile:getFullName())
+  -- (quiet: no "sent you" note; the caller says what happened. An evil
+  -- handyman thrown out read as if the rival had sent him: Jan, 2026-11-28.)
+  if not quiet then
+    MultiplayerSession.tellPlayer(world, to,
+        _S.multiplayer_window.staff_received_note:format(from.name, "") .. staff.profile:getFullName())
+  end
   return true
 end
 
@@ -2867,7 +3269,11 @@ function MultiplayerSession:finishGame()
   -- The win or lose video, as in single player; back to the lobby after it
   -- (a server hangs up on a connection that says nothing for 15 seconds).
   local movies = back_to_lobby and app.moviePlayer
-  if movies and request.movie == "win" then
+  if movies and movies.playing then
+    -- (Somebody else answered while this player's video still plays: to its
+    -- end, and then to the lobby.)
+    movies:letGo(reconnect)
+  elseif movies and request.movie == "win" then
     movies:playWinLevelMovie(reconnect, request.letter)
   elseif movies and request.movie == "lose" then
     movies:playLoseMovie(reconnect)
@@ -2884,6 +3290,8 @@ function MultiplayerSession:checkPendingMovie(app)
   self.pending_movie = nil
   local fax = self.pending_movie_fax
   self.pending_movie_fax = nil
+  local question = self.pending_movie_question
+  self.pending_movie_question = nil
   -- The fax that goes with it, once the video is over (at once without one),
   -- unless it was answered on the video's letter.
   local answered = false
@@ -2903,16 +3311,46 @@ function MultiplayerSession:checkPendingMovie(app)
     local letter = ui and MultiplayerSession.winLetter(message, ui.hospital)
     local choose
     if letter and type(message.choices) == "table" and #message.choices == 2 then
-      letter[#letter] = _S.multiplayer_window.race_won_question
+      letter[#letter] = question or _S.multiplayer_window.race_won_question
       choose = function(choice)
         answered = true
+        self.movie_fax = nil
         self:issue({kind = "fax_choice", msg = fax, choice = choice})
       end
     end
+    self.movie_fax = fax
     app.moviePlayer:playWinLevelMovie(open_fax, letter, choose)
   else
     open_fax()
   end
+end
+
+--! A win for everybody (co-op, one shared hospital), in the step it happens:
+--! the winning video at once on every player's screen (Jan, 2026-12-23: a
+--! team that chose to keep playing never saw it), with the fax `mp_id` on its
+--! letter, as at a race's win (World:_mpPlaceFax); without a video the fax.
+function MultiplayerSession.showWin(world, mp_id)
+  local session = TheApp.mp_session
+  -- (Kept in the game: not again when they leave, nor after a load.)
+  for _, hosp in ipairs(world.hospitals) do hosp.mp_win_video_shown = true end
+  if session and not session.observer then
+    session.pending_movie = "win"
+    session.pending_movie_fax = mp_id
+    session.pending_movie_question = _S.multiplayer_window.team_won_question
+  else
+    world.ui.bottom_panel:openLastMessage()
+  end
+end
+
+--! Each tick while a video plays over the game: the fax on its letter has
+--! been answered by somebody else (the first answer counts for everybody),
+--! so the letter has nothing left to ask.
+function MultiplayerSession:checkMovieAnswered(app)
+  local fax = self.movie_fax
+  local panel = fax and app.ui and app.ui.bottom_panel
+  if not panel or panel:findMessageIcon(fax) then return end
+  self.movie_fax = nil
+  app.moviePlayer:letGo()
 end
 
 --------------------------------------------------------------------------------
@@ -2928,6 +3366,8 @@ end
 
 -- Like the VIP fax: 20 game days (its default is yes; an offer's is no).
 MultiplayerSession.OFFER_DAYS = 20
+-- The most a player may offer for a member of staff they ask for.
+MultiplayerSession.ASK_STAFF_MAX_PRICE = 100000
 
 -- A member of staff may be offered for a price, in steps of $500.
 MultiplayerSession.STAFF_MAX_PRICE = 10000
@@ -2942,6 +3382,17 @@ local function display_name(entity)
   end
   return "?"
 end
+
+--! The game's day, counted from its start (30 a month), as the bots count it.
+function MultiplayerSession.gameDay(world)
+  local d = world.date and world:date()
+  if not d then return 0 end
+  return (d:monthOfGame() - 1) * 30 + d:dayOfMonth()
+end
+
+-- The kinds of staff an offer of a member of staff is recorded under.
+local OFFER_KINDS = {"Surgeon", "Psychiatrist", "Researcher", "Consultant", "Doctor", "Nurse", "Handyman",
+    "Receptionist"}
 
 --! Create an offer of `entity` (staff or patient) from one hospital to
 --! another, for `price` (optional, staff only).
@@ -2970,6 +3421,16 @@ local function create_offer(world, kind, from, to, entity, price)
   end
   panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   entity.mp_offer = world.next_message_id
+  -- (When the hospital was last offered staff of each kind, by anybody: a
+  -- bot offers none of that kind for a while after, Manager:helpAllies.
+  -- Jan, 2026-12-12: several bots offered him a surgeon at once.)
+  if kind == "staff" and entity.fulfillsCriterion then
+    to.mp_staff_offered = to.mp_staff_offered or {}
+    local day = MultiplayerSession.gameDay(world)
+    for _, cat in ipairs(OFFER_KINDS) do
+      if entity:fulfillsCriterion(cat) then to.mp_staff_offered[cat] = day end
+    end
+  end
   MultiplayerSession.tellPlayer(world, from, price > 0 and S.offer_sent_price_note:format(name, to.name, price)
       or S.offer_sent_note:format(name, to.name))
   return true
@@ -2990,15 +3451,63 @@ function handlers.offer_staff(world, cmd)
   return create_offer(world, "staff", from, to, staff, price)
 end
 
+--! Ask a team mate for one of their staff: {to (the hospital asked), staff
+--! (entity id, theirs), cat (the kind wanted: Surgeon, Psychiatrist,
+--! Researcher, Consultant), room (optional: the room type id they are
+--! for)}. The other way round from an offer: the message goes to the
+--! hospital asked, and on "send" the member of staff goes over for free
+--! (MultiplayerSession.resolveOffer). A bot asks for the least senior one
+--! who can do the job (Jan, 2026-12-12: allied bots never asked for the
+--! specialists they were missing).
+function handlers.ask_staff(world, cmd)
+  local S = _S.multiplayer_window
+  local from, to = world.hospitals[cmd.hospital or 1], world.hospitals[cmd.to or 0]
+  if not from or not to or from == to then return false, "no such hospital" end
+  if not world:mpMayTrade(from, to) or world:mpRivals(from, to) then return false, "not on your team" end
+  local staff = find_staff(world, to, {staff = cmd.staff})
+  if not staff or staff.mp_in_transit then return false, "no such staff member" end
+  if staff.mp_offer then return false, "already offered" end
+  -- (Money the asker offers for them, paid only when they are sent: the
+  -- staff window's ask, UIStaffManagement:askForStaff. Bots ask for free.)
+  local price = math.floor(tonumber(cmd.price) or 0)
+  if price < 0 or price > MultiplayerSession.ASK_STAFF_MAX_PRICE then return false, "no such price" end
+  if price > 0 and from.balance < price then return false, "not enough money" end
+  local panel = world.ui and world.ui.bottom_panel
+  if not panel then return false, "no message panel" end
+  local name = display_name(staff)
+  local room -- (the room type's name in this player's language)
+  for _, rt in ipairs(TheApp and TheApp.rooms or {}) do
+    if cmd.room and rt.id == cmd.room then room = rt.name end
+  end
+  local message = {
+    {text = room and S.ask_staff_for_line:format(from.name, room) or S.ask_staff_line:format(from.name)},
+    {text = name},
+    choices = {
+      {text = S.ask_staff_send, choice = "mp_offer_accept"},
+      {text = S.ask_staff_keep, choice = "mp_offer_decline"},
+    },
+    mp_offer = {kind = "staff", ask = true, from = world:getHospitalIndex(from), to = world:getHospitalIndex(to),
+        entity = staff.mp_id, name = name, cat = cmd.cat, room = cmd.room, price = price > 0 and price or nil},
+  }
+  panel:queueMessage("mp_offer", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
+  staff.mp_offer = world.next_message_id
+  MultiplayerSession.tellPlayer(world, from, S.ask_staff_sent_note:format(to.name, name))
+  return true
+end
+
 --! Can this patient be referred to another hospital? (They must be free to
 --! leave: not in a room, not leaving, not an infected patient. Emergency
 --! patients may go: they keep counting for their own hospital's emergency,
---! Hospital:emergencyOf.)
+--! Hospital:emergencyOf.) A vaccinated one may go too: an epidemic's end
+--! (declared, or the inspector's visit) vaccinates every infected patient
+--! but leaves them infected, and they stayed for good. In TRIAGE they waited
+--! at the front hospital to be sent on until they died (Jan, eu2
+--! 2026-12-19: 14 of them on 1 November).
 local function referable(patient)
   if patient.going_home or patient.going_to_die or patient.dead or patient.mp_in_transit then
     return false, "the patient is leaving"
   end
-  if patient.infected then return false, "infected patients stay" end
+  if patient.infected and not patient.vaccinated then return false, "infected patients stay" end
   if patient:getRoom() then return false, "the patient is in a room" end
   return true
 end
@@ -3041,7 +3550,13 @@ function MultiplayerSession.transferPatient(world, from, to, patient)
   patient.mp_in_transit = {to = world:getHospitalIndex(to), from = world:getHospitalIndex(from), x = x, y = y}
   patient:setDynamicInfoText(_S.multiplayer_window.patient_on_the_way:format(to.name))
   patient.speed = "transit" -- a long way (normal again on arrival)
-  patient:setNextAction(WalkAction(x, y):setMustHappen(true))
+  -- (World:_tickCoopTransfers waits for this walk, as for staff: a patient
+  -- on a bench is still getting up on the next tick, and without it was
+  -- taken as arrived there and then, the other hospital's patient on this
+  -- one's bench for good. Jan, eu2 2026-12-13.)
+  local walk = WalkAction(x, y):setMustHappen(true)
+  patient.mp_transfer_walk = walk
+  patient:setNextAction(walk)
   patient:queueAction(IdleAction())
   world.mp_transfers = world.mp_transfers or {}
   world.mp_transfers[#world.mp_transfers + 1] = patient
@@ -3060,11 +3575,18 @@ MultiplayerSession.REFERRAL_EXTRA = 1
 --! the reputation for the referral, on every peer at the same step.
 function MultiplayerSession.referralCured(world, hospital, patient)
   local by = world.hospitals[patient.mp_referred_by or 0]
-  patient.mp_referred_by = nil
+  local sent_on = patient.mp_sent_on
+  patient.mp_referred_by, patient.mp_sent_on = nil, nil
   if not by or by == hospital then return end
+  -- (TRIAGE sent them on by itself: a share of the price for the front
+  -- hospital, no reputation and no note for every patient; mp_triage.)
+  if sent_on then
+    corsixth.require("mp_triage").shareFee(world, hospital, by, patient)
+    return
+  end
   local S = _S.multiplayer_window
-  by:changeReputation(nil, nil, MultiplayerSession.REFERRAL_REPUTATION)
-  hospital:changeReputation(nil, nil, MultiplayerSession.REFERRAL_EXTRA)
+  MultiplayerSession.changeReputation(by, MultiplayerSession.REFERRAL_REPUTATION)
+  MultiplayerSession.changeReputation(hospital, MultiplayerSession.REFERRAL_EXTRA)
   MultiplayerSession.tellPlayer(world, by, S.referral_cured_note:format(hospital.name,
       MultiplayerSession.REFERRAL_REPUTATION))
   MultiplayerSession.tellPlayer(world, hospital, S.referral_cured_here_note:format(by.name,
@@ -3101,7 +3623,7 @@ MultiplayerSession.RESEARCH_PRICE_STEP = 500
 
 --! Item keys: "e:<object id>" equipment discovery, "d:<disease id>" drug
 --! improvement, "m:<object id>" machine improvement.
-local function research_item(from, to, key)
+local function research_item_any(from, to, key)
   local kind, id = tostring(key):match("^(%a):([%w_]+)$")
   local S = _S.multiplayer_window
   if kind == "e" or kind == "m" then
@@ -3124,6 +3646,14 @@ local function research_item(from, to, key)
     end
   end
   return nil
+end
+
+--! The item of key `key` if `to` may have it (TRIAGE: only what it could
+--! research itself, mp_triage.mayReceive).
+local function research_item(from, to, key)
+  local item = research_item_any(from, to, key)
+  if item and not corsixth.require("mp_triage").mayReceive(to, item) then return nil end
+  return item
 end
 
 --! Everything `from` could share with `to` now, in a fixed order.
@@ -3224,6 +3754,26 @@ function handlers.offer_research(world, cmd)
   if #items == 0 then return false, "nothing to share" end
   local panel = world.ui and world.ui.bottom_panel
   if not panel then return false, "no message panel" end
+  -- (A free offer leaves out what another open offer to them brings
+  -- already: every ally shared the same research with everybody at once,
+  -- and all but the first offer came to nothing, "already know". Here, in
+  -- the game's order, also for offers made in the same step. A sale stays
+  -- as it is. Jan, 2026-12-12.)
+  if price == 0 then
+    local index, open = world:getHospitalIndex(to), {}
+    for _, icon in ipairs(panel.allMessageIcons and panel:allMessageIcons() or {}) do
+      local offer = type(icon.message) == "table" and icon.message.mp_offer
+      if offer and offer.kind == "research" and offer.to == index and offer.items then
+        for key in tostring(offer.items):gmatch("[^;]+") do open[key] = true end
+      end
+    end
+    local kept = {}
+    for _, item in ipairs(items) do
+      if not open[item.key] then kept[#kept + 1] = item end
+    end
+    if #kept == 0 then return false, "already offered" end
+    items = kept
+  end
   local keys = {}
   for i, item in ipairs(items) do keys[i] = item.key end
   local names = research_names(items)
@@ -3362,6 +3912,40 @@ function MultiplayerSession.resolveOffer(world, offer, accept)
   local entity = world:getEntityById(offer.entity)
   if entity and entity.mp_offer then entity.mp_offer = nil end
   if not (from and to) then return end
+  -- (Staff asked for, handlers.ask_staff: `to` was asked and sends them to
+  -- `from`, free or for the price `from` offered.)
+  if offer.ask then
+    local ok, why = false, "declined"
+    local price = offer.price or 0
+    if not accept then
+      MultiplayerSession.tellPlayer(world, from, S.ask_staff_declined_note:format(to.name, offer.name))
+    elseif price > 0 and from.balance < price then
+      why = "no money"
+      MultiplayerSession.tellPlayer(world, from, S.offer_no_money_note:format(price, offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_no_money_sender_note:format(from.name, offer.name))
+    elseif entity and class.is(entity, Staff) and entity.hospital == to and not entity.fired and
+        not entity.mp_in_transit then
+      ok, why = MultiplayerSession.transferStaff(world, to, from, entity)
+      if not ok then
+        MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      elseif price > 0 then
+        from:spendMoney(price, S.staff_bought_transaction:format(to.name))
+        to:receiveMoney(price, S.staff_sold_transaction:format(from.name))
+        MultiplayerSession.tellPlayer(world, from, S.offer_accepted_price_note:format(to.name, offer.name, price))
+        why = "paid $" .. price
+      end
+    else
+      why = "gone"
+      MultiplayerSession.tellPlayer(world, from, S.offer_gone_note:format(offer.name))
+      MultiplayerSession.tellPlayer(world, to, S.offer_gone_note:format(offer.name))
+    end
+    local session = world.app.mp_session
+    if session then
+      session.log(string.format("hospital %d asked hospital %d for staff #%s: %s", offer.from, offer.to,
+          tostring(offer.entity), ok and ("on the way" .. (price > 0 and (", " .. why) or "")) or tostring(why)))
+    end
+    return
+  end
   if not accept then
     MultiplayerSession.tellPlayer(world, from, S.offer_declined_note:format(to.name, offer.name))
     return
@@ -3412,7 +3996,9 @@ local function hospital_of(world, cmd)
   return world.hospitals[cmd.hospital or 1]
 end
 
---! Take (amount > 0) or repay (amount < 0) a bank loan: {amount}.
+--! Take (amount > 0) or repay (amount < 0) a bank loan: {amount}, in steps
+--! of $5000 as the bank manager does (or the whole loan, when it repays an
+--! odd sum owed from an older game).
 --! The most `hospital` may owe the bank (a third of its value and $10000;
 --! nothing in free build mode).
 function MultiplayerSession.maxLoan(world, hospital)
@@ -3424,6 +4010,8 @@ function handlers.loan(world, cmd)
   local hospital = hospital_of(world, cmd)
   local amount = math.floor(tonumber(cmd.amount) or 0)
   if not hospital or amount == 0 then return false, "nothing to do" end
+  -- (Argus, 2026-11-24: owed the bank $9,000; bots repaid in steps of $1000.)
+  if amount % 5000 ~= 0 and amount ~= -hospital.loan then return false, "not in steps of $5000" end
   if amount > 0 then
     if hospital.loan + amount > MultiplayerSession.maxLoan(world, hospital) then return false, "loan limit" end
     hospital.loan = hospital.loan + amount
@@ -3440,6 +4028,70 @@ function handlers.loan(world, cmd)
     hospital.loan = hospital.loan - amount
     hospital:spendMoney(amount, _S.transactions.loan_repayment)
   end
+  return true
+end
+
+--------------------------------------------------------------------------------
+-- What the bots in a person's hospital do (Argus and Jan, 2026-11-21): an
+-- assistant, or a bot of a team's shared hospital. The hospital's people
+-- switch each job on or off during the game (MULTIPLAYER menu, ASSISTANT);
+-- it is a shared command, so every game knows what each hospital's bots may
+-- do (the same switches for everybody), and the save keeps it in
+-- hospital.mp_assistant (job -> true or false; a job not in it has its
+-- default). The room's game option "Allied bots build" off is the limit for
+-- everybody: building cannot be switched on then. The switches hold while a
+-- person of the hospital is in the game; a hospital nobody plays any more
+-- is the bots' own.
+--------------------------------------------------------------------------------
+
+--! The jobs, in the menu's order, and whether each is on in a new game.
+MultiplayerSession.ASSISTANT_JOBS = {
+  {name = "build", default = true}, -- builds departments
+  -- (Its own switch since 2026-12-13: Argus let his bot build rooms and
+  -- wanted to put the corridors' things down himself.)
+  {name = "corridor", default = true}, -- puts benches, plants, drinks machines and bins in the corridors
+  {name = "hire", default = true}, -- hires doctors, nurses and handymen above 75% skill
+  {name = "replace", default = false}, -- replaces staff with better ones from the list
+  {name = "faxes", default = false}, -- answers faxes (emergencies, questions, offers)
+  {name = "loan", default = true}, -- repays the loan at the end of a month
+  {name = "auctions", default = false}, -- bids at land auctions
+  -- (Jan, 2026-11-21: these three, on as before unless switched off.)
+  {name = "plots", default = true}, -- buys plots for rooms it wants (not at auctions)
+  {name = "research", default = true}, -- aims research at the rooms it wants
+  {name = "heating", default = true}, -- turns the heating up or down
+}
+
+--! Did the room's game options say that bots in a person's hospital do not
+--! build ("Allied bots build" off)?
+function MultiplayerSession.assistantsBuildOff(world)
+  return world ~= nil and world.mp_coop ~= nil and world.mp_coop.helpers_off == true
+end
+
+--! May the bots in `hospital` do `job` (a name in ASSISTANT_JOBS)?
+function MultiplayerSession.assistantMay(world, hospital, job)
+  if (job == "build" or job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then return false end
+  local set = hospital and hospital.mp_assistant
+  if set and set[job] ~= nil then return set[job] end
+  for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do
+    if j.name == job then return j.default end
+  end
+  return false
+end
+
+--! Switch a job of the bots in the sender's hospital on or off: {job, on (1 or 0)}.
+function handlers.assistant_job(world, cmd)
+  local hospital = hospital_of(world, cmd)
+  if not hospital then return false, "no such hospital" end
+  local known = false
+  for _, j in ipairs(MultiplayerSession.ASSISTANT_JOBS) do known = known or j.name == cmd.job end
+  if not known then return false, "no such job" end
+  local on = tonumber(cmd.on) == 1
+  if on and (cmd.job == "build" or cmd.job == "corridor") and MultiplayerSession.assistantsBuildOff(world) then
+    return false, "bots do not build in this game"
+  end
+  hospital.mp_assistant = hospital.mp_assistant or {}
+  hospital.mp_assistant[cmd.job] = on
+  cmd.resolved = cmd.job .. (on and " on" or " off")
   return true
 end
 
@@ -3543,19 +4195,25 @@ function MultiplayerSession.plotSide(world, plot, peek)
   return side[plot]
 end
 
---! A player is away (left) or back (rejoined): {seat (hospital index), away (1/0)}.
+--! A player is away (left) or back (rejoined): {seat (hospital index), away (1/0),
+--! bots (1: its assistant bots play on, MultiplayerSession:_markPlayerAway)}.
 function handlers.player_away(world, cmd)
   local hospital = world.hospitals[tonumber(cmd.seat) or 0]
   if not hospital or not world.mp_coop then return false, "no such hospital" end
   local away = tonumber(cmd.away) == 1
-  if (hospital.mp_player_away or false) == away then return false, "no change" end
-  hospital.mp_player_away = away or nil
+  local bots = away and tonumber(cmd.bots) == 1
+  local was = hospital.mp_player_away and "away" or hospital.mp_people_left and "bots" or "here"
+  local now = not away and "here" or bots and "bots" or "away"
+  if was == now then return false, "no change" end
+  hospital.mp_player_away = now == "away" or nil
+  hospital.mp_people_left = now == "bots" or nil
   local S = _S.multiplayer_window
   if world.mp_coop.players > 1 and (not world.mp_coop.competitive or world.mp_coop.teams) then
     -- {name}: the player who left or came back (older games: the hospital).
     local who = cmd.name ~= nil and tostring(cmd.name) ~= "" and tostring(cmd.name) or hospital.name
-    MultiplayerSession.tellOthers(world, hospital,
-        (away and S.player_away_note or S.player_back_note):format(who))
+    local note = now == "away" and S.player_away_note or now == "bots" and S.player_away_bots_note or
+        was == "bots" and S.player_back_bots_note or S.player_back_note
+    MultiplayerSession.tellOthers(world, hospital, note:format(who))
   end
   return true
 end
@@ -4296,8 +4954,65 @@ function MultiplayerSession.plotRefusal(world, hospital, plot, answering, giving
   if th:getPlotOwner(plot) ~= hospital:getPlayerIndex() then return "not your plot" end
   if MultiplayerSession.isStartingPlot(world, plot) then return "starting plot" end
   if world.mp_auction and not answering then return "an auction is on" end
+  if world.mp_plot_handovers and world.mp_plot_handovers[plot] then return "being handed over" end
   local why = MultiplayerSession.plotNotEmpty(world, plot, giving)
   if why then return why end
+  if not land_stays_whole(world, hospital, plot) then return "joins your land" end
+  return nil
+end
+
+--! The rooms on `plot` (any of their tiles), in a fixed order (room id).
+function MultiplayerSession.plotRooms(world, plot)
+  local th, flags, list = world.map.th, {}, {}
+  for _, room in pairs(world.rooms) do
+    local on = false
+    for ry = room.y, room.y + room.height - 1 do
+      for rx = room.x, room.x + room.width - 1 do
+        on = on or th:getCellFlags(rx, ry, flags).parcelId == plot
+      end
+    end
+    if on then list[#list + 1] = room end
+  end
+  table.sort(list, function(a, b) return a.id < b.id end)
+  return list
+end
+
+--! The corridor objects on `plot` (benches, plants, machines: what a player
+--! can pick up and sell), each once, in a fixed order (entity id).
+function MultiplayerSession.plotCorridorObjects(world, plot)
+  local tiles = MultiplayerSession.plotTiles(world.map.th, plot)
+  local seen, list = {}, {}
+  for i = 1, #tiles, 2 do
+    for _, obj in ipairs(world:getObjects(tiles[i], tiles[i + 1]) or {}) do
+      if not seen[obj] and obj.object_type.corridor_object and not obj.object_type.supports_creation_for_map and
+          obj.tile_x and not obj:getRoom() then
+        seen[obj] = true
+        list[#list + 1] = obj
+      end
+    end
+  end
+  table.sort(list, function(a, b) return (a.mp_id or 0) < (b.mp_id or 0) end)
+  return list
+end
+
+--! Why `hospital` may not hand `plot` to another player now, or nil. As
+--! plotRefusal, but rooms and corridor objects on it are fine (Argus,
+--! 2026-11-21: they are sold when the plot changes hands), unless a room
+--! there is being built or edited, or is destroyed.
+--!param answering (bool) optional; as plotRefusal's
+function MultiplayerSession.plotGiveRefusal(world, hospital, plot, answering)
+  local th = world.map.th
+  if not plot or plot < 1 or plot > th:getPlotCount() then return "no such plot" end
+  if th:getPlotOwner(plot) ~= hospital:getPlayerIndex() then return "not your plot" end
+  if MultiplayerSession.isStartingPlot(world, plot) then return "starting plot" end
+  if world.mp_auction and not answering then return "an auction is on" end
+  if world.mp_plot_handovers and world.mp_plot_handovers[plot] then return "being handed over" end
+  for _, room in ipairs(MultiplayerSession.plotRooms(world, plot)) do
+    if room.crashed then return "a destroyed room" end
+    if not room.built or room.mp_edit or (world.mp_furnishing and world.mp_furnishing[room.id]) then
+      return "a room being built"
+    end
+  end
   if not land_stays_whole(world, hospital, plot) then return "joins your land" end
   return nil
 end
@@ -4433,7 +5148,7 @@ function handlers.offer_plot(world, cmd)
   local price = math.floor(tonumber(cmd.price) or 0)
   if price < 0 or price > MultiplayerSession.PLOT_MAX_PRICE then return false, "invalid price" end
   local plot = math.floor(tonumber(cmd.plot) or 0)
-  local why = MultiplayerSession.plotRefusal(world, from, plot, nil, true)
+  local why = MultiplayerSession.plotGiveRefusal(world, from, plot)
   if not why then why = MultiplayerSession.plotHandoverRefusal(world, to, plot) end
   if not why and plot_offer_pending(world, plot) then why = "already offered" end
   if why then return false, why end
@@ -4450,6 +5165,10 @@ function handlers.offer_plot(world, cmd)
     mp_offer = {kind = "plot", from = world:getHospitalIndex(from), to = world:getHospitalIndex(to),
         plot = plot, price = price > 0 and price or nil, name = "plot " .. plot},
   }
+  -- (Its rooms and corridor objects are sold first: the plot comes empty.)
+  if #MultiplayerSession.plotRooms(world, plot) + #MultiplayerSession.plotCorridorObjects(world, plot) > 0 then
+    table.insert(message, 3, {text = S.plot_offer_rooms_line})
+  end
   panel:queueMessage("mp_money", message, nil, Date.hoursPerDay() * MultiplayerSession.OFFER_DAYS, 2, nil, to)
   world.mp_plot_offers = world.mp_plot_offers or {}
   world.mp_plot_offers[plot] = world.next_message_id
@@ -4476,7 +5195,7 @@ function MultiplayerSession.resolvePlotOffer(world, offer, from, to, accept)
     MultiplayerSession.tellPlayer(world, from, S.plot_offer_declined_note:format(to.name, plot))
     return
   end
-  local why = MultiplayerSession.plotRefusal(world, from, plot, true, true)
+  local why = MultiplayerSession.plotGiveRefusal(world, from, plot, true)
   if not why then why = MultiplayerSession.plotHandoverRefusal(world, to, plot) end
   if why then
     log("void: " .. why)
@@ -4494,6 +5213,61 @@ function MultiplayerSession.resolvePlotOffer(world, offer, from, to, accept)
     MultiplayerSession.tellPlayer(world, from, S.plot_offer_no_money_sender_note:format(to.name, plot))
     return
   end
+  if price > 0 then
+    to:spendMoney(price, S.plot_bought_transaction:format(from.name, plot))
+    from:receiveMoney(price, S.plot_given_transaction:format(to.name, plot))
+  end
+  -- Its rooms close now (the people in them leave, as for an edit); the plot
+  -- changes hands once they are empty (MultiplayerSession.finishPlotHandover,
+  -- also at each day's end).
+  local rooms = MultiplayerSession.plotRooms(world, plot)
+  world.mp_plot_handovers = world.mp_plot_handovers or {}
+  world.mp_plot_handovers[plot] = {from = world:getHospitalIndex(from), to = offer.to, price = price}
+  for _, room in ipairs(rooms) do
+    room.mp_handover = plot
+    if room.is_active then room:tryToEdit() end
+  end
+  if MultiplayerSession.finishPlotHandover(world, plot) then
+    log(price > 0 and ("handed over for $" .. price) or "handed over")
+  else
+    log("accepted; its rooms are closing")
+    MultiplayerSession.tellPlayer(world, from, S.plot_handover_closing_note:format(plot))
+    MultiplayerSession.tellPlayer(world, to, S.plot_handover_closing_note:format(plot))
+  end
+end
+
+--! Hand `plot` over (an accepted offer, world.mp_plot_handovers) once nobody
+--! is in its rooms any more: the rooms are sold as a player deleting them
+--! would (mp_room_builder.sellRoom: half the build cost back), the corridor
+--! objects as a player selling them, both to the giver; then the plot and
+--! its worth change hands. The same on every peer.
+--!return true when it is done (or there was nothing to do)
+function MultiplayerSession.finishPlotHandover(world, plot)
+  local S = _S.multiplayer_window
+  local h = world.mp_plot_handovers and world.mp_plot_handovers[plot]
+  if not h then return true end
+  local rooms = MultiplayerSession.plotRooms(world, plot)
+  for _, room in ipairs(rooms) do
+    if next(room.humanoids) or (room.door and room.door.user) then return false end
+  end
+  local from, to = world.hospitals[h.from], world.hospitals[h.to]
+  local before = from.balance
+  local builder = corsixth.require("mp_room_builder")
+  local sold_rooms = 0
+  for _, room in ipairs(rooms) do
+    if world.rooms[room.id] == room and builder.sellRoom(world, room) then sold_rooms = sold_rooms + 1 end
+  end
+  local objects = MultiplayerSession.plotCorridorObjects(world, plot)
+  for _, obj in ipairs(objects) do
+    local cost = from:getObjectBuildCost(obj.object_type.id)
+    from:receiveMoney(cost, _S.transactions.sell_object .. ": " .. obj.object_type.name, cost)
+    pick_up(obj)
+    local desk = obj.object_type.id == "reception_desk"
+    world:destroyEntity(obj)
+    if desk then from:buildReceptionDesksCache() end
+  end
+  if sold_rooms + #objects > 0 then world:resetSideObjects() end
+  world.mp_plot_handovers[plot] = nil
   local paid = MultiplayerSession.plotPaid(world, plot)
   release_plot(world, from, plot, to:getPlayerIndex())
   table.insert(to.ownedPlots, plot)
@@ -4502,14 +5276,28 @@ function MultiplayerSession.resolvePlotOffer(world, offer, from, to, accept)
     from.value = from.value - paid
     to.value = to.value + paid
   end
-  if price > 0 then
-    to:spendMoney(price, S.plot_bought_transaction:format(from.name, plot))
-    from:receiveMoney(price, S.plot_given_transaction:format(to.name, plot))
+  local session = world.app and world.app.mp_session
+  if session then
+    session.log(string.format("plot %d handed to hospital %d: %d rooms and %d objects sold for $%d", plot, h.to,
+        sold_rooms, #objects, math.floor(from.balance - before)))
   end
-  log(price > 0 and ("handed over for $" .. price) or "handed over")
+  if sold_rooms + #objects > 0 then
+    MultiplayerSession.tellPlayer(world, from, S.plot_handover_sold_note:format(plot, sold_rooms, #objects,
+        math.floor(from.balance - before)))
+  end
   MultiplayerSession.tellPlayer(world, to, S.plot_received_note:format(plot, from.name))
-  MultiplayerSession.tellPlayer(world, from, price > 0 and S.plot_offer_accepted_price_note:format(to.name, plot, price)
-      or S.plot_offer_accepted_note:format(to.name, plot))
+  MultiplayerSession.tellPlayer(world, from, h.price > 0 and
+      S.plot_offer_accepted_price_note:format(to.name, plot, h.price) or S.plot_offer_accepted_note:format(to.name, plot))
+  return true
+end
+
+--! Every plot waiting to be handed over whose rooms are empty now changes
+--! hands (World:onEndDay).
+function MultiplayerSession.finishPlotHandovers(world)
+  local plots = {}
+  for plot in pairs(world.mp_plot_handovers or {}) do plots[#plots + 1] = plot end
+  table.sort(plots)
+  for _, plot in ipairs(plots) do MultiplayerSession.finishPlotHandover(world, plot) end
 end
 
 --! A bot hospital that must pay `cost` and would be left with less than its
@@ -4530,23 +5318,35 @@ end
 
 --------------------------------------------------------------------------------
 -- Holds: the game stands still for everybody (no game hours, as during an
--- auction) while the people read the annual report, or until a win fax is
--- answered. Every peer keeps stepping (World:_mpHoursForStep gives 0 hours),
+-- auction) while the people read the level's briefing at the start of a new
+-- game or the annual report, or until a win fax is answered. Every peer
+-- keeps stepping (World:_mpHoursForStep gives 0 hours),
 -- so nobody falls behind. A hold waits for every hospital a person plays
--- (one of its players is enough), not for bots or players who left, and
--- ends after HOLD_SECONDS at the latest.
+-- (one of its players is enough), not for bots or players who left (also
+-- where their assistant bots play on), and ends after HOLD_SECONDS at the
+-- latest.
 --------------------------------------------------------------------------------
 
-MultiplayerSession.HOLD_SECONDS = {year = 180, win = 300}
+MultiplayerSession.HOLD_SECONDS = {brief = 180, year = 180, win = 300}
 
---! Start (or widen) a hold. kind "year" (it ends when each waiting
---! hospital's player closed the report: hold_done) or "win" (it ends when
+--! Start (or widen) a hold. kind "brief" or "year" (it ends when each waiting
+--! hospital's player closed the briefing or the report: hold_done) or "win" (it ends when
 --! the fax message msg_id is answered: a fax_choice command, so at the same
 --! step everywhere); only: just that hospital's player.
 function MultiplayerSession.startHold(world, kind, msg_id, only)
   local count = world.mp_coop and world.mp_coop.players or 1
   local bots = world.mp_coop and world.mp_coop.bot_hospitals or {}
   local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
+  local function waited(i)
+    local h = world.hospitals[i]
+    return h and not h.mp_player_away and not h.mp_people_left and not bots[i] and not standins[i]
+  end
+  -- A win fax only for a hospital nobody waits for (a bot's place in the
+  -- race): nothing to hold for. At the year end it made the year's hold a
+  -- win hold that waited for an answer to the bot's fax, which never came:
+  -- the person who had closed their report sat in a still game for five
+  -- minutes (ageekhere, eu2, 2026-12-21).
+  if kind == "win" and only and not waited(only) then return world.mp_hold end
   local hold = world.mp_hold
   if not hold then
     world.mp_hold_count = (world.mp_hold_count or 0) + 1
@@ -4557,10 +5357,7 @@ function MultiplayerSession.startHold(world, kind, msg_id, only)
     hold.limit = math.max(hold.limit, auction_frames(MultiplayerSession.HOLD_SECONDS.win))
   end
   for i = 1, count do
-    local h = world.hospitals[i]
-    if h and not h.mp_player_away and not bots[i] and not standins[i] and (not only or only == i) then
-      hold.waiting[i] = true
-    end
+    if waited(i) and (not only or only == i) then hold.waiting[i] = true end
   end
   if msg_id then hold.msgs[#hold.msgs + 1] = msg_id end
   if next(hold.waiting) then world.mp_hold = hold end
@@ -4575,7 +5372,48 @@ function MultiplayerSession.holdSecondsLeft(hold)
   return math.max(0, math.ceil((hold.limit - hold.frames) * 18 / 1000))
 end
 
---! This player closed their annual report: {hold}.
+--! A new game stands still from its first step until the people have read
+--! the level's briefing (or for HOLD_SECONDS.brief), as at the year end: in
+--! the first minutes everything is urgent, so nobody read it, and Argus
+--! learnt what SPECIALISTS was about only later (2026-12-14). Once per game
+--! (world.mp_briefed, the same on every peer); not in a game continued from
+--! a save (its game hours are on).
+function MultiplayerSession:startBriefingHold(world)
+  if world.mp_briefed then return end
+  world.mp_briefed = true
+  self.applied_this_step = true -- (the state changed: a fingerprint)
+  if not world.mp_hold and (world.mp_hours or 0) == 0 and world:atStartDate() then
+    local hold = MultiplayerSession.startHold(world, "brief")
+    if hold then self.log(string.format("hold %d (brief) for the level's briefing", hold.id)) end
+  end
+end
+
+--! Is this player's briefing on the screen (GameUI:showBriefing)?
+function MultiplayerSession.briefingShown(ui)
+  for _, window in ipairs(ui and ui.windows or {}) do
+    if window.mp_briefing then return true end
+  end
+  return false
+end
+
+--! The colour of the hold tint: the pause filter's blue (51, 51, 255) at a
+--! quarter instead of a half (packed like canvas:mapRGB: alpha, blue, green,
+--! red from the top byte down).
+MultiplayerSession.HOLD_TINT = 64 * 0x1000000 + 255 * 0x10000 + 51 * 0x100 + 51
+
+--! While the game stands still for a hold (the briefing, the annual report, a
+--! win fax), the map gets a light blue tint, so it is clear that the game is
+--! not running (Jan, 2026-12-14). Drawn by GameUI:draw over the map and under
+--! the windows, so the briefing and the boxes stay easy to read. Not when the
+--! game is paused anyway: the engine's pause filter is on then.
+function MultiplayerSession.drawHoldTint(ui, canvas, width, height)
+  local world = ui and ui.app and ui.app.world
+  if world and world.mp_hold and world.user_actions_allowed then
+    canvas:drawRect(MultiplayerSession.HOLD_TINT, 0, 0, width, height)
+  end
+end
+
+--! This player closed their briefing or annual report: {hold}.
 function handlers.hold_done(world, cmd)
   local hold, hospital = world.mp_hold, hospital_of(world, cmd)
   if not hold or hold.id ~= tonumber(cmd.hold) or not hospital then return false, "nothing to wait for" end
@@ -4587,6 +5425,7 @@ end
 --! commands, on every peer).
 function MultiplayerSession:tickHold()
   local world = self.world
+  if world and not world.mp_briefed and world.atStartDate then self:startBriefingHold(world) end
   local hold = world and world.mp_hold
   if hold then
     -- (Nobody to wait for in a hospital whose player is away, or that only
@@ -4596,7 +5435,7 @@ function MultiplayerSession:tickHold()
     local standins = world.mp_coop and world.mp_coop.standin_hospitals or {}
     for i in pairs(hold.waiting) do
       local h = world.hospitals[i]
-      if not h or h.mp_player_away or bots[i] or standins[i] then hold.waiting[i] = nil end
+      if not h or h.mp_player_away or h.mp_people_left or bots[i] or standins[i] then hold.waiting[i] = nil end
     end
     -- (A win fax: over once it is answered, handlers.fax_choice; not from
     -- the message bar, which is each player's own screen.)
@@ -4619,6 +5458,10 @@ function MultiplayerSession:syncHold(world)
   local hold = world.mp_hold
   local report_class, fax_class = rawget(_G, "UIAnnualReport"), rawget(_G, "UIFax")
   local function reading()
+    -- (The win video over the game: its letter is the fax.)
+    local movies = rawget(_G, "TheApp") and TheApp.moviePlayer
+    if movies and movies.playing then return true end
+    if hold and hold.kind == "brief" then return MultiplayerSession.briefingShown(ui) end
     return (report_class and ui:getWindow(report_class)) or (fax_class and ui:getWindow(fax_class))
   end
   -- (Not for oneself only: this player's "done" is on its way. A fax the
@@ -4632,6 +5475,15 @@ function MultiplayerSession:syncHold(world)
         others = true
       elseif hold.kind == "win" then
         own_fax = true
+      elseif self.hold_done_sent ~= hold.id and not reading() and not self.held then
+        -- This player's annual report is gone unread: a repair's reload
+        -- closes it (World:_annualReports opens it in the step the hold
+        -- starts). Nobody can close it any more, so done, as closing it
+        -- would say; else everybody waited out the countdown for "Waiting
+        -- on  to close the annual report" (tested 2026-11-29). The
+        -- briefing: closed, so read (there is no other "done" for it).
+        self:issue({kind = "hold_done", hold = hold.id})
+        self.hold_done_sent = hold.id
       elseif self.hold_done_sent ~= hold.id then
         others = true
       end
@@ -4774,13 +5626,63 @@ function handlers.move_staff(world, cmd)
   return true
 end
 
---! Which plot a handyman looks after: {staff, parcel} (0 = all).
+--! Does `plot` belong to `hospital`'s player on the map?
+local function plot_of(world, hospital, plot)
+  local th = world.map.th
+  return plot >= 1 and plot <= th:getPlotCount() and th:getPlotOwner(plot) == hospital:getPlayerIndex()
+end
+
+--! The plots `hospital`'s player owns on the map, in plot order. (Every
+--! hospital starts with ownedPlots = {1}, the single player's plot: in
+--! multiplayer that is hospital 1's, and the hospital's own plot was missing.
+--! A handyman of another hospital given plot 1 found no tile to go to and
+--! froze the game, Argus 2026-11-23.)
+function MultiplayerSession.ownedPlots(world, hospital)
+  local plots = {}
+  for plot = 1, world.map.th:getPlotCount() do
+    if plot_of(world, hospital, plot) then plots[#plots + 1] = plot end
+  end
+  return plots
+end
+
+--! After a load (games saved before 2026-11-24): each hospital's list of
+--! plots holds just its own (in the order it has them, missing ones after),
+--! and a handyman looking after a plot that is not his hospital's looks after
+--! all its land. A game that is already so stays as it is, so a repair (the
+--! referee's game loaded on some peers only) leaves every peer the same.
+function MultiplayerSession.checkPlots(world)
+  for _, hospital in ipairs(world.hospitals) do
+    if hospital.ownedPlots then
+      local plots, have = {}, {}
+      for _, plot in ipairs(hospital.ownedPlots) do
+        if not have[plot] and plot_of(world, hospital, plot) then
+          plots[#plots + 1], have[plot] = plot, true
+        end
+      end
+      for _, plot in ipairs(MultiplayerSession.ownedPlots(world, hospital)) do
+        if not have[plot] then plots[#plots + 1] = plot end
+      end
+      hospital.ownedPlots = plots
+    end
+  end
+  for _, entity in ipairs(world.entities) do
+    local plot = entity.parcelNr
+    if plot and plot ~= 0 and entity.hospital and class.is(entity, Handyman) and
+        not plot_of(world, entity.hospital, plot) then
+      entity.parcelNr = 0
+    end
+  end
+end
+
+--! Which plot a handyman looks after: {staff, parcel} (0 = all). Only land of
+--! his hospital: on another's he finds no tile to go to (an endless meander,
+--! humanoid_actions/meander.lua).
 function handlers.handyman_parcel(world, cmd)
   local staff = entity_of(world, cmd.staff, Handyman)
   if staff and not ours(world, cmd, staff) then return false, "not ours" end
   local parcel = math.floor(tonumber(cmd.parcel) or -1)
-  if not staff or staff.fired or parcel < 0 then return false, "no such handyman" end
-  if parcel ~= 0 and not table_contains(staff.hospital.ownedPlots, parcel) then
+  if not staff or staff.fired or parcel < 0 or not staff.hospital then return false, "no such handyman" end
+  if parcel ~= 0 and not plot_of(world, staff.hospital, parcel) then
     return false, "not our plot"
   end
   staff.parcelNr = parcel
@@ -4902,8 +5804,15 @@ function handlers.pay_rise(world, cmd)
     if w.staff == staff then w:close() end
   end
   if accept then
+    -- (A headhunter's target kept: its buyer hears so. Jan, 2026-11-28.)
+    local hunted = staff.mp_headhunted
     staff.mp_headhunted = nil
     staff:increaseWage(amount)
+    local buyer = hunted and world.hospitals[hunted.by]
+    if buyer then
+      MultiplayerSession.tellPlayer(world, buyer,
+          _S.multiplayer_window.sabotage_headhunter_kept:format(staff.hospital.name, staff.profile:getFullName()))
+    end
   elseif staff.mp_headhunted then
     -- Competitive: poached by a rival's headhunter (no severance).
     MultiplayerSession.sabotage.poached(staff)
@@ -5063,6 +5972,10 @@ function handlers.mark_vaccinate(world, cmd)
   return true
 end
 
+-- Who hired a profile of the hiring pool (staffProfileKey -> peer), on this
+-- computer only (handlers.hire).
+MultiplayerSession.hired_by = {}
+
 --! Language-independent identity of a staff profile in the hiring pool.
 --! (Names are translated strings and may differ between peers.)
 function MultiplayerSession.staffProfileKey(profile)
@@ -5092,6 +6005,9 @@ function handlers.hire(world, cmd)
     return false, "invalid position"
   end
   local profile = table.remove(pool, index)
+  -- (Who hired them, for a hiring window still showing them on a team
+  -- mate's screen, UIHireStaff:_mpFollow: not game state.)
+  MultiplayerSession.hired_by[cmd.key] = cmd.peer
   local entity = world:newEntity(profile.humanoid_class, 2, 2)
   entity:setProfile(profile)
   entity:setTile(cmd.x, cmd.y)

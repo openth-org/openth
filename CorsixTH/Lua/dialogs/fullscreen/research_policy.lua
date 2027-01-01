@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local UIFullscreen = _G['UIFullscreen'] ---@type UIFullscreen
+local UIFullscreen = cth_require("dialogs.fullscreen")
 
 class "UIResearch" (UIFullscreen)
 
@@ -144,34 +144,61 @@ function UIResearch:updateCategories()
   end
 end
 
+--! Multiplayer: how long (steps) a share this player asked for counts as
+--! the share while its command is on the way.
+local PENDING_STEPS = 20
+
+--! The points a click on an arrow moves: Shift 5, Ctrl 20, Ctrl+Shift 100,
+--! a plain click 1 (CorsixTH's own). In multiplayer a plain click moves 5
+--! (Jan, 2026-11-21: changing shares took long), the others as in single
+--! player (Argus, 2026-11-24: they were 25, 100 and 500, so the numbers
+--! differed from CorsixTH's).
+--!param mods (table) the key modifiers held (ctrl, shift)
+--!param multiplayer (boolean) whether clicks are multiplayer commands
+function UIResearch.stepPoints(mods, multiplayer)
+  if mods.ctrl and mods.shift then return 100 end
+  if mods.ctrl then return 20 end
+  if mods.shift then return 5 end
+  return multiplayer and 5 or 1
+end
+
 function UIResearch:adjustResearch(area, mode)
   local res = self.research
-  local amount = 1
-  if self.ui.app.key_modifiers.ctrl and self.ui.app.key_modifiers.shift then
-    amount = amount * 100
-  elseif self.ui.app.key_modifiers.ctrl then
-    amount = amount * 20
-  elseif self.ui.app.key_modifiers.shift then
-    amount = amount * 5
+  local policy = res.research_policy
+  -- Multiplayer: a click is a command that takes effect a few steps later, so
+  -- each moves 5 points (Jan, 2026-11-21: changing shares took long), and
+  -- clicks made meanwhile go on from what this player asked for, not from the
+  -- share still shown.
+  local session = MultiplayerSession.actionsAreCommands() and TheApp.mp_session
+  local pending = session and self.mp_pending or {}
+  local function share(a)
+    local p = pending[a]
+    if p and session.step - p.step <= PENDING_STEPS and p.frac ~= policy[a].frac then return p.frac end
+    return policy[a].frac
   end
+  local total = 0
+  for _, category in ipairs(research_categories) do total = total + share(category) end
+  local amount = UIResearch.stepPoints(self.ui.app.key_modifiers, session ~= nil)
   local frac
   if mode == "less" then
-    if res.research_policy[area].frac > 0 then
-      frac = math.max(0, res.research_policy[area].frac - amount)
+    if share(area) > 0 then
+      frac = math.max(0, share(area) - amount)
       self.ui:playSound("selectx.wav")
     else
       self.ui:playSound("Wrong2.wav")
     end
   elseif mode == "more" then
-    if res.research_policy.total < 100 and res.research_policy[area].current then
-      frac = res.research_policy[area].frac + math.min(amount, 100 - res.research_policy.total)
+    if total < 100 and policy[area].current then
+      frac = share(area) + math.min(amount, 100 - total)
       self.ui:playSound("selectx.wav")
     else
       self.ui:playSound("Wrong2.wav")
     end
   end
-  if frac and MultiplayerSession.actionsAreCommands() then
-    TheApp.mp_session:issue({kind = "research_frac", area = area, frac = frac})
+  if frac and session then
+    self.mp_pending = self.mp_pending or {}
+    self.mp_pending[area] = {frac = frac, step = session.step}
+    session:issue({kind = "research_frac", area = area, frac = frac})
     return
   end
   if frac then res.research_policy[area].frac = frac end
@@ -273,6 +300,7 @@ end
 function UIResearch:close()
   self.ui:stopSound(self.bg_sound)
   UIFullscreen.close(self)
+  local UIBottomPanel = cth_require("dialogs.bottom_panel")
   self.ui:getWindow(UIBottomPanel):updateButtonStates()
 end
 
@@ -297,3 +325,5 @@ function UIResearch:afterLoad(old, new)
   end
   self:_playBgSound()
 end
+
+return UIResearch

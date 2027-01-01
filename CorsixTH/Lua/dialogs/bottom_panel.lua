@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local Window = _G['Window'] ---@type Window
+local Window = cth_require("window")
 
 --! The multi-purpose panel for launching dialogs / screens and dynamic information.
 class "UIBottomPanel" (Window)
@@ -85,8 +85,17 @@ function UIBottomPanel:drawPanels()
     :setTooltip(_S.tooltip.toolbar.bank_button:format(hotkey_value_label("ingame_panel_bankManager", hotkeys),
         hotkey_value_label("ingame_panel_bankStats", hotkeys)))
   self:addPanel( 3,  40, 0) -- Background for balance, rep and date
+  -- (With the red number on it, what that number is: players took it for a
+  -- limit on rooms, 3 December 2026.)
+  local rooms_tip = _S.tooltip.toolbar.rooms:format(hotkey_value_label("ingame_panel_buildRoom", hotkeys))
   self:addPanel( 4, 206, 0):makeButton(6, 6, 35, 36, 5, self.dialogBuildRoom)
-    :setTooltip(_S.tooltip.toolbar.rooms:format(hotkey_value_label("ingame_panel_buildRoom", hotkeys)))
+    :setDynamicTooltip(--[[persistable:bottom_panel_rooms_tooltip]] function()
+      local build = rawget(_G, "UIBuildRoom")
+      local hospital = self.ui.hospital
+      local missing = build and hospital and build.missingRoomKinds(self.ui.app.world, hospital) or 0
+      if missing == 0 then return rooms_tip end
+      return rooms_tip .. ". " .. _S.tooltip.toolbar.rooms_missing:format(missing)
+    end)
   self:addPanel( 6, 248, 0):makeButton(1, 6, 35, 36, 7, self.dialogFurnishCorridor)
     :setTooltip(_S.tooltip.toolbar.objects:format(hotkey_value_label("ingame_panel_furnishCorridor", hotkeys)))
   self:addPanel( 8, 285, 0):makeButton(1, 6, 35, 36, 9, self.editRoom):setSound()
@@ -240,6 +249,8 @@ function UIBottomPanel:openJukebox()
 end
 
 function UIBottomPanel:openSave()
+  -- Multiplayer: everybody's game saves (a local save could not be continued).
+  if MultiplayerSession.openSave(self.ui) then return end
   local UISaveGame = _G["UISaveGame"] ---@type UISaveGame
   self.ui:addWindow(UISaveGame(self.ui))
 end
@@ -270,6 +281,11 @@ function UIBottomPanel:quit()
 end
 
 function UIBottomPanel:draw(canvas, x, y)
+  -- (A touch screen shows the chart buttons from the start, not only once a
+  -- finger has been on the bar: showAdditionalButtons.)
+  if TheApp.touch_seen and self.additional_panels and not self.additional_panels[1].visible then
+    self:showAdditionalButtons(0, 0)
+  end
   Window.draw(self, canvas, x, y)
 
   -- Draw balance with temporary offset in unicode languages
@@ -309,6 +325,38 @@ function UIBottomPanel:draw(canvas, x, y)
   end
 
   self:drawReputationMeter(canvas, x + 55 * s, y + 35 * s)
+
+  -- The kinds of room left to build, on the build button's top left corner,
+  -- away from the other buttons (Argus, 2026-11-21; UIBuildRoom.missingRoomKinds).
+  local build = rawget(_G, "UIBuildRoom")
+  local hospital = self.ui.hospital
+  local missing = build and hospital and build.missingRoomKinds(self.ui.app.world, hospital) or 0
+  if missing > 0 then
+    build.drawCount(canvas, self.white_font, x + 213 * s, y + 9 * s, missing, build.COUNT_MISSING)
+  end
+  -- Everything researched: a green circle with a tick on the middle of the
+  -- research button's top edge (Argus, 2026-11-30); on a corner it looked
+  -- like it belonged to the button beside it (Jan).
+  if build and hospital and self.additional_panels[1].visible and UIBottomPanel.researchDone(hospital) then
+    build.drawTick(canvas, x + (UIBottomPanel.RESEARCH_TICK_X + self.offset) * s, y + 9 * s, build.COUNT_HAVE)
+  end
+end
+
+--! Where the research button's tick goes across the panel (its middle,
+--! before the machine menu's offset).
+UIBottomPanel.RESEARCH_TICK_X = 502
+
+--! Has `hospital` nothing left to research (no area of cure, diagnosis,
+--! drugs or improvements with anything to research)?
+function UIBottomPanel.researchDone(hospital)
+  local research = hospital.research
+  local policy = research and research.research_policy
+  if not policy then return false end
+  for _, area in ipairs({"cure", "diagnosis", "drugs", "improvements"}) do
+    local current = policy[area] and policy[area].current
+    if current and current ~= research.drain then return false end
+  end
+  return true
 end
 
 function UIBottomPanel:setPosition(x, y)
@@ -420,6 +468,15 @@ end
 
 function UIBottomPanel:showAdditionalButtons(x, y)
   local panels = self.additional_panels
+  -- A touch screen: always shown (Jan, 2026-12-21: "the charts are
+  -- inaccessible from the bottom menu, it's blacked out"). A finger does not
+  -- hover; its first tap showed them and pressed one unseen.
+  if TheApp.touch_seen then
+    if not panels[1].visible then
+      for _, panel in ipairs(panels) do panel.visible = true end
+    end
+    return
+  end
   if self:hitTest(x, y) then -- Inside the panel
     if not panels[1].visible then -- Are the buttons already shown?
       for _, panel in ipairs(panels) do
@@ -621,21 +678,21 @@ function UIBottomPanel:onWorldTick()
   end
 end
 
---[[ A fax can be queued if the event the fax causes does not affect
-an event caused by any other fax that is queued. i.e both emergency
-and epidemics use the timer, so both faxes cannot appear at the same time.
-@param fax (table) the fax we want to determine if can be queued.
-@return true if fax can be queued, false otherwise (boolean) ]]
+--- A fax can be queued if the event the fax causes does not affect
+--- an event caused by any other fax that is queued. i.e both emergency
+--- and epidemics use the timer, so both faxes cannot appear at the same time.
+--- @param fax (table) the fax we want to determine if can be queued.
+--- @return (boolean) can_be_queued True if fax can be queued, false otherwise
 function UIBottomPanel:canQueueFax(fax)
-  --[[ Determine if fax of a particular type is queued either in the
-  message queue or the message window (ui)
-  @param fax_type (string) the fax type to check if any queued
-  @return true if any of fax_type is queued false otherwise (boolean) ]]
   -- (Multiplayer with a hospital each: only that hospital's faxes clash.)
   local per_hospital = TheApp.mp_session and self.world.mp_coop
   local function same(fax_msg)
     return not per_hospital or fax_msg.hospital == fax.hospital
   end
+  --- Determine if fax of a particular type is queued either in the
+  --- message queue or the message window (ui)
+  --- @param fax_type (string) the fax type to check if any queued
+  --- @return boolean is_queued True if any of fax_type is queued false otherwise
   local function isFaxTypeQueued(fax_type)
     -- Check the queued messages
     for _, fax_msg in ipairs(self.message_queue) do
@@ -681,7 +738,6 @@ function UIBottomPanel:cancelFax(fax_type, hospital)
   end
 end
 
--- Opens the last available message. Currently used to open the level completed message.
 --! Open the message numbered `mp_id` (multiplayer), showing it on the bar
 --! first if it still waits in the queue; nothing if it is gone.
 function UIBottomPanel:openMessageById(mp_id)
@@ -699,11 +755,30 @@ function UIBottomPanel:openMessageById(mp_id)
   end
 end
 
+--- Opens the last available message (multiplayer: a race's end, a team
+--- mate's message).
 function UIBottomPanel:openLastMessage()
   if #self.message_queue > 0 then
     self:_showMessageIcon(#self.message_queue)
   end
   self.message_windows[#self.message_windows]:openMessage()
+end
+
+--- Show the icon of a queued message at once, at the end of the row of shown
+--- messages. Used for the level completed message.
+--- @param icon (UIMessage) the message's icon
+--- @return (UIMessage?) # the icon, or nil if the message is no longer there
+function UIBottomPanel:showMessageIcon(icon)
+  for i, message_info in ipairs(self.message_queue) do
+    if message_info.drawer_icon == icon then
+      self:_showMessageIcon(i)
+      return icon
+    end
+  end
+  for _, shown in ipairs(self.message_windows) do
+    if shown == icon then return icon end
+  end
+  return nil
 end
 
 -- Return the index of the first fax message in the queue that is suitable to be
@@ -1252,3 +1327,5 @@ function UIBottomPanel:afterLoad(old, new)
 
   Window.afterLoad(self, old, new)
 end
+
+return UIBottomPanel

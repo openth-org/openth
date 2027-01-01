@@ -1,0 +1,20 @@
+{
+  "default-registry": {
+    "kind": "git",
+    "baseline": "bee87c32fcf25e81b0d9c312144475b5e34181a8",
+    "repository": "https://github.com/microsoft/vcpkg"
+  },
+  "registries": [
+    {
+      "kind": "artifact",
+      "location": "https://github.com/microsoft/vcpkg-ce-catalog/archive/refs/heads/main.zip",
+      "name": "microsoft"
+    },
+    {
+      "kind": "git",
+      "repository": "https://github.com/CorsixTH/vcpkg-registry",
+      "baseline": "27cb9fcc2c4e56cd69323cf84f9e6b0f0656b4c4",
+      "packages": [ "ffmpeg", "ffmpeg-bin2c" ]
+    }
+  ]
+}

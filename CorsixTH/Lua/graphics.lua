@@ -61,9 +61,16 @@ local cursors_palette = {
   [44] = "Stat01V.pal",
 }
 
+---@enum THFontCharset
 local charsets = {
   ["cp437"] = 1,
   ["mik"] = 2
+}
+
+---@enum BitmapType
+local BitmapType = {
+  th_pal = 0,
+  png = 1
 }
 
 function Graphics:Graphics(app, gfx_set, charset)
@@ -79,6 +86,8 @@ function Graphics:Graphics(app, gfx_set, charset)
     palette = {},
     palette_greyscale_ghost = {},
     money_insurance_palette = nil,
+    panel_green_palette = nil,
+    menu_fonts = {},
     ghosts = {},
     anims = {},
     language_fonts = {},
@@ -135,6 +144,8 @@ function Graphics:_loadPalettes(gfx_set)
   self:_loadPalette("Bitmap", "mainmenu1080.pal", false, false)
   self:_loadPalette("Bitmap", "mainmenu480.pal", false, false)
   self:_loadPalette("Bitmap", "mainmenu720.pal", false, false)
+  self:_loadPalette("Bitmap", "mainmenu1440.pal", false, false)
+  self:_loadPalette("Bitmap", "mainmenu2160.pal", false, false)
   self:_loadPalette("Bitmap", "winlevel.pl8", true, true)
   self:_loadPalette("Bitmap", "tree_ctrl.pal", false, false)
 
@@ -174,30 +185,34 @@ function Graphics:_loadPalettes(gfx_set)
   self:_loadPalette("QData", "Town01V.pal", true, false)
 end
 
---- The pixel font the builds ship for text the original fonts cannot show
---- (Fusion Pixel, SIL Open Font License; its licences are in Fonts/).
+--- The pixel font the builds ship (Fusion Pixel, SIL Open Font License; its
+--- licences are in Fonts/). Not used by default any more: drawn at its own
+--- 12 px it is bigger than the bitmap fonts of many windows (the policy
+--- sliders, the casebook), so text ran out of its boxes (Jan, Czech,
+--- 2026-11-19). The smooth default is sized to each window's font.
 Graphics.PIXEL_FONT = "Fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
 
---- The smooth fonts the builds shipped before the pixel font.
-local OLD_DEFAULT_FONTS = { "CorsixTHUnicode.ttf", "GoNotoKurrent-Regular.ttf" }
+--- The smooth fonts the builds ship (CorsixTHUnicode.ttf is Go Noto).
+local DEFAULT_FONTS = { "CorsixTHUnicode.ttf", "GoNotoKurrent-Regular.ttf" }
 
---- Whether a configured font is one of the old default fonts. The config file
---- remembers the default's path after the first start, so such a setting was
---- not the player's own choice.
+--- Whether a configured font is one the builds ship rather than the player's
+--- own choice. The config file remembers the font the game chose after the
+--- first start: the smooth default, or (builds of 2026-11-18) the pixel font.
 --- @param path string
 --- @return boolean
-local function isOldDefaultFont(path)
+local function isShippedFont(path)
   local name = path:match("([^/\\]+)$") or path
-  for _, default in ipairs(OLD_DEFAULT_FONTS) do
+  for _, default in ipairs(DEFAULT_FONTS) do
     if name == default then return true end
   end
-  return false
+  return name == Graphics.PIXEL_FONT:match("([^/]+)$")
 end
 
 --- Which Unicode font file to load.
 --- The order: the font given in the config file as unicode_font (unless it is
---- an old default font), the font of the compile setting WITH_FONT, the pixel
---- font in the CorsixTH folder, then the old default fonts there.
+--- one the builds ship), the font of the compile setting WITH_FONT, the smooth
+--- default font in the CorsixTH folder, a shipped font the config names
+--- elsewhere, then the pixel font.
 --- @param config_path string|nil unicode_font from the config file.
 --- @param compile_path string|nil The compile setting WITH_FONT.
 --- @param dir string The CorsixTH folder, ending in a path separator.
@@ -206,8 +221,8 @@ end
 --- @return string? error Why none was found.
 function Graphics.chooseFontFile(config_path, compile_path, dir, exists)
   local config_err, compile_err = "", ""
-  local config_is_old_default = config_path and isOldDefaultFont(config_path)
-  if config_path and not config_is_old_default then
+  local config_is_shipped = config_path and isShippedFont(config_path)
+  if config_path and not config_is_shipped then
     if exists(config_path) then return config_path end
     config_err = "Configured font set but not found. Check path " .. config_path
   end
@@ -215,11 +230,14 @@ function Graphics.chooseFontFile(config_path, compile_path, dir, exists)
     if exists(compile_path) then return compile_path end
     compile_err = " Compiled font path set but not found. Check path " .. compile_path
   end
-  if exists(dir .. Graphics.PIXEL_FONT) then return dir .. Graphics.PIXEL_FONT end
-  if config_is_old_default and exists(config_path) then return config_path end
-  for _, name in ipairs(OLD_DEFAULT_FONTS) do
+  for _, name in ipairs(DEFAULT_FONTS) do
     if exists(dir .. name) then return dir .. name end
   end
+  if config_is_shipped and exists(config_path) and not Graphics.pixelFontSize(config_path) then
+    return config_path
+  end
+  if exists(dir .. Graphics.PIXEL_FONT) then return dir .. Graphics.PIXEL_FONT end
+  if config_is_shipped and exists(config_path) then return config_path end
   return nil, config_err .. compile_err
 end
 
@@ -257,8 +275,8 @@ function Graphics:loadFontFile()
     if self.ttf_font_data and config_path ~= font_file then
       self.app.config.unicode_font = font_file
       self.app:saveConfig()
-      if config_path and isOldDefaultFont(config_path) and Graphics.pixelFontSize(font_file) then
-        print("Using the pixel font " .. font_file .. " instead of the old default font.")
+      if config_path and Graphics.pixelFontSize(config_path) and not Graphics.pixelFontSize(font_file) then
+        print("Using the smooth font " .. font_file .. " instead of the pixel font.")
       else
         print("Configured unicode font not found, using " .. font_file .. " instead.")
       end
@@ -408,15 +426,47 @@ function Graphics:loadGhost(dir, name, index)
   return cached:sub(index * 256 + 1, index * 256 + 256)
 end
 
+--- Load a bitmap from a png file
+--- @param name (string) The file name of the png without the .png extension
+--- @param width? (integer) The width of the bitmap. Defaults to 640
+--- @param height? (integer) The height of the bitmap. Defaults to 480
+--- @param dir? (string) The directory of the bitmap. Defaults to Bitmap
+--- @param flags? (table) Additional flags for loading the bitmap
+function Graphics:loadPNG(name, width, height, dir, flags)
+  if self.cache.raw[name] then
+    return self.cache.raw[name]
+  end
+  dir = dir or "Bitmap"
+  width = width or 640
+  height = height or 480
+
+  flags = flags or {}
+  flags.type = BitmapType.png
+
+  local data = self.app:readDataFile(dir, name .. ".png")
+  local bitmap = TH.bitmap()
+  assert(bitmap:load(data, width, self.target, flags))
+
+  local function bitmap_reloader(bm)
+    local bitmap_data = self.app:readDataFile(dir, name .. ".png")
+    assert(bm:load(bitmap_data, width, self.target, flags))
+  end
+  self.reload_functions[bitmap] = bitmap_reloader
+
+  self.cache.raw[name] = bitmap
+  self.load_info[bitmap] = {self.loadPNG, self, name, width, height, dir, flags}
+  return bitmap
+end
+
 --- Load a bitmap from a dat file and palette
 --- @param name (string) The file name of the bitmap without the .dat extension
---- @param width (integer) The width of the bitmap. Defaults to 640
---- @param height (integer) The height of the bitmap. Defaults to 480
---- @param dir (string) The directory of the bitmap. Defaults to QData
---- @param _paldir (string) ignored
---- @param pal (string) The name of the palette
---- @param _transparent_255 (boolean) ignored
---- @param flags (table) Additional flags for loading the bitmap
+--- @param width? (integer) The width of the bitmap. Defaults to 640
+--- @param height? (integer) The height of the bitmap. Defaults to 480
+--- @param dir? (string) The directory of the bitmap. Defaults to QData
+--- @param _paldir? (string) ignored
+--- @param pal? (string) The name of the palette
+--- @param _transparent_255? (boolean) ignored
+--- @param flags? (table) Additional flags for loading the bitmap
 function Graphics:loadRaw(name, width, height, dir, _paldir, pal, _transparent_255, flags)
   if self.cache.raw[name] then
     return self.cache.raw[name]
@@ -676,14 +726,15 @@ local shadow_to_cache_key = function(ttf_shadow)
 end
 
 local language_font_cache_key = function(name, font_options)
-  return string.format("%s,%d,%d,%s,%s,%s,%s",
+  return string.format("%s,%d,%d,%s,%s,%s,%s,%s",
     name or "nil",
     font_options.x_sep or 0,
     font_options.y_sep or 0,
     ttf_col_to_cache_key(font_options.ttf_color),
     font_options.force_bitmap and "T" or "F",
     shadow_to_cache_key(font_options.ttf_shadow),
-    font_options.apply_ui_scale and "s" or "f")
+    font_options.apply_ui_scale and "s" or "f",
+    tostring(font_options.scale_mul or 1))
 end
 
 local sprite_table_cache_key = function(name, palette)
@@ -778,7 +829,9 @@ function Graphics:_loadTrueTypeFont(name, sprite_table, font_options)
   local cache_key = language_font_cache_key(name, font_options)
   local cache = self.cache.language_fonts[cache_key]
   local font = cache and cache[sprite_table]
-  local s = self:getUIScale()
+  -- (scale_mul: that many times the UI scale, the finger menu's big text,
+  -- dialogs/touch_menu.lua.)
+  local s = self:getUIScale() * (font_options.scale_mul or 1)
   font_options.ttf_pixel_size = self.ttf_pixel_size
 
   if font and font_options.apply_ui_scale and font_options.scale_factor ~= s then
@@ -836,15 +889,146 @@ end
 --- @param complex (boolean) Whether the sprite table is complex or not.
 --- @param palette (string) The name of the palette file. If nil, the default palette will be used.
 --- @param font_options (table) A table with font options:
-function Graphics:loadFontAndSpriteTable(dir, name, complex, palette, font_options)
+function Graphics:loadFontAndSpriteTable(dir, name, complex, palette, font_options, menu_text)
   local sprite_table = self:loadSpriteTable(dir, name, complex, palette)
 
   font_options = font_options or {}
   if font_options.force_bitmap == nil then
     font_options.force_bitmap = (name == "Font05V" and self:arabicNumerals())
   end
+  -- The menus' white and blue text in the menu font (Graphics.MENU_FONTS).
+  -- Whether it is the menus' text (no level loaded: the main menu, the
+  -- lobby) is decided when the font is first made; made again (a language
+  -- or UI scale change, a saved game loaded, a multiplayer repair) it stays
+  -- what it was, so a game's text never becomes the menu font.
+  local menu = dir == "QData" and Graphics.MENU_FONT_SHEETS[name]
+  if menu and menu_text == nil then menu_text = self.app.map == nil and self.app.world == nil end
+  local font
+  if menu and menu_text and not font_options.force_bitmap then
+    local face, def = self:_menuFontFace()
+    if face then font = self:_loadMenuFont(def, face, sprite_table, font_options) end
+  end
+  font = font or self:loadFont(sprite_table, font_options)
+  if menu then
+    -- (How it is made again: the menu font, or the game's own or Unicode
+    -- font for another language. One table: an argument list with nils in
+    -- it, as complex and palette often are, loses what follows them.)
+    self.load_info[font] = {self._remakeFont, self, {dir = dir, name = name, complex = complex,
+        palette = palette, font_options = font_options, menu_text = menu_text}}
+  end
+  return font
+end
 
-  return self:loadFont(sprite_table, font_options)
+--! A font of Graphics:loadFontAndSpriteTable made again (its load_info).
+function Graphics:_remakeFont(how)
+  return self:loadFontAndSpriteTable(how.dir, how.name, how.complex, how.palette, how.font_options,
+      how.menu_text)
+end
+
+--! OpenTH's menu fonts (Customise > Menu Font, config menu_font): the text of
+--! the menus, the lobby and the other windows open while no game runs, in a
+--! language the game's own fonts can write, in one of these TrueType fonts
+--! (Bitmap/fonts, each with its licence, the SIL Open Font License). `scale`:
+--! its letters that much of the game font's (Press Start 2P is wide), `width`:
+--! that much narrower again, `thin_shadow`: the shadow one pixel away at any
+--! UI scale (Graphics:_loadMenuFont). (The engine draws a TrueType font at least 14
+--! pixels high and 9 wide, freetype_font::set_ideal_character_size: at UI
+--! scale 1 a smaller size grows, at 2 it does not.)
+--! "original": the game's own pixel font. Arcade by default (Jan, 2026-11-27:
+--! Press Start 2P, "less bold" so that it fits): OpenTH Arcade, Press Start
+--! 2P with thinner upright strokes, narrow letters as narrow as they are and
+--! the space half as wide, drawn at 85% (scripts/thin_font.py; its licence
+--! keeps the name Press Start 2P for the font as made). At UI scale 2 it is
+--! as high as the 2P and 0.89 as wide; at 1 (both grow to 14 pixels high
+--! there) 85% as high.
+--! Bungee: a thinner copy (Bungee OpenTH Thin); the font as made is Bungee
+--! Bold. (The thin Bungee was "bungee" while it was the default, 2026-11-26:
+--! a setting saved then gets the new default.)
+Graphics.MENU_FONTS = {
+  {id = "arcade", name = "Arcade", file = "OpenTHArcade-Regular.ttf", scale = 1, width = 0.89, thin_shadow = true},
+  {id = "press_start", name = "Press Start 2P", file = "PressStart2P-Regular.ttf", scale = 0.8},
+  {id = "bungee_thin", name = "Bungee", file = "BungeeOpenTHThin-Regular.ttf"},
+  {id = "bungee_bold", name = "Bungee Bold", file = "Bungee-Regular.ttf"},
+  {id = "silkscreen", name = "Silkscreen", file = "Silkscreen-Regular.ttf"},
+  {id = "original", name = "Theme Hospital"},
+}
+Graphics.DEFAULT_MENU_FONT = "arcade"
+--! The game fonts the menu font stands in for: the white and the blue one.
+Graphics.MENU_FONT_SHEETS = {Font01V = true, Font02V = true}
+
+--! The menu font chosen (an entry of Graphics.MENU_FONTS).
+function Graphics.menuFontDef(id)
+  for _, def in ipairs(Graphics.MENU_FONTS) do
+    if def.id == id then return def end
+  end
+  return Graphics.menuFontDef(Graphics.DEFAULT_MENU_FONT)
+end
+
+--! The face (the font file's contents) of the menu font to use now, and its
+--! entry; nil: the game's own fonts (the language needs the Unicode font,
+--! "original" chosen, or the file is missing).
+function Graphics:_menuFontFace()
+  if not self:_isLanguageSupportedByTHAssets() then return nil end
+  local def = Graphics.menuFontDef(self.app.config.menu_font)
+  if not def.file then return nil end
+  self.menu_font_data = self.menu_font_data or {}
+  local data = self.menu_font_data[def.id]
+  if data == nil then
+    local ok, contents = pcall(self.app.readDataFile, self.app, "Bitmap",
+        "fonts" .. package.config:sub(1, 1) .. def.file)
+    data = ok and contents or false
+    if not ok then print("Menu font " .. def.file .. " not found: the game's own font") end
+    self.menu_font_data[def.id] = data
+  end
+  return data or nil, def
+end
+
+--! A TrueType font in the menu font `def` (face `face`) standing in for the
+--! bitmap font `sprite_table` (cached as Graphics:_loadTrueTypeFont does).
+function Graphics:_loadMenuFont(def, face, sprite_table, font_options)
+  local options = {}
+  for k, v in pairs(font_options) do options[k] = v end
+  if def.scale then
+    -- (The game's text is as large as its font's M: TH_freetype_font.)
+    local w, h = sprite_table:size(string.byte("M") - 31)
+    if not (w and w > 1) then w, h = sprite_table:size(string.byte("0") - 31) end
+    if w and w > 1 then
+      options.ttf_width = math.max(4, math.floor(w * def.scale * (def.width or 1) + 0.5))
+      options.ttf_height = math.max(4, math.floor(h * def.scale + 0.5))
+    end
+  end
+  local s = self:getUIScale()
+  -- (`thin_shadow`: the size times the UI scale made here, not by the
+  -- engine, which would put the shadow as many pixels away: at 2, two pixels
+  -- from strokes hardly wider showed the window between letter and shadow;
+  -- one pixel at any scale. Argus, 2026-11-27.)
+  local own_scale = def.thin_shadow and options.apply_ui_scale and options.ttf_width
+  if own_scale then
+    options.ttf_width = math.max(4, math.floor(options.ttf_width * s + 0.5))
+    options.ttf_height = math.max(4, math.floor(options.ttf_height * s + 0.5))
+    options.apply_ui_scale = nil
+  end
+  local key = def.id .. "," .. (own_scale and (s .. ",") or "") .. language_font_cache_key("menu", options)
+  local cache = self.cache.menu_fonts[key]
+  local entry = cache and cache[sprite_table]
+  if entry and options.apply_ui_scale and entry.options.scale_factor ~= s then
+    entry.options.scale_factor = s
+    entry.font:setFontOptions(sprite_table, entry.options)
+    entry.font:clearCache()
+  elseif not entry then
+    if options.apply_ui_scale then options.scale_factor = s end
+    local font = TH.freetype_font()
+    font:setFace(face)
+    font:setFontOptions(sprite_table, options)
+    self.reload_functions_last[font] = font_reloader
+    entry = {font = font, options = options}
+    if not cache then
+      cache = {}
+      self.cache.menu_fonts[key] = cache
+    end
+    cache[sprite_table] = entry
+  end
+  return setmetatable({ _proxy = entry.font }, font_proxy_mt)
 end
 
 --- Load a font for the given sprite table.
@@ -901,7 +1085,7 @@ function Graphics:loadFont(sprite_table, font_options, y_sep, ttf_color, force_b
     font:setSeparation(font_options.x_sep or 0, font_options.y_sep or 0)
     font:setSheet(sprite_table, self.th_charset)
     if font_options.apply_ui_scale then
-      font:setScaleFactor(self:getUIScale())
+      font:setScaleFactor(self:getUIScale() * (font_options.scale_mul or 1))
     end
     if self.ttf_font_data and not font_options.force_bitmap and sprite_table:isVisible(46) then
       -- (Made when first needed: font_for.)
@@ -1030,6 +1214,219 @@ function Graphics:getFloatingBanknoteSpriteTable(insurance)
     self.cache.money_insurance_palette = palette
   end
   return self:loadSpriteTable("Data", "Money01V", nil, palette)
+end
+
+--- A copy of the main palette whose greens are OpenTH's panel green
+--- (Colours.PanelDefault, after Argus's main menu, 2026-11-26), for the
+--- original game's green boxes (the confirm box): its face (6-bit green 46,
+--- 61, 186, 69 on screen) becomes the panel colour, the lighter and darker
+--- greens round it keep their shading.
+--- @return (palette) # The palette
+function Graphics:_makePanelGreenPalette()
+  local green_lead = 4 -- (as for the banknote: greens only, not the greys)
+  local data = self.app:readDataFile("Data", "MPalette.dat")
+  if #data ~= 256 * 3 then
+    error("Unexpected MPalette.dat length: " .. #data)
+  end
+  local panel = Colours.PanelDefault
+  local face_green = 46 -- (the box's face in the main palette, 6-bit)
+  local scale = panel.green * 63 / 255 / face_green
+  local entries = {}
+  for i = 0, 255 do
+    local o = i * 3 + 1
+    local r, g, b = data:byte(o, o + 2)
+    if g >= r + green_lead and g >= b + green_lead then
+      local ng = math.min(63, math.floor(g * scale + 0.5))
+      entries[#entries + 1] = string.char(math.floor(ng * panel.red / panel.green + 0.5), ng,
+          math.floor(ng * panel.blue / panel.green + 0.5))
+    else
+      entries[#entries + 1] = string.char(r, g, b)
+    end
+  end
+  local palette = TH.palette(table.concat(entries), false)
+  palette:setEntry(255, 0xFF, 0x00, 0xFF)
+  self.load_info[palette] = {self._makePanelGreenPalette, self}
+  return palette
+end
+
+--- An original sprite sheet drawn in OpenTH's panel green
+--- (Graphics:_makePanelGreenPalette) instead of the game's own green.
+--- @param dir (string) The directory of the sheet
+--- @param name (string) The name of the sheet file
+--- @param complex (boolean) Whether the sheet needs the complex loading path
+--- @return (string) # The loaded sprite sheet
+function Graphics:loadPanelGreenSpriteTable(dir, name, complex)
+  local palette = self.cache.panel_green_palette
+  if not palette then
+    palette = self:_makePanelGreenPalette()
+    self.cache.panel_green_palette = palette
+  end
+  return self:loadSpriteTable(dir, name, complex, palette)
+end
+
+--- Hue (0 to 360), saturation and value (0 to 1) of a colour of 0 to 1 each.
+local function rgb_to_hsv(r, g, b)
+  local high, low = math.max(r, g, b), math.min(r, g, b)
+  if high == 0 or high == low then return 0, 0, high end
+  local h
+  if high == r then h = 60 * (((g - b) / (high - low)) % 6)
+  elseif high == g then h = 60 * ((b - r) / (high - low) + 2)
+  else h = 60 * ((r - g) / (high - low) + 4) end
+  return h, (high - low) / high, high
+end
+
+-- (Hue in degrees, saturation and value 0 to 1: red, green, blue 0 to 1.)
+local function hsv_to_rgb(h, s, v)
+  local c = v * s
+  local x = c * (1 - math.abs((h / 60) % 2 - 1))
+  local m = v - c
+  local r, g, b
+  if h < 60 then r, g, b = c, x, 0
+  elseif h < 120 then r, g, b = x, c, 0
+  elseif h < 180 then r, g, b = 0, c, x
+  elseif h < 240 then r, g, b = 0, x, c
+  elseif h < 300 then r, g, b = x, 0, c
+  else r, g, b = c, 0, x end
+  return r + m, g + m, b + m
+end
+
+--- The colours of the multiplayer screen of a team mate's staff
+--- (UIMultiplayerTeamStaff): that player's colour (Jan, 2026-12-12: "it
+--- would then be easier to remember who is whom"; Argus: another colour
+--- than the staff list's own). Keyed "colour1" to "colour8", the lobby's
+--- colours (MultiplayerSession.colourRGB); made when first asked for.
+--- Each is the hue the staff list's blues turn to, and the factors for their
+--- saturation and brightness.
+Graphics.TEAM_STAFF_SHADES = {}
+
+--- The staff list's own background blue (palette entry 119): its
+--- saturation and brightness.
+local STAFF_BLUE_S, STAFF_BLUE_V = 0.70, 0.78
+
+--- The shade for player colour `rgb` ({r, g, b}, 0 to 255): the list's
+--- background comes out about that colour, no brighter than the list's own
+--- (white text stays readable on it); white and black as light and dark
+--- grey; teal darker, not to be taken for the player's own list.
+--- @param rgb (table) the colour
+--- @return (table) # {hue, saturation, value}
+function Graphics.shadeOfColour(rgb)
+  local h, s, v = rgb_to_hsv(rgb[1] / 255, rgb[2] / 255, rgb[3] / 255)
+  if s < 0.15 then
+    return {hue = 0, saturation = 0.03, value = (v > 0.5 and 0.68 or 0.32) / STAFF_BLUE_V}
+  end
+  local value = math.min(v, 0.80)
+  if math.abs(h - 192) < 20 then value = 0.58 end
+  return {hue = h, saturation = s / STAFF_BLUE_S, value = value / STAFF_BLUE_V}
+end
+
+--- The shade of a key of Graphics.TEAM_STAFF_SHADES ("colour1" to
+--- "colour8"), or nil.
+--- @param key (string) the shade's key
+--- @return (table) # {hue, saturation, value}, or nil
+function Graphics.teamStaffShade(key)
+  local shade = Graphics.TEAM_STAFF_SHADES[key]
+  if shade then return shade end
+  local colour = tonumber(tostring(key):match("^colour(%d+)$"))
+  local session = rawget(_G, "MultiplayerSession")
+  if not (colour and session and session.colourRGB) then return nil end
+  shade = Graphics.shadeOfColour(session.colourRGB(colour))
+  Graphics.TEAM_STAFF_SHADES[key] = shade
+  return shade
+end
+
+--- One colour of the staff list's palette in a shade (Graphics.teamStaffShade):
+--- its blues (hue 175 to 215 degrees, not greyish) moved, the rest (the
+--- faces, the green, red and yellow bars, the greys) as they are.
+--- @param r (integer) red, 0 to 63 (a 6-bit palette entry)
+--- @param g (integer) green, 0 to 63
+--- @param b (integer) blue, 0 to 63
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return integer, integer, integer # the colour, 0 to 63 each
+function Graphics.shadeBlue(r, g, b, shade)
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return r, g, b end
+  local h, s, v = rgb_to_hsv(r / 63, g / 63, b / 63)
+  if h < 175 or h > 215 or s < 0.3 then return r, g, b end
+  local r1, g1, b1 = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function six(value) return math.floor(value * 63 + 0.5) end
+  return six(r1), six(g1), six(b1)
+end
+
+--- One of the windows' panel colours ({red, green, blue}, 0 to 255) in a
+--- shade (Graphics.teamStaffShade): the windows that deal with one other
+--- player (trade, research, money, dirty tricks) in that player's colour, as
+--- the team mates' staff screen (Jan, 2026-12-13). Its hue the shade's, its
+--- saturation and brightness moved as the staff list's blues are.
+--- @param colour (table) {red, green, blue}
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (table) # {red, green, blue}: `colour` itself without the shade
+function Graphics.shadePanel(colour, shade)
+  local to = Graphics.teamStaffShade(shade)
+  if not to then return colour end
+  local _, s, v = rgb_to_hsv(colour.red / 255, colour.green / 255, colour.blue / 255)
+  local r, g, b = hsv_to_rgb(to.hue, math.min(1, s * to.saturation), math.min(1, v * to.value))
+  local function byte(value) return math.floor(value * 255 + 0.5) end
+  return {red = byte(r), green = byte(g), blue = byte(b)}
+end
+
+--- The staff list's palette (Staff01V.pal) with its blues in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:_makeTeamStaffPalette(shade)
+  local data = self.app:readDataFile("QData", "Staff01V.pal")
+  if #data ~= 256 * 3 then
+    error("Unexpected Staff01V.pal length: " .. #data)
+  end
+  local entries = {}
+  for i = 0, 255 do
+    local o = i * 3 + 1
+    entries[#entries + 1] = string.char(Graphics.shadeBlue(data:byte(o), data:byte(o + 1), data:byte(o + 2), shade))
+  end
+  local palette = TH.palette(table.concat(entries), false)
+  -- (Staff01V.pal is loaded with a transparent 255th entry: so is this.)
+  palette:setEntry(255, 0xFF, 0x00, 0xFF)
+  self.load_info[palette] = {self._makeTeamStaffPalette, self, shade}
+  return palette
+end
+
+--- The staff list's palette in `shade` (made once).
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (palette) # The palette
+function Graphics:getTeamStaffPalette(shade)
+  self.cache.team_staff_palette = self.cache.team_staff_palette or {}
+  local palette = self.cache.team_staff_palette[shade]
+  if not palette then
+    palette = self:_makeTeamStaffPalette(shade)
+    self.cache.team_staff_palette[shade] = palette
+  end
+  return palette
+end
+
+--- The staff list's picture (Staff01V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (bitmap) # The picture
+function Graphics:loadTeamStaffRaw(shade)
+  local key = "Staff01V:" .. shade
+  if self.cache.raw[key] then return self.cache.raw[key] end
+  local palette = self:getTeamStaffPalette(shade)
+  local bitmap = TH.bitmap()
+  local function bitmap_reloader(bm)
+    bm:setPalette(palette)
+    local data = self.app:readDataFile("QData", "Staff01V.dat"):sub(1, 640 * 480)
+    assert(bm:load(data, 640, self.target))
+  end
+  bitmap_reloader(bitmap)
+  self.reload_functions[bitmap] = bitmap_reloader
+  self.cache.raw[key] = bitmap
+  self.load_info[bitmap] = {self.loadTeamStaffRaw, self, shade}
+  return bitmap
+end
+
+--- The staff list's buttons and bars (Staff02V) in `shade`.
+--- @param shade (string) a key of Graphics.TEAM_STAFF_SHADES
+--- @return (sheet) # The sprite sheet
+function Graphics:loadTeamStaffSprites(shade)
+  return self:loadSpriteTable("QData", "Staff02V", true, self:getTeamStaffPalette(shade))
 end
 
 --- Load a sprite table, optionally with a palette of its own.
@@ -1176,8 +1573,9 @@ end
 --- The position is either a tile position of the form `{x, y}` with floating
 --- point numbers, or a pixel position of the form `{x, y, "px"}` with integer
 --- numbers. In both cases, the origin is at the center of tile `(0, 0)`, at floor level.
---- @param pos (table) Humanoid center position to convert.
---- @return integer, integer # The computed offset wrt to the origin in pixels.
+--- @param pos ({x: number, y: number} | {x: integer, y: integer, px: integer}) Humanoid center position to convert.
+--- @return integer # The computed `x` offset wrt to the origin in pixels.
+--- @return integer # The computed `y` offset wrt to the origin in pixels.
 local function positionToXy(pos)
   if pos[3] == "px" then
     return pos[1], pos[2]
@@ -1312,3 +1710,5 @@ end
 function Graphics:getWindowDisplayScale()
   return self.display_scale
 end
+
+return Graphics

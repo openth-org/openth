@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -72,6 +72,13 @@ local ok, err = pcall(function()
   print(string.format("MACOS SMOKE runtime=%s files=%d crc=%08x socket=%s", runtime, #files,
       TH.CRC32File(table.concat(parts, "\0")), tostring(socket._VERSION)))
   assert(runtime == "lua5.5", "the builds for Windows and Linux use Lua 5.5")
+
+  -- The jukebox's internet radio: an engine built with FFmpeg (its network
+  -- and https are checked when build_macos_app.sh builds FFmpeg).
+  local audio = require("sdl").audio
+  local radio = audio and audio.radioSupported and audio.radioSupported()
+  print("MACOS SMOKE radio=" .. tostring(radio))
+  assert(radio, "no internet radio: the engine was built without FFmpeg")
 
   if opts.server then
     local host, port = opts.server:match("^(.+):(%d+)$")

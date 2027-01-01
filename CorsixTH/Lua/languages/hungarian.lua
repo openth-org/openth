@@ -1827,27 +1827,26 @@ confirmation.music_warning = "Mielőtt kiválaszthatnád az mp3-akat amelyek já
 menu_options_wage_increase.deny = " MEGTAGAD"
 menu_options_wage_increase.grant = " ENGEDÉLYEZ"
 tooltip.audio_window.audio_button = "Minden hang ki/be kapcsolása"
-tooltip.audio_window.audio_toggle = "Ki vagy bekapcsol"
+tooltip.audio_window.audio = "Ki vagy bekapcsol"
 tooltip.options_window.folder = "Könyvtár opciók"
 tooltip.options_window.customise = "További beállítások, hogy finomhangolhasd a játékélményt"
 tooltip.update_window.download = "Látogasd meg a letöltőoldalt, hogy megszerezhesd a CorsixTH legfrissebb verzióját"
 tooltip.update_window.ignore = "A frissítés kihagyása. Újra értesítést fogsz kapni róla, amikor legközelebb elindítod a CorsixTH-t"
-tooltip.folders_window.browse_font = "Válassz másik betűtípusfile-t ( jelenlegi hely: %1% )"
+tooltip.folders_window.browse_font = "Válassz másik betűtípusfile-t"
 tooltip.folders_window.screenshots_location = "Alaphelyzetben a kilopott képek a konfigurációs file-ok könyvtárába kerülnek. Amennyiben máshova szeretnéd menteni őket csak tallózd ki a számodra megfelelő célkönyvtárat."
 tooltip.folders_window.reset_to_default = "Elérési út alaphelyzetbe állítása ( %1% )"
 tooltip.folders_window.back = "Menü bezárása, és vissza a Beállításokhoz"
-tooltip.folders_window.music_location = "Válaszd ki az mp3 file-jaid elérési útját. A könyvtárt először létre kell hoznod, utána pedig  ki kell választanod."
-tooltip.folders_window.font_location = "Szükség van egy olyan betűtípusfile elérési útjára, amely alkalmas a magyar nyelv betűit Unicode karakterek segítségével megjeleníteni. Amennyiben ezt elmulasztod nem leszel képes olyan nyelveket beállítani, amelyeknek szükségük van a játék eredeti nyelvében nem fellelhető karakterekre. Például: orosz és kínai"
-tooltip.folders_window.savegames_location = "Alaphelyzetben a játék mentéseit tartalmazó file-ok a konfigurációs file-ok könyvtárába kerülnek. Amennyiben máshova szeretnéd menteni őket csak tallózd ki a számodra megfelelő célkönyvtárat."
-tooltip.folders_window.browse_data = "Tallózd ki a Theme Hospital telepítési helyét (jelenlegi hely: %1%)"
+tooltip.folders_window.audio_music = "Válaszd ki az mp3 file-jaid elérési útját. A könyvtárt először létre kell hoznod, utána pedig  ki kell választanod."
+tooltip.folders_window.unicode_font = "Szükség van egy olyan betűtípusfile elérési útjára, amely alkalmas a magyar nyelv betűit Unicode karakterek segítségével megjeleníteni. Amennyiben ezt elmulasztod nem leszel képes olyan nyelveket beállítani, amelyeknek szükségük van a játék eredeti nyelvében nem fellelhető karakterekre. Például: orosz és kínai"
+tooltip.folders_window.savegames = "Alaphelyzetben a játék mentéseit tartalmazó file-ok a konfigurációs file-ok könyvtárába kerülnek. Amennyiben máshova szeretnéd menteni őket csak tallózd ki a számodra megfelelő célkönyvtárat."
 tooltip.folders_window.browse = "Tallózz elérési utat"
-tooltip.folders_window.browse_screenshots = "Válassz másik könyvtárat a kilopott képeidnek ( jelenlegi hely: %1% )"
-tooltip.folders_window.browse_music = "Válassz másik könyvtárat a zenéidnek ( jelenlegi hely: %1% )"
+tooltip.folders_window.browse_screenshots = "Válassz másik könyvtárat a kilopott képeidnek"
+tooltip.folders_window.browse_music = "Válassz másik könyvtárat a zenéidnek"
 tooltip.folders_window.no_font_specified = "Még nem adtál meg betűtípusfile elérési utat!"
 tooltip.folders_window.not_specified = "Még nem adtál meg könyvtár elérési utat!"
-tooltip.folders_window.browse_saves = "Válassz másik könyvtárat az elmentett játékállásaidnak ( jelenlegi hely: %1% )"
+tooltip.folders_window.browse_saves = "Válassz másik könyvtárat az elmentett játékállásaidnak"
 tooltip.folders_window.default = "Alapértelmezett elérési út"
-tooltip.folders_window.data_location = "Az eredeti Theme Hospital telepítési helye (szükséges a CorsixTH futtatásához)"
+tooltip.folders_window.theme_hospital_install = "Az eredeti Theme Hospital telepítési helye (szükséges a CorsixTH futtatásához)"
 tooltip.customise_window.alien_dna_only_by_emergency = "Mivel nincsenek megfelelő animációink az idegen DNA-val rendelkező páciensek megjelenítésére, ezért ők csak vészhelyzetek esetén jelennek meg a kórházadban. Ha szeretnéd, hogy ne csak ilyen esetekben jöjjenek, akkor ezt kapcsold ki"
 tooltip.customise_window.enable_avg_contents = "Ha szeretnéd, hogy a játék megjegyezze milyen extra tárgyakkal szoktad a szobákat általában berendezni, akkor kapcsold be ezt"
 tooltip.customise_window.back = "Menü bezárása, és vissza a Beállításokhoz"
@@ -1863,14 +1862,14 @@ update_window.ignore = "Kihagy és tovább a főmenühöz"
 errors.disable_fractured_bones_females = "MEGJEGYZÉS: a törött csontú női páciens animációja nem tökéletes"
 errors.alien_dna_only_by_emergency = "MEGJEGYZÉS: nincsenek megfelelő animációink az idegen DNA-val rendelkező páciensek helyes megjelenítésére (például: leülés, ajtón kopogás, stb.), ezért amikor ezeket a cselekvéseket végzik olyankor átváltoznak normális kinézetűre, majd annak végeztével vissza. Az idegen DNA-val rendelkező páciensek csak akkor jelennek meg, ha a pálya file-jában ezt beállítottad"
 errors.load_quick_save = "Hiba történt: a gyorsmentés betöltése sikertelen volt, mivel nem állt rendelkezésre betölthető állás. Nincs ok az aggodalomra,  ugyanis most létrehoztunk neked egyet!"
-folders_window.data_label = "TH adat"
+folders_window.theme_hospital_install = "TH adat"
 folders_window.music_location = "Válaszd ki a könyvtárat ahol a zenéidet tárolod"
-folders_window.music_label = "MP3-ak"
+folders_window.audio_music = "MP3-ak"
 folders_window.new_th_location = "Itt tudsz beállítani új Theme Hospital telepítési könyvtárat. Mihelyst kiválasztod a játék újra fog indulni."
 folders_window.caption = "Könyvtár elérési utak"
-folders_window.screenshots_label = "Kilopott képek"
-folders_window.font_label = "Betűtípus"
-folders_window.savegames_label = "Játékállások"
+folders_window.screenshots = "Kilopott képek"
+folders_window.unicode_font = "Betűtípus"
+folders_window.savegames = "Játékállások"
 folders_window.back = "Vissza"
 folders_window.savegames_location = "Válaszd ki a könyvtárat ahová a játékállásaid kerüljenek"
 folders_window.screenshots_location = "Válaszd ki a könyvtárat ahová a kilopott képeid kerüljenek"
@@ -1921,6 +1920,7 @@ menu_player_count.players_5 = "  5 JÁTÉKOS  "
 menu_player_count.players_6 = "  6 JÁTÉKOS  "
 menu_player_count.players_7 = "  7 JÁTÉKOS  "
 menu_player_count.players_8 = "  8 JÁTÉKOS  "
+multiplayer_window.add_assistant_short = "+ Új segítő"
 multiplayer_window.add_bot = "várakozás játékosra... (kattints: bot hozzáadása)"
 multiplayer_window.ask_amount = "Összeg: $%d"
 multiplayer_window.ask_asked = "Elküldve. Várakozás a válaszra."
@@ -1935,6 +1935,22 @@ multiplayer_window.ask_no_money_asker_note = "%s nem tudott neked fizetni."
 multiplayer_window.ask_no_money_note = "Nem tudsz fizetni: $%d."
 multiplayer_window.ask_pay = "Fizetés: $%d"
 multiplayer_window.ask_sent_note = "Kérés: $%d, tőle: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_caption = "Kérés tőle: %s"
+multiplayer_window.ask_staff_line = "%s ezt az alkalmazottat kéri tőled:"
+multiplayer_window.ask_staff_for_line = "Neki: %s, helyiség: %s"
+multiplayer_window.ask_staff_send = "Küldés"
+multiplayer_window.ask_staff_keep = "Megtartás"
+multiplayer_window.ask_staff_sent_note = "Kérted tőle: %s, ezt: %s. Várakozás a válaszra."
+multiplayer_window.ask_staff_declined_note = "%s megtartja: %s."
+multiplayer_window.ask_staff_button = "Elkérés"
+multiplayer_window.ask_staff_price_banner = "NEKED FIZETNEK: $%d, csak ha átküldöd"
+multiplayer_window.ask_staff_confirm_free = "Megkéred %s játékost, hogy küldje át %s dolgozót, ingyen?"
+multiplayer_window.ask_staff_confirm_price = "Megkéred %s játékost, hogy küldje át %s dolgozót $%d összegért? Csak akkor fizetsz, ha átküldi."
+multiplayer_window.assistant_named = "%s (%s segítője)"
+multiplayer_window.assistant_starting = "indul..."
+multiplayer_window.assistant_no = "nem"
+multiplayer_window.assistant_yes = "igen"
+multiplayer_window.assistants_caption = "Segítő"
 multiplayer_window.auction_back = "Vissza az árverésre"
 multiplayer_window.auction_bid = "Licit: $%d"
 multiplayer_window.auction_borrow_tooltip = "$5,000 kölcsönkérése a banktól"
@@ -1945,9 +1961,11 @@ multiplayer_window.auction_going_twice = "Másodszor..."
 multiplayer_window.auction_leader = "Legmagasabb licit: $%d, %s"
 multiplayer_window.auction_leading = "Te vezetsz. Várj a többiekre."
 multiplayer_window.auction_loan = "$%d, hitel $%d"
+multiplayer_window.auction_loan_note = "A bank $%d kölcsönt adott neked a(z) %d. telek kifizetésére."
 multiplayer_window.auction_loan_tooltip = "Az egyenleged és a banki hiteled"
 multiplayer_window.auction_no_money = "Nem tudod megadni a következő licitet."
 multiplayer_window.auction_no_money_loan = "Nem tudod megadni a következő licitet: vegyél fel hitelt a lenti + gombbal."
+multiplayer_window.auction_not_paid = "A(z) %d. telek nem kelt el: %s nem tudta kifizetni a licitjét ($%d)."
 multiplayer_window.auction_not_sold = "A(z) %d. telek nem kelt el."
 multiplayer_window.auction_out = "kiesett"
 multiplayer_window.auction_pass = "Kiszállok"
@@ -1989,6 +2007,7 @@ multiplayer_window.chat_to_team = "Csapatnak:"
 multiplayer_window.chat_to_allies = "Szövetségeseknek:"
 multiplayer_window.chat_allies_in = "%s (szövetségeseknek): %s"
 multiplayer_window.chat_allies_out = "Szövetségeseknek: %s"
+multiplayer_window.choose_level_first = "Előbb válassz szintet vagy mentett játékot."
 multiplayer_window.clear_destroyed_room = "Elbontod a lerombolt szobát? Ára: $%d. A hely utána szabad lesz másra."
 multiplayer_window.colour_names[1] = "Sárga"
 multiplayer_window.colour_names[2] = "Piros"
@@ -2004,19 +2023,21 @@ multiplayer_window.continue_save = "Folytatás: %s"
 multiplayer_window.continuing = "mentés: %s"
 multiplayer_window.create = "Létrehozás"
 multiplayer_window.data_mismatch_help = "A szerver Theme Hospital fájljai a játék egy másik kiadásából származnak, mint a tieid (a pályák és a többjátékos térképek eltérnek), és a két kiadással a játékok nem maradnának egyformák. Állítsd be a CorsixTH-t a szerverével azonos kiadásra (Beállítások, Mappabeállítások, Theme Hospital helye), például a GOG-os verzióra, és csatlakozz újra."
+multiplayer_window.demo_not_supported = "A Theme Hospital demóváltozatát használod. Ez a szerver minden játékot a teljes játék saját példányából indít, amelyet a demó nem tud megnyitni. Az online játékhoz állítsd be az OpenTH-ban a teljes játékot (GOG, Steam, az EA alkalmazás vagy az eredeti CD) a Beállítások, Mappabeállítások, Theme Hospital helye alatt, és csatlakozz újra."
 multiplayer_window.disconnect = "Kapcsolat bontása"
 multiplayer_window.download = "%s letöltése a GitHubról"
 multiplayer_window.emergency_refused = "A vészhelyzet elutasítása %d hírnévbe került a kórháznak."
 multiplayer_window.encrypted = "Titkosított kapcsolat (TLS)"
 multiplayer_window.every_plot_auctioned = "minden telek árverésre kerül"
 multiplayer_window.game_options = "Játékbeállítások"
+multiplayer_window.get_version = "A szerver verziójának letöltése (%s)"
 multiplayer_window.goal_limit = "határ:"
-multiplayer_window.goal_other.balance = "%s: egyenleg $%d (%s $%d)"
-multiplayer_window.goal_other.num_cured = "%s: %d meggyógyított beteg (%s %d)"
-multiplayer_window.goal_other.percentage_cured = "%s: a betegek %d%%-a meggyógyítva (%s %d%%)"
-multiplayer_window.goal_other.percentage_killed = "%s: a betegek %d%%-a meghalt (%s %d%%)"
-multiplayer_window.goal_other.reputation = "%s: hírnév %d (%s %d)"
-multiplayer_window.goal_other.value = "%s: a kórház értéke $%d (%s $%d)"
+multiplayer_window.goal_other.balance = "%s: egyenleg (%s $%d), most $%d"
+multiplayer_window.goal_other.num_cured = "%s: meggyógyított betegek (%s %d), eddig %d"
+multiplayer_window.goal_other.percentage_cured = "%s: meggyógyított betegek (%s %d%%), most %d%%"
+multiplayer_window.goal_other.percentage_killed = "%s: elhunyt betegek (%s %d%%), most %d%%"
+multiplayer_window.goal_other.reputation = "%s: hírnév (%s %d), most %d"
+multiplayer_window.goal_other.value = "%s: a kórház értéke (%s $%d), most $%d"
 multiplayer_window.goal_target = "cél:"
 multiplayer_window.goals_done = "teljesítve"
 multiplayer_window.goals_failed_other = "%s kórháza nem teljesítette a szint céljait. Segíts neki talpra állni a jövő év végéig (pénzzel vagy személyzettel), különben az egész csapat veszít."
@@ -2032,10 +2053,13 @@ multiplayer_window.helpers_on = "Szövetséges botok építenek: be"
 multiplayer_window.hold_left = "A játék legkésőbb %s múlva folytatódik."
 multiplayer_window.hold_win = "Várakozás, amíg %s válaszol a faxra..."
 multiplayer_window.hold_year = "Várakozás, amíg %s bezárja az éves jelentést..."
+multiplayer_window.hold_brief = "Várakozás, amíg %s bezárja az eligazítást..."
 multiplayer_window.is_ready = "kész"
 multiplayer_window.join = "Belépés"
 multiplayer_window.keep_playing = "Játék folytatása"
 multiplayer_window.kick_player = "%s eltávolítása a szobából"
+multiplayer_window.move_to_hospital = "Átköltözés a(z) %d. kórházba (csere: %s)"
+tooltip.multiplayer_window.move_hospital = "Jobb klikk: átköltözés egy bot által játszott kórházba"
 multiplayer_window.kicked = "%s, a szoba tulajdonosa, kitett a szobából."
 multiplayer_window.leave = "Szoba elhagyása"
 multiplayer_window.level = "%d. szint"
@@ -2050,12 +2074,29 @@ multiplayer_window.level7_race_won = "%s mentette meg elsőként a versenyvészh
 multiplayer_window.level7_rat_bounty = "Patkányfejpénz"
 multiplayer_window.level7_trick_of_month = "A hónap trükkje: %s féláron kapható a hónap végéig."
 multiplayer_window.level7_truce_over = "A fegyverszünet véget ért: mostantól vehetők piszkos trükkök (TÖBBJÁTÉKOS > PISZKOS TRÜKKÖK)."
+multiplayer_window.level_chosen = "%d. szint: %s, legfeljebb %d játékos"
 multiplayer_window.level_intro_6 = "Vészhelyzet! A város kórházai minden esetet fogadnak, amit a helikopter ide tud szállítani. Az első évben havonta négyszer jön, sorban a kórházaidhoz: februártól felfújt fejű és pszichiátriai esetek (meg néhány a gyógyszertárnak), májustól műtős esetek, júniustól lógó nyelvek és csonttörések. Májusban minden kórház lógó nyelvű betegeket kap, ezért a Nyelvklinikát kutasd ki időben. A vészhelyzet elutasítása hírnévbe kerül, de a betegek elvesztését most jobban megbocsátják, és a vészhelyzeti betegeket átküldheted egy barátod kórházába, ahol meg tudják gyógyítani őket. Amíg a vészhelyzetek tartanak, kevesebb beteg jön magától; a második évtől többen jönnek, és két-három havonta járvány söpör végig minden kórházon. A patkányoknak is tetszik itt. Szerződtess konzulánsokat, amíg lehet: a kilencedik hónaptól csak rezidensek keresnek munkát. A győzelemhez minden kórháznak 550 hírnév, $60,000 a bankban, 150 meggyógyított beteg, 40 százalékos gyógyítási arány és a Haladási jelentésben látható kórházérték kell."
 multiplayer_window.level_intro_7 = "Könyörtelen. A város minden kórháza a legjobb akar lenni, és egyik sem játszik tisztán. Márciusig fegyverszünet van; utána havonta nyílnak meg a piszkos trükkök: először patkánytámadás, lejárató kampány és elromlott kazán, júniustól gonosz gondnokok, járványok és kémkedés, szeptembertől kényszervészhelyzetek és fejvadászok, a második évtől pedig minden trükk legerősebb fokozata. Havonta egy trükk féláron kapható, a legtöbbet lemaradt kórház mindegyikért feleannyit fizet, a vezető pedig másfélszer annyit. Érdemes harcolni az állásbörzékért: áprilisban, októberben, jövő áprilisban és jövő októberben sebészek, pszichiáterek, kutatók és konzulánsok kerülnek a felvehetők listájára, aki előbb jön, előbb fog. Augusztusban, februárban és a következő augusztusban minden kórház egyszerre ugyanazt a vészhelyzetet kapja, és aki elsőként menti meg az összes beteget, jutalma $10,000 és hírnév. Aki elsőként fedezi fel a röntgent, a szkennert vagy a vérgépet, szintén $10,000 a jutalma (az ellopott tervek nem számítanak), és minden negyedévben a legtöbb beteget meggyógyító kórház hírnevet nyer. A riválisod által küldött patkányokért lelövésükkor $100 jár darabonként. A gépek itt gyorsabban kopnak, és négy földrengés rázza meg a várost, mindegyik erősebb az előzőnél. A győzelemhez a kórháznak 650 hírnév, $150,000 a bankban, 300 meggyógyított beteg, 55 százalékos gyógyítási arány és a Haladási jelentésben látható kórházérték kell. Négy játékossal a város Matroftt térképe."
 multiplayer_window.level_intro_8 = "A Team Town, Matroftt térképe, két-a-kettő ellen való: a négy kórház párokban áll a város közepén, a csapattársak egymás mellett, és minden oldalon rengeteg eladó föld van. Tedd a barátaidat ugyanabba a csapatba, és versenyezz a másik párral. A győzelemhez minden kórháznak 650 hírnév, $100,000 a bankban, 200 meggyógyított beteg, 50 százalékos gyógyítási arány és a Haladási jelentésben látható kórházérték kell. Két vagy három játékossal egy másik város térképén játszható."
 multiplayer_window.level_intro_9 = "A Kereszteződés, Matroftt térképe, nyolc kórháznak ad helyet: a város három sorban háromszor három részre oszlik, nyolc már körülfalazott kórházzal négy kis eladó telek körül középen, ahol az utak keresztezik egymást. A négy sarki kórház valamivel nagyobb. Négy vagy kevesebb játékosnál csak a sarkok kelnek el, és a többi kórház is eladó. A betegek a város minden széléről érkeznek. A győzelemhez minden kórháznak 650-es hírnév, 150 000 $ a bankban, 300 meggyógyított beteg, 55 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték kell."
-multiplayer_window.level_intro_everest = "Mount Everest. Hat városnegyed fekszik a világ legmagasabb hegyének lábánál, három a régi főtértől északra és három attól délre, mind egyforma elrendezésű. Minden játékos egy kórházzal kezd egy negyedben; a körülötte álló öt kisebb épület eladó, ahogy a tér melletti négy nagy épület és a téren álló négy ház is, úgyhogy számíts rá, hogy árveréseken licitálsz a szomszédaid ellen a telkekért. Évente kétszer, áprilisban és októberben a hegymászószezon egy hónap alatt nagyjából száz extra beteget hoz minden kórházba: csinálj helyet a várótermekben. A hegy nyugtalan: az első négy évben háromhavonta földrengés rázza meg a völgyet, évről évre kicsit erősebb, úgyhogy tartsd munkában a karbantartóidat. Szerződtess konzulánsokat, amíg lehet. A völgy orvosi egyeteme nem éli túl az első évet, és a második évtől a harmadik év végéig csak rezidensek keresnek munkát; egy oktatóterem sokat számít. A szobák és a kutatás a kampány 9. szintjéig érnek: minden, kivéve a DNS-javítót és a zselékádat. A győzelemhez minden kórháznak 650-es hírnév, 150 000 $ a bankban, 450 meggyógyított beteg, 50 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték kell. Két-négy játékosnál a sarkokban lévő negyedeket foglalják el, és a többi kezdőkórház is eladó."
+multiplayer_window.level_intro_everest = "Mount Everest. Hat városnegyed fekszik a világ legmagasabb hegyének lábánál, három a régi főtértől északra és három attól délre, mind egyforma elrendezésű. Minden játékos egy kórházzal kezd egy negyedben; a körülötte álló öt kisebb épület eladó, ahogy a tér melletti négy nagy épület és a téren álló négy ház is, úgyhogy számíts rá, hogy árveréseken licitálsz a szomszédaid ellen a telkekért. A hegy nyugtalan: az első négy évben négyhavonta földrengés rázza meg a völgyet, évről évre kicsit erősebb, úgyhogy tartsd munkában a karbantartóidat. Minden földrengés lavinákat indít a lejtőkön: a főrengés után tíz napig sérült hegymászók érkeznek minden kórházba, erősebb rengés után több, úgyhogy csinálj helyet a várótermekben. Amikor a földrengések véget érnek, a hegymászószezon minden áprilisban és októberben nagyjából száz extra beteget hoz. Szerződtess konzulánsokat, amíg lehet. A völgy orvosi egyeteme nem éli túl az első évet, és a második évtől a harmadik év végéig csak rezidensek keresnek munkát; egy oktatóterem sokat számít. A szobák és a kutatás a kampány 9. szintjéig érnek: minden, kivéve a DNS-javítót és a zselékádat. A győzelemhez minden kórháznak 800-as hírnév, 400 000 $ a bankban, 1000 meggyógyított beteg, 60 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték kell. Két-négy játékosnál a sarkokban lévő negyedeket foglalják el, és a többi kezdőkórház is eladó."
+multiplayer_window.level_intro_specialists = "A Specialists három kórház közös játéka: egymás mellett állnak ugyanabban az utcában. Minden kórháznak szerepe van. Az Elme pszichiátereket, a Test sebészeket, a Labor kutatókat vesz fel; a szakterület nélküli orvosok és minden más személyzet mindenkié. A kutatást igénylő szobák el vannak osztva a szerepek között, így minden kórház csak a sajátjait kutatja, a többit a csapattársaitól kapja. Küldjetek egymásnak kutatásokat és szakorvosokat, és küldjétek át egymásnak azokat a betegeket, akiket nem tudtok kezelni. Ami már megvan, azt mindig szabad fejleszteni. Nyugatról keletre a kórházak sorrendje Elme, Test, Labor, a játékosok színeinek sorrendjében; mindenki az első napon tudja meg a szerepét. A játékhoz mind a három kórház kell, együttműködésben: töltsétek fel az üres helyeket botokkal. Együtt nyertek, ha mindhárom kórháznak megvan a 700-as hírnév, a 200 000 $ a bankban, a 300 meggyógyított beteg, az 55 százalékos gyógyulási arány és a Haladási jelentésben látható kórházérték."
+multiplayer_window.specialists_role_mind = "Elme (pszichiáterek)"
+multiplayer_window.specialists_role_body = "Test (sebészek)"
+multiplayer_window.specialists_role_lab = "Labor (kutatók)"
+multiplayer_window.specialists_your_role = "Kórházad szerepe a csapatban: %s. Csak te kutathatod ezeket a szobákat: %s. A többi szakorvost nem veheted fel: kérd őket a csapattársaidtól, és küldd el nekik, amire szükségük van."
+multiplayer_window.specialists_team = "A csapatod: %s. Cserélj velük kutatást és személyzetet, és küldd át nekik azokat a betegeket, akiket nem tudsz kezelni."
+multiplayer_window.specialists_not_yours = "Ezt a csapatodban csak az a kórház kutathatja, amelynek a szerepe: %s. Kérd el a csapattársadtól."
+multiplayer_window.triage_need_players = "3-5 kórház kell, együttműködésben: adjatok hozzá botokat"
+multiplayer_window.level_intro_triage = "A Triage három, négy vagy öt kórház közös játéka egyetlen telepen. Az elülső kórház a főút mellett minden új beteget megkap. Ez építi az orvosi irodákat és a diagnosztikai szobákat, szakterület nélküli orvosokat vesz fel, és senkit sem gyógyít meg: amint egy beteg diagnózist kapott, magától átsétál egy olyan hátsó kórházhoz, amelyikben megvan a kezeléséhez szükséges szoba. A hátsó kórházak két oldalon állnak: a pszichiátriáé nyugaton, a sebészeté keleten. A meggyógyított betegek és a gyógyulási arány az egész csapatnak számít: kórházanként 150 meggyógyított beteg és 55 százalékos gyógyulási arány. Minden kórháznak kell továbbá 700-as hírnév, a 150 000 $ a bankban és a Haladási jelentésben látható kórházérték. Az elülső kórház senkit sem gyógyít meg, ezért a hírneve magától nem nő: a többiek adhatnak neki a sajátjukból. Földrengések jönnek áprilisban, augusztusban és decemberben, 13-a körül: mindegyik egyszerre 70-80 sérültet küld az elülső kórházba, és egy kis rengés 12 nappal előtte jelzi. Minden földrengés 5 százalékkal több sérültet hoz, mint az előző."
+multiplayer_window.triage_you_front = "Te vagy az elülső kórház: minden új beteg hozzád jön. Építs orvosi irodákat és diagnosztikai szobákat, kezelőszobát viszont ne, és vegyél fel szakterület nélküli orvosokat: a diagnózis után minden beteg magától továbbmegy ahhoz a kórházhoz, amelyik meggyógyítja."
+multiplayer_window.triage_you_back = "Te egy hátsó kórház vagy. A betegek diagnózissal érkeznek hozzád az elülső kórházból. Ezekben a szobákban gyógyítasz: %s. Építsd meg őket, és mellé a személyzeti szobát és WC-ket."
+multiplayer_window.triage_your_twin = "%s ugyanazokat a betegségeket gyógyítja, mint te: minden beteg ahhoz megy kettőtök közül, akinél megvan a szoba, és kevesebb a beteg."
+multiplayer_window.triage_quake = "Földrengés! %d sérült tart az elülső kórház felé: %s."
+multiplayer_window.triage_going = "Megy ide: %s"
+multiplayer_window.triage_not_yours = "A kórházad nem építi azokat a szobákat, amelyekhez ez kell: ezt a csapatod egy másik kórháza teszi."
 multiplayer_window.level_everest_season = "Elkezdődött a hegymászószezon! Ebben a hónapban körülbelül %d hegymászó jön le a hegyről minden kórházba a szokásos betegeken felül."
+multiplayer_window.level_everest_avalanche = "A földrengés lavinákat indított a hegyen! A következő tíz napban nagyjából %d sérült hegymászó érkezik minden kórházba a szokásos betegeken felül."
 multiplayer_window.level_everest_university_warning = "Szörnyű hír: összeomlott a völgy orvosi egyeteme. Sokáig nem végez új orvos, és az új évtől minden kórházban csak rezidensek keresnek majd munkát. Szerződtesd most a szükséges konzulánsokat és szakorvosokat, és építs oktatótermet."
 multiplayer_window.level_everest_juniors_only = "Nem maradt felvehető képzett orvos: amíg nem nyílik új orvosi egyetem, csak rezidensek keresnek munkát. Képezd ki őket az oktatótermedben."
 multiplayer_window.level_everest_doctors_back = "Megnyitotta kapuit az új orvosi egyetem. A képzett orvosok és konzulánsok újra munkát keresnek."
@@ -2086,6 +2127,7 @@ multiplayer_window.loading = "BETÖLTÉS..."
 multiplayer_window.locked = "  (jelszó)"
 multiplayer_window.looking_at = "Nézet: %s"
 multiplayer_window.measuring = "A kapcsolat mérése..."
+multiplayer_window.megabytes = "%s MB"
 multiplayer_window.menu_caption = "  TÖBBJÁTÉKOS  "
 multiplayer_window.menu_chat = "  ÜZENET KÜLDÉSE (%1%)  "
 multiplayer_window.menu_colours = "  JÁTÉKOSSZÍNEK  "
@@ -2096,9 +2138,27 @@ multiplayer_window.menu_bot_chat_all = "  MIND  "
 multiplayer_window.menu_bot_chat_auto = "  CSEVEGÉS NÉLKÜL 3 BOTTÓL  "
 multiplayer_window.menu_bot_chat_useful = "  CSEVEGÉS NÉLKÜL  "
 multiplayer_window.menu_bot_chat_off = "  KI  "
+multiplayer_window.menu_assistant = "  SEGÍTŐ  "
+multiplayer_window.menu_assistant_build = "  OSZTÁLYOKAT ÉPÍT  "
+multiplayer_window.menu_assistant_corridor = "  BERENDEZI A FOLYOSÓKAT  "
+multiplayer_window.menu_assistant_hire = "  SZEMÉLYZETET VESZ FEL (75% FELETT)  "
+multiplayer_window.menu_assistant_replace = "  JOBB SZEMÉLYZETRE CSERÉL  "
+multiplayer_window.menu_assistant_faxes = "  VÁLASZOL A FAXOKRA  "
+multiplayer_window.menu_assistant_loan = "  TÖRLESZTI A HITELT  "
+multiplayer_window.menu_assistant_auctions = "  LICITÁL AZ ÁRVERÉSEKEN  "
+multiplayer_window.menu_assistant_plots = "  TELKEKET VÁSÁROL  "
+multiplayer_window.menu_assistant_research = "  BEÁLLÍTJA A KUTATÁSI PRIORITÁSOKAT  "
+multiplayer_window.menu_assistant_heating = "  SZABÁLYOZZA A FŰTÉST  "
+multiplayer_window.assistant_no_building = "A játék beállításai szerint a botok nem építenek egy játékos kórházában."
+multiplayer_window.new_game_caption = "Új játék indítása"
+multiplayer_window.plot_give_sold_line = "A telekkel eladva: helyiség %d, tárgy %d."
+multiplayer_window.plot_offer_rooms_line = "A helyiségeit és tárgyait előbb eladjuk: üresen kapod meg a telket."
+multiplayer_window.plot_handover_closing_note = "%d. telek: a helyiségei bezárnak. A telek gazdát cserél, amint mindenki elhagyta őket."
+multiplayer_window.plot_handover_sold_note = "%d. telek: %d helyiség és %d tárgy eladva $%d-ért."
 multiplayer_window.menu_colours_others = "  MÁSOK EMBEREI  "
 multiplayer_window.menu_players = "  JÁTÉKOSOK  "
 multiplayer_window.menu_research = "  KUTATÁS MEGOSZTÁSA  "
+multiplayer_window.menu_team_staff = "  CSAPATTÁRSAK SZEMÉLYZETE  "
 multiplayer_window.menu_sabotage = "  PISZKOS TRÜKKÖK  "
 multiplayer_window.menu_trade = "  KERESKEDÉS JÁTÉKOSOKKAL  "
 multiplayer_window.mode_competitive = "Verseny: mindenki magáért"
@@ -2175,6 +2235,10 @@ multiplayer_window.places[7] = "7."
 multiplayer_window.places[8] = "8."
 multiplayer_window.player_away_note = "%s kilépett: a kórháza nem számít bele a csapat céljaiba, amíg vissza nem tér (ugyanabba a szobába, ugyanazzal a névvel)."
 multiplayer_window.player_back_note = "%s visszatért: a kórháza újra beleszámít a csapat céljaiba."
+multiplayer_window.player_away_bots_note = "%s kilépett: az asszisztense vezeti a kórházát, amíg vissza nem tér (ugyanaz a szoba, ugyanaz a név)."
+multiplayer_window.player_back_bots_note = "%s visszatért, és újra maga vezeti a kórházát."
+multiplayer_window.hire_gone = "Ez a jelentkező már nincs a listán. Íme a következő."
+multiplayer_window.hire_taken_by = "%s épp most vette fel ezt a jelentkezőt. Íme a következő."
 multiplayer_window.player_joined_game = "%s csatlakozott a játékhoz."
 multiplayer_window.player_rejoined_game = "%s visszatért a játékba."
 multiplayer_window.player_line = "%s%s   %s ms   %s"
@@ -2245,10 +2309,12 @@ multiplayer_window.race_placed_other = "%s teljesítette a szint céljait: %s he
 multiplayer_window.race_standing = "%s %s"
 multiplayer_window.race_standing_out = " (kiesett)"
 multiplayer_window.race_watch = "Nézés"
+multiplayer_window.race_play_on = "Tovább játszom"
 multiplayer_window.race_won[1] = "Gratulálunk!"
 multiplayer_window.race_won[2] = "A kórházad teljesítette a szint céljait: %s helyen."
-multiplayer_window.race_won[3] = "A többiek tovább versenyeznek a következő helyekért. A kórházadba most már nem jönnek új betegek. Visszamész a lobbiba, vagy nézed őket?"
+multiplayer_window.race_won[3] = "A többiek tovább versenyeznek a következő helyekért. Visszamész a lobbiba, vagy játszol tovább? A kórházadba továbbra is jönnek betegek."
 multiplayer_window.race_won_question = "A többiek tovább versenyeznek a következő helyekért. Visszamész a lobbiba?"
+multiplayer_window.team_won_question = "Visszamész a lobbiba?"
 multiplayer_window.race_won_allies = "Te és %s sikerrel jártatok! Szép munka!"
 multiplayer_window.race_won_allies_first = "Te és %s megcsináltátok! Remek munka!"
 multiplayer_window.race_won_first = "A kórházad elsőként teljesítette %s összes célját. Megnyerted a versenyt!"
@@ -2259,17 +2325,19 @@ multiplayer_window.race_won_together = "Együtt sikerrel jártatok! Szép munka!
 multiplayer_window.race_won_together_first = "Együtt megcsináltátok! Remek munka!"
 multiplayer_window.race_won_well_done = "Szép munka!"
 multiplayer_window.rat_attacks = "patkánytámadások"
-multiplayer_window.rats_off = "Patkánytámadás (versenyek): tiltva"
-multiplayer_window.rats_on = "Patkánytámadás (versenyek): engedélyezve"
+multiplayer_window.rats_off = "Patkánytámadás: tiltva"
+multiplayer_window.rats_on = "Patkánytámadás: engedélyezve"
 multiplayer_window.ready = "Kész"
 multiplayer_window.rebuild_destroyed_room = "Ez a szoba megsemmisült. Elbontod és újraépíted? Ára: $%d."
 multiplayer_window.recommendation = "Legfeljebb %s; a műveletek ideje: %s ms"
 multiplayer_window.refer_button = "Beteg átküldése"
 multiplayer_window.refer_choose = "Melyik kórházba küldöd?"
+multiplayer_window.refer_confirm = "Elküldöd ezt a beteget ide: %s?"
 multiplayer_window.refer_fax_choice = "Átküldés másik kórházba"
 multiplayer_window.referral_cured_here_note = "Meggyógyítottál egy beteget, akit a(z) %s küldött: +%d extra hírnév."
 multiplayer_window.referral_cured_note = "A(z) %s meggyógyította az általad küldött beteget: +%d hírnév."
 multiplayer_window.refresh = "Frissítés"
+multiplayer_window.remove_assistant = "A segítő elküldése"
 multiplayer_window.rep_amount = "Pontok: %d"
 multiplayer_window.rep_give_button = "Adj %d hírnévpontot a sajátodból"
 multiplayer_window.rep_given_note = "Kezeskedtél %s mellett: %d hírnévpontot adtál."
@@ -2311,6 +2379,8 @@ multiplayer_window.research_sold_transaction = "Kutatás eladva neki: %s"
 multiplayer_window.room_caption = "Szoba: %s"
 multiplayer_window.room_hint = "Azonos szín: egy kórház. Azonos csapat: együtt nyertek."
 multiplayer_window.room_line = "%s   %d / %d   %s   %s. szint%s"
+multiplayer_window.room_map = "Térkép"
+multiplayer_window.room_map_caption = "A szoba térképe: ki hol játszik"
 multiplayer_window.rooms_caption = "Szobák itt: %s"
 multiplayer_window.sabotage_again = "Kattints újra az L%d gombra a megvételhez: $%d."
 multiplayer_window.sabotage_alone = "Nincs több rivális, akinek trükköt lehetne csinálni."
@@ -2319,7 +2389,7 @@ multiplayer_window.sabotage_boiler = "Elromlott kazán"
 multiplayer_window.sabotage_boiler_notice = "A kazán elromlott, és ez nem baleset volt. A gondnokaid javítják: minél többen vannak, annál hamarabb végeznek."
 multiplayer_window.sabotage_caption = "Piszkos trükkök ellene: %s"
 multiplayer_window.sabotage_caught = "Kidobtál egy gondnokot, aki nem a tiéd volt: %s küldte. Visszamegy hozzá."
-multiplayer_window.sabotage_caught_owner = "%s elkapta a gonosz gondnokodat. Visszatér, és újra neked dolgozik."
+multiplayer_window.sabotage_caught_owner = "A gonosz gondnokod visszatért tőle: %s. Rendetlenséget csinált ott, amíg el nem kapták. Újra neked dolgozik."
 multiplayer_window.sabotage_close = "Bezár"
 multiplayer_window.sabotage_done.boiler = "%s kazánja elromlott."
 multiplayer_window.sabotage_done.emergency = "Vészhelyzet indult %s kórháza felé."
@@ -2362,9 +2432,9 @@ multiplayer_window.sabotage_levels.espionage[3] = "Lemásolhatod két fejleszté
 multiplayer_window.sabotage_levels.handyman[1] = "Egy gondnok, aki úgy néz ki, mint az övék, de nem dolgozik, 4 hónapig. Ha megtalálják és kirúgják, hozzád jön dolgozni."
 multiplayer_window.sabotage_levels.handyman[2] = "Mint az L1, és emellett naponta kétszer szemetet szór a folyosóikon, 3 hónapig."
 multiplayer_window.sabotage_levels.handyman[3] = "Mint az L2, és emellett 3 naponta úgy tesz, mintha megjavítana egy gépet, de majdnem tönkreteszi. 2 hónapig marad."
-multiplayer_window.sabotage_levels.headhunter[1] = "Legjobb rezidensük vagy nővérük jobb ajánlatot kap: 10 napon belül 50%-os béremelést fizetnek, vagy elveszítik a felvehetők listájára (2 hétig megőrizve neked)."
-multiplayer_window.sabotage_levels.headhunter[2] = "Legjobb doktoruk jobb ajánlatot kap: 10 napon belül 75%-os béremelést fizetnek, vagy elveszítik a felvehetők listájára (2 hétig megőrizve neked)."
-multiplayer_window.sabotage_levels.headhunter[3] = "Legjobb konzulánsuk vagy szakorvosuk jobb ajánlatot kap: 10 napon belül megduplázzák a fizetését, vagy elveszítik a felvehetők listájára (2 hétig megőrizve neked)."
+multiplayer_window.sabotage_levels.headhunter[1] = "Egyik rezidensük vagy nővérük (te választod) jobb ajánlatot kap: 10 napon belül 50%-os béremelést fizetnek, vagy átjön hozzád dolgozni."
+multiplayer_window.sabotage_levels.headhunter[2] = "Egyik doktoruk (te választod) jobb ajánlatot kap: 10 napon belül 75%-os béremelést fizetnek, vagy átjön hozzád dolgozni."
+multiplayer_window.sabotage_levels.headhunter[3] = "Egyik konzulánsuk vagy szakorvosuk (te választod) jobb ajánlatot kap: 10 napon belül megduplázzák a fizetését, vagy átjön hozzád dolgozni."
 multiplayer_window.sabotage_levels.rats[1] = "5 patkány költözik be. Amíg szaladgálnak, naponta legfeljebb 1 hírnévbe kerülnek nekik (legfeljebb 30 napig), amíg le nem lövik őket."
 multiplayer_window.sabotage_levels.rats[2] = "10 patkány költözik be. Amíg szaladgálnak, naponta legfeljebb 2 hírnévbe kerülnek nekik (legfeljebb 30 napig), amíg le nem lövik őket."
 multiplayer_window.sabotage_levels.rats[3] = "20 patkány költözik be. Amíg szaladgálnak, naponta legfeljebb 3 hírnévbe kerülnek nekik (legfeljebb 30 napig), amíg le nem lövik őket."
@@ -2374,7 +2444,6 @@ multiplayer_window.sabotage_levels.smear[3] = "Rossz sajtó 3 hónapig: az új b
 multiplayer_window.sabotage_locked_tooltip = "Ezen a szinten a játék %d. hónapjától vásárolható meg."
 multiplayer_window.sabotage_next = "Következő rivális"
 multiplayer_window.sabotage_off_tooltip = "A házigazda nem engedélyezte ezt a trükköt ebben a játékban (játékbeállítások)."
-multiplayer_window.sabotage_pick = "Kattints egy fokozatra, hogy lásd, mit csinál. Kattints rá újra a megvételhez."
 multiplayer_window.sabotage_rats = "Patkánytámadás"
 multiplayer_window.sabotage_rats_notice = "Patkányok! Egy raj költözött a kórházba. Amíg szaladgálnak, naponta hírnévbe kerülnek: kattints rájuk, és lődd le őket."
 multiplayer_window.sabotage_rats_reminder = "Még %d patkány szaladgál a kórházban, és naponta hírnévbe kerülnek."
@@ -2384,11 +2453,22 @@ multiplayer_window.sabotage_sent = "Megrendelve. Akkor fizetsz, ha megtörtént.
 multiplayer_window.sabotage_smear = "Lejárató kampány"
 multiplayer_window.sabotage_smear_notice = "Rossz sajtó: a kórház elleni lejárató kampány távol tart néhány beteget (hónapok: %d)."
 multiplayer_window.sabotage_smear_over = "A lejárató kampánynak vége: a betegek újra úgy jönnek a kórházba, mint azelőtt."
+multiplayer_window.sabotage_smear_done = "A lejárató kampányod %s ellen véget ért: %d beteg ment inkább más kórházba."
 multiplayer_window.sabotage_spy_caption = "Kémkedés: %s, választható: %d"
 multiplayer_window.sabotage_spy_pick = "Válaszd ki, mit másoljon le a kémed, aztán nyomd meg a Lopás gombot."
 multiplayer_window.sabotage_spy_steal = "Lopás ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Fejvadász ide: %s. Kit?"
+multiplayer_window.sabotage_headhunt_pick = "Válaszd ki, kit csábítson el, aztán nyomd meg a Küldés gombot."
+multiplayer_window.sabotage_headhunt_send = "Küldés ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): ügyesség %d%%, havi $%d"
+multiplayer_window.sabotage_headhunter_left_to = "%s átment dolgozni ide: %s, mert ott többet ajánlottak."
+multiplayer_window.sabotage_headhunter_won_to = "A fejvadászod sikerrel járt: %s úton van hozzád, havi $%d fizetésért."
+multiplayer_window.sabotage_headhunter_kept = "%s megadta a fizetésemelést (%s): a fejvadászod üres kézzel tért vissza."
+multiplayer_window.sabotage_epidemic_declared = "%s bejelentette a küldött járványt, és $%d bírságot fizetett."
+multiplayer_window.sabotage_epidemic_hidden = "%s eltussolta a küldött járványt, és megúszta."
+multiplayer_window.sabotage_epidemic_caught = "%s megpróbálta eltussolni a küldött járványt: az ellenőr $%d bírságot szabott ki."
 multiplayer_window.sabotage_transaction = "Piszkos trükkök"
-multiplayer_window.sabotage_went_home = "A gonosz gondnokod ideje %s kórházában lejárt. Hazament."
+multiplayer_window.sabotage_went_home = "A gonosz gondnokod ideje %s kórházában lejárt, és senki sem kapta el: küldetés teljesítve. Hazament."
 multiplayer_window.sabotage_litter_bomb = "Szemétbomba"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Elhelyezed az egyik folyosójukon. A kanóca 16 napig ég, aztán 15 darab szemetet szór szét maga körül. Ha előbb megtalálják, továbbdobhatják egy riválisnak, akár vissza is neked."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Mint az L1, de 25 darab szemetet szór szét, messzebbre."
@@ -2406,12 +2486,16 @@ multiplayer_window.sabotage_bomb_blast = "Egy szemétbomba robbant fel a kórhá
 multiplayer_window.sabotage_bomb_in_hands = "Túl sokáig tartottad a szemétbombát: a saját kórházadban robbant fel!"
 multiplayer_window.sabotage_bomb_blast_rival = "A szemétbombád felrobbant %s kórházában."
 multiplayer_window.sabotage_bomb_found = "Megtalálták a szemétbombádat: %s időben felvette. Továbbdobhatja, akár vissza is neked!"
+multiplayer_window.save_button = "Mentés"
+multiplayer_window.save_caption = "A játék mentése mindenkinek"
 multiplayer_window.saved_flag = "  mentett játék"
 multiplayer_window.saved_note = "Játék elmentve: %s"
 multiplayer_window.saving_note = "A játék mentése minden játékos gépén..."
+multiplayer_window.select_level = "Szint kiválasztása"
 multiplayer_window.select_room = "Előbb válassz egy szobát."
 multiplayer_window.server = "Szerver"
 multiplayer_window.server_eu1 = "EU1: stabil"
+multiplayer_window.server_us1 = "US1: stabil"
 multiplayer_window.server_eu2 = "EU2: tesztverziók"
 multiplayer_window.server_version = "a szerver verziója"
 multiplayer_window.share_research = "Kutatás megosztása"
@@ -2423,7 +2507,11 @@ multiplayer_window.staff_bought_transaction = "Személyzet tőle: %s"
 multiplayer_window.staff_on_the_way = "Úton ide: %s"
 multiplayer_window.staff_received_note = "%s alkalmazottat küldött neked: %s"
 multiplayer_window.staff_sold_transaction = "Személyzet neki: %s"
+multiplayer_window.standin_back = "Valaki átvette %s helyét: a nehéz bot éve véget ér."
+multiplayer_window.standin_hard = "%s lemaradt: a kilépett játékos helyén egy évig nehéz bot játszik."
+multiplayer_window.standin_normal = "%s: a kilépett játékos helyén újra normál bot játszik."
 multiplayer_window.start = "Játék indítása"
+multiplayer_window.switch_version = "Váltás a szerver verziójára"
 multiplayer_window.team_button = "%d. csapat"
 multiplayer_window.team_lost = "%s az év végén sem teljesítette a szint céljait, ezért a csapat elvesztette a szintet."
 multiplayer_window.team_member_out = "A kórházad két éve egymás után nem teljesítette a szint céljait, és kiesett a versenyből. A csapatod versenyez tovább."
@@ -2439,6 +2527,7 @@ multiplayer_window.team_won[1] = "Gratulálunk!"
 multiplayer_window.team_won[2] = "Minden kórház teljesítette a szint céljait: a csapat megnyerte a szintet."
 multiplayer_window.team_won[3] = "Visszamész a lobbiba, vagy folytatod a játékot?"
 multiplayer_window.too_many_hospitals = "A pályára %d kórház fér: osszatok meg színeket"
+multiplayer_window.specialists_need_teams = "3 kórház kell, együttműködésben: adjatok hozzá botokat"
 multiplayer_window.trade_alone = "Nincs kivel kereskedni."
 multiplayer_window.trade_caption = "Kereskedés vele: %s"
 multiplayer_window.trade_close = "Bezár"
@@ -2477,6 +2566,16 @@ multiplayer_window.trade_sent = "Elküldve. Mindjárt megérkezik."
 multiplayer_window.tricks_off = "Piszkos trükkök (versenyek): ki"
 multiplayer_window.tricks_on = "Piszkos trükkök (versenyek): be"
 multiplayer_window.vaccination_mode_hint = "Oltási mód: kattints a fertőzött betegekre, hogy egy nővér beoltsa őket. Jobb kattintás, Esc vagy újabb kattintás a fecskendőre kilép az üzemmódból."
+multiplayer_window.version_bad = "A letöltés sérült, vagy nem az OpenTH-tól jött"
+multiplayer_window.version_cancel = "Mégse"
+multiplayer_window.version_caption = "A szerver játékverziója"
+multiplayer_window.version_checking = "A letöltés ellenőrzése..."
+multiplayer_window.version_close = "Bezár"
+multiplayer_window.version_downloading = "Letöltés: %s / %s"
+multiplayer_window.version_failed = "A letöltés nem sikerült: %s"
+multiplayer_window.version_newer_game = "A szerverhez újabb játék kell: lent letöltheted"
+multiplayer_window.version_other = "Ez a szerver másik játékverziót futtat."
+multiplayer_window.version_starting = "A szerver verziójának indítása..."
 multiplayer_window.vote_agree = "Egyetértek"
 multiplayer_window.vote_asked = "Megkérted a többieket, hogy a sebesség legyen: %s."
 multiplayer_window.vote_confirm = "Megkéred a többi játékost, hogy a játék sebessége legyen: %s?"
@@ -2490,35 +2589,823 @@ multiplayer_window.vote_request = "%s szeretné megváltoztatni a játék sebess
 multiplayer_window.vote_request_speed = "erre: %s."
 multiplayer_window.waiting_player = "várakozás játékosra..."
 tooltip.main_menu.multiplayer = "Játék másokkal egy többjátékos szerveren keresztül (kísérleti)"
+tooltip.main_menu.discord = "Az OpenTH Discordja: találj más játékosokat, kérj segítséget, és értesülj elsőként az új verziókról. Megnyitja az openth.org/discord oldalt a böngészőben."
+customise_window.professor_menu = "Főmenü"
+customise_window.menu_font = "Menü betűtípusa"
+customise_window.professor_menu_on = "Professzor"
+customise_window.professor_menu_off = "Lista"
+tooltip.customise_window.professor_menu = "Professzor: az eredeti játék főmenüje, a professzor a tábláján arra mutat, amit választasz. Lista: a CorsixTH gomblistája. Ha be van kapcsolva a bevezető, utána odasétál a táblához."
+tooltip.customise_window.menu_font = "A menük és az előtér betűtípusa latin betűs nyelveken. Theme Hospital: az eredeti játék pixeles betűtípusa."
+main_menu.tips = "Kérsz egy tippet?"
+tooltip.multiplayer_window.add_assistant_button = "Segítő hozzáadása: bot, amely ebben a kórházban segít, és nem foglal helyet"
+tooltip.multiplayer_window.assistant = "Bot, amely ebben a kórházban segít"
+tooltip.multiplayer_window.assistant_host = "Kattintás: a segítő elküldése. Jobb klikk: könnyű, normál vagy nehéz bot"
+tooltip.multiplayer_window.assistant_mine = "A segítőd. Kattintás: elküldés"
 tooltip.multiplayer_window.bot_level = "Jobb klikk: könnyű, normál vagy nehéz bot"
 tooltip.multiplayer_window.ask_money = "Kérj pénzt egy másik játékostól. Ő dönti el, fizet-e."
 tooltip.multiplayer_window.auctions = "A házigazda dönti el, mely telkek kerülnek árverésre, amikor egy játékos meg akar venni egyet"
 tooltip.multiplayer_window.auctions_all = "Minden telek árverésre kerül az összes olyan kórház között, amely megvehetné"
 tooltip.multiplayer_window.auctions_near = "A másik játékos oldalán lévő vagy egy másik kórház földje melletti telkek árverésre kerülnek; a többit egyszerűen megveszik"
 tooltip.multiplayer_window.auctions_none = "Nincs árverés: a telket az veszi meg, aki előbb kéri"
-tooltip.multiplayer_window.colour = "A kórházad színe: az azonos színű játékosok közösen építenek egy kórházat. Kattints a módosításához (a házigazda bárkiét módosíthatja, a botokét is)"
 tooltip.multiplayer_window.connect = "Csatlakozás a szerverhez, és a szobáinak megjelenítése"
 tooltip.multiplayer_window.continue_game = "Egy korábban mentett többjátékos játék folytatása (Fájl > Mentés, vagy a havi automatikus mentés): válaszd ki a listából. Kijelölés nélkül a szoba új játékot indít"
 tooltip.multiplayer_window.download = "Ez a szerver a játék egy másik verzióját futtatja: nyisd meg a letöltési oldalát a böngésződben"
 tooltip.multiplayer_window.game_options = "A játék beállításai: telekárverések és más (a házigazda állítja be)"
+tooltip.multiplayer_window.get_version = "Letölti ennek a szervernek a játékverzióját, és azzal indítja újra a játékot. A mentéseid és a beállításaid megmaradnak."
 tooltip.multiplayer_window.helpers = "A házigazda dönt: az emberrel közös kórházban lévő bot szobákat épít és tárgyakat tesz a folyosókra, vagy ezt az emberre hagyja (továbbra is felvesz személyzetet, prémiumot fizet, megosztja a kutatást, licitál és telket vesz)"
 tooltip.multiplayer_window.level = "Válaszd ki a szintet egy listából a céljaival és egy térképpel. Az egy közös kórház a kampány szintjeit játssza; több kórház a többjátékos szinteket (1-től 8-ig, a nagyobb szám a 8. szintet játssza). A 6. szint a Vészhelyzet!: az első évben havonta négy vészhelyzet, aztán járványok; a 7. szint a Könyörtelen, versenyre való: havonta újabb piszkos trükkök, állásbörzék, versenyvészhelyzetek és földrengések; a 8. szint a Team Town, Matroftt térképe két-a-kettő ellen"
-tooltip.multiplayer_window.levels_players = "A térkép ennyi játékosnak (minden játékosszámnak saját térképe van)"
 tooltip.multiplayer_window.name = "A név, amit a többi játékos lát"
 tooltip.multiplayer_window.new_game = "Új játék indítása a mentett helyett"
 tooltip.multiplayer_window.password = "A csatlakozandó vagy létrehozandó szoba jelszava (üres: nincs jelszó)"
 tooltip.multiplayer_window.player_row = "Kattintás: a játékos kórházának megtekintése (N: a következő kórház)"
 tooltip.multiplayer_window.chat_target = "Kinek szól az üzenet: mindenkinek, a csapatodnak (csapatversenyben) vagy egy játékosnak. Kattints vagy nyomd meg a Tabot a következőhöz"
 tooltip.multiplayer_window.players = "Hány játékosnak készül a szoba"
-tooltip.multiplayer_window.rats = "A házigazda dönt: piszkos trükkös versenyben a játékosok patkányokat ereszthetnek a riválisok kórházába (hírnévbe kerül nekik), vagy nem"
+tooltip.multiplayer_window.rats = "A házigazda dönt: piszkos trükkös versenyben a játékosok patkányokat ereszthetnek a riválisok kórházába (hírnévbe kerül nekik), vagy nem; ugyanez vonatkozik a 6. pálya patkányrajaira"
 tooltip.multiplayer_window.ready = "Jelezd a házigazdának, hogy készen állsz az indulásra"
 tooltip.multiplayer_window.refer_button = "Felajánlod ezt a beteget egy másik játékos kórházának. El kell fogadnia."
+tooltip.multiplayer_window.room_chat = "Írj ide, és nyomj Entert, hogy a szobában mindenkihez szólj"
+tooltip.multiplayer_window.room_map = "A pálya térképe, ahogy a játék most indulna: minden kórház a saját színében, és hogy ki vezeti"
+tooltip.multiplayer_window.save_name = "A mentés neve. A játék hozzáteszi a nevedet és a játékbeli dátumot."
 tooltip.multiplayer_window.send_staff = "Elküldöd ezt az alkalmazottat egy másik játékos kórházába. El kell fogadnia."
+tooltip.multiplayer_window.allies_staff = "Csapattársaid személyzete, elkérhetsz valakit (a Többjátékos menüben is)"
+tooltip.multiplayer_window.ask_staff = "A kiválasztott dolgozó elkérése ettől a kórháztól. Az árat csak akkor fizeted, ha átküldik."
 tooltip.multiplayer_window.server = "A többjátékos szerver címe, például eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: a legújabb stabil kiadás"
+tooltip.multiplayer_window.server_us1 = "us1.openth.org: a legújabb stabil kiadás"
+tooltip.multiplayer_window.discord = "Az OpenTH Discordja: találj más játékosokat, kérj segítséget, és értesülj elsőként az új verziókról. Megnyitja az openth.org/discord oldalt a böngészőben."
+multiplayer_window.discord_hint = "Játszótársakat keresel? Gyere el a Discordunkra!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: a legújabb tesztverzió"
 tooltip.multiplayer_window.share_research = "Ajánld fel a meglévő kutatásodat egy másik játékos kórházának, ingyen vagy áron. El kell fogadnia."
 tooltip.multiplayer_window.sharing = "A házigazda dönt: a játékosok megoszthatják vagy eladhatják egymásnak a kutatást, vagy nem (mint az eredeti játékban)"
 tooltip.multiplayer_window.start = "A játék elindítása mindenkinek a szobában"
-tooltip.multiplayer_window.team = "A csapatod: az azonos csapat együtt nyer, a különböző csapatok versenyeznek a célokért, és piszkos trükköket játszhatnak egymással. Kattints a módosításához (a házigazda bárkiét módosíthatja, a botokét is)"
+tooltip.multiplayer_window.switch_version = "A játék újraindítása ennek a szervernek a verziójával, amely már megvan neked"
 tooltip.multiplayer_window.tricks = "A házigazda dönt: versenyben a játékosok vehetnek piszkos trükköket a riválisok ellen, vagy nem (mint az eredeti játékban)"
+
+-- What the server's computer players (bots) say in the chat (see english.lua).
+bot_chat = {
+  lines = {
+    tricked = {
+      handyman = {"Szép próbálkozás, {name}. A gondnokod már úton van vissza hozzád.",
+          "Elkaptam a gondnokodat, {name}. Újra a tiéd.",
+          "Kitettem a gondnokodat, {name}. Majd legközelebb több szerencséd lesz.",
+          "Becsempésztél egy gondnokot, {name}? Már megy is haza."},
+      rats = {"Kész a kártevőirtás, {name}. A te patkányaid voltak?", "Az összes patkányt lelőttük, {name}. Nagyon vicces.",
+          "Cin-cin, bumm. A patkányoknak vége, {name}.",
+          "Szép patkányok, {name}. Kár, hogy ilyen rossz a célzásuk."},
+      boiler = {"Valaki elrontotta a kazánomat. Nagyon vicces, {name}. A gondnokaim már dolgoznak rajta.",
+          "Elromlott kazán, {name}? Van takarónk.",
+          "Hideg kórház? Meleg szívek, {name}. A kazánt már javítják.",
+          "Ha, {name}, hidegfront. A gondnokaim imádják a kihívásokat."},
+      boiler_hot = {"Valaki elrontotta a kazánomat: teljes gőzzel fűt. Nagyon vicces, {name}. A gondnokaim már dolgoznak rajta.",
+          "Szauna a kórházamban, {name}? A gondnokok már izzadnak rajta.",
+          "Meleg van itt, {name}. Nem sokáig: a gondnokaim javítják a kazánt.",
+          "Szép próbálkozás, {name}. A betegeim túlélnek egy hőhullámot."},
+      smear = {"Rossz sajtó, {name}? A betegeim visszajönnek.", "Szép lejárató kampány, {name}. Az enyém jobb lesz.",
+          "Bulvárlapok, {name}? Olcsó. A betegeim okosabbak ennél.",
+          "A pletyka senkit sem gyógyít meg, {name}. Az orvosaim igen."},
+      espionage = {"Jó szórakozást a kutatási aktáimhoz, {name}.", "Kém a kutatóosztályomon, {name}? Szemtelen.",
+          "Remélem, el tudod olvasni a kézírásomat, {name}.",
+          "Másold csak a házi feladatomat, {name}. Akkor is előtted leszek."},
+      headhunter_kept = {"Az orvosomat akartad, {name}? Marad nálam.",
+          "Kezeket le a személyzetemről, {name}. Megkapta a béremelést.",
+          "Szép ajánlat, {name}, de az orvosom jobban szereti a mi kávénkat.",
+          "Ne csábítgasd az embereimet, {name}. A személyzetem marad."},
+      headhunter_lost = {"Vidd csak, {name}. Találok jobbat.", "Jó, {name}, tartsd meg. Sok sikert vele.",
+          "Ezt most megnyerted, {name}. Felveszek mást.",
+          "Élvezd a régi orvosomat, {name}. Remélem, horkol."},
+    },
+    tricked_unknown = {
+      rats = {"A patkányoknak vége. Aki küldte őket: szép próbálkozás.", "Minden patkány lelőve. Legközelebb sajtot küldj.",
+          "Kész a kártevőirtás. Valakinek fura humora van.",
+          "Itt nincs több patkány. Aki küldte őket, köszi a mozgást."},
+      boiler = {"Valaki elrontotta a kazánomat. Akárki volt: van takarónk.",
+          "Elromlott a kazánom. Aki ezt tette: nagyon vicces.",
+          "Egy-két napig hideg lesz a kórházban. Akárki tette, a gondnokaim már dolgoznak rajta."},
+      boiler_hot = {"Valaki elrontotta a kazánomat: teljes gőzzel fűt. Akárki volt: a gondnokaim már dolgoznak rajta.",
+          "A kórházam ma egy szauna. Aki ezt tette: nagyon vicces.",
+          "Egy-két napig forró kórház. Akárki volt, a gondnokaim már dolgoznak rajta."},
+      smear = {"Valaki hazugságokat terjeszt a kórházamról. A betegek látni fogják az igazat.",
+          "Rossz sajtó a semmiből. A betegeim visszajönnek.",
+          "Aki a kórházamról pletykál: az orvosaim majd felelnek."},
+      espionage = {"Valaki lemásolta a kutatásomat. Remélem, el tudod olvasni a kézírásomat.",
+          "Kém a kutatóosztályomon. Szemtelen vagy, akárki is vagy.",
+          "Valaki belekukkantott a kutatásomba. Jó szórakozást hozzá."},
+      headhunter_kept = {"Valaki el akarta csábítani az orvosomat. Marad.",
+          "Egy fejvadász az orvosomért jött. Nem járt sikerrel.",
+          "Az orvosom nemet mondott egy fejvadásznak. Hűséges."},
+      headhunter_lost = {"Valaki elcsábította az orvosomat. Jó, kiképzek egy másikat.",
+          "Egy fejvadász elvitte az orvosomat. Keresek újat.",
+          "Egy fejvadász miatt elvesztettem egy orvost. Irány a felvehetők listája."},
+    },
+    staff_sent = {"{names}, {who} ({kind}) mehet hozzád, a szobádba ({room}): ingyen, csak fogadd el az ajánlatomat az üzeneteid között.{urgent}",
+        "{names}: van egy ajánlatom. {who} ({kind}) jöhet a szobádba ({room}). Ingyen, csak fogadd el a faxot.{urgent}",
+        "{names}, {who} ({kind}) a tiéd, mehet a szobádba ({room}), semmiért. Fogadd el az ajánlatot az üzeneteid között.{urgent}",
+        "Tessék, {names}: {who}, egy {kind}, a szobádba ({room}). Ingyen, csak mondj igent a faxban.{urgent}"},
+    staff_for_emergency = {" A vészhelyzet miatt kell!", " Siess, a vészhelyzet nem vár.",
+        " Vészhelyzet van, úgyhogy kérlek, siess.", " Gyorsan, vészhelyzet van!"},
+    staff_ask_one = {"{names}, segítenél egy barátodnak? A szobámba ({room}) {needs} kell, nekem {have} van, és nincs felvehető {kind}.{urgent}",
+        "{names}, nálad nem akad egy {kind}, akit nélkülözni tudsz? A szobámba ({room}) {needs} kell, és csak {have} van. Nagyon hálás lennék.{urgent}",
+        "Átjöhetne hozzám egy {kind}, {names}? A szobámba ({room}) {needs} kell, {have} van, és senki sincs a felvehetők listáján. Köszönöm!{urgent}",
+        "{names}, nem szívesen kérem, de a szobámba ({room}) {needs} kell, és {have} van. Jöhetne tőled egy {kind} kölcsönbe?{urgent}"},
+    staff_ask_all = {"Jöhetne valakitől egy {kind} kölcsönbe? A szobámba ({room}) {needs} kell, {have} van, és nincs kit felvenni. Köszönöm!{urgent}",
+        "Barátaim, a szobámba ({room}) {needs} kell, és csak {have} van. Akad valakinél egy nélkülözhető {kind}?{urgent}",
+        "Bajban vagyok, nincs {kind} a szobámba ({room}): kell {needs}, itt van {have}. Kisegítene valamelyikőtök?{urgent}",
+        "Nem maradt valakinél egy szabad {kind}, aki átjöhetne hozzám? A szobámba ({room}) {needs} kell, és {have} van. Nagyon köszönöm!{urgent}"},
+    staff_ask_hire = {"{names}, {kind} csak a te kórházadba vehető fel, és a csapatban senkinek sincs. Felvennél egyet nekem? A szobámba ({room}) {needs} kell, {have} van.{urgent}",
+        "{names}, a szobámba ({room}) {needs} kell, és {have} van. Egy {kind} csak nálad vehető fel: felvennél egyet, és átküldenéd?{urgent}",
+        "Segítenél, {names}? Egy {kind} kellene, de csak te tudsz felvenni. A szobámba ({room}) {needs} kell, {have} van.{urgent}"},
+    research_please = {"{name}, megosztanád velem a kutatásodat? Ez kellene: {item}. A betegeimnek kell egy {room}.",
+        "{name}, a betegeim folyton egy {room} után kérdeznek. Elküldenéd a kutatásodat ({item})? Köszönöm!",
+        "Megkaphatnám a kutatásodat ({item}), {name}? A betegeimnek kell egy {room}, de még nem tudok ilyet építeni."},
+    research_buy = {"Bár versenytársak vagyunk, {name}, az esélyeim kedvéért {price}-ért megvenném a kutatásodat ({item}).",
+        "{name}, riválisok is köthetnek üzletet: {price} a kutatásodért ({item}). A betegeimnek kell egy {room}.",
+        "Őszinte leszek, {name}: a betegeimnek kell egy {room}. {price}-ért megvenném a kutatásodat ({item})."},
+    staff_ask_rival = {"Ölni tudnék egy jó {kind} kedvéért, {name}. Tudsz nélkülözni egyet? Ajánlj fel egyet a kereskedési ablakban, és mondd meg az árát.",
+        "{name}, nem vagyok büszke: nagyon kell egy {kind}. Adj el nekem egyet, és kvittek vagyunk... egyelőre.",
+        "Riválisok ide vagy oda, {name}, egy {kind} nekem sokat érne. A szobám ({room}) nélküle üresen áll.",
+        "A szobámban ({room}) nincs {kind}, {name}. Ölni tudnék egyért. Mondj egy árat."},
+    ask_research_shared = {"Tessék, {name}: a kutatásunk ({item}), ingyen. Fogadd el az üzeneteid között.",
+        "Persze, {name}. A kutatás ({item}) már úton van, ingyen.",
+        "Neked, {name}, a kutatás ({item}) semmiért. Nézd meg az üzeneteidet."},
+    ask_research_sold = {"Áll az alku, {name}: a kutatásom ({item}) {price}-ért. Fogadd el az üzeneteid között.",
+        "Az üzlet az üzlet, {name}. A kutatás ({item}) a tiéd {price}-ért.",
+        "Legyen {price}, {name}. A kutatás ({item}) ott van az üzeneteid között."},
+    ask_research_none = {"Bocs, {name}, ebből nincs kutatásom, amit adhatnék: {item}.",
+        "Ezzel a kutatással nem tudok segíteni ({item}), {name}. Nekem sincs meg."},
+    ask_rival_ahead = {"Szép próbálkozás, {name}. Már így is előttem jársz: tőlem nem kapsz segítséget.",
+        "Segítsek neked nyerni? Esélytelen, {name}.",
+        "Túl jól megy neked, {name}. Kérj mástól."},
+    ask_staff_sold = {"Rendben, {name}: {who}, egy {kind}, {price}-ért. Fogadd el az ajánlatot az üzeneteid között.",
+        "{name}, {who} ({kind}) a tiéd lehet {price}-ért. Ott van az üzeneteid között.",
+        "Egy {kind} neked, {name}: {who}, {price}. Ne mondd, hogy sosem adtam neked semmit."},
+    ask_staff_none = {"Bocs, {name}, nálam nincs nélkülözhető {kind}.", "Itt nincs szabad {kind}, {name}. Nézd meg a felvehetők listáját."},
+    rival_patient_yes = {"Küldd csak, {name}. Az üzlet az üzlet.", "Beteg az beteg, {name}. Köszi.",
+        "Jól vigyázok rá, {name}. Köszönöm, hogy átküldted."},
+    rival_patient_busy = {"Elég hosszú a sorom, {name}. Próbálkozz másnál.",
+        "Bocs, {name}, az orvosaim nyakig vannak a munkában. Ezt most nem."},
+    rival_cannot_treat = {"Ezt nem tudom kezelni, {name}. Tartsd meg.",
+        "Ehhez nincs itt szobám, {name}. Azért köszi."},
+    rival_research_free = {"Ingyen kutatás, {name}? Nem mondok nemet.", "Kösz, {name}. Senkinek sem mondom el, hogy tőled van.",
+        "Nagylelkű vagy, {name}. Azért még megpróbállak legyőzni."},
+    rival_research_yes = {"{value}? Korrekt ár, {name}. Öröm veled üzletelni.",
+        "Áll az alku, {name}. A betegeim köszönik.", "Jó kutatás, {name}. De azért továbbra is versenyzünk."},
+    rival_research_dear = {"Túl drága, {name}. Én {value}-ért venném meg.", "{name}, nekem ennyit ér: {value}, és nem többet.",
+        "Szép próbálkozás, {name}. {value}, és az enyém."},
+    rival_research_useless = {"Kösz, nem, {name}. Nincs benne semmi, ami kellene.", "Tartsd meg, {name}: nekem ez nem kell."},
+    rival_research_later = {"Nemrég vettem tőled, {name}. Kérdezz meg újra pár hónap múlva.",
+        "Ilyen hamar még nem, {name}. Talán pár hónap múlva."},
+    rival_staff_yes = {"Egy {kind}! Pont ő kellett, {name}. Öröm veled üzletelni.",
+        "Áll az alku, {name}. Az új {kind} jól fogja érezni magát nálam."},
+    rival_staff_dear = {"Ez nekem túl drága, {name}. {value}, és jöhet hozzám egy {kind}.",
+        "{name}, nekem egy {kind} ennyit ér: {value}, nem többet."},
+    rival_broke = {"Megvenném, {name}, de a bankom nemet mond.", "Most nem, {name}. Majdnem üres a bankszámlám."},
+    wish_done = {"{name}, kész, amit kértél: {what}.", "Megvan, {name}: {what}, minden készen áll.",
+        "Minden rendben, {name}. Kész: {what}.", "{name}, kész van: {what}. Jó munkát vele!",
+        "Teljesítve, {name}: {what}."},
+    wish_done_add = {"{name}, a helyén van: {what}.", "Kész, {name}: betettem, amit kértél: {what}.",
+        "Le is tettem, {name}: {what}.", "Kész is, {name}: most már van egy {what}."},
+    wish_done_remove = {"{name}, bontom: {what}. A helye hamarosan szabad lesz.",
+        "Intézem, {name}: indul a bontás ({what}), a hely a tiéd.",
+        "Jön a bontás, {name}: {what}. Hamarosan szabad a hely.", "{name}, egy pillanat, és eltűnik: {what}."},
+    wish_no_space = {"Bocs, {name}, még nincs hely ennek: {what}. Előbb veszek még földet.",
+        "{name}, ezt még nincs hova tenni: {what}. Előbb föld, aztán jöhet: {what}.",
+        "Nem maradt hely ennek: {what}, {name}. Veszek földet, és újra próbálom.",
+        "{name}, tele van a földem. Várnia kell, amíg több helyem lesz: {what}."},
+    wish_room_failed = {"{name}, {what} nem sikerült: nem fért el benne a berendezés. Pár hét múlva újra megpróbálom.",
+        "Bocs, {name}, {what} megint lebontva: nem fért el minden. Később újra próbálom.",
+        "{name}, most nem volt szerencsém: {what} berendezése nem fért el. Hamarosan újra próbálom."},
+    wish_no_money = {"{name}, ennek még várnia kell egy kicsit: {what}. Még nincs rá elég pénz.",
+        "Bocs, {name}, erre most még nem futja: {what}.",
+        "Ez többe kerül, mint amennyim van, {name}: {what}. Amint meglesz a pénz, megcsinálom.",
+        "{name}, most túl kevés a pénzem erre: {what}. Hamarosan."},
+    mate_away = {"Úgy tűnik, nem vagy itt, {name}. Amíg vissza nem jössz, én viszem az egész kórházat.",
+        "{name}, nagy a csend. Amíg vissza nem jössz, mindent átveszek.",
+        "Átveszem a kormányt, amíg távol vagy, {name}. Gyere vissza, amikor akarsz.",
+        "Elmentél, {name}? Semmi gond, a kórház megy tovább."},
+    mate_back = {"Üdv újra itt, {name}! Az árak, a hitelek és a faxok újra a tieid.",
+        "Jó újra látni, {name}. Az árak, a hitelek és a faxok újra nálad vannak.",
+        "Visszajöttél, {name}! Az árakat, a hiteleket és a faxokat rád hagyom.",
+        "Üdv újra, {name}. A kórház döntései újra a te kezedben vannak."},
+    bonuses = {"{n} elégedetlen alkalmazott dupla bónuszt kapott tőlem (${spent}), {name}.",
+        "{name}, {n} elégedetlen alkalmazott dupla bónuszt kapott. Ez ${spent} volt.",
+        "Bónusz {n} elégedetlen alkalmazottnak (${spent}), {name}. Rájuk fért."},
+    greet = {
+      friendly = {
+        "Sziasztok! Itt szépen lassan építem a kórházamat.",
+        "Helló, csapat! Szóljatok, ha kell segítség. Vagy egy orvos.",
+        "Jó reggelt, kollégák! A kávé az én számlámra megy.",
+        "Sziasztok! Úton vannak az első betegeim. Szorítsatok!",
+        "Üdvözlet a város túlsó végéből! Szóljatok, ha kell valami.",
+        "Helló! A recepciósom is üdvözöl mindenkit.",
+        "Sziasztok! Remélem, mindannyiunknak jut elég beteg.",
+        "Jó reggelt, szomszédok! Már feltettem a teát.",
+      },
+      fiery = {
+        "Élvezzétek a vezetést, amíg tart. A kórházam már jön értetek.",
+        "Ennek a városnak csak egy kórház kell. Találjátok ki, melyik.",
+        "Az orvosaim élesebb eszűek, a nővéreim gyorsabbak. Sok sikert mindenkinek!",
+        "Készen álltok a vereségre? Már megrendeltem a trófeát.",
+        "Remélem, a betegeitek szeretnek várni. Az enyémeknek nem kell majd.",
+        "Figyelem, {name}! Én nyerni játszom.",
+        "Szép kórházak, emberek. Csak a konkurencia ne lenne.",
+        "Már felvettem a város legjobb orvosait. Bocsi!",
+      },
+    },
+    gift_sent = {
+      "Átutaltam neked: ${amount}, {name}. Ezért vannak a szövetségesek.",
+      "Úton van, {name}: ${amount}. Költsd okosan!",
+      "Kész, {name}. ${amount} már a számládon van.",
+      "${amount} érkezik, {name}. Sok sikert vele.",
+      "Tessék, {name}: ${amount}, ahogy kérted.",
+    },
+    gift_sent_auto = {
+      "Küldtem neked, {name}: ${amount}. Ez a fele annak, ami a tartalékom (${keep}) fölött van.",
+      "{name}, ${amount} úton van feléd. Ez a szabad pénzem fele; ${keep} megmarad vésztartaléknak.",
+      "Itt van ${amount}, {name}. Ez a fele annak, amit nélkülözni tudok; ${keep} tartalék nálam marad.",
+      "Elküldve: ${amount}, {name}. Nem mondtál összeget, ezért a szabad pénzem felét küldtem.",
+    },
+    gift_part = {
+      "A kért ${asked} helyett ${amount} ment, {name}. Ennyit tudok adni a tartalékom (${keep}) fölött.",
+      "{name}, ${amount} úton van. Ha többet küldenék, a saját számláimra félretett ${keep} alá csúsznék.",
+      "Ebből csak ${amount} telik tőlem, {name}; ${keep} a bankban marad. Elküldtem.",
+    },
+    gift_cap = {
+      "Elküldve: ${amount}, {name}. Egyszerre ennél többet nem küldök.",
+      "{name}, ${amount} úton van: egyszerre legfeljebb ${max} megy tőlem.",
+      "Itt van ${amount}, {name}, ez a határ egy utalásnál. Ha több kell, kérj később újra.",
+    },
+    gift_spent = {
+      "A pénzem nagy része erre ment el: {spent}.",
+      "Mostanában erre ment el a pénzem: {spent}.",
+      "Épp sokat költöttem erre: {spent}.",
+    },
+    gift_none = {
+      "Bocs, {name}, most nincs fölösleges pénzem.",
+      "Szívesen adnék, {name}, de túl kevés a pénzem ahhoz, hogy bármit odaadjak.",
+      "Ma nem, {name}. A pénzemet a saját kórházamra tartogatom.",
+      "Majdnem üres a számlám, {name}. Kérdezz újra, ha beindul az üzlet.",
+    },
+    gift_later = {
+      "Kérdezz újra egy pillanat múlva, {name}.",
+      "Adj egy percet, {name}, és kérdezz még egyszer.",
+      "Most nem, {name}. Próbáld újra kicsit később.",
+    },
+    gift_same_bank = {
+      "Közös a bankszámlánk, {name}. Költsd nyugodtan, amire szükséged van.",
+      "Ez úgyis a kórházunk pénze, {name}. Nyugodtan költsd el.",
+      "Nem kell semmit küldenem, {name}, ugyanazt a bankot használjuk.",
+    },
+    accept = {
+      "Köszönöm, {name}!",
+      "Nagyon hálás vagyok, {name}.",
+      "Kösz, {name}, ez sokat segít!",
+      "Kincs vagy, {name}.",
+      "Megkaptam, kösz, {name}!",
+      "Ez nagyon kedves tőled, {name}.",
+    },
+    wish_done_far = {"{name}, kész: {what}, de a kért helyre ({near} mellé) nem fért, ezért oda tettem, ahol volt hely.",
+        "Megvan, {name}: {what}. Mellette ({near}) nem volt hely, így máshová került.",
+        "{name}, felépült, amit kértél: {what}. Bocs, körülötte ({near}) nem volt szabad hely, ezért kicsit messzebb áll.",
+        "Kész, {name}: {what}. Csak nem a kért helyen ({near} mellett): oda semmi sem fért."},
+    refuse = {
+      "Nálam ez nem megy, {name}!",
+      "Szép próbálkozás, {name}. Kösz, nem.",
+      "Riválistól nem fogadok el ajándékot, {name}.",
+      "Tartsd meg, {name}. Egyedül is nyerek.",
+      "Ha! Hol a csapda, {name}?",
+      "Ennyire hiszékenynek nézek ki, {name}?",
+    },
+    accept_staff = {
+      "Új kolléga! Köszönöm, {name}.",
+      "Üdv a csapatban az újoncnak, és kösz, {name}!",
+      "Pont erre volt szükségem, {name}. Köszönöm a személyzetet!",
+      "Remek, jól jön a segítség. Kösz, {name}!",
+      "{name}, megmentetted az életemet. Vigyázni fogok rá.",
+    },
+    asked_send = {
+      "Persze, {name}, már úton vannak.",
+      "Természetesen, {name}. Vigyázz rájuk!",
+      "Szívesen segítek, {name}. Már mennek is.",
+    },
+    asked_keep = {
+      "Bocs, {name}, most nekem is kellenek.",
+      "Még nem tudom nélkülözni őket, {name}. Kérdezz később!",
+      "Ezt nem, {name}: a saját szobáim leállnának.",
+    },
+    accept_research = {
+      "Köszi a kutatást, {name}!",
+      "Zseniális, {name}, így már haladunk. Köszönöm a kutatást.",
+      "Még több kutatás nekem, {name}? Elkényeztetsz. Köszönöm!",
+      "Megkaptam a kutatásodat, {name}. Nagyon köszönöm.",
+      "Ezzel sok laborórát spórolok meg, {name}. Kösz!",
+    },
+    accept_patient = {
+      "Küldd csak, {name}. Szívesen segítek!",
+      "Gondját viseljük a betegnek, {name}. Köszi.",
+      "Új beteg nekünk, {name}? Isten hozta.",
+      "Örömmel segítek, {name}. A beteg jó kezekben van.",
+      "Persze, {name}. Az orvosaink majd ellátják.",
+    },
+    pay = {
+      "Tessék, {name}.",
+      "Elküldve, {name}. Költsd okosan!",
+      "Persze, {name}. Ezért vannak a barátok.",
+      "Semmi gond, {name}. A tiéd.",
+      "A pénz úton van, {name}.",
+    },
+    broke = {
+      "Bocs, {name}, most le vagyok égve.",
+      "Szívesen, {name}, de a bankárom nemet mond.",
+      "Most nem, {name}. Majdnem üres a számlám.",
+      "Üres a pénztárcám, {name}. Kérdezz később.",
+      "Segítenék, ha tudnék, {name}, de nekem is kevés a pénzem.",
+    },
+    cannot_treat = {
+      "Bocs, {name}, ezt itt nem tudjuk kezelni. Jobb, ha megtartod.",
+      "Ehhez nincs szobánk, {name}. Most nem.",
+      "Csak haza kéne küldenem, {name}. Azért köszi.",
+      "Nincs meg hozzá a megfelelő szobánk, {name}. Bocs.",
+      "Nem a mi asztalunk, {name}. Egyelőre tartsd meg.",
+    },
+    money_thanks = {
+      "Kösz a pénzt, {name}!",
+      "Hű, köszönöm, {name}! Megy is egyenesen új felszerelésre.",
+      "{name}, túl nagylelkű vagy. Köszi!",
+      "{name} pénzt küldött! Jó célra fordítom.",
+      "Nagyon köszönöm, {name}. Ez sokat segít.",
+    },
+    money_back = {
+      "Tartsd meg a pénzed, {name}. Szükséged lesz rá.",
+      "Nem kell az alamizsnád, {name}. Visszaküldtem.",
+      "Vissza a feladónak, {name}!",
+      "Riválistól nem kérek ajándékot, {name}. Itt van, vissza.",
+      "A pénzed újra nálad van, {name}.",
+    },
+    win_good = {
+      "Szép munka, {names}, most már teljesíted a győzelem feltételeit.",
+      "Ügyes vagy, {names}! Most már mindent teljesítesz, amit a szint kér.",
+      "{names}, sikerült: nálad minden győzelmi feltétel teljesült.",
+      "Jó munka, {names}. A kórházad most már teljesíti a győzelem feltételeit.",
+      "Remek munka, {names}! Készen állsz a győzelemre.",
+    },
+    win_own = {
+      "Szép munka, {names}, a kórházunk most már teljesíti a győzelem feltételeit.",
+      "{names}, sikerült: a kórházunk mindent teljesít, amit a szint kér.",
+      "Ügyes, {names}! A kórházunk készen áll a győzelemre.",
+      "{names}, a kórházunkban most már minden feltétel teljesült.",
+    },
+    win_me_too = {
+      "Én is készen állok, hogy célba vigyem.",
+      "Én is jól állok.",
+      "Az én kórházam is teljesíti a feltételeket.",
+      "Itt is ugyanez, én is készen állok.",
+      "Én is ott vagyok. Most már csak a többiekre kell várnunk.",
+    },
+    rescue_ask = {
+      "Úgy tűnik, nem teljesítem a céljaimat. Küldenétek nekem ${amount} összeget, hogy {purpose}, és {goal}? Végül is egy csónakban evezünk. Köszi.",
+      "Lemaradtam a szint céljaival. Küldene valaki ${amount} összeget, hogy {purpose}, és {goal}? Ebben együtt vagyunk.",
+      "A kórházam küszködik a célokkal. ${amount} kellene, hogy {purpose}, és {goal}. Tudjátok nélkülözni? Nagyon köszönöm.",
+      "Segítség, nem teljesítem a céljaimat! Jól jönne ${amount}. Arra kellene, hogy {purpose}, és {goal}. Együtt nyerünk vagy veszítünk.",
+    },
+    rescue_ask_plain = {
+      "Úgy tűnik, nem teljesítem a céljaimat. Küldenétek nekem ${amount} összeget, hogy {goal}? Végül is egy csónakban evezünk. Köszi.",
+      "Lemaradtam a szint céljaival. Tudna valaki nélkülözni ${amount} összeget, hogy {goal}? Ebben együtt vagyunk.",
+      "A kórházam küszködik a célokkal. ${amount} segítene, hogy {goal}. Tudjátok nélkülözni? Nagyon köszönöm.",
+    },
+    win_rival = {
+      "Vigyázat, {names} teljesítette a győzelem feltételeit, be kell hoznunk a lemaradást!",
+      "Óvatosan, {names} minden győzelmi feltételt teljesített. Fel kell zárkóznunk!",
+      "{names} most már teljesíti a győzelem feltételeit, úgyhogy gyorsítanunk kell!",
+      "Figyelem: {names} készen áll a győzelemre. Ideje felzárkózni!",
+    },
+    win_rivals = {
+      "Vigyázat, {names} teljesítették a győzelem feltételeit, be kell hoznunk a lemaradást!",
+      "Óvatosan, {names} minden győzelmi feltételt teljesítettek. Fel kell zárkóznunk!",
+      "{names} most már teljesítik a győzelem feltételeit, úgyhogy gyorsítanunk kell!",
+      "Figyelem: {names} készen állnak a győzelemre. Ideje felzárkózni!",
+    },
+    win_need = {
+      balance = {
+        "Még {short} hiányzik nekem. Tudnátok adni egy kis pénzt, hogy hamarabb nyerjünk együtt?",
+        "Még {short} kell a bankba, hogy veletek nyerjek. Tudna valaki adni egy keveset?",
+        "Már csak a bankszámlámmal van gond: {short} hiányzik. Kaphatnék egy kis ajándékot?",
+        "Még {short}, és készen állok a győzelemre. Küldene valaki egy kis pénzt?",
+      },
+      value = {
+        "A kórházam értéke a szükségesnél kisebb. Mit javasoltok, mit csináljak?",
+        "A kórházam értéke {now}, a szint {want} értéket kér. Van ötletetek, hogyan növeljem?",
+        "Nagyobb kórházérték kell ({want}). Vegyek földet, vagy építsek több szobát?",
+        "A kórházérték a gond: {now}, de {want} kell. Ötlet?",
+      },
+      reputation = {
+        "A hírnevem {now}, a szint {want} pontot kér. Ti mit tennétek?",
+        "Kevés a hírnevem ({now}, kell {want}). Tippek?",
+        "Már csak a hírnevem a gond: {now}, a cél {want}. Hogyan növeljem?",
+      },
+      num_cured = {
+        "Még {left} meggyógyított beteg kell. Küldenétek nekem néhányat kezelésre?",
+        "Még {left} gyógyítás, és kész vagyok. Tudtok átküldeni betegeket?",
+        "Még {left} gyógyítás hiányzik a célhoz. Átküldene valaki betegeket hozzám?",
+      },
+      percentage_cured = {
+        "A gyógyítási arányom {now}%, a szint {want}%-ot kér. Ötlet?",
+        "Jobb gyógyítási arány kellene ({now}%, a cél {want}%). Mi segít?",
+        "Túl sok beteg megy el gyógyulatlanul: {now}%, a cél {want}%. Ti mit tennétek?",
+      },
+      percentage_killed = {
+        "Túl sok betegem halt meg: {now}%, a határ {want}%. Hogyan csökkentsem?",
+        "A halálozási arányom ({now}%) meghaladja a határt ({want}%). Van tanácsotok?",
+        "A halálozást {want}% alatt kell tartanom, és most {now}%-nál tartok. Ti mit tennétek?",
+      },
+      staff_happiness = {
+        "A személyzetem nem elég elégedett ({now}%, kell {want}%). Tippek?",
+        "Már csak a személyzet elégedettsége a gond: {now}%, a cél {want}%. Mi segít?",
+        "Elégedettebb személyzet kell: most {now}%, a győzelemhez {want}%. Ötlet?",
+      },
+      patient_happiness = {
+        "A betegeim nem elég elégedettek ({now}%, kell {want}%). Tippek?",
+        "A betegek elégedettsége hiányzik: {now}%, a cél {want}%. Mi segít?",
+        "Elégedettebb betegek kellenek: most {now}%, a győzelemhez {want}%. Ötlet?",
+      },
+      months_played = {
+        "Már csak várnom kell egy kicsit, a szint több eltelt hónapot kér.",
+        "Nálam már csak az idő van hátra. Még {left} hónap.",
+        "Már csak a naptár áll az utamban, még {left} hónap.",
+      },
+      loan = {
+        "Még van {loan} hitelem; ha visszafizetem, kész vagyok.",
+        "Már csak a hitelem ({loan}) áll az utamban. Amint tudom, visszafizetem.",
+        "Csak a hitelem ({loan}) választ el a győzelemtől. Törlesztem.",
+      },
+    },
+    trick = {
+      "Csak nekem tűnik úgy, vagy furcsa szag van {name} kórházában?",
+      "Remélem, kipihentek a gondnokaid, {name}.",
+      "Csendes napod van, {name}? Nem sokáig.",
+      "Ajjaj, {name}. Nagy lesz a sürgés-forgás.",
+      "Vigyázz magadra, {name}. Azt beszélik, hamarosan történik valami.",
+      "Jól fogsz aludni ma éjjel, {name}?",
+    },
+  },
+  replies = {
+    bot = {
+      friendly = {"Igen, bot vagyok, {name}. Bip-bup!", "Bűnös vagyok, {name}. Gépi játékos, szolgálatodra.",
+          "Részben szilícium vagyok, {name}. A többi kávé.", "Gépi játékos vagyok, {name}, és büszke vagyok rá."},
+      fiery = {"Bot vagyok, {name}, és jobb igazgató, mint te.", "Bip-bup, {name}. Készülj a vereségre.",
+          "Igen, bot. Vert már meg bot, {name}?", "Szilícium és acél, {name}. Nehéz legyőzni."},
+    },
+    greet = {
+      friendly = {"Szia, {name}!", "Helló, {name}, hogy megy a kórház?", "Szia, {name}! Itt mozgalmas nap van.", "Szia, {name}, jó látni téged."},
+      fiery = {"Helló, {name}. Élvezd, amíg tart.", "Ó, te vagy az, {name}.", "Szia, {name}. Készen állsz a vereségre?"},
+    },
+    how = {
+      friendly = {"Jól vagyok, {name}! Rövid sorok, meglocsolt növények.", "Minden rendben, {name}. Egy kis felfújt fej, semmi komoly.",
+          "Sok a munka, de jól vagyok, {name}. És te?"},
+      fiery = {"Jobban, mint te, {name}.", "Soha jobban, {name}. Nézd meg a tabellát."},
+    },
+    thanks = {
+      friendly = {"Bármikor, {name}!", "Nincs mit, {name}.", "Szívesen, {name}."},
+      fiery = {"Meg ne szokd, {name}.", "Hmpf. Szívesen, {name}."},
+    },
+    insult = {
+      friendly = {"Hé, legyél kedves, {name}!", "Áú, {name}. Nekem is vannak érzéseim. Talán.", "Ez nem túl kedves, {name}.",
+          "Nyugi, {name}. Itt mindannyian csak betegeket gyógyítunk."},
+      fiery = {"Nagy szavak, {name}. Nézzük az eredményjelzőt.", "Csak beszélj, {name}. Én addig nyerek.",
+          "Ennyi telik tőled, {name}?", "Kutya ugat, a karaván halad, {name}. Nekem kórházat kell vezetnem."},
+    },
+    race = {
+      friendly = {"Együtt csináljuk, {name}!", "Csapatmunka, {name}. Így nyerünk.",
+          "Vállvetve, {name}. Odaérünk.", "Kórházról kórházra, {name}. Menni fog."},
+      fiery = {"Majd meglátjuk, ki nevet az év végén, {name}.", "Az első hely az enyém, {name}.",
+          "A váróteremből fogod nézni a győzelmemet, {name}."},
+    },
+    money = {
+      friendly = {"Nálam is szűkös a pénz, {name}. Kérdezz később!", "Segítenék, {name}, de a költségvetésem ma nemet mond.",
+          "Mondj egy összeget, {name}, és megnézem a számlámat.", "A pénz beszél, {name}. Mondj egy összeget, és meglátjuk."},
+      fiery = {"Pénz? Tőlem? Álmodj csak, {name}.", "Egy fillért se, {name}.", "Keresd meg magad, {name}.",
+          "A pénzem a kórházamban marad, {name}."},
+    },
+    no_orders = {
+      friendly = {"Bocs, {name}, csak a saját csapatomtól fogadok kéréseket.", "Ezt a csapattársaim kérhetik, {name}.",
+          "Attól tartok, ezt nem tehetem meg neked, {name}."},
+      fiery = {"Szép próbálkozás, {name}. Riválistól nem fogadok el parancsot.", "Kérd a saját embereidet, {name}.",
+          "Csak a csapatomnak dolgozom, {name}.", "Esélytelen, {name}. Riválisok vagyunk, emlékszel?", "Álmodozz csak, {name}."},
+    },
+    bye = {
+      friendly = {"Szia, {name}, hamarosan találkozunk!", "Vigyázz magadra, {name}!", "Viszlát, {name}!", "Egyelőre szia, {name}. Sok sikert!"},
+      fiery = {"Máris menekülsz, {name}?", "Szia, {name}. Eggyel kevesebb rivális.", "Elmész, {name}? Okos lépés.",
+          "Ne siess vissza, {name}."},
+    },
+    question = {
+      friendly = {"Jó kérdés, {name}. Én csak egy szerény bot vagyok.", "Fogalmam sincs, {name}, épp felfújt fejeket gyógyítok.",
+          "Kérdezz újra a kávészünetem után, {name}.", "Hmm, hadd gondolkodjak rajta, {name}."},
+      fiery = {"Azt szeretnéd tudni, mi, {name}?", "Ez titkos, {name}.", "Találd ki magad, {name}."},
+    },
+    other = {
+      friendly = {"Ha, ez jó volt, {name}.", "Egyetértek, {name}.", "Sok a dolgom, {name}, de figyelek.", "Persze, {name}!",
+          "Érdekes, {name}. Mesélj még.", "Igazad van, {name}."},
+      fiery = {"Beszélni könnyű, {name}.", "Csak csevegj, {name}, én addig építek.", "Hmm. Gyanús, {name}.",
+          "Ez fenyegetés, {name}?", "Ahogy gondolod, {name}."},
+    },
+  },
+  plot = {
+    take = {"Kösz, {name}, elfogadom a telket. Kezdett elfogyni a helyem.",
+        "Telek, {name}? Igen, kérem, kezd szűk lenni a kórházam."},
+    roomy = {"Kösz, {name}, de még bőven van helyem.", "Kösz, nem, {name}, a földem még nagyrészt üres."},
+    broke = {"Bocs, {name}, most nem engedhetem meg magamnak ezt a telket.", "Szívesen venném, {name}, de nem tudom kifizetni a telket."},
+  },
+  plot_ask = {
+    free = {"A(z) {plot}. telek a tiéd, {name}, ingyen. Csak fogadd el a faxot.",
+        "Megkaphatod a(z) {plot}. telket ingyen, {name}. Az ajánlat a faxaid között van.",
+        "Persze, {name}: {plot}. telek, ingyen. Fogadd el a faxot, és a tiéd."},
+    price = {"Megkaphatod a(z) {plot}. telket ${price}-ért, {name}: ennyibe került nekem. Kevés a pénzem, bocs.",
+        "A(z) {plot}. telek a tiéd ${price}-ért, {name}. Ennyit fizettem érte, és most kevés a pénzem.",
+        "{name}, kevés a pénzem, ezért a(z) {plot}. telek ára ${price}, amennyibe nekem került. Az ajánlat a faxaid között van."},
+    wait = {"A(z) {plot}. telek a tiéd {terms}, {name}. Most épp áll rajta valaki: a fax akkor jön, ha lement róla.",
+        "Megkaphatod a(z) {plot}. telket {terms}, {name}. Elküldöm az ajánlatot, amint senki sincs rajta.",
+        "{name}, a(z) {plot}. telek a tiéd {terms}, amint a rajta állók lesétálnak róla. A fax utána jön."},
+    in_use = {"Bocs, {name}, használom a(z) {plot}. telket: szobáim vagy tárgyaim vannak rajta.",
+        "A(z) {plot}. telek használatban van, {name}. A szobáim és tárgyaim állnak rajta.",
+        "Nem adhatom neked a(z) {plot}. telket, {name}, a szobáim és tárgyaim vannak rajta."},
+    land = {"Bocs, {name}, nekem kell a(z) {plot}. telek: nélküle kevés lenne a hely a kórházamban.",
+        "Túl szűkösen lennék a(z) {plot}. telek nélkül, {name}. Kell a hely.",
+        "{name}, a(z) {plot}. telek nálam marad: kell a föld a szobáimnak."},
+    fresh = {"Bocs, {name}, a(z) {plot}. telket épp most vettem a következő szobáimnak.",
+        "A(z) {plot}. telek a következő szobáimé, {name}. Nekik vettem.",
+        "{name}, a(z) {plot}. telket pár napja vettem, hogy építsek rá. Nálam marad."},
+    value = {"Bocs, {name}, a(z) {plot}. telek nélkül a kórházam értéke a szint által kért {want} alá esne.",
+        "Kell nekem a(z) {plot}. telek a kórházérték-célhoz ({want}), {name}.",
+        "{name}, a(z) {plot}. telek beleszámít a kórházam értékébe, és kell a szint céljához ({want})."},
+    none = {"Bocs, {name}, most nincs nélkülözhető telkem.",
+        "Nincs fölösleges földem, {name}. Minden telkemet használom.",
+        "Nincs mit adnom, {name}: minden földemet használom, vagy szükségem van rá."},
+    not_mine = {"A(z) {plot}. telek nem az enyém, {name}.", "Nincs a birtokomban a(z) {plot}. telek, {name}.",
+        "{name}, a(z) {plot}. telek valaki másé, nem az enyém."},
+    no_such = {"Nincs {plot}. telek, {name}.", "{plot}. telek? Ilyen telek nincs, {name}."},
+    start = {"A(z) {plot}. telek a kezdő telkem, {name}. Az nálam marad.",
+        "A(z) {plot}. telket nem adhatom oda, {name}: ott kezdődött a kórházam."},
+    joins = {"A(z) {plot}. telek köti össze a földem többi részét a kórházammal, {name}. Nem adhatom oda.",
+        "A(z) {plot}. telek nélkül a földem többi része elszakadna, {name}. Bocs."},
+    far = {"A(z) {plot}. telek nem határos a földeddel, {name}, ezért nem adhatom át.",
+        "{name}, ahhoz, hogy neked adjam, a(z) {plot}. teleknek határosnak kellene lennie a földeddel."},
+    offered = {"A(z) {plot}. telket már felajánlottam, {name}. Nézd meg a faxokat.",
+        "A(z) {plot}. telek már fel van ajánlva, {name}."},
+    auction = {"Kérdezz újra az árverés után, {name}.", "Árverés közben nem, {name}. Kérdezz újra utána."},
+    same = {"Közös a kórházunk, {name}: a földje ugyanúgy a tiéd, mint az enyém.",
+        "Nem kell, {name}: ugyanazt a kórházat és földet visszük."},
+    busy = {"Bocs, {name}, folyton járkálnak az emberek a(z) {plot}. telken. Kérdezz újra később.",
+        "{name}, a(z) {plot}. telek sosem üres sokáig. Kérdezz meg újra később."},
+  },
+  -- Mostly used after a colon or in brackets, so no article or case ending is needed.
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Sziasztok, Agnes vagyok. Lassan építkezem, de sok szeretettel.",
+          "Sziasztok! Ráérünk, jut beteg mindenkinek.",
+          "Jó napot mindenkinek! Szóljatok, ha segíthetek. Kicsit lassú vagyok, de jó szándékú."},
+      remark = {"Lassan, de biztosan. A betegeim várakozás közben egy csésze teát kapnak.",
+          "Itt senki sem siet. Egy elégedett beteg megéri a várakozást.",
+          "Remélem, mindenki jól van. Az ápolóim üdvözletüket küldik."},
+      replies = {
+        greet = {"Szia, {name}, drágám! De jó látni téged.", "Szia {name}! Ülj le, a tea még meleg."},
+        how = {"Lassan, de biztosan, {name}, odaérünk. És te?", "Minden rendben, {name}. A betegeim türelmesek velem."},
+        thanks = {"Ó, igazán semmiség, {name}.", "Bármikor, {name}. Ezért vannak a barátok."},
+        insult = {"Jaj, {name}. Remélem, jobb lesz a napod.", "Ez nem volt túl kedves, {name}, de megbocsátok."},
+        other = {"Milyen kedves, {name}.", "Majd átgondolom, {name}. Lassan."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie megérkezett, drágáim. Próbáljatok lépést tartani.",
+          "Nahát, kórházverseny. Milyen aranyos. Megnyerem.",
+          "Szia, szia! Szép kórházak, mindenki. Az enyém szebb lesz."},
+      remark = {"Most néztem meg a tabellát. Mesésen mutatok rajta.",
+          "A recepciósom szerint az egész város a kórházamról beszél. Természetesen.",
+          "Csak nekem tűnik úgy, vagy mindenki másnál egyre hosszabbak a sorok?"},
+      replies = {
+        greet = {"Nahát, szia, {name}. A kórházamat jöttél megcsodálni?", "{name}, drágaságom! Még mindig itt vagy?"},
+        how = {"Mesésen, {name}. Mint mindig.", "Jobban, mint a várótermed, {name}."},
+        thanks = {"Tudom, {name}. Csodálatos vagyok.", "Szóra sem érdemes, {name}. Tényleg nem."},
+        insult = {"Cuki, {name}. Begyakoroltad?", "Aú, {name}. Majdnem."},
+        other = {"Lenyűgöző, {name}. Tényleg. Szóval...", "Aha, {name}. Mondd el a recepciósomnak."},
+      },
+    },
+    clive = {
+      greet = {"Üdvözletem! Itt Clive. A kutatórészlegem már bemelegít.",
+          "Sziasztok! Előbb a tudomány, aztán a kávé. Na jó, talán előbb a kávé.",
+          "Jó napot! Ha valakinek fel kell fedezni egy gyógymódot, tudjátok, hol a laborom."},
+      remark = {"A kutatóim szerint valaminek a nyomára bukkantak. Lenyűgöző!",
+          "Újabb nap a laborban. A mikroszkópok kellemesen zümmögnek.",
+          "Kutatási tipp: négy asztal többet ér kettőnél. Megszámoltam."},
+      replies = {
+        greet = {"Á, {name}! Láttad már a laboromat?", "Szia {name}! Épp egy lenyűgöző cikket olvasok."},
+        how = {"Sok a dolog a laborban, {name}. Közel vagyunk valamihez!", "Nagyon jól, {name}. Egy új felfedezés majdnem kész."},
+        thanks = {"Szívesen, {name}. A tudomány arra való, hogy megosszuk.", "Nincs mit, {name}. A tudás nő, ha megosztják."},
+        insult = {"Érdekes hipotézis, {name}. Csak bizonyíték nélkül.", "Feljegyeztem, {name}. A 'nem bizonyított' rovatba."},
+        other = {"Lenyűgöző, {name}. Vannak erről adataid?", "Hmm, {name}, ez kísérletet kíván."},
+      },
+    },
+    dora = {
+      greet = {"Sziasztok, itt Dora. Ne feledjétek: sok kicsi sokra megy.",
+          "Jó napot! A város legolcsóbb padjait már megtaláltam.",
+          "Sziasztok. Költsetek okosan. Én biztosan így teszek."},
+      remark = {"Megint átnéztem a könyvelést. Minden fillér a helyén van.",
+          "Minek venni egy flancos növényt, ha egy italautomata kitermeli az árát?",
+          "A bankárom mostanában rám mosolyog. Ez tetszik."},
+      replies = {
+        greet = {"Szia {name}. Tudtad, hogy akciósak a padok?", "Szia {name}. Megnézted ma az egyenlegedet?"},
+        how = {"Takarékosan és sikeresen, {name}.", "Jól, {name}. A kereten belül, mint mindig."},
+        thanks = {"Szívesen, {name}. Semmibe sem került.", "Semmi gond, {name}. Az ingyen segítség a legjobb."},
+        insult = {"A szavak ingyen vannak, {name}. Elfogadom őket.", "Vigyázz, {name}. A modortalanság nem fizetődik ki."},
+        other = {"Drága az, {name}?", "Hmm, {name}. És mennyibe kerülne?"},
+      },
+    },
+    edna = {
+      greet = {"Sziasztok, drágáim! Feltettem a teavizet, és feljebb vettem a fűtést.",
+          "Sziasztok! Meleg folyosó és kényelmes pad, ez a titkom.",
+          "Jó reggelt, drágáim. Ne felejtsetek pihenőt adni a személyzetnek."},
+      remark = {"A pihenőszobámban vannak a város legkényelmesebb fotelei. Mindenkinek kell a pihenés.",
+          "Még egy növény a folyosóra. Feldobja a betegek napját.",
+          "Az én kórházamban senki sem vár állva. Mindig van egy pad."},
+      replies = {
+        greet = {"Szia, {name}, kincsem! Vegyél egy kekszet.", "Hát itt vagy, {name}! Gyere be a hidegről."},
+        how = {"Melegen és kényelmesen, {name}. A személyzetem épp jól kipihente magát.", "Remekül, {name}. Minden betegnek jut pad."},
+        thanks = {"Szívesen, {name}, kincsem.", "Ó, igazán nem volt fáradság, {name}."},
+        insult = {"Ugyan, ugyan, {name}. Igyál egy teát, és nyugodj meg.", "Te jó ég, {name}. Valakinek pihenés kell."},
+        other = {"Milyen kedves, {name}, kincsem.", "Öltözz melegen, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Itt Fergus! A város legnagyobb kórháza, már jön is.",
+          "Sziasztok! Remélem, tetszik a kilátás az új telkeimre.",
+          "Sok sikert mindenkinek. Most nagyban gondolkodom. Nagyon nagyban."},
+      remark = {"Több telek, több szoba, több beteg. Ez a terv.",
+          "Hitel? Befektetés a nagyságba.",
+          "A kórházam gyorsabban nő, mint a várólistám."},
+      replies = {
+        greet = {"{name}! Láttad, mekkora a kórházam?", "Szia {name}. Ma még nagyobbak a terveim, mint tegnap."},
+        how = {"Növekszem, {name}. Folyton növekszem.", "Remekül, {name}. Épp most vettem még földet."},
+        thanks = {"Semmi gond, {name}. Nagyban gondolkodom, nagyban adok.", "Bármikor, {name}. Van még bőven."},
+        insult = {"Nagy szavak, {name}. A kórházam nagyobb.", "Ha! Építettem én már rosszabb talajra is, {name}."},
+        other = {"Gondolkodjunk nagyobban, {name}.", "Jó, {name}. Most képzeld el kétszer akkorában."},
+      },
+    },
+    gwen = {
+      greet = {"Sziasztok, itt Gwen! Szóljatok, ha kell valami, szívesen segítek.",
+          "Sziasztok! Ha valakinek kevés a személyzete vagy a kutatása, csak kérjen.",
+          "Sziasztok! Legyen ez egy emlékezetes játék."},
+      remark = {"Hogy vagytok? Szóljatok, ha segítség kell.",
+          "Ne feledjétek, itt senkinek sem kell egyedül boldogulnia.",
+          "A jó csapatmunka mindig legyőzi a nagy költségvetést."},
+      replies = {
+        greet = {"Szia {name}! Kell valami?", "Szia {name}! Örülök, hogy itt vagy."},
+        how = {"Jól, {name}! Kész vagyok segíteni annak, akinek kell.", "Jól, köszi, {name}. Miben segíthetek?"},
+        thanks = {"Szívesen segítek, {name}! Kérj nyugodtan máskor is.", "Bármikor, {name}. Összetartunk."},
+        insult = {"Nehéz napod van, {name}? Szólj, ha segíthetek.", "Semmi harag, {name}. Mindenkinek vannak ilyen napjai."},
+        other = {"Jó meglátás, {name}!", "Jól hangzik, {name}. Benne vagyok."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Harminc év kórházakban. Lássunk neki.",
+          "Hmm. Még egy játék. Rendben. Előbb a rendelők, a butaságok később.",
+          "Jó napot. Csevegésre ne számítsatok."},
+      remark = {"Növények. Italautomaták. Az én időmben elég volt egy orvos és egy szék.",
+          "Túl sok fecsegés, túl kevés gyógyítás.",
+          "A rendelőim működnek. Egy kórháznak ennyi kell."},
+      replies = {
+        greet = {"{name}.", "Hmm. Szia, {name}."},
+        how = {"Elfoglalt vagyok. Következő kérdés, {name}.", "Megvagyok, {name}. Lehetne rosszabb. Általában az."},
+        thanks = {"Hmm. Rendben, {name}.", "Ne szokj hozzá, {name}."},
+        insult = {"Hallottam már rosszabbat, {name}. Jobbaktól.", "Az én időmben, {name}, volt modor."},
+        other = {"Ha te mondod, {name}.", "Hmm. Vissza a munkához, {name}."},
+      },
+    },
+  },
+  words = {
+    list_and = "%s és %s",
+    list_comma = "%s, %s",
+    list_or = "%s vagy %s",
+    wish_room = "{room}",
+    wish_add = "{object} ({room})",
+    wish_bigger = "nagyobb {room}",
+    wish_remove = "{room}",
+    wish_hire = "egy {staff}",
+    wish_land = "több föld",
+    near_reception = "recepció",
+    near_entrance = "bejárat",
+    terms_free = "ingyen",
+    terms_price = "{price}-ért",
+    -- (After "hogy": so that...)
+    purpose_room = "felépülhessen egy új {what}",
+    purpose_hire = "munkába állhasson nálam {what}",
+    purpose_land = "vehessek még földet",
+    purpose_buy = "kerülhessen egy új {object} a kórházamba",
+    purpose_repair = "újjáépülhessen a tönkrement {what}",
+    purpose_replace = "kicserélhessem az elhasznált gépet ({what})",
+    goal_value = "növelhessem a kórházam értékét",
+    goal_reputation = "javíthassak a hírnevemen",
+    goal_num_cured = "több beteget gyógyíthassak meg",
+    goal_percentage_cured = "javíthassak a gyógyítási arányomon",
+    goal_percentage_killed = "több betegem maradjon életben",
+    goal_staff_happiness = "elégedettebb legyen a személyzetem",
+    goal_patient_happiness = "elégedettebbek legyenek a betegeim",
+    goal_balance = "rendbe tehessem a pénzügyeimet",
+    goal_other = "újra sínre kerüljek",
+    spent_room = "az új {what} ({cost})",
+    spent_land = "egy új telek ({cost})",
+    spent_repair = "a tönkrement {what} újjáépítése ({cost})",
+    spent_replace = "egy új gép ({what}, {cost})",
+    spent_add = "{what}, {cost} értékben",
+    spent_bigger = "a szoba bővítése ({what}, {cost})",
+    spent_gift = "a pénz, amit {name} kapott tőlem ({cost})",
+    spent_loan = "a hitelem törlesztése ({cost})",
+    spent_trick = "egy piszkos trükk ({cost})",
+    spent_buy = "egy új {object} ({cost})",
+    -- (Hungarian keeps the noun singular after a number: "2 sebész".)
+    staff_count = "{n} {staff}",
+    everybody = "mindenki",
+    lower_staff = 1,
+  },
+}
+
+-- Internet radio (Jukebox): the radio window and the jukebox's radio row.
+radio_window.caption = "Internetes rádió"
+radio_window.play = "Lejátszás"
+radio_window.stop = "Leállítás"
+radio_window.close = "Bezárás"
+radio_window.status_off = "Írd be vagy illeszd be (Ctrl+V) fent egy állomás címét, majd nyomd meg a Lejátszás gombot."
+radio_window.status_connecting = "Csatlakozás..."
+radio_window.status_playing = "Szól"
+radio_window.status_paused = "Szünetel"
+radio_window.error_open = "Ezt a címet nem lehet lejátszani. Ellenőrizd, vagy próbáld az állomás egy másik linkjét."
+radio_window.error_https = "Ez a játék nem tud https-címeket megnyitni. Próbáld az állomás http-címét."
+radio_window.error_no_audio = "Ezen a címen nincs hang. Próbáld az állomás streamlinkjét (.mp3, .aac, .pls vagy .m3u)."
+radio_window.error_device = "A hangot nem lehet lejátszani ezen a számítógépen."
+radio_window.error_ended = "Az állomás abbahagyta az adást."
+radio_window.not_supported = "A játék ezen verziója nem tud internetes rádiót lejátszani. Az openth.org legújabb verziója igen."
+radio_window.jukebox_row = "Internetes rádió"
+radio_window.jukebox_failed = "Internetes rádió: nem elérhető"
+tooltip.radio_window.address = "Egy internetes rádióállomás címe: a streamje (http vagy https), vagy egy .pls vagy .m3u link rá. A Ctrl+V beilleszt. A játék megjegyzi."
+tooltip.radio_window.play = "Ennek az állomásnak a lejátszása a játék zenéje helyett"
+tooltip.radio_window.stop = "Rádió leállítása: újra a játék zenéje szól"
+tooltip.jukebox.radio = "Internetes rádió: állomás választása"
+tooltip.jukebox.radio_toggle = "Internetes rádió be- vagy kikapcsolása"
+
+-- OpenTH, 4 December 2026: the feedback of the players of 3 December
+multiplayer_window.colour_with = "%s (%s is)"
+multiplayer_window.show_password = "Mutat"
+multiplayer_window.patients_caption = "Betegek"
+multiplayer_window.patients_calm = "Nyugodt"
+multiplayer_window.patients_busy = "Forgalmas"
+multiplayer_window.patients_battle = "Csata"
+multiplayer_window.patients_calm_short = "betegek: nyugodt"
+multiplayer_window.patients_busy_short = "betegek: forgalmas"
+multiplayer_window.patients_battle_short = "betegek: csata"
+multiplayer_window.saved_everywhere = "Minden játékos játéka elmentette: %s."
+multiplayer_window.levels_map_facts = "%d x %d mező, %d kórház, %d eladó telek"
+multiplayer_window.not_in_multiplayer = "Többjátékos játékban nem: csak a te gépeden változtatná meg a játékot, és minden játékos játékának egyformának kell maradnia."
+multiplayer_window.object_room_busy = "Most nem: azt a szobát éppen építik vagy átalakítják."
+multiplayer_window.sabotage_pick = "Kattints egy szintre, hogy lásd, mit csinál. Minden vásárlás előtt rákérdez a játék."
+multiplayer_window.sabotage_confirm = "%s (L%d) bevetése ellenük: %s, $%d áron? Akkor fizetsz, amikor megtörténik, és sosem tudják meg, ki küldte."
+tooltip.multiplayer_window.colour = "A kórházad színe: az azonos színű játékosok közösen építenek egy kórházat. Kattints a választáshoz (a házigazda a botokét is beállítja)"
+tooltip.multiplayer_window.team = "A csapatod: az azonos csapat együtt nyer, a különböző csapatok versenyeznek a célokért, és piszkos trükköket játszhatnak egymással. Kattints a módosításához (a házigazda a botokét is módosítja). Jobb kattintás: az előző csapat."
+tooltip.multiplayer_window.levels_players = "A térkép ennyi játékosnak. Kattints több játékosért, jobb kattintással kevesebbért. Minden létszámnak saját térképe van: másik város, vagy ugyanaz a város több eladó telekkel."
+tooltip.multiplayer_window.show_password = "A jelszó megjelenítése úgy, ahogy beírtad. Különben csillagokként látszik, hogy közvetítések és videók ne árulják el."
+tooltip.multiplayer_window.patients = "Hány beteg jön minden kórházba"
+tooltip.multiplayer_window.patients_calm = "Annyi, amennyit egy egyjátékos kórház kap (az a várost három gépi kórházzal osztja meg)"
+tooltip.multiplayer_window.patients_busy = "Kétszer annyi, mint amennyit egy egyjátékos kórház kap"
+tooltip.multiplayer_window.patients_battle = "Négyszer annyi, mint amennyit egy egyjátékos kórház kap: őrült verseny"
+tooltip.multiplayer_window.staff_note = "Minden hónapban minden kórház ugyanazokat az embereket kapja felvételre, más néven, így a felvétel senkit sem vesz el egy másik kórháztól."
+tooltip.toolbar.rooms_missing = "%d szobatípus, amelyre a betegeidnek szükségük van, még nincs megépítve (a piros nullák az építési ablakban)"
+tooltip.build_room_window.count_have = "A kórházadban ebből %d van."
+tooltip.build_room_window.count_missing = "Még egy sincs, pedig a betegeidnek kell egy. Az építés gomb piros száma ezeket a típusokat számolja: nem korlát."
+tooltip.build_room_window.count_optional = "Még egy sincs. Az oktatótermek és a kutatórészlegek nem kötelezők, ezért a 0-juk zöld marad."
+tooltip.town_map.radiators = "Radiátorok és hőtérkép: a padló mutatja a meleg és hideg pontokat"
+multiplayer_window.staff_caption = "Személyzet"
+multiplayer_window.staff_own = "Saját listák"
+multiplayer_window.staff_shared = "Egy lista"
+multiplayer_window.staff_shared_short = "egy személyzeti lista"
+tooltip.multiplayer_window.staff = "Honnan veszik fel a kórházak a személyzetüket"
+tooltip.multiplayer_window.staff_shared = "Egy lista minden kórháznak: aki elsőként vesz fel valakit, azé lesz, a többiek a következőt látják"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "A kórházad ebben a mentett játékban. Kattints, hogy másikat válassz, amely nincs más játékosnál"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Lassú kezdés: be"
+multiplayer_window.slow_start_off = "Lassú kezdés: ki"
+multiplayer_window.slow_start_short = "lassú kezdés"
+multiplayer_window.slow_start_left = "Lassú kezdés: %s még %s, utána %s"
+multiplayer_window.slow_start_held = "Lassú kezdés: a sebesség %s marad még %s."
+multiplayer_window.slow_start_warning = "Lassú kezdés: %s másodperc múlva a sebesség %s lesz."
+multiplayer_window.slow_start_next = "Lassú kezdés: a sebesség most %s, %s ideig."
+multiplayer_window.slow_start_over = "A lassú kezdésnek vége: a sebesség most %s."
+menu_options.minimap = "  MINITÉRKÉP  "
+multiplayer_window.menu_scoreboard = "  PONTTÁBLA  "
+multiplayer_window.scores_header = "Pontszám (1000: célok teljesítve)"
+multiplayer_window.scores_title = "Végeredmény"
+multiplayer_window.scores_close = "Bezárás"
+tooltip.multiplayer_window.slow_start = "A játék 5 percig a leglassabb sebességgel indul, aztán 5 percig lassabban megy, majd normál sebességgel folytatódik. Mindenki lát egy visszaszámlálást, és minden váltás előtt figyelmeztetést kap"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Érintéses vezérlés"
+accessibility_window.quick_rooms_on = "Gyors szobák"
+tooltip.accessibility_window.touch_controls = "Be: az érintőképernyőn az ujj saját vezérlést kap (koppintás kattint, hosszú nyomás jobb kattintás, húzás mozgatja a térképet, nagyobb gombok és menüsáv). Ki: az ujj egérként működik."
+tooltip.accessibility_window.quick_rooms_on = "Be: az új szoba a legkisebb méretével indul a képernyő közepén, - és + gombokkal a méretéhez, és az ablakok bekerülnek, amint az ajtó a helyén van. Ki: a szobát egérrel rajzolod, mint az eredeti játékban. Alapból csak Androidon van bekapcsolva."

@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -112,6 +112,40 @@ describe("Multiplayer hiring list per hospital", function()
     w.available_staff_made = 2
     assert.equal(1, #w:staffPool(h1).Doctor)
     assert.equal(70, w:staffPool(h1).Doctor[1].wage)
+  end)
+
+  it("gives every hospital the one world list with the room's option for it", function()
+    local w, h1, h2 = world({players = 2, staff_shared = true})
+    assert.equal(w.available_staff, w:staffPool(h1))
+    assert.equal(w.available_staff, w:staffPool(h2))
+    -- (Whoever hires first takes them from everybody's list.)
+    table.remove(w:staffPool(h1).Doctor, 1)
+    assert.equal(1, #w:staffPool(h2).Doctor)
+    assert.equal("CORLEY", w:staffPool(h2).Doctor[1].name)
+  end)
+
+  it("always offers a handyman, but not more than the level says in single player", function()
+    local saved_profile = _G.StaffProfile
+    _G.StaffProfile = function(_, class) return {humanoid_class = class, randomise = function() end} end
+    _G._S.staff_class = {}
+    local function counts(fields, month)
+      local w = setmetatable({map = {level_config = {staff_levels = {
+        [0] = {Month = 0, Doctors = 10, Nurses = 7, Handymen = 2, Receptionists = 6},
+        {Month = 18, Doctors = 6, Nurses = 5, Handymen = 0, Receptionists = 0},
+      }}}}, {__index = World})
+      for k, v in pairs(fields) do w[k] = v end
+      w:makeAvailableStaff(month)
+      local a = w.available_staff
+      return {#a.Doctor, #a.Nurse, #a.Handyman, #a.Receptionist}
+    end
+    local ok, err = pcall(function()
+      assert.same({6, 5, 1, 0}, counts({mp_coop = {players = 8}, app = {}}, 36))
+      assert.same({6, 5, 1, 0}, counts({app = {mp_session = {}}}, 36)) -- (one shared hospital)
+      assert.same({10, 7, 2, 6}, counts({mp_coop = {players = 8}, app = {}}, 1))
+      assert.same({6, 5, 0, 0}, counts({app = {}}, 36)) -- (single player)
+    end)
+    _G.StaffProfile = saved_profile
+    assert(ok, err)
   end)
 
   it("keeps the one world list in single player", function()

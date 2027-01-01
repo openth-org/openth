@@ -19,10 +19,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 local TH = require("TH")
+local Window = cth_require("window")
 
 local ipairs, math_floor, unpack, select, assert
     = ipairs, math.floor, unpack, select, assert
-local Window = _G['Window'] ---@type Window
 
 --! The ingame menu bar which sits (nominally hidden) at the top of the screen.
 class "UIMenuBar" (Window)
@@ -44,8 +44,12 @@ function UIMenuBar:UIMenuBar(ui, map_editor)
   self.visible = false
   local selected_label_color = { red = 40, green = 40, blue = 250 }
   self.panel_sprites = app.gfx:loadSpriteTable("Data", "PullDV", true)
-  self.white_font = app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
-  self.blue_font = app.gfx:loadFontAndSpriteTable("QData", "Font02V", nil, nil, {ttf_color = selected_label_color, apply_ui_scale = true })
+  -- (A game's menu bar, also when made while a saved game loads from the
+  -- main menu, before its map: never the menu font, Graphics.MENU_FONTS.)
+  self.white_font = app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true },
+      false)
+  self.blue_font = app.gfx:loadFontAndSpriteTable("QData", "Font02V", nil, nil,
+      {ttf_color = selected_label_color, apply_ui_scale = true }, false)
   -- The list of top-level menus, from left to right
   self.menus = {}
   -- The menu which the cursor was most recently over
@@ -121,6 +125,8 @@ function UIMenuBar:onChangeLanguage()
   for _, menu in ipairs(self.menus) do
     check_size(menu.menu)
   end
+  -- (Also called after a game is loaded: that game's hospitals.)
+  self:refreshPlayAs()
 end
 
 local function assign_menu_levels(menu, level)
@@ -135,7 +141,9 @@ end
 --! Add a menu to the menu bar.
 --!param title Title of the menu (at the bar).
 --!param menu Menu to add.
-function UIMenuBar:addMenu(title, menu)
+--!param before (optional) Titles of menus to put it in front of: it goes
+--! before the first of them on the bar, else at the end.
+function UIMenuBar:addMenu(title, menu, before)
   assign_menu_levels(menu, 1)
   local menu_item = {
     title = title,
@@ -144,11 +152,23 @@ function UIMenuBar:addMenu(title, menu)
     y = 1,
     height = 16,
   }
-  if self.menus[1] then
-    menu_item.x = self.menus[#self.menus].x + self.menus[#self.menus].width
-  end
   menu_item.width = math.ceil(self.white_font:sizeOf(title) / TheApp.gfx:getUIScale() + 32)
-  self.menus[#self.menus + 1] = menu_item
+  local index = #self.menus + 1
+  if before then
+    for i, other in ipairs(self.menus) do
+      for _, other_title in ipairs(before) do
+        if tostring(other.title) == tostring(other_title) then
+          index = math.min(index, i)
+        end
+      end
+    end
+  end
+  table.insert(self.menus, index, menu_item)
+  local x = 0
+  for _, item in ipairs(self.menus) do
+    item.x = x
+    x = x + item.width
+  end
 end
 
 function UIMenuBar:draw(canvas)
@@ -407,28 +427,9 @@ function UIMenuBar:onMouseUp(button, x, y)
       if item.submenu then
         break
       elseif item.is_check_item then
-        if item.group then
-          if not item.checked then
-            item.checked = true
-            for _, itm in ipairs(self.active_menu.items) do
-              if itm ~= item and itm.group == item.group then
-                itm.checked = false
-              end
-            end
-            if item.handler then
-              item.handler(item, self.active_menu)
-            end
-          end
-        else
-          item.checked = not item.checked
-          if item.handler then
-            item.handler(item, self.active_menu)
-          end
-        end
+        UIMenuBar.activateItem(self.active_menu, item)
       else
-        if item.handler then
-          item.handler(item, self.active_menu)
-        end
+        UIMenuBar.activateItem(self.active_menu, item)
         if y > 22 * s then
           self:disappear()
         end
@@ -443,6 +444,28 @@ function UIMenuBar:onMouseUp(button, x, y)
     self.open_menus[i] = nil
   end
   return repaint
+end
+
+--! What choosing a menu's item does: a check item is ticked (one of a
+--! group: the others are not) or unticked, then its handler runs (also used
+--! by the finger menu, dialogs/touch_menu.lua).
+function UIMenuBar.activateItem(menu, item)
+  if item.is_check_item then
+    if item.group then
+      if item.checked then return end
+      item.checked = true
+      for _, itm in ipairs(menu.items) do
+        if itm ~= item and itm.group == item.group then
+          itm.checked = false
+        end
+      end
+    else
+      item.checked = not item.checked
+    end
+  end
+  if item.handler then
+    item.handler(item, menu)
+  end
 end
 
 function UIMenuBar:calculateMenuSize(menu)
@@ -634,7 +657,7 @@ local function audio_options(menu, game)
       :appendMenu(_S.menu_options.announcements_vol, appendVolume("announcement"))
   end
   if app.audio.has_bg_music then
-    local UIJukebox = _G["UIJukebox"] ---@type UIJukebox
+    local UIJukebox = cth_require("dialogs.jukebox")
     menu:appendMenu(_S.menu_options.music_vol, appendVolume("music"))
       :appendItem(_S.menu_options.jukebox:format(hotkey_value_label("ingame_jukebox", hotkeys)),
           function() app.ui:addWindow(UIJukebox(app)) end)
@@ -660,6 +683,15 @@ local function display_options(menu)
     function(item) app.config.prevent_edge_scrolling = not item.checked end,
     nil,
     function() return not app.config.prevent_edge_scrolling end)
+
+  -- The mini-map (minimap.lua)
+  menu:appendCheckItem(_S.menu_options.minimap, app.config.minimap ~= false,
+    function(item)
+      app.config.minimap = item.checked
+      app:saveConfig()
+    end,
+    nil,
+    function() return app.config.minimap ~= false end)
 
   -- Mouse capture
   menu:appendCheckItem(_S.menu_options.capture_mouse,
@@ -740,16 +772,16 @@ function UIMenuBar:makeGameMenu(app)
   local menu = UIMenu()
   local hotkeys = app.hotkeys
 
-  local UILoadGame = _G["UILoadGame"] ---@type UILoadGame
-  local UISaveGame = _G["UISaveGame"] ---@type UISaveGame
+  local UILoadGame = cth_require("dialogs.resizables.file_browsers.load_game")
+  local UISaveGame = cth_require("dialogs.resizables.file_browsers.save_game")
   -- Loading or restarting would leave the other multiplayer players behind.
   menu:appendItem(_S.menu_file.load:format(hotkey_value_label("ingame_loadMenu", hotkeys)), function()
       if MultiplayerSession.blockUnsupported(self.ui) then return end
       self.ui:addWindow(UILoadGame(self.ui, "game"))
     end)
     :appendItem(_S.menu_file.save:format(hotkey_value_label("ingame_saveMenu", hotkeys)), function()
-      -- Multiplayer: everybody's game saves at the same hour.
-      if MultiplayerSession.saveTogether() then return end
+      -- Multiplayer: a name, then everybody's game saves at the same hour.
+      if MultiplayerSession.openSave(self.ui) then return end
       self.ui:addWindow(UISaveGame(self.ui))
     end)
     :appendItem(_S.menu_file.restart:format(hotkey_value_label("ingame_restartLevel", hotkeys)), function()
@@ -826,8 +858,8 @@ function UIMenuBar:makeGameMenu(app)
 
   self:addMenu(_S.menu.options, options)
 
-  local UIMachineMenu = _G["UIMachineMenu"] ---@type UIMachineMenu
-  local UIAdviserHistory = _G["UIAdviserHistory"] ---@type UIAdviserHistory
+  local UIMachineMenu = cth_require("dialogs.resizables.machine_menu")
+  local UIAdviserHistory = cth_require("dialogs.resizables.adviser_history")
   self:addMenu(_S.menu.charts, UIMenu()
     :appendItem(_S.menu_charts.bank_manager:format(hotkey_value_label("ingame_panel_bankManager", hotkeys)), function() self.ui.bottom_panel:dialogBankManager(true) end)
     :appendItem(_S.menu_charts.statement:format(hotkey_value_label("ingame_panel_bankStats", hotkeys)), function() self.ui.bottom_panel:dialogBankStats(true) end)
@@ -867,10 +899,10 @@ function UIMenuBar:makeGameMenu(app)
     end)
   end
   if self.ui.app.config.debug then
-    local UIMakeDebugPatient = _G["UIMakeDebugPatient"] ---@type UIMakeDebugPatient
-    local UILuaConsole = _G["UILuaConsole"] ---@type UILuaConsole
-    local UICallsDispatcher = _G["UICallsDispatcher"] ---@type UICallsDispatcher
-    self:addMenu(_S.menu.debug, UIMenu() -- Debug
+    local UIMakeDebugPatient = cth_require("dialogs.resizables.menu_list_dialogs.make_debug_patient")
+    local UILuaConsole = cth_require("dialogs.resizables.lua_console")
+    local UICallsDispatcher = cth_require("dialogs.resizables.calls_dispatcher")
+    self:addMenu(_S.menu.debug, self:withPlayAs(app, UIMenu() -- Debug
       :appendMenu(_S.menu_debug.jump_to_level, levels_menu)
       :appendMenu(_S.menu_debug.allow_blocking_off_areas, UIMenu()
         :appendCheckItem(_S.menu_debug_overlay_blocking_off_areas.choice_1, allowBlockingAreas(1))
@@ -904,10 +936,42 @@ function UIMenuBar:makeGameMenu(app)
         :appendCheckItem(_S.menu_debug_overlay.byte_7,      false, overlay(7, 7, true), "")
         :appendCheckItem(_S.menu_debug_overlay.parcel,      false, overlay("parcel"), "")
       )
-      :appendItem(_S.menu_debug.sprite_viewer, function() corsixth.require("sprite_viewer")() end)
-    )
+      :appendItem(_S.menu_debug.sprite_viewer, function() cth_require("sprite_viewer")() end)
+    ))
   end
   self:unlockCheats()
+end
+
+--! The debug menu of a multiplayer game: PLAY AS HOSPITAL, every hospital
+--! (MultiplayerLobby.playAsHospital: a saved game opened on its own, to see
+--! a bot's hospital from its side). Made again for each game loaded
+--! (UIMenuBar:refreshPlayAs).
+function UIMenuBar:withPlayAs(app, menu)
+  self.debug_menu = menu
+  local world = app.world
+  if not (world and world.mp_coop and #world.hospitals > 1) then return menu end
+  local hospitals = UIMenu()
+  for index, hospital in ipairs(world.hospitals) do
+    hospitals:appendCheckItem("  " .. tostring(hospital.name) .. "  ", false, function()
+      MultiplayerLobby.playAsHospital(app, index)
+    end, "play_as", function() return app.ui.hospital == world.hospitals[index] end)
+  end
+  menu:appendMenu(_S.menu_debug.play_as_hospital, hospitals)
+  menu.items[#menu.items].play_as = true
+  return menu
+end
+
+--! The menu bar stays from game to game: after a game is loaded (and when the
+--! language changes) PLAY AS HOSPITAL lists that game's hospitals.
+function UIMenuBar:refreshPlayAs()
+  local menu = self.debug_menu
+  if not menu then return end
+  for i = #menu.items, 1, -1 do
+    if menu.items[i].play_as then table.remove(menu.items, i) end
+  end
+  self:withPlayAs(self.ui.app, menu)
+  assign_menu_levels(menu, 1)
+  menu.has_size = false
 end
 
 function UIMenuBar:unlockCheats()
@@ -918,3 +982,5 @@ function UIMenuBar:unlockCheats()
       function() self.ui:showCheatsWindow() end))
   app.cheats_menu_unlocked = true
 end
+
+return UIMenuBar

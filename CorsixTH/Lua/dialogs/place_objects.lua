@@ -19,9 +19,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 local TH = require("TH")
+local Window = cth_require("window")
 local ipairs, math_floor
     = ipairs, math.floor
-local Window = _G['Window'] ---@type Window
 
 -- Visually, it looks better to have the object being placed not attached to a
 -- tile (so that it is always on top of walls, etc.), but for debugging it can
@@ -87,9 +87,28 @@ function UIPlaceObjects:UIPlaceObjects(ui, object_list, pay_for)
   self.object_footprint = {}
   self.num_slots = 0
 
+  -- Multiplayer: a window opened on this machine only (the player's own
+  -- objects to place, the room being drawn) never moves money; the
+  -- commands do. Room editors made inside a command (mp_room_builder) are
+  -- the same on every peer and pay as in single player. Without this, a
+  -- player's own window closed while a command ran (a room built opens
+  -- its editor, which closes the object window) refunded its unplaced
+  -- objects in that player's game only (eu2 desyncs, 2026-11-21: +$40 for
+  -- a bench).
+  self.mp_local = MultiplayerSession.actionsAreCommands() or nil
+
   self:addObjects(object_list, pay_for)
   self.ui:setWorldHitTest(false)
   UIPlaceObjects.registerKeyHandlers(self)
+  -- A touch screen: a button that turns the object (dialogs/touch_rotate.lua).
+  local rotate = rawget(_G, "UITouchRotate")
+  if rotate then rotate.open(self) end
+end
+
+--! Does this window pay for objects and refund unplaced ones itself (single
+--! player, or an editor run inside a multiplayer command)?
+function UIPlaceObjects:paysItself()
+  return not self.mp_local and not MultiplayerSession.actionsAreCommands()
 end
 
 function UIPlaceObjects:registerKeyHandlers()
@@ -186,7 +205,7 @@ function UIPlaceObjects:addObjects(object_list, pay_for)
       if new_object.qty > 0 and new_object.object.thob == object.object.thob then
         object.qty = object.qty + new_object.qty
         -- In multiplayer, payment happens when the place_object command runs.
-        if pay_for and not MultiplayerSession.actionsAreCommands() then
+        if pay_for and self:paysItself() then
           local build_cost = self.ui.hospital:getObjectBuildCost(new_object.object.id)
           local msg = _S.transactions.buy_object .. ": " .. object.object.name
           self.ui.hospital:spendMoney(new_object.qty * build_cost, msg, new_object.qty * build_cost)
@@ -222,7 +241,7 @@ function UIPlaceObjects:addObjects(object_list, pay_for)
     end
     self.objects[#self.objects + 1] = object
 
-    if pay_for and not MultiplayerSession.actionsAreCommands() then
+    if pay_for and self:paysItself() then
       local build_cost = self.ui.hospital:getObjectBuildCost(object.object.id)
       local msg = _S.transactions.buy_object .. ": " .. object.object.name
       self.ui.hospital:spendMoney(object.qty * build_cost, msg, object.qty * build_cost)
@@ -243,6 +262,41 @@ function UIPlaceObjects:addObjects(object_list, pay_for)
   self.hover_sound = nil
   self:setActiveIndex(1)
   self:onCursorWorldPositionChange(self.ui:getCursorPosition(self))
+  self:_touchBringObject()
+end
+
+--! Touch screens: an object to place that is not on the map yet (bought
+--! while furnishing, picked from the list, or a new purchase) is put where
+--! the object before it was, else in the middle of its room or of the
+--! screen, so a finger can drag it at once (Touch.heldObjectAt).
+--! A finger keeps the object where it is (Touch.objectStays), so it would
+--! wait unseen for a tap, and meanwhile a drag moved the map (ageekhere,
+--! 2026-12-21: "if you buy an extra item it unlocks the camera and you have
+--! to place the item in the room again").
+function UIPlaceObjects:_touchBringObject()
+  local app = self.app
+  if not app or not app.touch_seen or not self.place_objects or #self.objects == 0 or
+      not self.ui.WorldToScreen or self.active_index == 0 then
+    return
+  end
+  if self.mpShownHere and not self:mpShownHere() then return end
+  local room = self.room
+  local sx, sy
+  local cx, cy = self.object_cell_x, self.object_cell_y
+  local in_room = cx and (not (room and room.x and room.width) or
+      (cx >= room.x and cx < room.x + room.width and cy >= room.y and cy < room.y + room.height))
+  if in_room then
+    sx, sy = self.ui:WorldToScreen(cx + 0.5, cy + 0.5)
+  elseif room and room.x and room.width then
+    sx, sy = self.ui:WorldToScreen(room.x + room.width / 2, room.y + room.height / 2)
+  else
+    local w, h = app.video:getRenderSize()
+    sx, sy = w / 2, h / 2
+  end
+  local tap = app.touch_tap
+  app.touch_tap = true -- (as a tap there: Touch.objectStays lets it move)
+  self:onCursorWorldPositionChange(sx - self.x, sy - self.y)
+  app.touch_tap = tap
 end
 
 -- precondition: self.active_index has to correspond to the object to be removed
@@ -255,7 +309,7 @@ function UIPlaceObjects:removeObject(object, dont_close_if_empty, placed, move_c
 
   -- In multiplayer nothing was paid for a not-yet-placed purchase.
   if (sale_previously_placed and not self.mp_moving) or
-      (purchase_cancellation and not MultiplayerSession.actionsAreCommands()) then
+      (purchase_cancellation and self:paysItself()) then
     -- Object sell.
     -- The player should be reimbursed for the cost of the item, i.e.
     -- whether they were previously purchased. So do refund.
@@ -356,6 +410,8 @@ end
 --! Close menu.
 --!param move_canceled (bool) moving objects has been cancelled.
 function UIPlaceObjects:close(move_canceled)
+  local rotate = rawget(_G, "UITouchRotate")
+  if rotate then rotate.closeFor(self) end
   self.ui:tutorialStep(1, {4, 5}, 1)
   self:removeAllObjects(move_canceled)
   self:clearBlueprint()
@@ -411,6 +467,11 @@ function UIPlaceObjects:setActiveIndex(index)
     self.object_orientation = "west"
     self:nextOrientation()
   end
+  -- Touch screens: an object picked from the list comes onto the map at
+  -- once (ageekhere, 2026-12-21: "if you buy an item and you click select
+  -- the item it does not show"). Not while a tap on the map runs: that
+  -- tap places it (placing the one before brings the next one there).
+  if self.app and self.app.touch_seen and not self.app.touch_tap then self:_touchBringObject() end
 end
 
 local orient_mirror = {
@@ -512,6 +573,14 @@ end
 
 function UIPlaceObjects:onMouseUp(button, x, y)
   local repaint = Window.onMouseUp(self, button, x, y)
+  -- A tap on the rotate button or the touch bar (dialogs/touch_rotate.lua,
+  -- touch_bar.lua) is theirs: it places nothing under them.
+  if self.app.touch_seen then
+    local s = self.app.gfx:getUIScale()
+    if cth_require("touch").onTouchWindow(self.ui, x + self.x * s, y + self.y * s) then
+      return repaint
+    end
+  end
 
   -- We don't want to place objects because we are selecting new objects for adding in a room being built/edited
   -- Or the game is paused.
@@ -523,6 +592,13 @@ function UIPlaceObjects:onMouseUp(button, x, y)
     self:tryNextOrientation()
     repaint = true
   elseif button == "left" then
+    -- A finger's first tap only brought the object here; a second tap on
+    -- the same spot, or a tap on the object, puts it down (Touch.objectStays;
+    -- app.touch_tap is "on_object" for a tap on it).
+    if self.app.touch_tap == true and #self.objects > 0 and
+        (self.tap_from_x ~= self.object_cell_x or self.tap_from_y ~= self.object_cell_y) then
+      return true
+    end
     if #self.objects > 0 then
       local s = self.app.gfx:getUIScale()
       if 0 <= x and x < self.width * s and 0 <= y and y < self.height * s then -- luacheck: ignore 542
@@ -801,6 +877,7 @@ function UIPlaceObjects:_placementAvailableHereAndOtherObjectsDoNotInterfere(
   local world = self.world
   local player_id = self.ui.hospital:getPlayerIndex()
   local direction = self.object_orientation
+  local Object = cth_require("entities.object")
   local direction_parameters = Object.directionParameters()
   local optional_tiles = 0
   for _, tile in ipairs(object_footprint) do
@@ -1022,6 +1099,7 @@ function UIPlaceObjects:_isSideObjectPlacementValid(x, y, room_id, passable_flag
   else
     to_check_x = to_check_x + (passable_flag == "travelEast" and 1 or -1)
   end
+  local Object = cth_require("entities.object")
   local opposite_passable_flag = Object.getComplementaryPassableFlag(passable_flag)
 
   local function hasNoConnectingPath(x1, y1, x2, y2)
@@ -1180,6 +1258,19 @@ function UIPlaceObjects:onCursorWorldPositionChange(x, y)
   -- theirs (it follows their mouse, not this one): its object under this
   -- mouse, then wiped, cut holes into this player's own room blueprint.
   if not self:mpShownHere() then return repaint end
+  -- A finger on the rotate button or the touch bar: the object stays where
+  -- it was (turned there), not under the button.
+  if self.app.touch_seen and cth_require("touch").onTouchWindow(self.ui, self.ui.cursor_x, self.ui.cursor_y) then
+    return repaint
+  end
+  -- A finger: the object moves only with a tap (Touch.objectStays); where it
+  -- was before the tap decides whether the tap puts it down (onMouseUp).
+  if self.app.touch_seen then
+    if cth_require("touch").objectStays(self.app) then return repaint end
+    if self.app.touch_tap == true then
+      self.tap_from_x, self.tap_from_y = self.object_cell_x, self.object_cell_y
+    end
+  end
 
   repaint = true
   if self.world.user_actions_allowed then
@@ -1218,3 +1309,5 @@ function UIPlaceObjects:afterLoad(old, new)
     self.blue_font = self.app.gfx:loadFontAndSpriteTable("QData", "Font02V", nil, nil, {ttf_color = selected_label_color, apply_ui_scale = true })
   end
 end
+
+return UIPlaceObjects

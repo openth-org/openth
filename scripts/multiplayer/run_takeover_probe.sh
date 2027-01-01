@@ -35,6 +35,9 @@
 #
 # Needs LuaSocket (LUASOCKET_TREE, a LuaRocks tree containing it) and python3.
 set -euo pipefail
+# (Many games at once on one test machine, on purpose: the server adds bots
+# whatever its load, Server._bots_fit.)
+export CORSIXTH_MP_BOT_CPU_MAX="${CORSIXTH_MP_BOT_CPU_MAX:-10000}" CORSIXTH_MP_BOT_MEM_SPARE_MB="${CORSIXTH_MP_BOT_MEM_SPARE_MB:--100000}"
 if [[ $# -ne 2 ]]; then
   echo "Usage: $0 BINARY GAME_DATA" >&2
   exit 2
@@ -59,8 +62,12 @@ export CORSIXTH_MP_REFEREE_BINARY="$binary" CORSIXTH_MP_REFEREE_SOURCE="$source_
 export CORSIXTH_MP_REFEREE_DATA="$game_data" CORSIXTH_MP_REFEREE_WORKDIR="$out/headless"
 export CORSIXTH_MP_REFEREE_LUA_CPATH="$MP_LUA_CPATH" CORSIXTH_MP_REFEREE_LUA_PATH="$MP_LUA_PATH"
 export MP_REFEREE_PROBE_SCENARIO="take=none;lone=none;shirt=none"
+# (ugo plays a person who keeps the bot's place he took: without
+# BOT_RETURN_WITHIN=0 his quick leave would give it back to Bot Agnes, which
+# mp_server/tests covers.)
+export CORSIXTH_MP_BOT_RETURN_WITHIN=0
 MP_BOT_PACE=20 MP_BOT_FAST=1 MP_BOT_SEED=7 MP_BOT_TESTS=1 \
-CORSIXTH_MP_STAND_IN_DELAY=3 CORSIXTH_MP_EMPTY_WAIT=120 PYTHONPATH="$source_dir/mp_server" \
+CORSIXTH_MP_STAND_IN_DELAY=3 CORSIXTH_MP_EMPTY_WAIT=120 CORSIXTH_MP_OWNER_SEATS=1 CORSIXTH_MP_PATIENTS=4 CORSIXTH_MP_START_SPEED="${CORSIXTH_MP_START_SPEED:-Normal}" PYTHONPATH="$source_dir/mp_server" \
   python3 -m corsixth_mp --host 127.0.0.1 --port "$port" \
   --log-level INFO --max-per-address 64 > "$out/server.log" 2>&1 &
 server_pid=$!
@@ -132,11 +139,33 @@ def log(n):
     return p.read_text() if p.exists() else ''
 def result(n):
     m = re.search(r'RESULT: (.*)', log(n)); return m.group(1) if m else 'no result'
+def bot_logs(root):
+    """(room, name, text) of each bot. A bot alone writes <room>-bot-*/bot.log;
+    the bots of a shared game (bot_host.lua) write one <room>-bots-*/bots.log,
+    each line after the bot's name: a bot's text is its own lines and the
+    game's (the session's "multiplayer:" lines, which the leader writes)."""
+    for p in sorted(root.glob('*-bot-*/bot.log')):
+        text = p.read_text(errors='replace')
+        m = re.search(r'^\[([^\]]+)\]', text, re.M)
+        if m: yield p.parent.name.split('-bot-')[0], m.group(1), text
+    for p in sorted(root.glob('*-bots-*/bots.log')):
+        lines = p.read_text(errors='replace').splitlines()
+        names = []
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] ', line)
+            if m and m.group(1) != 'host' and m.group(1) not in names: names.append(m.group(1))
+        own = {n: [] for n in names}
+        for line in lines:
+            m = re.match(r'\[([^\]]+)\] (.*)', line)
+            if m and m.group(1) in own and not m.group(2).startswith('multiplayer: '):
+                own[m.group(1)].append(line)
+            elif not m or m.group(1) in own:
+                for n in names: own[n].append(line)
+        for n in names:
+            yield p.parent.name.split('-bots-')[0], n, '\n'.join(own[n]) + '\n'
 bots = {}  # "room/name" -> [its logs]
-for p in (out / 'headless').glob('*-bot-*/bot.log'):
-    text = p.read_text()
-    m = re.search(r'^\[([^\]]+)\]', text, re.M)
-    if m: bots.setdefault(p.parent.name.split('-bot-')[0] + '/' + m.group(1), []).append(text)
+for room, name, text in bot_logs(out / 'headless'):
+    bots.setdefault(room + '/' + name, []).append(text)
 bad = []
 t, u, ub, v, vb = log('tia'), log('ugo'), log('ugo-back'), log('vic'), log('vic-back')
 

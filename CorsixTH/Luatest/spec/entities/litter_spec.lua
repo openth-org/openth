@@ -170,6 +170,37 @@ describe("litter.lua: ", function()
     end)
   end)
 
+  -- -- after a load ----------------------------------------------------------
+
+  -- (World:resetAnimations. The map does not save what lies on its tiles;
+  -- litter on the floor was not counted any more: eu2 2026-12-23.)
+  it("is on the map again after a load, once", function()
+    local world = make_world()
+    local thobs = {99}
+    world.map.th = {
+      eraseObjectTypes = function(_, x, y)
+        assert.are.same({tile_x, tile_y}, {x, y})
+        thobs = {}
+      end,
+      setCellFlags = function(_, x, y, flags)
+        assert.are.same({tile_x, tile_y}, {x, y})
+        thobs[#thobs + 1] = flags.thob
+      end,
+    }
+    local litter = make_litter(world, make_hospital(world))
+    litter.th = {setTile = function() end}
+    for _ = 1, 2 do
+      litter:eraseObject()
+      litter:resetAnimation()
+      assert.are.same({62}, thobs)
+    end
+    -- Litter taken off the map already stays off it.
+    litter.tile_x, litter.tile_y = nil, nil
+    litter:eraseObject()
+    litter:resetAnimation()
+    assert.are.same({62}, thobs)
+  end)
+
   -- -- rank: incoming higher  -------------------------------------------
 
   describe("rank: higher incoming displaces lower existing", function()

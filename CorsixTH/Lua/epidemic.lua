@@ -18,9 +18,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-corsixth.require("announcer")
-
+cth_require("announcer")
 local AnnouncementPriority = _G["AnnouncementPriority"] --[[@as AnnouncementPriority]]
+local ReputationAccount = cth_require("reputation")
 
 class "Epidemic"
 
@@ -28,8 +28,11 @@ class "Epidemic"
 ---@operator call: Epidemic
 local Epidemic = _G["Epidemic"] ---@type Epidemic
 
---[[Manages the epidemics that occur in hospitals. Generally, any epidemic
-logic that happens outside this class will call functions contained here.]]
+--- Manages the epidemics that occur in hospitals. Generally, any epidemic
+--- logic that happens outside this class will call functions contained here.
+--- @param hospital Hospital
+--- @param contagious_patient Patient
+--- @return Epidemic
 function Epidemic:Epidemic(hospital, contagious_patient)
   self.hospital = hospital
   self.world = self.hospital.world
@@ -48,12 +51,15 @@ function Epidemic:Epidemic(hospital, contagious_patient)
 
   -- Various values for the different outcomes - used when result fax is sent
   self.declare_fine = 0
-  self.reputation_hit = 0
   self.coverup_fine = 0
   self.compensation = 0
 
   -- Is the epidemic bad enough to deserve the whole hospital to be evacuated
   self.will_be_evacuated = false
+
+  -- Did the inspector's verdict land on one of the two severities the original
+  -- penalises, rather than on a minor failure or being cleared?
+  self.serious_coverup_failure = false
 
   -- Fax sent when the result of the cover up is revealed to the player
   self.cover_up_result_fax = {}
@@ -96,8 +102,8 @@ function Epidemic:Epidemic(hospital, contagious_patient)
   self:markPatientsAsPassedReception()
 end
 
---[[ The epidemic tick - currently the same rate as the hospital's tick but
-not necessary dependent on it - could potentially be reduced for performance.]]
+--- The epidemic tick - currently the same rate as the hospital's tick but
+--- not necessary dependent on it - could potentially be reduced for performance.
 function Epidemic:tick()
   self:infectOtherPatients()
   self:checkIfReadyToReveal()
@@ -109,8 +115,9 @@ function Epidemic:tick()
   self:checkPatientsForRemoval()
 end
 
---[[ Adds a new patient to the epidemic who is actively contagious: infected but
-  not vaccinated or cured]]
+--- Adds a new patient to the epidemic who is actively contagious: infected but
+--- not vaccinated or cured
+--- @param patient Patient
 function Epidemic:addContagiousPatient(patient)
   patient.infected = true
   patient:updateDynamicInfo()
@@ -120,16 +127,16 @@ function Epidemic:addContagiousPatient(patient)
   end
 end
 
---[[ Goes through all infected patients checking if there are any other patients
- in adjacent squares that can be infected, and if so infects them turning
- them into an infected patient too. ]]
+--- Goes through all infected patients checking if there are any other patients
+--- in adjacent squares that can be infected, and if so infects them turning
+--- them into an infected patient too.
 function Epidemic:infectOtherPatients()
-  --[[ Can an infected patient infect another patient - taking into account
-  spread factor as defined in the configuration. Patients must be both in the
-  corridors or in the same room - don't infect through walls.
-  @param infector (Patient) already infected patient who want to infect
-  @param victim (Patient) target to possibly infect
-  @return true if patient can infect other, false otherwise (boolean) ]]
+  --- Can an infected patient infect another patient - taking into account
+  --- spread factor as defined in the configuration. Patients must be both in the
+  --- corridors or in the same room - don't infect through walls.
+  --- @param infector (Patient) already infected patient who want to infect
+  --- @param victim (Patient) target to possibly infect
+  --- @return (boolean) # True if patient can infect other, false otherwise (boolean)
   local function canInfectOther(infector, victim)
     -- Check is patient-Infector is not infectious.
     if infector.cured or infector.vaccinated then return false end
@@ -201,11 +208,11 @@ function Epidemic:infectOtherPatients()
 
 end
 
---[[ The epidemic is ready to be revealed to the player if any infected patient
- is fully diagnosed. N.B. because multiple epidemics are queued to become
- the "active" one, being ready to reveal does NOT guarantee an epidemic
- WILL be revealed to the player and may even terminate before they are even
- aware it existed. ]]
+--- The epidemic is ready to be revealed to the player if any infected patient
+--- is fully diagnosed. N.B. because multiple epidemics are queued to become
+--- the "active" one, being ready to reveal does NOT guarantee an epidemic
+--- WILL be revealed to the player and may even terminate before they are even
+--- aware it existed.
 function Epidemic:checkIfReadyToReveal()
   if self.ready_to_reveal then return end
 
@@ -217,9 +224,9 @@ function Epidemic:checkIfReadyToReveal()
   end
 end
 
---[[ Show the player the have an epidemic - send a fax
- This happens when the epidemic is chosen to the be
- the "active" epidemic out of all the queued ones.]]
+--- Show the player the have an epidemic - send a fax
+--- This happens when the epidemic is chosen to the be
+--- the "active" epidemic out of all the queued ones.
 function Epidemic:revealEpidemic()
   assert(self.ready_to_reveal)
   self.revealed = true
@@ -251,7 +258,7 @@ function Epidemic:_announce(announcements)
   end
 end
 
---[[ Plays the announcement for the start of the epidemic ]]
+--- Plays the announcement for the start of the epidemic
 function Epidemic:announceStartOfEpidemic()
   if self.hospital:isPlayerHospital() then
     self:_announce({"EPID001.wav", "EPID002.wav", "EPID003.wav", "EPID004.wav"})
@@ -259,16 +266,16 @@ function Epidemic:announceStartOfEpidemic()
 end
 
 
---[[ Plays the announcement for the end of the epidemic ]]
+--- Plays the announcement for the end of the epidemic
 function Epidemic:announceEndOfEpidemic()
   if self.hospital:isPlayerHospital() then
     self:_announce({"EPID005.wav", "EPID006.wav", "EPID007.wav", "EPID008.wav"})
   end
 end
 
---[[ Check for conditions that one of the infected and not cured
-patient leaved the hospital. This discover epidemic to public instantly.
-So cover up must end earlier than the length of the timer.]]
+--- Check for conditions that one of the infected and not cured
+--- patient leaved the hospital. This discover epidemic to public instantly.
+--- So cover up must end earlier than the length of the timer.
 function Epidemic:checkInfectedLeftHospital()
   if not self:_isCoverUpActive() then return end
 
@@ -285,9 +292,9 @@ function Epidemic:checkInfectedLeftHospital()
   end
 end
 
---[[ Check for conditions that no any uncured infected patients
-left in hospital. If so then cover up must end earlier than the
-length of the timer.]]
+--- Check for conditions that no any uncured infected patients
+--- left in hospital. If so then cover up must end earlier than the
+--- length of the timer.
 function Epidemic:checkNoInfectedPatients()
   if not self:_isCoverUpActive() then return end
 
@@ -319,30 +326,30 @@ function Epidemic:checkPatientsForRemoval()
   end
 end
 
---[[ Toggle the vaccination mode changes how the cursor interacts with
- the hospital. Toggled by pressing the button on the watch
-(@see UIWatch:UIWatch) ]]
+--- Toggle the vaccination mode changes how the cursor interacts with
+--- the hospital. Toggled by pressing the button on the watch
+--- @see UIWatch:UIWatch
 function Epidemic:toggleVaccinationMode()
   self.vaccination_mode_active = not self.vaccination_mode_active
   self:_updateVaccinationCursor()
 end
 
---[[ Turn off vaccination cursor mode ]]
+--- Turn off vaccination cursor mode
 function Epidemic:turnOffVaccinationMode()
   self.vaccination_mode_active = false
   self:_updateVaccinationCursor()
 end
 
---[[ Update how the cursor interacts with the hospital. ]]
+--- Update how the cursor interacts with the hospital.
 function Epidemic:_updateVaccinationCursor()
   local cursor = self.vaccination_mode_active and "epidemic_hover" or "default"
   self.world.ui:setCursor(self.world.ui.app.gfx:loadMainCursor(cursor))
 end
 
---[[ Show a patient is able to be vaccinated, this is shown to the player by
- changing the icon, once a player has been marked for vaccination they may
- possibly become a vaccination candidate. Marking is done by clicking
- the player and can only happen during a cover up. ]]
+--- Show a patient is able to be vaccinated, this is shown to the player by
+--- changing the icon, once a player has been marked for vaccination they may
+--- possibly become a vaccination candidate. Marking is done by clicking
+--- the player and can only happen during a cover up.
 function Epidemic:markForVaccination(patient, quiet)
   if patient.infected and not patient.vaccinated and
       not patient.marked_for_vaccination then
@@ -352,9 +359,9 @@ function Epidemic:markForVaccination(patient, quiet)
   end
 end
 
---[[ Counts the number of patients that have been infected that are still
--- infected
--- @return infected_count (Integer) the number of patients still infected.]]
+--- Counts the number of patients that have been infected that are still
+--- infected
+--- @return (integer) infected_count The number of patients still infected.
 function Epidemic:countInfectedPatients()
   local infected_count = 0
   for _, patient in pairs(self.infected_patients) do
@@ -365,7 +372,7 @@ function Epidemic:countInfectedPatients()
   return infected_count
 end
 
---[[ Sends the initial fax to the player when the epidemic is revealed.]]
+--- Sends the initial fax to the player when the epidemic is revealed.
 function Epidemic:sendInitialFax()
   local num_infected = self:countInfectedPatients()
   --Save it in a global variable so we can apply the fine in the declare function
@@ -385,10 +392,10 @@ function Epidemic:sendInitialFax()
   self.world.ui.bottom_panel:queueMessage("epidemy", message, self, 24*20,2)
 end
 
---[[ Calculate the fine for having a given number of infected patients
---Used to determine the initial declaration fine as the cover up fine.
---@param infected_count (Integer) number of patients still infected
---@return fine (Integer) the fine amount ]]
+--- Calculate the fine for having a given number of infected patients
+--- Used to determine the initial declaration fine as the cover up fine.
+--- @param infected_count (integer) Number of patients still infected
+--- @return (integer) fine The fine amount
 function Epidemic:calculateInfectedFine(infected_count)
   local level_config = self.world.map.level_config
   local fine_per_infected = level_config.gbv.EpidemicFine or 2000
@@ -396,52 +403,35 @@ function Epidemic:calculateInfectedFine(infected_count)
 end
 
 -- Multiplayer with a hospital each: declaring an epidemic costs less (the
--- single player rule, the cover-up fine for every infected patient and a
--- hundredth of it off the reputation, was ruinous in a race: 10 patients
--- cost $20,000 and 200 reputation).
+-- single player rule, the cover-up fine for every infected patient, was
+-- ruinous in a race: 10 patients cost $20,000).
 local MP_DECLARE_FINE_EACH, MP_DECLARE_FINE_MAX = 1000, 10000
-local MP_DECLARE_REPUTATION_EACH, MP_DECLARE_REPUTATION_MAX = 2, 25
 
---[[ The fine for declaring an epidemic with a given number of infected
- patients (the cover-up fine, but less in multiplayer with a hospital each).
- @param infected_count (Integer) number of infected patients
- @return fine (Integer) the fine amount ]]
+--- The fine for declaring an epidemic with a given number of infected
+--- patients (the cover-up fine, but less in multiplayer with a hospital each).
+--- @param infected_count (integer) number of infected patients
+--- @return (integer) the fine amount
 function Epidemic:calculateDeclareFine(infected_count)
   if not self.world.mp_coop then return self:calculateInfectedFine(infected_count) end
   return math.min(MP_DECLARE_FINE_MAX, math.max(MP_DECLARE_FINE_EACH, infected_count * MP_DECLARE_FINE_EACH))
 end
 
---[[ Gets the amount of reputation to add/remove from the player
- based on a given fine. Reputation gain/loss isn't specified
- in the configs so we use a percentage of the fine as a base
- value with extra being gained/lost for specific circumstances.
- @param fine_amount (Integer) amount the player will be fined
- @return reputation hit (Integer) reputation to be deducted relative to fine]]
-local function getBaseReputationFromFine(fine_amount)
-  return math.round(fine_amount / 100)
-end
-
---[[ When the player chooses to declare the epidemic instead of trying
- to cover up it from the initial faxes - ends the epidemic immediately
- after applying fine.]]
+--- When the player chooses to declare the epidemic instead of trying
+--- to cover up it from the initial faxes - ends the epidemic immediately
+--- after applying fine.
 function Epidemic:resolveDeclaration()
   self:clearAllInfectedPatients()
 
-  --No fax for declaration just apply fines and rep hit
+  --No fax for declaration just apply fine and rep hit
   self.hospital:spendMoney(self.declare_fine, _S.transactions.epidemy_fine)
-  local reputation_hit = getBaseReputationFromFine(self.declare_fine)
-  if self.world.mp_coop then
-    reputation_hit = math.min(MP_DECLARE_REPUTATION_MAX,
-        MP_DECLARE_REPUTATION_EACH * math.max(1, self.declare_infected or 1))
-  end
-  -- (Through the hospital, which keeps it between its minimum and maximum:
-  -- set directly, it went below zero.)
-  self.hospital:unconditionalChangeReputation(-reputation_hit)
+  self.hospital:reputationEvent(ReputationAccount.epidemic_gave_up)
   self.hospital.epidemic = nil
+  -- (Multiplayer: a rival sent it with a dirty trick; they hear how it went.)
+  if self.mp_sent_by then MultiplayerSession.sabotage.tellEpidemicOutcome(self, "declared", self.declare_fine) end
 end
 
---[[ Remove all infected patients by vaccinating from the hospital and clear
- any epidemic-specific icons from their heads.]]
+--- Remove all infected patients by vaccinating from the hospital and clear
+--- any epidemic-specific icons from their heads.
 function Epidemic:clearAllInfectedPatients()
   for _, infected_patient in ipairs(self.infected_patients) do
     -- Remove any vaccination calls still open
@@ -453,8 +443,9 @@ function Epidemic:clearAllInfectedPatients()
 end
 
 
---[[ When the player chooses to begin the cover up over declaring from the
- initial fax (@see sendInitialFax) ]]
+--- When the player chooses to begin the cover up over declaring from the
+--- initial fax
+--- @see sendInitialFax
 function Epidemic:startCoverUp()
   if self.world.mp_coop then
     -- Multiplayer co-op: the countdown runs in the simulation on every peer
@@ -482,8 +473,8 @@ function Epidemic:startCoverUp()
   end
 end
 
---[[ Stop the cover up countdown (the watch, or in multiplayer co-op the
-countdown in the simulation and the watch showing it). ]]
+--- Stop the cover up countdown (the watch, or in multiplayer co-op the
+--- countdown in the simulation and the watch showing it).
 function Epidemic:_closeTimer()
   if self.watch then
     self.watch:close()
@@ -494,7 +485,7 @@ function Epidemic:_closeTimer()
   end
 end
 
---[[ Ends the cover up epidemic stage ]]
+--- Ends the cover up epidemic stage
 function Epidemic:finishCoverUp()
   if not self.inspector then
     self:spawnInspector()
@@ -506,8 +497,8 @@ function Epidemic:finishCoverUp()
   self:turnOffVaccinationMode()
 end
 
---[[ Inspector had arrived at reception desk, or a hospital without a desk.
-Check if any infected still in hospital and determine final verdict.]]
+--- Inspector had arrived at reception desk, or a hospital without a desk.
+--- Check if any infected still in hospital and determine final verdict.
 function Epidemic:handleInspectorArrival()
   local still_infected = self:countInfectedPatients()
   self:determineFaxAndFines(still_infected)
@@ -515,14 +506,14 @@ function Epidemic:handleInspectorArrival()
   self:applyOutcome()
 end
 
---[[ Epidemic timer time is up ]]
+--- Epidemic timer time is up
 function Epidemic:coverUpTimeIsUp()
   self:finishCoverUp()
 end
 
---[[ Calculates the contents of the fax and the appropriate fines based on the
-result of a cover up, results are stored globally to the class to be applied later.
- @param still_infected (Integer) the number of patients still infected]]
+--- Calculates the contents of the fax and the appropriate fines based on the
+--- result of a cover up, results are stored globally to the class to be applied later.
+--- @param still_infected (integer) the number of patients still infected
 function Epidemic:determineFaxAndFines(still_infected)
 
   -- Losing text
@@ -554,6 +545,9 @@ function Epidemic:determineFaxAndFines(still_infected)
       choices = {close_option}
     }
   elseif still_infected >= self.reputation_loss_minimum and still_infected < self.evacuation_minimum then
+    -- A serious failure. The original penalises this outcome and the next one,
+    -- but not a minor failure, so the flag is what decides.
+    self.serious_coverup_failure = true
     self.cover_up_result_fax = {
       {text = fail_text_1},
       {text = fail_text_2},
@@ -561,6 +555,7 @@ function Epidemic:determineFaxAndFines(still_infected)
       choices = {close_option}
     }
   else
+    self.serious_coverup_failure = true
     self.will_be_evacuated = true
     self.cover_up_result_fax = {
       {text = fail_text_1},
@@ -571,22 +566,26 @@ function Epidemic:determineFaxAndFines(still_infected)
   end
 end
 
---[[ Apply the compensation or fines where appropriate to the player as
-determined when the cover up was completed (@see finishCoverUp) ]]
+--- Apply the compensation or fines where appropriate to the player as
+--- determined when the cover up was completed (@see finishCoverUp)
 function Epidemic:applyOutcome()
   -- If there is no compensation to apply the epidemic has been failed
   if self.compensation == 0 then
     if self.will_be_evacuated then
-      self.reputation_hit = math.round(self.hospital.reputation * (1/3))
       self:evacuateHospital()
-    else
-      self.reputation_hit = getBaseReputationFromFine(self.coverup_fine)
     end
     -- Apply fine and reputation hit
     self.hospital:spendMoney(self.coverup_fine,_S.transactions.epidemy_coverup_fine)
-    self.hospital:unconditionalChangeReputation(-self.reputation_hit)
+    self.hospital:reputationEvent(ReputationAccount.epidemic_gave_up)
+    if self.serious_coverup_failure then
+      self.hospital:reputationEvent(ReputationAccount.epidemic_inspection_failed)
+    end
   else
     self.hospital:receiveMoney(self.compensation, _S.transactions.compensation)
+  end
+  if self.mp_sent_by then
+    MultiplayerSession.sabotage.tellEpidemicOutcome(self, self.compensation == 0 and "caught" or "hidden",
+        self.coverup_fine)
   end
   -- Finally send the fax confirming the outcome
   self:sendResultFax()
@@ -594,10 +593,10 @@ function Epidemic:applyOutcome()
   self.hospital.epidemic = nil
 end
 
---[[ For compatibility. Mark all the current patients who are in the hospital
---but not in the reception queues as being "passed reception" used to decide
---who is evacuated @see evacuateHospital. For new patients they are marked
---as they leave the reception desks.]]
+--- For compatibility. Mark all the current patients who are in the hospital
+--- but not in the reception queues as being "passed reception" used to decide
+--- who is evacuated @see evacuateHospital. For new patients they are marked
+--- as they leave the reception desks.
 function Epidemic:markPatientsAsPassedReception()
   local queuing_patients = {}
   for _, desk in ipairs(self.hospital:getReceptionDesks()) do
@@ -616,7 +615,7 @@ function Epidemic:markPatientsAsPassedReception()
   end
 end
 
---[[ Forces evacuation of the hospital - it makes ALL patients leave and storm out. ]]
+--- Forces evacuation of the hospital - it makes ALL patients leave and storm out.
 function Epidemic:evacuateHospital()
   for _, patient in ipairs(self.hospital.patients) do
     if patient.has_passed_reception and
@@ -627,14 +626,14 @@ function Epidemic:evacuateHospital()
   end
 end
 
---[[ Send the results of the cover up to the player - will be a
-success/compensation or fail/fines + reputation hit]]
+--- Send the results of the cover up to the player - will be a
+--- success/compensation or fail/fines + reputation hit
 function Epidemic:sendResultFax()
   self.world.ui.bottom_panel:queueMessage("report", self.cover_up_result_fax, nil, 24*20, 1, nil, self.hospital)
   self:announceEndOfEpidemic()
 end
 
---[[ Spawns the inspector who will walk to the reception desk. ]]
+--- Spawns the inspector who will walk to the reception desk.
 function Epidemic:spawnInspector()
   self:_say(_A.information.epidemic_health_inspector)
   local inspector = self.world:newEntity("Inspector", 2, 2)
@@ -647,37 +646,61 @@ function Epidemic:spawnInspector()
   inspector:queueAction(SeekReceptionAction())
 end
 
---[[ Private function to check if a inspector already spawned.
-@return (boolean) true if spawned already, false if not]]
+--- Private function to check if a inspector already spawned.
+--- @return (boolean) # true if spawned already, false if not
+--- @private
 function Epidemic:_inspectorSpawned()
   return self.inspector ~= nil
 end
 
---[[ Private function to check if a cover up is in progress
-@return (boolean) true if cover up in progress, false if not]]
+--- Private function to check if a cover up is in progress
+--- @return (boolean) true if cover up in progress, false if not
+--- @private
 function Epidemic:_isCoverUpActive()
   return self.coverup_selected and not self:_inspectorSpawned()
 end
 
---[[ Is the patient "still" either idle queuing or sitting on a bench
-  Typically this is used to determine if a patient can be vaccinated
-  @param patient (Patient) the patient we wish to determine if they are static.]]
-local function is_static(patient)
-  local action = patient:getCurrentAction()
-  return action.name == "queue" or action.name == "idle" or action.name == "seek_room" or
-      (action.name == "use_object" and action.object.object_type.id == "bench")
-end
-
 --[[ During a cover up every patient marked for vaccination (clicked)
- creates a call to be vaccinated by a nurse - patients must also be static
- (seated or standing queuing) ]]
+ creates a call to be vaccinated by a nurse. The patient must be somewhere
+ a nurse can reach them, whether stationary or walking along a corridor
+ (@see Patient:canBeTargetedForVaccination) ]]
 function Epidemic:markedPatientsCallForVaccination()
   for _, infected_patient in ipairs(self.infected_patients) do
     if infected_patient.marked_for_vaccination and
-        not infected_patient.reserved_for and is_static(infected_patient) then
+        not infected_patient.reserved_for and
+        infected_patient:canBeTargetedForVaccination() then
       self.world.dispatcher:callNurseForVaccination(infected_patient)
     end
   end
+end
+
+--[[ Notice a patient coming into reach while the nurse is still walking towards
+  them, and cut the walk short there so the vaccination happens at once instead
+  of at a square the patient has already left.
+
+  This is what lets a nurse who is faster than the patient catch one walking away
+  from her, rather than only meeting them where their routes happen to cross.
+  @param nurse (Nurse) the nurse walking to vaccinate the patient.
+  @param walk (WalkAction) the walk that stepped onto the tile. It may no longer
+  be the nurse's current action: a call given up while she walks replaces it
+  (setNextAction), and the walk still finishes its tile. Then there is nothing
+  to cut short (OpenTH 2026-12-01: Argus's game, "attempt to call a nil value
+  (method 'truncatePath')" on her idle action).]]
+local --[[persistable:vaccination_watch_for_patient]] function watchForVaccinationPatient(nurse, walk)
+  walk = walk or nurse:getCurrentAction()
+  if nurse:getCurrentAction() ~= walk or not walk.truncatePath then
+    return
+  end
+  local patient = nurse.on_call and nurse.on_call.object
+  if not patient or patient.vaccinated then
+    return
+  end
+  if not VaccinateAction.isInReach(patient, nurse) then
+    return
+  end
+  -- End the walk on the next tick, where the queued vaccination will find the
+  -- patient alongside and go ahead.
+  walk:truncatePath()
 end
 
 --[[ In response to a vaccination call by the vaccination candidate
@@ -688,7 +711,7 @@ end
 function Epidemic:createVaccinationActions(patient,nurse)
   patient.reserved_for = nurse
   -- Check square is reachable first
-  local x,y = self:getBestVaccinationTile(nurse,patient)
+  local x, y, wait_ticks = self:getBestVaccinationTile(nurse, patient)
   -- If unreachable patient keep the call open for now
   if not x or not y then
     nurse:setCallCompleted()
@@ -702,16 +725,117 @@ function Epidemic:createVaccinationActions(patient,nurse)
     local level_config = self.world.map.level_config
     local fee = level_config.gbv.VacCost or 50
     nurse:setDynamicInfoText(_S.dynamic_info.staff.actions.vaccine)
-    nurse:setNextAction(WalkAction(x, y):setMustHappen(true):enableWalkingToVaccinate())
-    nurse:queueAction(VaccinateAction(patient, fee))
+    nurse:setNextAction(WalkAction(x, y):setMustHappen(true)
+        :enableWalkingToVaccinate():setOnTileStep(watchForVaccinationPatient))
+    nurse:queueAction(VaccinateAction(patient, fee, wait_ticks))
   end
 end
 
 
+--[[ Aim again at a patient who has moved on since the nurse set off.
+  The first target is chosen when the call is answered, which for a patient on
+  the move is regularly a square they have already left, so the nurse tries
+  again from where she now is rather than abandoning the vaccination. This
+  stops as soon as the patient stops walking, which bounds it: a walk always
+  ends.
+  @param nurse (Nurse) the nurse performing the vaccination
+  @param patient (Patient) the patient to be vaccinated
+  @return (boolean) true if the nurse set off towards the patient again.]]
+function Epidemic:reapproachVaccinationPatient(nurse, patient)
+  -- A nurse cannot vaccinate a patient who is inside a room, so there is
+  -- nothing to gain from following them in. Letting the chase carry on would
+  -- also hold the reservation, which stops any nurse being sent for the patient
+  -- once they are back out in a corridor. A patient walking through a door
+  -- still reads as walking, so this cannot be left to the walking test.
+  if patient:getRoom() then
+    return false
+  end
+
+  local x, y, wait_ticks = self:getBestVaccinationTile(nurse, patient)
+  if not x or not y then
+    return false
+  end
+  local level_config = self.world.map.level_config
+  local fee = level_config.gbv.VacCost or 50
+  nurse:setDynamicInfoText(_S.dynamic_info.staff.actions.vaccine)
+  nurse:queueAction(WalkAction(x, y):setMustHappen(true)
+      :enableWalkingToVaccinate():setOnTileStep(watchForVaccinationPatient))
+  nurse:queueAction(VaccinateAction(patient, fee, wait_ticks))
+  return true
+end
+
+--[[Find a tile on a walking patient's route that the nurse can reach before the
+  patient does, and how long the nurse would then have to wait for them.
+
+  Everything is measured in ticks rather than tiles, because a nurse flagged as
+  fast covers a tile in half the time of everybody else (@see
+  WalkAction.tileTime). A nurse is only ever patient-speed or double it:
+  Staff:updateSpeed sets "fast" for a rested consultant and "normal" or "slow"
+  otherwise, and both of those walk exactly as a patient does. Skill is not a
+  factor.
+
+  A patient-speed nurse cannot catch a patient walking away along a straight
+  route, because the distance between them never closes. No tile qualifies then,
+  nil is returned, and the caller falls back on walking up to the patient, which
+  succeeds once their walk ends. A fast nurse, or one with a shortcut, does have
+  qualifying tiles and can go on ahead and wait.
+
+  Among the qualifying tiles the one with the largest head start is chosen, being
+  the least sensitive to the timings being slightly out.
+  @param nurse (Nurse) the nurse performing the vaccination
+  @param patient (Patient) the walking patient
+  @param action (WalkAction) the current action of the walking patient
+  @return x,y (Integer,nil) the tile to meet the patient on, and wait_ticks
+  (Integer,nil) how long to wait there for the patient to arrive.]]
+function Epidemic:_getVaccinationInterceptTile(nurse, patient, action)
+  local path_x, path_y = action.path_x, action.path_y
+  local path_index = action.path_index
+  if not path_x or not path_y or not path_index then
+    return nil
+  end
+
+  -- How far along the route to consider. Each candidate costs a path search,
+  -- so this is kept short.
+  local lookahead = 8
+  local last = #path_x
+  if last > path_index + lookahead then
+    last = path_index + lookahead
+  end
+
+  local nx, ny = nurse.tile_x, nurse.tile_y
+  local nurse_tile_time = WalkAction.tileTime(nurse)
+  local patient_tile_time = WalkAction.tileTime(patient)
+  local best_x, best_y, best_wait = nil
+  local biggest_head_start = nil
+  for i = path_index + 1, last do
+    local x, y = path_x[i], path_y[i]
+    local nurse_steps = self.world:getPathDistance(nx, ny, x, y)
+    if nurse_steps then
+      -- Ticks until each of them would be standing on that tile.
+      local nurse_ticks = nurse_steps * nurse_tile_time
+      local patient_ticks = (i - path_index) * patient_tile_time
+      if nurse_ticks < patient_ticks then
+        -- The nurse gets there first, so she waits the difference out. A
+        -- patient occupies a tile for a whole tile time, so the timings need
+        -- not be exact for the check to land while they are standing there.
+        local head_start = patient_ticks - nurse_ticks
+        if not biggest_head_start or head_start > biggest_head_start then
+          biggest_head_start = head_start
+          best_x, best_y = x, y
+          best_wait = head_start
+        end
+      end
+    end
+  end
+  return best_x, best_y, best_wait
+end
+
 --[[Find the best tile to stand on to vaccinate a patient
  @param nurse (Nurse) the nurse performing the vaccination
  @param patient (Patient) the patient to be vaccinated
- @return best_x,best_y (Integer,nil) the best tiles to vaccinate from.]]
+ @return best_x,best_y (Integer,nil) the best tiles to vaccinate from, and
+ wait_ticks (Integer,nil) if the tile is one the nurse has to wait on for a
+ walking patient to reach.]]
 function Epidemic:getBestVaccinationTile(nurse, patient)
   local px, py = patient.tile_x, patient.tile_y
   -- If the patient is using a bench the best tile to use is
@@ -736,8 +860,18 @@ function Epidemic:getBestVaccinationTile(nurse, patient)
     end
   end
 
-  -- General usage tile finder, used in the other cases
-  -- when the patient isn't sitting on a bench
+  -- A walking patient is on the move, so meet them further along their route
+  -- instead of where they happen to be standing now
+  if action.name == "walk" then
+    local intercept_x, intercept_y, wait_ticks =
+      self:_getVaccinationInterceptTile(nurse, patient, action)
+    if intercept_x then
+      return intercept_x, intercept_y, wait_ticks
+    end
+  end
+
+  -- General usage tile finder, used when the patient is stationary, or is
+  -- walking without a route to intercept them on
 
   -- Location of the nurse
   local nx, ny = nurse.tile_x, nurse.tile_y
@@ -762,8 +896,8 @@ function Epidemic:getBestVaccinationTile(nurse, patient)
   return best_x, best_y
 end
 
---[[When the nurse is interrupted unreserve the patient and unassign the call.
-  @param nurse (Nurse) the nurse whose vaccination actions we are interrupting]]
+--- When the nurse is interrupted unreserve the patient and unassign the call.
+--- @param nurse (Nurse) the nurse whose vaccination actions we are interrupting
 function Epidemic:interruptVaccinationActions(nurse)
   assert(class.is(nurse, Nurse))
   local call = nurse.on_call
@@ -772,14 +906,52 @@ function Epidemic:interruptVaccinationActions(nurse)
     if patient and patient.vaccination_candidate and not patient.vaccinated then
       patient:removeVaccinationCandidateStatus()
     end
-    call.object.reserved_for = nil
-    call.assigned = nil
-    nurse.on_call = nil
+    patient.reserved_for = nil
+    -- Go through the dispatcher rather than clearing the fields by hand. Hand
+    -- clearing left the call in the queue with assigned already nil, so it looked
+    -- free to findSuitableStaff and could be handed to a second nurse while this
+    -- one was still walking to the patient. That also left nurse.on_call pointing
+    -- at nothing, and CallsDispatcher.unassignCall asserts on_call == call, so any
+    -- later unassign of that call would trip the assert.
+    --
+    -- Dropping the call does not stop it being recreated: this clears
+    -- reserved_for, and Epidemic:markedPatientsCallForVaccination runs every tick
+    -- and creates a fresh call for any marked, unreserved, targetable patient. So
+    -- the nurse does eventually get another one. (OpenTH: callNurseForVaccination
+    -- offers a new call to the nearest free nurse at once, findSuitableStaff;
+    -- a later answerCall picks up one nobody could take then.)
+    local dispatcher = self.world.dispatcher
+    -- Only a pickup makes the re-answer harmful. unassignCall asks the nurse
+    -- to answer a call, and Humanoid:setNextAction steps over a must_happen action
+    -- at the head of the queue by marking it todo_interrupt and dispatching its
+    -- handler. PickupAction must_happen, and action_pickup_interrupt finishes with
+    -- finishAction, so offering her more work dropped her straight back down and
+    -- the player could not reposition her. She is already being repositioned, so
+    -- leave her to it; she is picked up or put down within a few ticks.
+    --
+    -- The test must be on the action, not on must_happen: every started walk
+    -- must_happen, and this is reached from the walk's own interrupt handler, so
+    -- the head is a must_happen walk on every ordinary interruption too. Guarding
+    -- on must_happen alone suppressed the re-answer always, leaving the nurse idle
+    -- until she happened to finish a meander.
+    --
+    -- Not stranding her even then: markedPatientsCallForVaccination recreates the
+    -- call next tick, and the pickup ends in a MeanderAction, which looks for work.
+    local head = nurse.action_queue and nurse.action_queue[1]
+    if head and head.name == "pickup" then
+      -- Unassign first, so dropFromQueue finds nothing left to unassign itself.
+      -- Reached through the dispatcher instance rather than a local alias of the
+      -- class: World:new requires epidemic before calls_dispatcher, so a
+      -- load-time _G["CallsDispatcher"] would still be nil here. An instance's
+      -- metatable __index is the class table, so this finds the static.
+      dispatcher.unassignCall(call, false)
+    end
+    dispatcher:dropFromQueue(patient, call.key)
   end
 end
 
---[[ Make the advisor show appropriate messages under certain
-  conditions of the epidemic.]]
+--- Make the advisor show appropriate messages under certain
+--- conditions of the epidemic.
 function Epidemic:showAppropriateAdviceMessages()
   if not self:_isCoverUpActive() then return end
 
@@ -800,8 +972,8 @@ function Epidemic:showAppropriateAdviceMessages()
   end
 end
 
---[[ Are no infected patients, cured or still infected in the hospital?
-@returns true if so, false otherwise. (boolean) ]]
+--- Are no infected patients, cured or still infected in the hospital?
+--- @returns (boolean) # true if so, false otherwise.
 function Epidemic:hasNoInfectedPatients()
   return #self.infected_patients == 0
 end
@@ -818,7 +990,7 @@ function Epidemic:tryAnnounceInspector()
   end
 end
 
---[[ For Cheat - Cancel the epidemic. ]]
+--- For Cheat - Cancel the epidemic.
 function Epidemic:cancelEpidemic()
   -- Remove init epidemic fax
   self.world.ui.bottom_panel:deleteMessage(self)
@@ -835,6 +1007,28 @@ function Epidemic:cancelEpidemic()
   self.infected_patients = {}
 end
 
+--! A nurse stopped after a game error and switched on again (the lobby's
+--! Continue) may still hold a vaccination call whose walk and vaccination
+--! went with the error. She then wanders with it, and nobody else is sent
+--! to that patient (OpenTH 2026-12-01, Argus's game). Give the call up, so
+--! that the patient is called for afresh. Returns true if it did.
+--!param nurse (Nurse) the nurse switched on again.
+function Epidemic:releaseLostVaccinationCall(nurse)
+  local call = nurse.on_call
+  local patient = call and call.key == "vaccinate" and call.object
+  if not patient then
+    return false
+  end
+  for _, action in ipairs(nurse.action_queue) do
+    if (class.is(action, VaccinateAction) and action.patient == patient) or
+        (action.name == "walk" and action.walking_to_vaccinate) then
+      return false
+    end
+  end
+  self:interruptVaccinationActions(nurse)
+  return true
+end
+
 function Epidemic:afterLoad(old, new)
   if old < 106 then
     self.level_config = nil
@@ -842,5 +1036,37 @@ function Epidemic:afterLoad(old, new)
   if old < 212 then
     self.coverup_selected = self.coverup_in_progress
     self.coverup_in_progress = nil
+  end
+  if old < 272 then -- (OpenTH: 270 and 271 were taken; his branch said 270)
+    --[[ The old vaccination stood the nurse still for a few ticks and then ran
+      the vaccine through a callback hung off that pause. That callback is gone,
+      so a game saved during the pause loads it as nil and the vaccination is
+      lost without any complaint: the patient keeps their mark and the nurse
+      keeps the reservation. A reserved patient is skipped by
+      markedPatientsCallForVaccination, so nobody would ever be sent for them
+      again. Release the reservation so they are dispatched afresh.
+
+      Repairs the same broken invariant as the version 66 migration in
+      World:afterLoad, which does the same for objects in a staff room. Only the
+      patient and the nurse are touched, so a nurse passing through a room while
+      pathing is left alone. ]]
+    for _, patient in ipairs(self.infected_patients) do
+      local nurse = patient.reserved_for
+      -- reserved_for is only ever set to a nurse, by sendNurseToVaccinate.
+      if patient.marked_for_vaccination and class.is(nurse, Nurse) then
+        local pending = false
+        for _, action in pairs(nurse.action_queue) do
+          if class.is(action, VaccinateAction) and action.patient == patient then
+            pending = true
+            break
+          end
+        end
+        if not pending then
+          self.world:gameLog("Released a vaccination reservation with no "
+              .. "vaccination left to do.")
+          patient.reserved_for = nil
+        end
+      end
+    end
   end
 end

@@ -1,65 +1,68 @@
-# Playing OpenTH in Multiplayer
+# Playing OpenTH
 
-This fork adds network multiplayer to CorsixTH: two to eight players run one
+OpenTH adds network multiplayer to CorsixTH: two to eight players run one
 game together over the internet, either in **one shared hospital**, in
 **a hospital each** as a team (co-op), or in a **competitive race** with a
 hospital each, on Theme Hospital's original multiplayer maps.
-It is a test version: expect rough edges, and please report what you find.
+There are stable releases and test builds with the newest changes (expect
+rough edges in those); please report what you find.
 
 ## What you need
 
 - **Windows or Linux** (64-bit), or a **Mac with Apple Silicon** (M1 or
-  later) on the macOS version the release names: usually macOS 27 or newer
-  (macOS 26 for releases built on GitHub's machines). Players on all three can play together.
-- **Your own Theme Hospital game data** (GOG, EA or the original CD). It is
+  later) on macOS 26 or newer. Players on all three can play together.
+- **Your own Theme Hospital game data** (GOG, Steam, EA or the original CD). It is
   not included and must never be shared. Editions differ in their
-  multiplayer maps and level settings; the servers eu1 and eu2 have the GOG
+  multiplayer maps and level settings; OpenTH's servers have the GOG
   edition. With another edition (an old CD, say) you can play there too:
   your game then starts from the server's own copy of the game (it takes a
   moment longer to start).
-- **The multiplayer build of this fork**, the same one as everybody you play
-  with. A server with a referee only lets in the build it runs; it tells
-  you which release to download.
+- **OpenTH**, the same release as everybody you play with. A server with a
+  referee only lets in the build it runs; if yours is older, click **Get
+  the server's version of the game** and your game downloads it, restarts
+  and joins the server again by itself.
 - **A server address** (`host:port`, port 47800 by default).
-  `eu1.openth.org:47800` runs the newest stable release,
-  `eu2.openth.org:47800` the newest test build.
+  `eu2.openth.org:47800` runs the newest test build, every other OpenTH
+  server the newest stable release; https://openth.org/play lists them.
   Anybody can run one; see [SERVER-SETUP.md](SERVER-SETUP.md).
 
 ## Get the game
 
-1. Open the fork's [Releases](https://github.com/openth-org/openth/releases)
-   and download the newest **Multiplayer test build** zip (no GitHub account
-   needed). Unzip it into a new folder.
-2. Start `CorsixTH.exe`. The first time it asks for your Theme Hospital
+1. Open OpenTH's [Releases](https://github.com/openth-org/openth/releases)
+   and download the newest stable release's `...-win64.zip` (or the newest
+   test build's, for EU2; no GitHub account needed). Unzip it into a new
    folder.
+2. Start `OpenTH.exe` (`CorsixTH.exe` in downloads from before November
+   2026). The first time it asks for your Theme Hospital folder.
 3. Any game language works: players in different languages play together
    (from the test build after 174c9927).
 
 **Linux** (x86_64; Linux Mint 22, Ubuntu 24.04 or newer): download the
 `...-linux-x86_64.tar.gz` of the same release, unpack it
-(`tar xzf CorsixTH-Multiplayer-*-linux-x86_64.tar.gz`) and start
-`CorsixTH-Multiplayer/CorsixTH-Multiplayer.sh`. Settings and saves stay in
+(`tar xzf OpenTH-*-linux-x86_64.tar.gz`) and start `OpenTH/OpenTH.sh`. Settings and saves stay in
 that folder. It brings its own libraries; the usual desktop ones (graphics,
 sound) come from your system.
 
-**macOS** (Apple Silicon, the macOS version the release names): download the
+**macOS** (Apple Silicon, macOS 26 or newer): download the
 `...-macos-arm64.zip` of the same release, unzip it and move
-`CorsixTH.app` to Applications. The app is not notarized by Apple, so the
-first time macOS refuses to open it: open **System Settings > Privacy &
-Security**, scroll down to the note about CorsixTH and click **Open
-Anyway** (once). (Or in Terminal:
-`xattr -dr com.apple.quarantine /Applications/CorsixTH.app`.) Settings
-and saves are in the hidden folder `~/.config/CorsixTH`.
+`OpenTH.app` to Applications. It is signed and notarized by Apple: the
+first time, macOS asks whether to open an app downloaded from the
+internet; click **Open**. Settings and saves are in the hidden folder
+`~/.config/CorsixTH`.
 
-Everybody in a game must use the same test build, and the server must run the
-matching version (each release names its server image). Builds of newer
-commits are also on the fork's **Actions** tab (a run of the Windows, the
+Everybody in a game must use the same release, and the server must run the
+matching version. Usually you download OpenTH only once: when a server
+runs a newer version, the Multiplayer window offers **Get the server's
+version of the game**, which downloads it (checked against OpenTH's signature), restarts
+the game and joins the server again. Builds of newer
+commits are also on OpenTH's **Actions** tab (a run of the Windows, the
 Linux package or the macOS app workflow on `master`, Artifacts; this needs a GitHub account).
 
 ## Play
 
-1. Main menu, **Multiplayer**. Click **EU1: stable** or **EU2: test builds**
-   (or type another server's address), enter your name, then **Connect**.
+1. Main menu, **Multiplayer**. Click a server's button (EU2 runs test
+   builds, the others the stable release), or type another server's
+   address; enter your name, then **Connect**.
 2. **To host:** type a room name, and a password if you like, choose the
    level and the number of players (or a saved game with **Load MP game**, see
    below), then **Create**. When everybody has pressed **Ready**, press
@@ -74,10 +77,12 @@ Linux package or the macOS app workflow on `master`, Artifacts; this needs a Git
    two buttons. The **colour** is your hospital: players with the same
    colour build one hospital together. The **team** is who you win with:
    the same team wins together, different teams race each other (and may
-   play dirty tricks on each other). Click yours to change it; the host can
-   change anybody's, bots' too. A newcomer gets a colour of their own on the
-   host's team, so a new room starts as co-op. The line under the players
-   says what the colours and teams make:
+   play dirty tricks on each other). Click yours for the next team, right
+   click for the one before; the host can change anybody's, bots' too. A
+   newcomer gets a colour of their own and the team after the player above,
+   so everybody starts on a team of their own (a race): put players on one
+   team to play co-op. The line under the players says what the colours and
+   teams make:
 
    | Colours and teams | The game |
    |---|---|
@@ -104,7 +109,7 @@ Linux package or the macOS app workflow on `master`, Artifacts; this needs a Git
    of it, all laid out alike, each a start hospital with five buildings for
    sale round it (and four big ones beside the square), with climbing
    seasons that bring about a hundred patients to every hospital each April
-   and October, an earthquake every three months for four years, and only
+   and October, an earthquake every four months for four years, and only
    junior doctors to hire in years 2 and 3.
 5. **Sharing a hospital:** team mates build, hire and answer faxes in the
    same hospital. A bot can share yours too: it builds in your hospital along
@@ -137,17 +142,26 @@ defaults shows in the room.
 
 **Nobody to play with?** As the host, click an empty place in your room
 ("click: add a bot") and a computer player takes it; click the bot to take it
-away again. A room for four can have up to three bots. A new bot is a normal
+away again. A room for four can have up to three bots. Bots never keep a person
+out: somebody who joins a full room takes the place of the bot that joined
+last, and that bot leaves (not an assistant, nor in a continued game). A new bot is a normal
 one; a right click on a bot opens a small menu to pick how good it is:
-**Easy** (plays simply, no help from the language model), **Normal** (plays
-as the expert players do, with the language model's advice, and gets nothing
-extra: it does not cheat) or **Hard** (as normal, and cheats: $3,000 and 3
+**Easy** (plays simply), **Normal** (plays as the expert players do, and
+gets nothing extra: it does not cheat) or **Hard** (as normal, with the
+language model's weekly plans where the server has it, and cheats: $3,000 and 3
 reputation a month the others do not see, its hospital's value counts a fifth
 more towards the goals, only every second death counts, and it bids higher at
 auctions).
 The room, the places of a running game and the Players window say which:
 "Bot Agnes (hard bot)". Whatever helps a bot stops once a person plays its
 hospital.
+
+Each bot has a character of its own, whatever its level: Agnes is kind but a
+bit slow, Bertie sassy (and quick with dirty tricks), Clive loves research,
+Dora counts every penny, Edna makes her hospital cosy, Fergus thinks big and
+borrows for it, Gwen helps her team mates first, and Hector is a grumpy old
+hand who builds GP's offices before plants. They greet you and talk in
+character.
 
 **An assistant for your hospital.** In a new game's room, the **Assistants**
 column beside the places has "+ Add assistant" beside your own line (the menu
@@ -161,8 +175,34 @@ line, keeps your colour and team (it moves with you), and leaves the room
 with you; in a game it plays on in your hospital if you leave, and no other
 bot comes for your place. One each; the host may add one for anybody. A
 click on it (yours, or the host's on any) sends it away again; the host's
-right click picks how good it is. The game's 8 players count assistants
-too: with 8 people there is no room for one. A bot builds its
+right click picks how good it is. Assistants come on top of the room's 8
+places: alone against 7 bots, you can still have one (a game has up to 16
+players, the 8 places and an assistant beside each person).
+
+**What your assistant does.** In the game, **Multiplayer > Assistant** has a
+tick for each of its jobs, for the bots in your hospital: **Builds
+departments** (and furnishes the corridors), **Hires staff** (doctors, nurses
+and handymen above 75% skill only; hire weaker ones yourself if you want
+them), **Replaces staff with better ones** (from the 4th month, when someone
+better is on the list), **Answers faxes** (emergencies, questions, offers
+from other players; it also opens the hospital from mid-January if you have
+not), **Repays the loan** (in the last days of each month, with
+more than $10,000 in the bank, as much as leaves at least $5,000), **Bids
+at auctions** (up to what the plot is worth to your hospital; it never drops
+out for you), **Buys plots** (land for the rooms it wants, outside auctions),
+**Sets research priorities** (aims research at the rooms it wants) and
+**Adjusts the heating** (warmer when patients are cold, cooler when they are
+hot). A new game starts with building, hiring, the loan, plots, research and
+heating on, the others off. A click switches a job
+for everybody's game at once; the tick changes a moment later. The ticks
+hold while you are in the game, also while you are not clicking; if you leave
+the game, the assistant runs your hospital fully. With **Allied bots build**
+off in the room's game options, no player's bots build and the tick cannot
+be switched on: everybody plays under the same rules. Dirty tricks are yours
+to deal with while you are in the game: your assistant does not pick up
+litter bombs, throw out evil handymen or shoot rats; once you leave, it does.
+
+A bot builds its
 hospital slowly, as a beginner would (a desk, a GP's office, then one room
 after the other), hires staff, opens, and chats a little. In co-op it accepts
 whatever you offer it and thanks you; in a competitive race it plays a dirty
@@ -185,6 +225,13 @@ stays smooth, and how long a click takes to happen ("actions take 108 ms").
 
 ## In the game
 
+- **Rooms to build:** a red number on the build button's top left corner
+  counts the kinds of room your hospital may build and has none of yet (not
+  the training room or the research department); when research finds a new
+  kind it goes up, and with one of each it is gone. The build window shows
+  beside each kind how many of it you have (rooms being built count too):
+  green for what you have, a red 0 for a kind you still lack. Long names
+  are shortened there to leave room for the number ("General Diag.").
 - **Everything is shared:** every action happens on every player's game a
   moment after the click. If one player is slower or pauses, the others wait
   ("Waiting for the other player...").
@@ -309,6 +356,16 @@ stays smooth, and how long a click takes to happen ("actions take 108 ms").
   Short of money? Under the bars your balance and loan are shown: **+**
   borrows $5,000 from the bank (up to the bank's limit), **-** pays $5,000
   back, without leaving the auction.
+- **Selling or handing over a plot:** on the town map each plot you bought
+  has a red X (sell it back to the bank for 80% of its price; only when it
+  is empty) and a blue arrow (hand it to an ally, as a gift or for up to
+  $50,000). A plot with rooms or corridor objects on it can be handed over:
+  the window says how many, and the ally's fax says they come empty. When
+  the ally accepts, the price is paid, the rooms close (the people in them
+  leave, as for an edit), and once nobody is inside the rooms and objects
+  are sold to you (half a room's price back, as when you delete it; objects
+  at their price) and the plot is the ally's. A plot with a room still
+  being built or changed, or a destroyed room, cannot be handed over yet.
 - **Sharing research:** **Share research** on the research
   blackboard (left of the total), or **MULTIPLAYER**, **SHARE RESEARCH**
   (no research room needed). Pick what to share (equipment you have found,
@@ -418,10 +475,14 @@ counts as discovered for the hospital it comes to. Emergency patients can be
 referred to another player's hospital (the patient's Refer button): they
 still count for the emergency of the hospital that accepted it. Refusing an
 emergency, or leaving its fax unanswered, costs 15 reputation; bots accept
-the ones they can cure and refuse the others. Fewer patients walk in during
+the ones they can cure, or can build the rooms for at once (they build them
+first), and refuse the others. A patient a bot cannot treat goes to an ally
+who can (one every two weeks or so; say no once and that bot asks you no
+more). Fewer patients walk in during
 that year; more come from month 13. From month 14 an epidemic starts in every
 hospital every two to three months. Rats are more frequent, and every month
-or two a swarm moves into one of the hospitals. Staff for hire: 6 doctors
+or two a swarm moves into one of the hospitals (only when the host allowed
+rat attacks in the game options). Staff for hire: 6 doctors
 each month, many of them consultants at first; from month 9
 every doctor for hire is a junior. A hospital fails a year end only when more
 than 70% of its patients died (the other levels: half).
@@ -495,9 +556,10 @@ they are switched on).
 - **Competitive race:** a hospital each, but every player for themselves.
   The first hospital to reach the level's goals takes 1st place, the next
   one 2nd, and so on. A placed player gets a fax: **Back to the lobby**
-  (only that player leaves; the others play on) or **Watch**. A placed
-  hospital gets no more patients. A hospital that fails the goals at two
-  year ends in a row is out, at the bottom of the standings. When only one
+  (only that player leaves; the others play on) or **Play on**: patients
+  keep coming to a winner who stays. A hospital that fails the goals at two
+  year ends in a row is out, at the bottom of the standings, and gets no
+  more patients (its player may **Watch**). When only one
   hospital is still racing, it takes the place left and everybody gets the
   final standings. MULTIPLAYER > PLAYERS shows each place. In the Progress
   Report, click another player's name to see how their hospital is doing.
@@ -562,14 +624,14 @@ Cutthroat, has its own, later months (below).
 
 | Trick | L1 | L2 | L3 |
 |---|---|---|---|
-| **Evil handyman**: looks like one of their handymen and strolls their corridors; stays 4, 3 or 2 months (L1, L2, L3), then goes home | $5,000: does no work | $12,500: also drops litter | $20,000: also "repairs" a machine about every three days, and walks away leaving it nearly broken |
-| **Epidemic**: contagious patients of one disease arrive at their hospital | $6,000: 2 patients | $12,000: 4 | $20,000: 7 |
-| **Emergency** they cannot refuse: patients arrive by helicopter | $5,000: 3 patients | $10,000: 6 | $18,000: 10, maybe of a disease they have not discovered |
-| **Rat attack** (only when the host allowed it in the game options): rats come out of new holes in their walls; while they run about they cost them a reputation point a day for every 5 rats, at most 3 a day (for 30 days at most) | $4,000: 5 rats | $9,000: 10 | $15,000: 20 |
-| **Headhunter**: their best member of staff of a kind gets a better offer and asks for a pay rise; if they do not agree within 10 days, that person leaves for the hiring list, kept for you for 2 weeks | $4,000: a junior doctor or nurse, +50% | $9,000: a doctor, +75% | $16,000: a consultant or specialist, double the wage |
-| **Broken boiler**: their heating fails (too cold in winter, too hot in summer) until their handymen repair it; more handymen repair it sooner | $3,000: short | $7,000: about twice as long | $12,000: long |
-| **Smear campaign**: bad press sends some of their new patients to the other hospitals | $5,000: 1 month, 3 in 10 | $10,000: 2 months, 4 in 10 | $18,000: 3 months, half |
-| **Espionage**: copy research results they have and you do not; a list shows what there is, you pick, then press Steal | $6,000: one drug or machine improvement | $12,000: one discovery | $20,000: two of either, and their current research set back by half |
+| **Evil handyman**: looks like one of their handymen and strolls their corridors; stays 4, 3 or 2 months (L1, L2, L3), then goes home; you are told whether they caught him | $4,000: does no work | $9,500: also drops litter | $15,000: also "repairs" a machine about every three days, and walks away leaving it nearly broken |
+| **Epidemic**: contagious patients of one disease arrive at their hospital; you are told whether they declared it, covered it up or were caught by the inspector | $4,500: 2 patients | $9,000: 4 | $15,000: 7 |
+| **Emergency** they cannot refuse: patients arrive by helicopter | $4,000: 3 patients | $7,500: 6 | $13,500: 10, maybe of a disease they have not discovered |
+| **Rat attack** (only when the host allowed it in the game options): rats come out of new holes in their walls; while they run about they cost them a reputation point a day for every 5 rats, at most 3 a day (for 30 days at most) | $3,000: 5 rats | $7,000: 10 | $11,500: 20 |
+| **Headhunter**: a list shows their staff of the level's kind (skill, specialisms, pay), you pick one, then press Send; that person gets a better offer from you and asks for a pay rise; if they do not agree within 10 days, the person walks over to your hospital and works for you at the pay they asked for (you are told either way) | $3,000: a junior doctor or nurse, +50% | $7,000: a doctor, +75% | $12,000: a consultant or specialist, double the wage |
+| **Broken boiler**: their heating fails (too cold in winter, too hot in summer) until their handymen repair it; more handymen repair it sooner | $2,500: short | $5,500: about twice as long | $9,000: long |
+| **Smear campaign**: bad press sends some of their new patients to the other hospitals (nobody already there leaves); when it ends you are told how many | $4,000: 1 month, 3 in 10 | $7,500: 2 months, 4 in 10 | $13,500: 3 months, half |
+| **Espionage**: copy research results they have and you do not; a list shows what there is, you pick, then press Steal | $4,500: one drug or machine improvement | $9,000: one discovery | $15,000: two of either, and their current research set back by half |
 | **Litter bomb** (from the original game's network play): placed like an object, its blueprint on the tile under the mouse (blue floor where it can go, red where not); click a corridor in a rival's hospital to plant it there (right-click puts it away, unpaid). Its fuse burns for 16 days (about 45 seconds at Normal speed), then it throws litter about | $1,000: 15 pieces | $2,000: 25, further | $3,000: 40, all over the place |
 
 **Found a handyman who is not on your staff list?** Click him and press the
@@ -606,14 +668,14 @@ Trading staff and money and sharing research work as in co-op.
 Servers that run the headless referee repair this automatically, within a
 second: everybody loads the server's copy of the game and plays on, each
 player's view stays where it was, and the adviser says "Your game got out of
-sync and was recovered successfully." (People may jump a little.) The test
-server runs the referee for the current test release.
+sync and was recovered successfully." (People may jump a little.) All of
+OpenTH's servers run the referee.
 
 ## Joining a game that is already running
 
-On a server with the referee (eu1 and eu2) a running game stays open. The
-room list shows it as "playing, 2 free": two places somebody may take. Join
-it (with its password, if it has one):
+On a server with the referee (all of OpenTH's servers) a running game stays
+open. The room list shows it as "playing, 2 free": two places somebody may
+take. Join it (with its password, if it has one):
 
 - **Your connection dropped:** join the same room under the same name and
   you are back in your own hospital at once (also while the server still
@@ -647,9 +709,10 @@ please report it (below).
 
 ## Reporting a problem
 
-Please tell the fork's owner (an issue on the fork is fine): the server
-address, the room name, roughly when it happened, and what you were doing,
-and attach the newest file from the game's `Logs` folder (in
-`%APPDATA%\CorsixTH`, or next to `CorsixTH.exe` if `config.txt` is there).
+Please tell us, in an [issue on GitHub](https://github.com/openth-org/openth/issues)
+or on [Discord](https://openth.org/discord): the server address, the room
+name, roughly when it happened, and what you were doing, and attach the
+newest file from the game's `Logs` folder (in
+`%APPDATA%\CorsixTH`, or next to `OpenTH.exe` if `config.txt` is there).
 After an out-of-sync, a game error or a game that stopped, the server's log
 also says what happened, which helps a lot.

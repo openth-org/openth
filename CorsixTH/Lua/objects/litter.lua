@@ -99,6 +99,21 @@ function Litter:setTile(x, y)
   end
 end
 
+-- After a load every object puts itself on the map again (World:resetAnimations);
+-- the map's own list of what lies on a tile is not saved. Litter did not, so
+-- getLitterFraction counted none of it: fewer rats after a load, and in
+-- multiplayer a game repaired alone differed from the others' (2026-12-23).
+function Litter:eraseObject()
+  if self.tile_x then self.world.map.th:eraseObjectTypes(self.tile_x, self.tile_y) end
+end
+
+function Litter:resetAnimation()
+  Entity.resetAnimation(self)
+  if self.tile_x then
+    self.world.map.th:setCellFlags(self.tile_x, self.tile_y, {thob = self.object_type.thob})
+  end
+end
+
 -- Litter is an Entity and not an Object so it does not inherit this method
 -- This is an (effective) hack, see issue 918 --cgj
 function Litter:getWalkableTiles()

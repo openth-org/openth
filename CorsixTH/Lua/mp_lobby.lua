@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -47,6 +47,10 @@ MultiplayerLobby.MODES = {"shared", "coop", "competitive", "teams", "teamshared"
 --! (Up to 8 players in a room, so as many colours and teams; a level's map
 --! has room for 4 hospitals, a few for 8: mp_levels.maxHospitals.)
 MultiplayerLobby.PLACES = 8
+--! Players a game may have: every place, and an assistant beside each person
+--! (it plays its person's hospital and takes no place; Jan, 2026-11-28:
+--! alone against seven bots, with an assistant). The server's MAX_PEERS.
+MultiplayerLobby.PEERS = 16
 MultiplayerLobby.COLOURS = 8
 MultiplayerLobby.TEAMS = 8
 
@@ -84,10 +88,12 @@ end
 --!param colour_of (table) peer -> colour (1-4)
 --!param team_of (table) peer -> team (1-4)
 --!param tiles_for (function) hospital count -> mp_levels.hospitalTiles (or nil)
+--!param level (number) the room's level, or nil: a level's own hospitals for
+--! its teams (mp_levels team_hospitals, SPECIALISTS) come first
 --!return {mode, count, peer_hospital = peer -> index, colours = index ->
 --! colour, teams = index -> team (a race of teams: nil when every player
 --! races alone)}
-function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for)
+function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for, level)
   local seats, colours, colour_team, seen = {}, {}, {}, {}
   for _, p in ipairs(peers) do
     local c, t = colour_of[p] or 1, team_of[p] or 1
@@ -110,7 +116,10 @@ function MultiplayerLobby.layout(peers, colour_of, team_of, tiles_for)
   local spread = false
   for _, n in pairs(team_colours) do spread = spread or n > 1 end
   if MultiplayerLobby.isRace(mode) and spread then
-    index_of = corsixth.require("mp_levels").teamSeats(colours, colour_team, tiles_for and tiles_for(#colours))
+    local mp_levels = corsixth.require("mp_levels")
+    local def = level and level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)]
+    index_of = mp_levels.teamSeats(colours, colour_team, tiles_for and tiles_for(#colours),
+        def and def.team_hospitals)
   else
     for i, c in ipairs(colours) do index_of[c] = i end
   end
@@ -400,6 +409,13 @@ function MultiplayerLobby:MultiplayerLobby(params)
   local hello = {proto = MultiplayerLobby.PROTOCOL, build = self.build, name = self.name,
       data = params.data or MultiplayerLobby.dataId()}
   if hello.data == "" then hello.data = nil end
+  -- The game's language ("cs"): a bot's notes to its team are written in its
+  -- team mates' language (server: _note_language).
+  local app = rawget(_G, "TheApp")
+  if app and app.strings and app.config and app.config.language then
+    local ok, code = pcall(app.strings.getLangCode, app.strings, app.config.language)
+    if ok and type(code) == "string" then hello.lang = code:lower() end
+  end
   -- Extra fields, e.g. role/room/token for the server's headless referee.
   for k, v in pairs(params.hello or {}) do hello[k] = v end
   self.is_referee = hello.role == "referee"
@@ -478,6 +494,17 @@ function MultiplayerLobby:poll()
   end
 end
 
+--! Keep the connection alive while another window stands in for the lobby's
+--! (the level browser, Load MP game): read and answer what has arrived, the
+--! server's PINGs among it (it closes a connection silent for 20 seconds:
+--! players browsing the levels for a while lost theirs, 3 December 2026).
+--! Returns the lobby, if there is one.
+function MultiplayerLobby.keepAlive()
+  local lobby = TheApp and TheApp.mp_lobby
+  if lobby and (lobby.state == "connected" or lobby.state == "in_room") then lobby:poll() end
+  return lobby
+end
+
 function MultiplayerLobby:handleLine(line)
   local verb, f = MultiplayerLobby.decode(line)
   if not verb then return end
@@ -492,6 +519,18 @@ end
 -- Requests ------------------------------------------------------------------
 
 function MultiplayerLobby:refreshRooms() self:send("LIST") end
+
+--! The app is briefly behind another one (true; a phone pauses the game
+--! then) or back (false): the server waits longer for this player meanwhile
+--! instead of closing a silent connection (Jan, 2026-12-22: his room was
+--! gone after he attached a screenshot). Only to a server that takes it.
+function MultiplayerLobby:setAway(away)
+  if not self.server_takes_away or self.state == "closed" then return end
+  away = away and true or false
+  if away == (self.away or false) then return end
+  self.away = away
+  self:send("AWAY", {on = away and 1 or 0})
+end
 
 --!param opts (table) room, password, max, mode, level, difficulty, speed_control
 function MultiplayerLobby:createRoom(opts)
@@ -528,8 +567,74 @@ function MultiplayerLobby.savesDir()
   return dir .. "Multiplayer" .. sep
 end
 
+-- Russian and Ukrainian letters in Latin ones, for file names.
+local TRANSLIT = {}
+for _, pair in ipairs({
+  {"а", "А", "a"}, {"б", "Б", "b"}, {"в", "В", "v"}, {"г", "Г", "g"}, {"ґ", "Ґ", "g"},
+  {"д", "Д", "d"}, {"е", "Е", "e"}, {"ё", "Ё", "yo"}, {"є", "Є", "ye"}, {"ж", "Ж", "zh"},
+  {"з", "З", "z"}, {"и", "И", "i"}, {"і", "І", "i"}, {"ї", "Ї", "yi"}, {"й", "Й", "y"},
+  {"к", "К", "k"}, {"л", "Л", "l"}, {"м", "М", "m"}, {"н", "Н", "n"}, {"о", "О", "o"},
+  {"п", "П", "p"}, {"р", "Р", "r"}, {"с", "С", "s"}, {"т", "Т", "t"}, {"у", "У", "u"},
+  {"ф", "Ф", "f"}, {"х", "Х", "kh"}, {"ц", "Ц", "ts"}, {"ч", "Ч", "ch"}, {"ш", "Ш", "sh"},
+  {"щ", "Щ", "shch"}, {"ъ", "Ъ", ""}, {"ы", "Ы", "y"}, {"ь", "Ь", ""}, {"э", "Э", "e"},
+  {"ю", "Ю", "yu"}, {"я", "Я", "ya"},
+}) do
+  TRANSLIT[pair[1]] = {pair[3], false}
+  TRANSLIT[pair[2]] = {pair[3]:sub(1, 1):upper() .. pair[3]:sub(2), true}
+end
+
+--! Text made fit for a file name on every system (Windows names are not
+--! UTF-8 here): Russian and Ukrainian letters become Latin ones ("Алёна" ->
+--! "Alyona", "ЖЕНЯ" -> "ZHENYA"), ASCII letters, digits, spaces, - _ and '
+--! stay, anything else goes. At most `limit` bytes (default 40).
+function MultiplayerLobby.fileSafe(text, limit)
+  local words = {}
+  for word in tostring(text or ""):gmatch("%S+") do
+    local parts, lower, upper = {}, false, false
+    for ch in word:gmatch("[\1-\127\194-\244][\128-\191]*") do
+      local t = TRANSLIT[ch]
+      if t then
+        parts[#parts + 1] = t[1]
+        if t[2] then upper = true elseif t[1] ~= "" then lower = true end
+      elseif ch:match("^[%w%-_']$") then
+        parts[#parts + 1] = ch
+        if ch:match("%l") then lower = true elseif ch:match("%u") then upper = true end
+      end
+    end
+    local w = table.concat(parts)
+    if upper and not lower then w = w:upper() end
+    if w ~= "" then words[#words + 1] = w end
+  end
+  local s = table.concat(words, " ")
+  limit = limit or 40
+  if #s > limit then s = s:sub(1, limit):gsub("%s+$", "") end
+  return s
+end
+
+--! The game date as save names write it: "y3-m12-d21".
+function MultiplayerLobby.saveDate(year, month, day)
+  return string.format("y%d-m%02d-d%02d", year, month, day)
+end
+
+--! A multiplayer save's file name (without .sav): the name the saving
+--! player gave it (the level's name and the date unless changed), the
+--! player and the game date, e.g. "TEAM TOWN Jan y3-m12-d21". The date the
+--! save box starts with is not written twice.
+function MultiplayerLobby.saveLabel(name, by, year, month, day)
+  local date = MultiplayerLobby.saveDate(year, month, day)
+  local own = tostring(name or ""):match("^%s*(.-)%s*$")
+  if own:sub(-#date) == date then own = own:sub(1, -#date - 1) end
+  local parts = {}
+  for _, part in ipairs({MultiplayerLobby.fileSafe(own, 40), MultiplayerLobby.fileSafe(by, 20)}) do
+    if part ~= "" then parts[#parts + 1] = part end
+  end
+  parts[#parts + 1] = date
+  return table.concat(parts, " ")
+end
+
 --! Multiplayer saves that can be continued, newest first:
---! {label, path, info = {room, mode, level, difficulty, step, date, hospitals, players}}.
+--! {label, path, info = {room, mode, level, difficulty, step, date, hospitals, players,
+--! and for a save (not an autosave) name and by: its name and who saved, as typed}}.
 function MultiplayerLobby.listSaves()
   local lfs = require("lfs")
   local dir = MultiplayerLobby.savesDir()
@@ -562,15 +667,20 @@ end
 
 --! Write this game to the multiplayer saves folder, with an .mpinfo file
 --! next to it for the lobby. Every peer does this at the same step.
-function MultiplayerLobby:_writeLocalSave(session, kind)
+--!param info (table) for a save: {name, by} from the save_game command (the
+--! name the player gave it and who saved), so every peer names it the same.
+function MultiplayerLobby:_writeLocalSave(session, kind, info)
   local lfs = require("lfs")
   local world = TheApp.world
   local dir = MultiplayerLobby.savesDir()
   if not lfs.attributes(dir, "mode") then lfs.mkdir(dir) end
-  local room = (self.room and self.room.room or "game"):gsub("[^%w%-_ ']", "_")
+  local room = MultiplayerLobby.fileSafe(self.room and self.room.room or "game")
+  if room == "" then room = "game" end
   local date = world.game_date
+  info = info or {}
+  local name = info.name ~= nil and tostring(info.name) or tostring(world.map.level_name or room)
   local label = kind == "autosave" and (room .. " autosave") or
-      string.format("%s y%d-%02d-%02d", room, date:year(), date:monthOfYear(), date:dayOfMonth())
+      MultiplayerLobby.saveLabel(name, info.by, date:year(), date:monthOfYear(), date:dayOfMonth())
   local path = dir .. label .. ".sav"
   -- (Staff this player is moving are only hidden on this screen.)
   session:withHiddenShown(TheApp.save, TheApp, path)
@@ -595,10 +705,21 @@ function MultiplayerLobby:_writeLocalSave(session, kind)
       "colours=", table.concat(colours, ","), "\n",
       "teams=", table.concat(teams, ","), "\n",
       "players=", tostring(world.mp_coop and n or #session.peers), "\n")
+  if kind ~= "autosave" then
+    -- As typed (the file name may have lost letters): the name and who saved.
+    local function line(v) return (tostring(v or ""):gsub("[\r\n]", " ")) end
+    f:write("name=", line(name), "\n", "by=", line(info.by), "\n")
+  end
   f:close()
   self.log(string.format("multiplayer: SAVED %s at step %d: %s", label, session.step,
       MultiplayerSession.defaultFingerprint(world)))
-  if kind ~= "autosave" then session.notify(_S.multiplayer_window.saved_note:format(label)) end
+  if kind ~= "autosave" then
+    session.notify(_S.multiplayer_window.saved_note:format(label))
+    -- Every game tells the others that it has the file, so that everybody
+    -- sees that all of them saved (handlers.game_saved: the host of
+    -- 3 December 2026 could not tell whether the others had a save).
+    session:issue({kind = "game_saved"})
+  end
 end
 
 --! The host of a room continuing a saved game sends the save once the game
@@ -649,7 +770,37 @@ function MultiplayerLobby:startGame()
         text = _S.multiplayer_window.too_many_hospitals:format(most)}
     return
   end
+  -- (SPECIALISTS: three hospitals in co-op, mp_specialists; TRIAGE: three
+  -- to five, mp_triage.)
+  local problem, code = self:specialistsProblem()
+  if problem then
+    self.error = {code = code, text = problem}
+    return
+  end
   self:send("START")
+end
+
+--! Is `level` one with fixed hospitals for its teams (SPECIALISTS)?
+function MultiplayerLobby.fixedTeamsLevel(level)
+  local mp_levels = corsixth.require("mp_levels")
+  return level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)].team_hospitals ~= nil
+end
+
+--! A new game of a level for teams of fixed hospitals (SPECIALISTS) whose
+--! players are not three colours on one side (co-op), or of TRIAGE whose
+--! players are not three to five colours on one side: the error text and
+--! its code; else nil.
+function MultiplayerLobby:specialistsProblem()
+  if not self.room or not self:isFreeRoom() then return nil end
+  local level = tonumber(self.room.level) or 1
+  local mp_levels = corsixth.require("mp_levels")
+  if level <= mp_levels.COUNT and mp_levels.LEVELS[mp_levels.clamp(level)].scenario == "triage" then
+    local problem = corsixth.require("mp_triage").lobbyProblem(self.players)
+    return problem, problem and "triage_need_players" or nil
+  end
+  if not MultiplayerLobby.fixedTeamsLevel(level) then return nil end
+  local problem = corsixth.require("mp_specialists").lobbyProblem(self.players)
+  return problem, problem and "specialists_need_teams" or nil
 end
 
 --! A new game whose players have more colours than the level has room for
@@ -671,6 +822,66 @@ end
 function MultiplayerLobby:setSeat(colour, team, peer)
   self.error = nil
   self:send("SEAT", {colour = colour, team = team, peer = peer})
+end
+
+--! Take the bot `peer`'s place: its colour (the hospitals go in colour
+--! order) and team; the bots there take this player's (the server's SEAT
+--! swap). Jan, 2026-12-19: alone with bots he was always hospital 1.
+function MultiplayerLobby:swapPlace(peer)
+  self.error = nil
+  self:send("SEAT", {swap = peer})
+end
+
+--! Who plays which hospital if the room's game started now, the way the
+--! start works it out (MultiplayerLobby.layout): the layout, with `shared`
+--! when everybody plays one hospital (its mode), and the level. The map
+--! tiles a race of teams needs are read once per level and count.
+function MultiplayerLobby:roomLayout()
+  local level = tonumber(self.room and self.room.level) or 1
+  local peers, colour_of, team_of = {}, {}, {}
+  for peer, p in pairs(self.players or {}) do
+    peers[#peers + 1] = peer
+    colour_of[peer], team_of[peer] = tonumber(p.colour) or 1, tonumber(p.team) or 1
+  end
+  table.sort(peers)
+  local cache = self.room_tiles or {}
+  self.room_tiles = cache
+  local layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
+    local key = level .. ":" .. count
+    if cache[key] == nil then
+      cache[key] = corsixth.require("mp_levels").hospitalTiles(TheApp, count, level) or false
+    end
+    return cache[key] or nil
+  end, level)
+  local mode = self.summary and self.summary.mode or layout.mode
+  layout.shared = not MultiplayerLobby.hospitalEach(mode)
+  layout.peers = peers
+  return layout, level
+end
+
+--! A continued game's saved hospitals, as the server lists them (LOBBY hn,
+--! h<i>, hc<i>, ht<i>): {{name, colour, team, room_for}, ...}, or nil.
+--! room_for: how many people it holds (as many as its name lists).
+function MultiplayerLobby:savedHospitals()
+  local s = self.summary
+  local n = s and tonumber(s.hn)
+  if not n or n < 1 then return nil end
+  local list = {}
+  for i = 1, n do
+    local name = s["h" .. i] or "?"
+    local people = 0
+    for _ in name:gmatch("[^+]+") do people = people + 1 end
+    list[i] = {name = name, colour = tonumber(s["hc" .. i]), team = tonumber(s["ht" .. i]),
+        room_for = math.max(1, people)}
+  end
+  return list
+end
+
+--! A continued game: play saved hospital `index` (one no other person has;
+--! the server answers with the room as it is then).
+function MultiplayerLobby:pickSavedHospital(index)
+  self.error = nil
+  self:send("SEAT", {hospital = index})
 end
 
 --! Is this room's setup free to change (a new game; a saved one keeps its
@@ -719,6 +930,10 @@ function MultiplayerLobby:auctionsOn() return self:optionOn("auctions") end
 --! (_S.multiplayer_window, _S.tooltip.multiplayer_window). An option with
 --! `choices` has more values than on and off: one button each, one chosen
 --! at a time (the first the default); `short` for each other than it.
+--! The Patients option's default (the server's GAME_OPTIONS["patients"][0],
+--! which it always sends; this is for a server that does not know it).
+MultiplayerLobby.PATIENTS_DEFAULT = "2"
+
 MultiplayerLobby.OPTIONS = {
   {name = "auctions", caption = "auctions_caption", tooltip = "auctions", choices = {
     {value = "1", label = "auctions_near", tooltip = "auctions_near"},
@@ -734,6 +949,30 @@ MultiplayerLobby.OPTIONS = {
   -- (Argus: rats should cost nothing; Jan: an option, off by default).
   -- `default` "0": off by default; `short` is then shown when on.
   {name = "rats", default = "0", on = "rats_on", off = "rats_off", short = "rat_attacks", tooltip = "rats"},
+  -- How many patients come (World:_prepareSpawnDates): a single player
+  -- hospital shares the campaign level's with its 3 computer rivals and gets
+  -- a quarter; "1" gives each hospital that, "2" twice (the default, Jan,
+  -- 2026-12-04), "4" four times (all of it, as before: "a hectic battle
+  -- mode", the players of 3 December). The server says which (GAME_OPTIONS).
+  {name = "patients", caption = "patients_caption", tooltip = "patients",
+    default = MultiplayerLobby.PATIENTS_DEFAULT, choices = {
+    {value = "1", label = "patients_calm", tooltip = "patients_calm", short = "patients_calm_short"},
+    {value = "2", label = "patients_busy", tooltip = "patients_busy", short = "patients_busy_short"},
+    {value = "4", label = "patients_battle", tooltip = "patients_battle", short = "patients_battle_short"},
+  }},
+  -- The staff to hire (World:staffPool): every hospital a list of its own,
+  -- each month the same people under other names (fair: the default), or
+  -- one list for all, where whoever hires somebody first gets them (Jan,
+  -- 2026-12-04: the players of 3 December asked).
+  {name = "staff", caption = "staff_caption", tooltip = "staff", choices = {
+    {value = "1", label = "staff_own", tooltip = "staff_note"},
+    {value = "2", label = "staff_shared", tooltip = "staff_shared", short = "staff_shared_short"},
+  }},
+  -- A new game starts at Slowest for five minutes, then Slower for five,
+  -- then Normal, with a countdown everybody sees (MultiplayerSession.SLOW_START;
+  -- ageekhere on Discord, Jan 2026-12-21). Off by default.
+  {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
+    tooltip = "slow_start"},
 }
 
 --! The room owner removes a player from the room (the server answers KICKED to them).
@@ -746,13 +985,15 @@ end
 
 --! An assistant: a bot that helps the person of place `peer` in their own
 --! hospital and takes none of the room's places (Argus, 2026-11-15). Anybody
---! for themselves, the owner for anybody, one each, in a new game.
+--! for themselves, the owner for anybody, one each, in a new game or a saved
+--! one being continued (Argus, 2026-11-28).
 function MultiplayerLobby:addAssistant(peer) self.error = nil; self:send("BOT", {assist = peer}) end
 
 --! Whether this player may give the person of place `peer` an assistant now.
 function MultiplayerLobby:mayAddAssistant(peer)
   local p = self.players and self.players[tonumber(peer)]
-  if not (p and p.bot ~= "1" and self.room and self.room.bots == "1" and self:isFreeRoom()) then
+  if not (p and p.bot ~= "1" and self.room and self.room.bots == "1" and
+      (self:isFreeRoom() or self.room["continue"] == "1")) then
     return false
   end
   if tonumber(peer) ~= tonumber(self.room.peer) and not self:isOwner() then return false end
@@ -760,10 +1001,11 @@ function MultiplayerLobby:mayAddAssistant(peer)
   for helped in (self.summary and self.summary.assisted or ""):gmatch("%d+") do
     if tonumber(helped) == tonumber(peer) then return false end
   end
-  -- (Not once the game has its most players, assistants too: PLACES.)
+  -- (Not once the game has its most players, assistants too: PEERS. An
+  -- assistant takes no place, so a full room still has room for them.)
   local everybody = tonumber(self.summary and self.summary.starting) or 0
   for _ in pairs(self.players) do everybody = everybody + 1 end
-  return self:assistantOf(peer) == nil and everybody < MultiplayerLobby.PLACES
+  return self:assistantOf(peer) == nil and everybody < MultiplayerLobby.PEERS
 end
 
 --! The assistant of the person of place `peer` (their entry), or nil.
@@ -840,6 +1082,8 @@ function MultiplayerLobby:_onWELCOME(f)
   self.state = "connected"
   self.player_id = tonumber(f.id)
   self.motd = f.motd
+  -- (The server takes AWAY: MultiplayerLobby:setAway.)
+  self.server_takes_away = f.away == "1"
   self:_changed("connected", f)
   self:refreshRooms()
 end
@@ -938,8 +1182,14 @@ MultiplayerLobby.QUIET_BOTS = 3
 --!param f (table) the CHAT message
 --!param sender (table) the sender in the player list, or nil
 --!param bots (number) optional; how many bots the game has
-function MultiplayerLobby.chatShown(setting, f, sender, bots)
+--!param me (number) optional; this player's peer: a bot's answer to them
+--! (re=<peer>, or a private line to them) shows whatever the setting (Jan,
+--! eu2 2026-12-13: with BOT CHAT off he never saw Agnes's answers)
+function MultiplayerLobby.chatShown(setting, f, sender, bots, me)
   if not (sender and sender.bot == "1") then return true end
+  if me and f.banter ~= "1" and (tonumber(f.re) == me or (f.team ~= "1" and tonumber(f.to) == me)) then
+    return true
+  end
   if setting == "off" then return false end
   if setting == "every" then return true end
   if setting == "useful" or (bots or 0) >= MultiplayerLobby.QUIET_BOTS then return f.banter ~= "1" end
@@ -955,10 +1205,178 @@ function MultiplayerLobby:botCount()
   return n
 end
 
+--! A word with its first letter in lower case: Latin (A-Z) and Cyrillic
+--! (А-Я, Ѐ-Џ with Ё, Є, І, Ї; Ґ) capitals, UTF-8.
+function MultiplayerLobby.lowerFirst(word)
+  local b1, b2 = word:byte(1, 2)
+  if not b1 then return word end
+  if b1 < 128 then return (word:gsub("^%u", string.lower)) end
+  local rest = word:sub(3)
+  if b1 == 0xD0 and b2 >= 0x90 and b2 <= 0x9F then return string.char(0xD0, b2 + 0x20) .. rest end
+  if b1 == 0xD0 and b2 >= 0xA0 and b2 <= 0xAF then return string.char(0xD1, b2 - 0x20) .. rest end
+  if b1 == 0xD0 and b2 >= 0x80 and b2 <= 0x8F then return string.char(0xD1, b2 + 0x10) .. rest end
+  if b1 == 0xD2 and b2 == 0x90 then return string.char(0xD2, 0x91) .. rest end
+  return word
+end
+
+-- A bot's line in this game's language (MultiplayerLobby.botChatText).
+local function chat_fill(template, values)
+  return (tostring(template):gsub("{(%w+)}", function(k)
+    local v = values[k]
+    return v ~= nil and tostring(v) or nil
+  end))
+end
+
+--! A game word of a bot's line (a reference: kind and id, see bot.lua: ref)
+--! in the language of `root` (a raw string table), or nil.
+local function chat_word(root, kind, id, render)
+  local W = root.bot_chat.words
+  local function staff(cat)
+    local key = cat:lower()
+    local w = tostring(key == "handyman" and root.staff_class.handyman or root.staff_title[key])
+    if tonumber(W.lower_staff) == 1 then w = MultiplayerLobby.lowerFirst(w) end
+    return w
+  end
+  -- (A room's names come from its definition: the strings name rooms their
+  -- own way, rooms_short.psychiatric for the room psych.)
+  local function room_def(room)
+    local app = rawget(_G, "TheApp")
+    for _, rt in ipairs(app and app.rooms or {}) do
+      if rt.id == room then return rt end
+    end
+  end
+  local function plain(v)
+    if type(v) == "userdata" then return require("TH").stringProxy._unwrap(v) end
+    return v
+  end
+  local function short(room)
+    local rt = room_def(room)
+    if rt and rt.name then return tostring(plain(rt.name)) end
+    return tostring(root.rooms_short[room])
+  end
+  local function long(room)
+    local rt = room_def(room)
+    if rt and (rt.long_name or rt.name) then return tostring(plain(rt.long_name or rt.name)) end
+    local ok, name = pcall(function() return root.rooms_long[room] end)
+    return tostring(ok and name or short(room))
+  end
+  local function object(obj) return tostring(root.object[obj]) end
+  local function wish(key)
+    local what_kind, what = key:match("^(%a+):([^:]+)")
+    if key == "buy:land" then return tostring(W.wish_land) end
+    if what_kind == "room" then return chat_fill(W.wish_room, {room = short(what)}) end
+    if what_kind == "add" then
+      return chat_fill(W.wish_add, {object = object(key:match("^add:[^:]+:(.+)$")), room = short(what)})
+    end
+    if what_kind == "bigger" then return chat_fill(W.wish_bigger, {room = short(what)}) end
+    if what_kind == "remove" then return chat_fill(W.wish_remove, {room = short(what)}) end
+    if what_kind == "hire" then return chat_fill(W.wish_hire, {staff = staff(what)}) end
+    return nil
+  end
+  if kind == "room" then
+    return long(id)
+  elseif kind == "staff" then
+    return staff(id)
+  elseif kind == "obj" then
+    return object(id)
+  elseif kind == "wish" then
+    return wish(id)
+  elseif kind == "near" then
+    if id == "reception" then return tostring(W.near_reception) end
+    if id == "entrance" then return tostring(W.near_entrance) end
+    return wish("room:" .. id)
+  elseif kind == "terms" then
+    if id == "free" then return tostring(W.terms_free) end
+    return chat_fill(W.terms_price, {price = id:match("^price:(.*)$")})
+  elseif kind == "names" then
+    local parts = {}
+    for part in (id .. "\t"):gmatch("([^\t]*)\t") do parts[#parts + 1] = part end
+    local word = table.remove(parts, 1)
+    if #parts <= 1 then return parts[1] or "" end
+    local text = parts[1]
+    for i = 2, #parts - 1 do text = tostring(W.list_comma):format(text, parts[i]) end
+    return tostring(word == "or" and W.list_or or W.list_and):format(text, parts[#parts])
+  elseif kind == "line" then
+    return render(id, {})
+  elseif kind == "count" then
+    local n, cat = id:match("^(%d+):(%a+)$")
+    return chat_fill(W.staff_count, {n = n, staff = staff(cat)})
+  elseif kind == "everybody" then
+    return tostring(W.everybody)
+  elseif kind == "goal" then
+    local ok, goal = pcall(function() return W["goal_" .. id] end)
+    return tostring(ok and goal or W.goal_other)
+  elseif kind == "purpose" or kind == "spent" then
+    local key, cost = id, nil
+    if kind == "spent" then key, cost = id:match("^(.*):([^:]*)$") end
+    local what_kind, what = key:match("^(%a+):([^:@]+)")
+    local name = kind .. "_"
+    if key == "buy:land" then return chat_fill(W[name .. "land"], {cost = cost}) end
+    if key == "loan" or key == "trick" then return chat_fill(W[name .. key], {cost = cost}) end
+    if what_kind == "room" or what_kind == "hire" or what_kind == "add" then
+      return chat_fill(W[name .. what_kind], {what = wish(key), cost = cost})
+    end
+    if what_kind == "repair" or what_kind == "replace" or what_kind == "bigger" then
+      return chat_fill(W[name .. what_kind], {what = wish("room:" .. what), cost = cost})
+    end
+    if what_kind == "buy" then return chat_fill(W[name .. "buy"], {object = object(what), cost = cost}) end
+    if what_kind == "gift" then return chat_fill(W[name .. "gift"], {name = what, cost = cost}) end
+  end
+  return nil
+end
+
+--! A bot's chat line in this game's language. The bot sends with its English
+--! text the line's place in bot_chat (f.line, "lines.tricked.rats.2") and
+--! its values (f.v_<name>; a game word as "@kind:id|English words"), and for
+--! a second line said with it f.line2 and f.w_<name>. Nil when this game has
+--! no such line or something does not fit: then the English text is shown.
+--!param f (table) the CHAT message
+--!param root (table) optional: the raw string table (default: this game's)
+function MultiplayerLobby.botChatText(f, root)
+  if not f.line then return nil end
+  local ok, text = pcall(function()
+    root = root or require("TH").stringProxy._unwrap(_S)
+    local function render(path, values)
+      local t = root.bot_chat
+      for part in path:gmatch("[^.]+") do t = t[tonumber(part) or part] end
+      if type(t) ~= "string" then error("no line " .. path) end
+      local filled = {}
+      for k, v in pairs(values) do
+        local kind, id, english = v:match("^@(%a+):([^|]*)|(.*)$")
+        if kind then
+          local okw, word = pcall(chat_word, root, kind, id, render)
+          filled[k] = okw and word or english
+        else
+          filled[k] = v
+        end
+      end
+      return chat_fill(t, filled)
+    end
+    local function values_of(prefix)
+      local out = {}
+      for k, v in pairs(f) do
+        if k:sub(1, 2) == prefix then out[k:sub(3)] = v end
+      end
+      return out
+    end
+    local first = render(f.line, values_of("v_"))
+    if f.line2 then first = first .. " " .. render(f.line2, values_of("w_")) end
+    return first
+  end)
+  if ok and type(text) == "string" and not text:find("{%w+}") then return text end
+  return nil
+end
+
 function MultiplayerLobby:_onCHAT(f)
+  -- A bot's line in this game's language (an English game shows the text as
+  -- it came: it is English).
   local config = TheApp and TheApp.config
+  if f.line and config and tostring(config.language):lower() ~= "english" then
+    local text = MultiplayerLobby.botChatText(f)
+    if text then f.text = text end
+  end
   if not MultiplayerLobby.chatShown(config and config.multiplayer_bot_chat, f, self.players[tonumber(f.peer)],
-      self:botCount()) then
+      self:botCount(), tonumber(self.room and self.room.peer)) then
     return
   end
   self.chat[#self.chat + 1] = f
@@ -1129,6 +1547,15 @@ function MultiplayerLobby:_onHOLD(f)
   session.repair_why = f.why or "desync"
   self.log(string.format("multiplayer: held at step %d (%s at step %s)", session.step,
       session.repair_why, tostring(f.step)))
+  -- Every game held for a desync sends its state to the server's log, not
+  -- only the ones that found it: a game the others outvoted shows up only
+  -- this way (2026-11-30: the bots' shared game differed from the person's
+  -- and the referee's, and only those two had sent theirs).
+  local found = session.desync and session.desync.step == tonumber(f.step)
+  if session.repair_why == "desync" and not found and session.send_diagnostics and session.world then
+    local ok, text = pcall(MultiplayerSession.diagnostics, session.world)
+    if ok then session.send_diagnostics(session.step, text) end
+  end
   self:send("HELD", {step = session.step})
 end
 
@@ -1219,7 +1646,9 @@ function MultiplayerLobby:_onRESUME(f)
     session.rejoining = nil
     local world = session.world
     local hospital = world and world.hospitals[session.hospital_index or 0]
-    if hospital and hospital.mp_player_away then
+    -- (Also where its assistant bots played on: the hold waits for them
+    -- again, the bots go back to helping.)
+    if hospital and (hospital.mp_player_away or hospital.mp_people_left) then
       session:issue({kind = "player_away", seat = session.hospital_index, away = 0, name = self.name})
     end
   end
@@ -1239,10 +1668,10 @@ MultiplayerLobby.SAVE_CHUNK = 48000
 --! shared one.
 function MultiplayerLobby:serviceSaves(session)
   if session.local_save and session.step >= session.local_save.at then
-    local kind = session.local_save.kind
+    local kind, info = session.local_save.kind, session.local_save.info
     session.local_save = nil
     local ok, err = pcall(session.withoutBlueprints, session, function()
-      self:_writeLocalSave(session, kind)
+      self:_writeLocalSave(session, kind, info)
     end)
     if not ok then self.log("multiplayer: could not save: " .. tostring(err)) end
   end
@@ -1270,6 +1699,37 @@ function MultiplayerLobby:serviceSaves(session)
     session.load_data = nil
     self:_loadShared(session, load.step, MultiplayerLobby.fromBase64(load.data), load.peers, load.places)
   end
+end
+
+--! Developers (debug menu, PLAY AS HOSPITAL): go on from another hospital's
+--! side of a multiplayer game opened on its own, a bot's say, to see how it
+--! grew, what it did and how it stands (Argus, 2026-11-22: to work out new
+--! advice for the bots). Its messages, countdowns and camera become this
+--! screen's; windows of the hospital before are closed. Refused while
+--! playing online: every computer and the server go by the hospital each
+--! player has.
+--!return true when it switched
+function MultiplayerLobby.playAsHospital(app, index)
+  local ui, world = app.ui, app.world
+  local hospital = world and world.mp_coop and world.hospitals[index]
+  if not hospital then return false end
+  if TheApp.mp_session then
+    ui:playSound("wrong2.wav")
+    if ui.adviser then ui.adviser:say({text = _S.multiplayer_window.play_as_online, priority = 10}) end
+    return false
+  end
+  if hospital == ui.hospital then return true end
+  -- (The other hospital's windows: staff, patients, rooms, reports.)
+  for i = #(ui.windows or {}), 1, -1 do
+    local window = ui.windows[i]
+    if window ~= ui.bottom_panel and window ~= ui.menu_bar and not class.is(window, UIWatch) then window:close() end
+  end
+  world.mp_local_index = index
+  ui.hospital = world:getUIHospital()
+  if ui.bottom_panel then ui.bottom_panel:showOwnMessages() end
+  MultiplayerLobby.showOwnWatches(world, ui)
+  MultiplayerSession.lookAtHospital(ui, ui.hospital)
+  return true
 end
 
 --! Multiplayer co-op, after loading a shared save: the countdown watches on
@@ -1308,12 +1768,17 @@ function MultiplayerLobby.showOwnWatches(world, ui)
   for _, kind in ipairs({"initial_opening", "emergency", "epidemic"}) do
     local countdown, window = wanted[kind], shown[kind]
     if countdown then
+      -- (A watch further on than the loaded countdown cannot go back: a new
+      -- one. UIWatch:mpSetCountdown draws the picture up to that point.)
+      if window and not window:mpSetCountdown(countdown) then
+        window:close()
+        window = nil
+      end
       if not window then
         window = UIWatch(ui, kind, mine)
         ui:addWindow(window)
+        window:mpSetCountdown(countdown)
       end
-      window.tick_rate = countdown.tick_rate
-      window.tick_timer, window.open_timer = countdown.tick_timer, countdown.open_timer
     elseif window then
       window:close()
       window = nil
@@ -1392,6 +1857,18 @@ function MultiplayerLobby:_loadShared(session, step, data, peers, places)
   end
   LoadGame(raw)
   local world = app.world
+  -- The demo's Theme Hospital files cannot open a game made with the full
+  -- game's (App:checkCompatibility), and the game a server sends is its
+  -- referee's, which has the full game: a demo player starting or repaired
+  -- there would stop with an error. Leave, and say why on the main menu
+  -- (Jan, 2026-11-26).
+  if app.using_demo_files and not self.is_referee and (not world or world == old_world) then
+    self.log("multiplayer: the demo's files cannot open the server's game; back to the main menu")
+    self:disconnect()
+    app.mp_starting, app.mp_starting_ms = nil, nil
+    app:loadMainMenu({_S.multiplayer_window.demo_not_supported})
+    return
+  end
   assert(world and world ~= old_world, "the shared save could not be loaded")
   -- Windows the referee's screen had open (the level's introduction, which
   -- nobody closes there) would pop up for every player again; so would a
@@ -1490,6 +1967,12 @@ function MultiplayerLobby:_loadShared(session, step, data, peers, places)
       entity.ticks = true
       self.log(string.format("multiplayer: %s #%s moves again (it was stopped after an error)",
           tostring(entity.humanoid_class), tostring(entity.mp_id)))
+      -- (A vaccination call whose actions went with the error: given up.)
+      local epidemic = class.is(entity, Nurse) and entity.hospital and entity.hospital.epidemic
+      if epidemic and epidemic:releaseLostVaccinationCall(entity) then
+        self.log(string.format("multiplayer: Nurse #%s gave up a vaccination call she had lost",
+            tostring(entity.mp_id)))
+      end
     end
   end
   -- Rooms this player was furnishing by hand: their editors again.
@@ -1510,6 +1993,12 @@ function MultiplayerLobby:_loadShared(session, step, data, peers, places)
       app.ui:setWallsTransparent(view.walls or false)
     end
     if view.warmth and world.map then world.map:setTemperatureDisplayMethod(view.warmth) end
+  elseif not self.is_referee and world.mp_coop and app.ui and app.ui.hospital and app.ui.scrollMapTo then
+    -- No view of this player's to keep (a place taken in a running game, a
+    -- rejoin, a continued game): their own hospital, not where the referee's
+    -- save looks (Argus, 2026-11-21: taking a bot's place, his camera was
+    -- over another player's hospital).
+    MultiplayerSession.lookAtHospital(app.ui, app.ui.hospital)
   end
   self.log(string.format("multiplayer: loaded the shared save at step %d (%d bytes): %s", step, #data,
       MultiplayerSession.defaultFingerprint(world)))
@@ -1555,6 +2044,76 @@ function MultiplayerLobby.useCanonicalOrder(app)
   end
 end
 
+--! The ASSISTANT menu: what the bots in this player's hospital do, a tick for
+--! each job (MultiplayerSession.ASSISTANT_JOBS). A click sends the switch to
+--! everybody; the tick shows the game's state, so it changes once the command
+--! has run. Building stays off when the room's game options say so.
+function MultiplayerLobby:_assistantMenu()
+  local lobby = self
+  local function build_off()
+    -- (One shared hospital has no world.mp_coop: the room's option then.)
+    return MultiplayerSession.assistantsBuildOff(TheApp.world) or lobby:optionValue("helpers") == "0"
+  end
+  local jobs = UIMenu()
+  for _, job in ipairs(MultiplayerSession.ASSISTANT_JOBS) do
+    local name = job.name
+    local function now()
+      local world, ui = TheApp.world, TheApp.ui
+      if not (world and ui and ui.hospital) then return job.default end
+      if (name == "build" or name == "corridor") and build_off() then return false end
+      return MultiplayerSession.assistantMay(world, ui.hospital, name)
+    end
+    jobs:appendCheckItem(_S.multiplayer_window["menu_assistant_" .. name], now(), function(item)
+      local ui, session = TheApp.ui, TheApp.mp_session
+      if (name == "build" or name == "corridor") and build_off() then
+        item.checked = false
+        ui:playSound("wrong2.wav")
+        if ui.adviser then
+          ui.adviser:say({text = _S.multiplayer_window.assistant_no_building, priority = 10})
+        end
+        return
+      end
+      if session then session:issue({kind = "assistant_job", job = name, on = item.checked and 1 or 0}) end
+    end, nil, now)
+  end
+  return jobs
+end
+
+--! Does a bot play this player's hospital with them (their assistant, a bot
+--! of their team's hospital, one standing in for a person who left), from
+--! the server's list of the game's players? In a game of one shared
+--! hospital any bot does.
+function MultiplayerLobby:hospitalHasBot()
+  local session = TheApp.mp_session
+  local me = session and session.peer_id
+  local seats = self.peer_hospital or {}
+  for _, p in ipairs(self.game_players or {}) do
+    if p.bot and p.peer ~= me and (not seats[me] or seats[p.peer] == seats[me]) then return true end
+  end
+  return false
+end
+
+--! The ASSISTANT menu in the MULTIPLAYER menu only while a bot plays this
+--! player's hospital with them (Argus, 2026-11-28: it was there for
+--! everybody). Put in or taken out when the players change (_onPLAYERS).
+function MultiplayerLobby:_showAssistantMenu()
+  local menu, item = self.mp_menu, self.mp_assistant_item
+  if not (menu and item) then return end
+  local want = self:hospitalHasBot()
+  local at
+  for i, it in ipairs(menu.items) do
+    if it == item then at = i end
+  end
+  if want and not at then
+    table.insert(menu.items, math.min(self.mp_assistant_at, #menu.items + 1), item)
+    menu.has_size = false
+  elseif at and not want then
+    table.remove(menu.items, at)
+    menu.has_size = false
+    menu.hover_index = 0
+  end
+end
+
 --! The MULTIPLAYER menu, once per menu bar: the player list; with a hospital
 --! each also trades and research, and in a competitive game dirty tricks.
 --!param mode (string) the room mode (MultiplayerLobby.MODES)
@@ -1593,17 +2152,36 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
         UIMultiplayerResearch.open(TheApp.ui)
       end)
     end
+    -- A team mate's staff, to ask them for someone (with the other
+    -- multiplayer screens: Argus, 2026-12-12). Not with only rivals.
+    if #UIMultiplayerTeamStaff.teamMatesOf(ui) > 0 then
+      menu:appendItem(_S.multiplayer_window.menu_team_staff, function()
+        UIMultiplayerTeamStaff.open(TheApp.ui)
+      end)
+    end
   end
   if coop then
-    -- Player colours under the patients and staff (MultiplayerSession.drawMarkers).
+    -- Player colours under the patients and staff (MultiplayerSession.drawMarkers):
+    -- off unless chosen, which the config keeps (players took them for health
+    -- bars, and the patients' clothes show whose they are: 3 December 2026).
     local colours = UIMenu()
+    local tags = TheApp.config.multiplayer_colour_tags
+    MultiplayerSession.markers = (tags == "all" or tags == "others") and tags or "off"
     for _, choice in ipairs({"all", "others", "off"}) do
       colours:appendCheckItem(_S.multiplayer_window["menu_colours_" .. choice],
-          MultiplayerSession.markers == choice, function() MultiplayerSession.markers = choice end,
-          "mp_colours")
+          MultiplayerSession.markers == choice, function()
+            MultiplayerSession.markers = choice
+            TheApp.config.multiplayer_colour_tags = choice
+            TheApp:saveConfig()
+          end, "mp_colours")
     end
     menu:appendMenu(_S.multiplayer_window.menu_colours, colours)
   end
+  -- (Only while a bot plays this hospital too: _showAssistantMenu. Added
+  -- here, so that the menu bar knows its place and level, and taken out
+  -- again when no bot is there.)
+  menu:appendMenu(_S.multiplayer_window.menu_assistant, self:_assistantMenu())
+  self.mp_menu, self.mp_assistant_at, self.mp_assistant_item = menu, #menu.items, menu.items[#menu.items]
   -- What the bots say, on this computer only (saved in the config).
   local bot_chat = UIMenu()
   local labels = {auto = "menu_bot_chat_auto", every = "menu_bot_chat_all", useful = "menu_bot_chat_useful",
@@ -1617,13 +2195,23 @@ function MultiplayerLobby:_addMultiplayerMenu(ui, mode)
         end, "mp_bot_chat")
   end
   menu:appendMenu(_S.multiplayer_window.menu_bot_chat, bot_chat)
+  -- The scoreboard in the bottom right corner, on this computer only (saved
+  -- in the config; off unless switched on: Jan, 2026-12-22).
+  local mp_scores = corsixth.require("mp_scores")
+  menu:appendCheckItem(_S.multiplayer_window.menu_scoreboard, mp_scores.boardOn(TheApp), function(item)
+    TheApp.config.multiplayer_scoreboard = item.checked
+    TheApp:saveConfig()
+  end, nil, function() return mp_scores.boardOn(TheApp) end)
   if MultiplayerLobby.isRace(mode) and not (world and world.mp_coop and world.mp_coop.tricks_off) then
     menu:appendItem(_S.multiplayer_window.menu_sabotage, function()
       local current = TheApp.ui
       current:addWindow(UIMultiplayerSabotage(current))
     end)
   end
-  ui.menu_bar:addMenu(_S.multiplayer_window.menu_caption, menu)
+  -- Before Debug and Cheats (Argus, 2026-11-24).
+  ui.menu_bar:addMenu(_S.multiplayer_window.menu_caption, menu,
+      {_S.menu.debug, _S.menu.cheats_title})
+  self:_showAssistantMenu()
 end
 
 --! The server's list of the players in this game (every 2 seconds): name,
@@ -1642,6 +2230,7 @@ function MultiplayerLobby:_onPLAYERS(f)
     }
   end
   self.game_players = list
+  self:_showAssistantMenu()
 end
 
 --! Load the agreed level and attach a lockstep session to it. A player
@@ -1708,6 +2297,52 @@ function MultiplayerLobby.showLoadingNow(app)
   end)
 end
 
+-- Each player's own settings (Customise) that decide who the patients are and
+-- what they do. In a multiplayer game everybody plays with the defaults: on
+-- eu2 2026-12-23 one player had Fractured Bones for men and women, and every
+-- such patient put their game out of sync with the others'.
+MultiplayerLobby.PATIENT_RULES = {
+  disable_fractured_bones_females = true,
+  alien_dna_only_by_emergency = true,
+  alien_dna_must_stand = true,
+  alien_dna_can_knock_on_doors = false,
+}
+
+--! The alien patients' rules are copied from the settings when the game
+--! starts (diseases/alien_dna.lua): copy them again after a change.
+local function apply_alien_rules(app)
+  local alien = app.diseases and app.diseases.alien_dna
+  if not alien then return end
+  alien.must_stand = app.config.alien_dna_must_stand
+  alien.only_emergency = app.config.alien_dna_only_by_emergency
+end
+
+--! Play by the server's settings and the common patient rules until
+--! restoreRules; the player's own are kept in `saved_config`.
+--!param f (table) The server's START.
+function MultiplayerLobby:shareRules(app, f)
+  local config = app.config
+  self.saved_config = {
+    grant_wage_increase = config.grant_wage_increase,
+    free_build_mode = config.free_build_mode,
+  }
+  config.grant_wage_increase = f.grant_wage_increase == "1"
+  config.free_build_mode = f.free_build_mode == "1"
+  for name, value in pairs(MultiplayerLobby.PATIENT_RULES) do
+    self.saved_config[name] = config[name]
+    config[name] = value
+  end
+  apply_alien_rules(app)
+end
+
+--! The game ended: the player's own settings again.
+function MultiplayerLobby:restoreRules(app)
+  if not self.saved_config then return end
+  for k, v in pairs(self.saved_config) do app.config[k] = v end
+  self.saved_config = nil
+  apply_alien_rules(app)
+end
+
 function MultiplayerLobby:_beginGame(f)
   local app = TheApp
   app.mp_starting_ms = nil
@@ -1728,12 +2363,7 @@ function MultiplayerLobby:_beginGame(f)
   end
   -- Gameplay settings come from the server so every peer simulates the
   -- same rules (handover README, lesson 4). Restored when the game ends.
-  self.saved_config = {
-    grant_wage_increase = app.config.grant_wage_increase,
-    free_build_mode = app.config.free_build_mode,
-  }
-  app.config.grant_wage_increase = f.grant_wage_increase == "1"
-  app.config.free_build_mode = f.free_build_mode == "1"
+  self:shareRules(app, f)
 
   local my_index = 1
   -- A new game: each player's colour (their hospital) and team decide the
@@ -1747,7 +2377,7 @@ function MultiplayerLobby:_beginGame(f)
     layout = MultiplayerLobby.layout(peers, colour_of, team_of, function(count)
       local mp_levels = corsixth.require("mp_levels")
       return mp_levels.hospitalTiles(app, count, tonumber(f.level) or 1)
-    end)
+    end, tonumber(f.level) or 1)
   end
   local mode = layout and layout.mode or f.mode
   local coop = MultiplayerLobby.hospitalEach(mode)
@@ -1770,13 +2400,25 @@ function MultiplayerLobby:_beginGame(f)
     self.peer_names = {}
     for i, p in ipairs(peers) do self.peer_names[p] = start_names[i] and MultiplayerLobby.capitals(start_names[i]) end
     local names = {}
+    -- (An assistant helps its person: the hospital is named after the
+    -- person only, START's assists. Jan, 2026-11-28: "JANBA + BOT DORA" did
+    -- not fit the Players window.)
+    local assists = {}
+    for p in (f.assists or ""):gmatch("%d+") do assists[tonumber(p)] = true end
+    local helpers = {}
     for i, p in ipairs(peers) do
       local player = self.players[p]
       local index = self.peer_hospital[p]
       local name = MultiplayerLobby.capitals(start_names[i] or (player and player.name) or ("Player " .. p))
-      names[index] = names[index] and (names[index] .. " + " .. name) or name
+      if assists[p] then
+        helpers[index] = helpers[index] or name
+      else
+        names[index] = names[index] and (names[index] .. " + " .. name) or name
+      end
       if p == tonumber(f.peer) then my_index = index end
     end
+    -- (A hospital only assistants play, should one: their names.)
+    for index, name in pairs(helpers) do names[index] = names[index] or name end
     local count = layout and layout.count or #peers
     -- Hospitals that only bots play (none of their players a person): a
     -- hidden monthly bonus, World:onEndMonth. (From START: the referee never
@@ -1806,11 +2448,14 @@ function MultiplayerLobby:_beginGame(f)
         mode = mode, bot_hospitals = bot_hospitals, bot_levels = bot_levels,
         auctions_off = f.auctions == "0" or nil,
         auctions_all = f.auctions == "2" or nil,
-        tricks_off = f.tricks == "0" or nil, sharing_off = f.sharing == "0" or nil,
+        -- (SPECIALISTS is about sharing: never off there.)
+        tricks_off = f.tricks == "0" or nil,
+        sharing_off = f.sharing == "0" and not MultiplayerLobby.fixedTeamsLevel(tonumber(f.level) or 1) or nil,
         -- (tricks=2: every trick from the start, sabotage.unlockMonth; no
         -- button, for the test rooms.)
         tricks_anytime = f.tricks == "2" or nil,
-        helpers_off = f.helpers == "0" or nil, rats_on = f.rats == "1" or nil}
+        helpers_off = f.helpers == "0" or nil, rats_on = f.rats == "1" or nil,
+        patients = tonumber(f.patients or MultiplayerLobby.PATIENTS_DEFAULT), staff_shared = f.staff == "2" or nil}
   end
   f.mode = mode -- (the menu, the bots)
 
@@ -1880,6 +2525,7 @@ function MultiplayerLobby:_beginGame(f)
   self:_addMultiplayerMenu(world.ui, f.mode)
   self:_attachChat(world.ui)
   world.mp_speed = f.speed or "Normal" -- the shared speed (set_speed commands)
+  if f.slowstart == "1" then world.mp_speed = MultiplayerSession.startSlowStart(world) end
   world.mp_hours = 0
   world:applySharedSpeed(world.mp_speed)
   self.log(string.format("multiplayer: playing as %s of %s, seed %s, delay %s, max speed %s",
@@ -1893,10 +2539,7 @@ function MultiplayerLobby:_endSession()
     app.mp_session = nil
     MultiplayerSession.traceRandomDraws(false)
   end
-  if self.saved_config and app then
-    for k, v in pairs(self.saved_config) do app.config[k] = v end
-    self.saved_config = nil
-  end
+  if app then self:restoreRules(app) end
   if self.restore_order then
     self.restore_order()
     self.restore_order = nil

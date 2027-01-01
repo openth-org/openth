@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -98,8 +98,12 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   local from = world.hospitals[self.offer.from]
   local lines = describe(self.entity, self.offer)
   local face = self.offer.kind == "staff" and self.entity and self.entity.profile
-  -- (Staff: a strip with the price, or "free", above the buttons.)
+  -- (Staff: a strip with the price, or "free", above the buttons. On a
+  -- request for one of this player's own staff, handlers.ask_staff, only
+  -- the money the asker offers, if any.)
+  local ask = self.offer.ask
   local price = self.offer.kind == "staff" and (self.offer.price or 0) or nil
+  if ask and price == 0 then price = nil end
   local height = 40 + 22 + math.max(#lines * 22, face and 80 or 0) + 60 + (price and 28 or 0)
   self:UIResizable(ui, WIDTH, height, col.bg)
   self.esc_closes = true
@@ -113,10 +117,13 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   end
 
   self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title)
-      :setLabel(S.offer_caption:format(from and from.name or "?")).lowered = true
+      :setLabel((ask and S.ask_staff_caption or S.offer_caption):format(from and from.name or "?")).lowered = true
+  -- (A request says what for: "Bot Bertie asks for this member of staff
+  -- for their Operating Theatre:", its first line.)
+  local first = ask and self.message[1] and self.message[1].text
   self:addBevelPanel(20, 36, WIDTH - 40, 20, col.caption)
-      :setLabel((self.offer.kind == "staff" and S.offer_staff_line or S.offer_patient_line)
-      :format(from and from.name or "?")).lowered = true
+      :setLabel(first or (self.offer.kind == "staff" and S.offer_staff_line or S.offer_patient_line)
+      :format(from and from.name or "?")):setAutoClip(true).lowered = true
   local x = face and (20 + FACE_W + 10) or 20
   for i, line in ipairs(lines) do
     self:addBevelPanel(x, 40 + i * 22, WIDTH - 20 - x, 20, col.caption):setLabel(line).lowered = true
@@ -125,13 +132,14 @@ function UIMultiplayerOffer:UIMultiplayerOffer(ui, icon)
   local y = height - 45
   if price then
     self:addBevelPanel(20, y - 30, WIDTH - 40, 24, price > 0 and col.price or col.caption)
-        :setLabel(price > 0 and S.offer_price_banner:format(price) or S.offer_free_banner).lowered = true
+        :setLabel(ask and S.ask_staff_price_banner:format(price) or
+            price > 0 and S.offer_price_banner:format(price) or S.offer_free_banner).lowered = true
   end
   local w = math.floor((WIDTH - 40 - 30) / 4)
-  self:addBevelPanel(20, y, w, 30, col.button):setLabel(price and price > 0 and S.offer_accept_pay:format(price)
-      or S.offer_accept)
+  self:addBevelPanel(20, y, w, 30, col.button):setLabel(ask and S.ask_staff_send or
+      price and price > 0 and S.offer_accept_pay:format(price) or S.offer_accept)
       :makeButton(0, 0, w, 30, nil, self.accept)
-  self:addBevelPanel(30 + w, y, w, 30, col.button):setLabel(S.offer_decline)
+  self:addBevelPanel(30 + w, y, w, 30, col.button):setLabel(ask and S.ask_staff_keep or S.offer_decline)
       :makeButton(0, 0, w, 30, nil, self.decline)
   self:addBevelPanel(40 + 2 * w, y, w, 30, col.button):setLabel(S.offer_show)
       :makeButton(0, 0, w, 30, nil, self.show)
@@ -223,7 +231,11 @@ local function refer(ui, patient, index, fax)
   end
 end
 
---! Refer a patient: straight away with one other player, else ask which.
+--! Refer a patient: with one other player, after a yes to "Refer this
+--! patient to NAME?" (straight away from the patient's fax, whose choice
+--! asked already), else ask which. (Jan, 2026-11-29: with one other
+--! player the click sent it at once and showed nothing until the adviser
+--! said it was offered; a second click then said it was done already.)
 --!param fax (table) optional {msg, wait}: the patient's fax to answer "wait"
 function UIMultiplayerChooseHospital.start(ui, patient, fax)
   local ok, why = MultiplayerSession.referable(patient)
@@ -235,8 +247,14 @@ function UIMultiplayerChooseHospital.start(ui, patient, fax)
   local others = other_hospitals(ui)
   if #others == 0 then
     if ui.adviser then ui.adviser:say({text = _S.multiplayer_window.trade_alone, priority = 10}) end
-  elseif #others == 1 then
+  elseif #others == 1 and fax then
+    -- (From the patient's fax: its "refer" choice was the click that asked.)
     refer(ui, patient, others[1], fax)
+  elseif #others == 1 then
+    local index = others[1]
+    local name = ui.app.world.hospitals[index].name
+    ui:addWindow(UIConfirmDialog(ui, false, _S.multiplayer_window.refer_confirm:format(name),
+        --[[persistable:multiplayer_refer_confirm]] function() refer(ui, patient, index, fax) end))
   else
     ui:addWindow(UIMultiplayerChooseHospital(ui, patient, fax, others))
   end

@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -30,18 +30,25 @@ local handlers = MultiplayerSession.default_handlers
 local function with_texts(fn)
   local old_S = rawget(_G, "_S")
   rawset(_G, "_S", {multiplayer_window = setmetatable({}, {__index = function() return "%s" end}),
-      transactions = {bank_loan = "loan"}})
+      transactions = {bank_loan = "loan", sell_object = "sold"}})
   local ok, err = pcall(fn)
   rawset(_G, "_S", old_S)
   if not ok then error(err, 0) end
 end
 
-local function hospital(rep)
-  local h = {reputation = rep, reputation_max = 1000, name = "H"}
-  function h.unconditionalChangeReputation(self, delta)
-    self.reputation = math.max(0, math.min(self.reputation_max, self.reputation + delta))
-  end
+-- A hospital's reputation as the game keeps it (ReputationAccount), with the
+-- weight of 480 outcomes, at which a point of rating is a whole credit.
+local function withReputation(h, rep)
+  local ReputationAccount = require("reputation")
+  h.reputation_account = ReputationAccount(ReputationAccount.accountingForRating(rep, 480))
+  h.reputation_max = 1000
+  function h.updateReputation(self) self.reputation = self.reputation_account:rating() end
+  h:updateReputation()
   return h
+end
+
+local function hospital(rep)
+  return withReputation({name = "H"}, rep)
 end
 
 describe("Trading reputation", function()
@@ -372,9 +379,10 @@ describe("Handing a plot to an ally", function()
     end)
   end)
 
-  it("checks price, ally, starting plot and emptiness", function()
+  it("checks price, ally, starting plot and its rooms", function()
     with_texts(function()
-      local world = make({objects = {[5] = {{object_type = {id = "bench"}}}}})
+      -- (A room still being built on plot 4: tiles 5 and 6.)
+      local world = make({rooms = {[7] = {id = 7, x = 5, y = 1, width = 1, height = 1, built = false}}})
       local function why_not(cmd)
         local ok, why = handlers.offer_plot(world, cmd)
         assert.is_false(ok)
@@ -384,7 +392,10 @@ describe("Handing a plot to an ally", function()
       assert.equal("invalid price", why_not({hospital = 1, to = 2, plot = 4, price = -1}))
       assert.equal("no such hospital", why_not({hospital = 1, to = 1, plot = 4, price = 0}))
       assert.equal("starting plot", why_not({hospital = 1, to = 2, plot = 1, price = 0}))
-      assert.equal("plot not empty", why_not({hospital = 1, to = 2, plot = 4, price = 0}))
+      assert.equal("a room being built", why_not({hospital = 1, to = 2, plot = 4, price = 0}))
+      world.rooms[7].built, world.rooms[7].crashed = true, true
+      assert.equal("a destroyed room", why_not({hospital = 1, to = 2, plot = 4, price = 0}))
+      world.rooms[7].crashed = false
       world.mpRivals = function() return true end
       assert.equal("not on your team", why_not({hospital = 1, to = 2, plot = 4, price = 0}))
     end)
@@ -430,13 +441,49 @@ describe("Handing a plot to an ally", function()
     end)
   end)
 
-  it("is void when the plot is no longer empty", function()
+  it("sells the corridor objects on it to the giver (Argus, 2026-11-21)", function()
     with_texts(function()
-      local extra = {}
-      local world, _, owner, queued = make(extra)
+      local bench = {object_type = {id = "bench", name = "Bench", corridor_object = true, class = "Object"},
+          tile_x = 5, tile_y = 1, mp_id = 9}
+      function bench.getRoom() return nil end
+      function bench.onPickUp() end
+      local world, hospitals, owner, queued = make({objects = {[5] = {bench}}})
+      hospitals[1].ownedPlots = {1, 3, 4}
+      hospitals[1].getObjectBuildCost = function() return 40 end
+      local destroyed = {}
+      function world.destroyEntity(_, e) destroyed[#destroyed + 1] = e end
+      function world.resetSideObjects() end
       assert.is_true(handlers.offer_plot(world, {hospital = 1, to = 2, plot = 4}))
-      extra.objects = {[5] = {{object_type = {id = "bench"}}}}
       MultiplayerSession.resolveOffer(world, queued[1].message.mp_offer, true)
+      assert.equal(2, owner[4])
+      assert.same({bench}, destroyed)
+      assert.equal(40, hospitals[1].balance)
+    end)
+  end)
+
+  it("waits until nobody is in its rooms, and the plot is not for sale meanwhile", function()
+    with_texts(function()
+      local edits = 0
+      local room = {id = 7, x = 5, y = 1, width = 1, height = 1, built = true, is_active = true,
+          humanoids = {[{}] = true}, door = {}, room_info = {id = "gp"}}
+      function room.tryToEdit(r) edits = edits + 1; r.is_active = false end
+      local world, hospitals, owner, queued = make({rooms = {[7] = room}})
+      hospitals[1].ownedPlots = {1, 3, 4}
+      hospitals[2].balance = 4000
+      assert.is_true(handlers.offer_plot(world, {hospital = 1, to = 2, plot = 4, price = 1000}))
+      MultiplayerSession.resolveOffer(world, queued[1].message.mp_offer, true)
+      -- The price is paid, the room closes, the plot is still the giver's.
+      assert.equal(1, edits)
+      assert.equal(3000, hospitals[2].balance)
+      assert.equal(1, owner[4])
+      assert.equal(4, room.mp_handover)
+      assert.is_not_nil(world.mp_plot_handovers[4])
+      assert.equal("being handed over", MultiplayerSession.plotRefusal(world, hospitals[1], 4))
+      local ok, why = handlers.offer_plot(world, {hospital = 1, to = 2, plot = 4})
+      assert.is_false(ok)
+      assert.equal("being handed over", why)
+      -- Nobody left yet: the day's check changes nothing.
+      MultiplayerSession.finishPlotHandovers(world)
       assert.equal(1, owner[4])
     end)
   end)
@@ -470,8 +517,10 @@ describe("A bot offered a plot", function()
       end,
     }
     local world = {map = {th = th}, ui = {hospital = bot_hospital}}
+    -- (The bots' lines: bot_chat in english.lua, as the bot loads them.)
+    local chat = dofile("../../scripts/multiplayer/bot_chat.lua").load("../../CorsixTH/Lua/languages/english.lua")
     local manager = setmetatable({bot = {world = world}, log = function() end,
-        pick = function(list) return list[1] end}, Manager)
+        pick = function(list) return list[1] end, chat = chat}, Manager)
     return manager
   end
 
@@ -486,9 +535,13 @@ describe("A bot offered a plot", function()
     assert.is_true(accept) -- (the bank lends $10,000 or more)
   end)
 
-  it("declines when it has plenty of room, or cannot pay even with a loan", function()
+  -- (Jan, 2026-11-28: Agnes and Fergus said no to free plots, "plenty of
+  -- room", while no room fitted their floor any more.)
+  it("takes it with plenty of room too, declines only when it cannot pay even with a loan", function()
     local accept = bot_with(100, 50, 50000):plotAnswer({plot = 5, price = 0})
-    assert.is_false(accept)
+    assert.is_true(accept)
+    accept = bot_with(100, 10, 50000):plotAnswer({plot = 5, price = 5000})
+    assert.is_true(accept)
     accept = bot_with(100, 90, 1000):plotAnswer({plot = 5, price = 50000})
     assert.is_false(accept)
   end)
@@ -501,12 +554,11 @@ end)
 
 describe("Trading with rivals", function()
   local function make(rivals)
-    local a = {balance = 50000, name = "A", reputation = 300}
-    local b = {balance = 50000, name = "B", reputation = 300}
+    local a = withReputation({balance = 50000, name = "A"}, 300)
+    local b = withReputation({balance = 50000, name = "B"}, 300)
     for _, h in ipairs({a, b}) do
       function h.spendMoney(self, n) self.balance = self.balance - n end
       function h.receiveMoney(self, n) self.balance = self.balance + n end
-      function h.changeReputation(self, _, _, n) self.reputation = self.reputation + n end
     end
     local world = {hospitals = {a, b}, mp_coop = {},
         mpMayTrade = function(_, x, y) return x ~= y end,
@@ -567,6 +619,150 @@ describe("Trading with rivals", function()
       MultiplayerSession.referralCured(world, b, patient)
       assert.equal(303, a.reputation)
       assert.equal(301, b.reputation)
+    end)
+  end)
+end)
+
+describe("Asking an ally for one of their staff", function()
+  -- Hospital 1 asks hospital 2 for its surgeon (handlers.ask_staff); the
+  -- message goes to hospital 2, who sends him or keeps him.
+  local function make(rivals)
+    local a, b = {name = "A", staff = {}}, {name = "B", staff = {}}
+    local queued = {}
+    local panel = {queueMessage = function(_, kind, message, _, _, _, _, to)
+      queued[#queued + 1] = {kind = kind, message = message, to = to}
+    end}
+    local world = {hospitals = {a, b}, mp_coop = {}, next_message_id = 9, ui = {bottom_panel = panel}, app = {},
+        mpMayTrade = function(_, x, y) return x ~= y end,
+        mpRivals = function() return rivals end}
+    function world.getHospitalIndex(_, h) return h == a and 1 or 2 end
+    local surgeon = setmetatable({mp_id = 40, hospital = b, humanoid_class = "Doctor",
+        profile = {getFullName = function() return "R. FENSMITH" end}}, {__index = rawget(_G, "Staff")})
+    function world.getEntityById(_, id) return id == 40 and surgeon or nil end
+    return world, a, b, surgeon, queued
+  end
+
+  local function with_app(fn)
+    local old_app, old_staff = rawget(_G, "TheApp"), rawget(_G, "Staff")
+    rawset(_G, "TheApp", {rooms = {{id = "operating_theatre", name = "Operating Theatre"}}})
+    rawset(_G, "Staff", old_staff or {})
+    local ok, err = pcall(with_texts, fn)
+    rawset(_G, "TheApp", old_app)
+    rawset(_G, "Staff", old_staff)
+    if not ok then error(err, 0) end
+  end
+
+  it("asks an ally for one of theirs, one request at a time", function()
+    with_app(function()
+      local world, _, b, surgeon, queued = make(false)
+      local ok = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon",
+          room = "operating_theatre"})
+      assert.is_true(ok)
+      assert.equal(1, #queued)
+      assert.equal(b, queued[1].to)
+      local offer = queued[1].message.mp_offer
+      assert.is_true(offer.ask)
+      assert.equal(1, offer.from)
+      assert.equal(2, offer.to)
+      assert.equal(40, offer.entity)
+      assert.equal("Surgeon", offer.cat)
+      assert.equal(9, surgeon.mp_offer)
+      local why
+      ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("already offered", why)
+    end)
+  end)
+
+  it("asks only a team mate, and only for one of the hospital asked", function()
+    with_app(function()
+      local world = make(true)
+      local ok, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("not on your team", why)
+      world = make(false)
+      ok, why = handlers.ask_staff(world, {hospital = 2, to = 1, staff = 40, cat = "Surgeon"})
+      assert.is_false(ok)
+      assert.equal("no such staff member", why)
+    end)
+  end)
+
+  it("sends him over to the one who asked on 'send', and nothing on 'keep'", function()
+    with_app(function()
+      local moved = {}
+      local old_transfer = MultiplayerSession.transferStaff
+      MultiplayerSession.transferStaff = function(_, from, to, entity)
+        moved[#moved + 1] = {from = from, to = to, entity = entity}
+        return true
+      end
+      local ok, err = pcall(function()
+        local world, a, b, surgeon, queued = make(false)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        local offer = queued[1].message.mp_offer
+        MultiplayerSession.resolveOffer(world, offer, false)
+        assert.equal(0, #moved)
+        assert.is_nil(surgeon.mp_offer)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        MultiplayerSession.resolveOffer(world, queued[2].message.mp_offer, true)
+        assert.equal(1, #moved)
+        assert.equal(b, moved[1].from)
+        assert.equal(a, moved[1].to)
+        assert.equal(surgeon, moved[1].entity)
+      end)
+      MultiplayerSession.transferStaff = old_transfer
+      if not ok then error(err, 0) end
+    end)
+  end)
+
+  -- The staff window's ask (Jan, 2026-12-12): with money offered, paid by
+  -- the one who asked when the member of staff is sent, not before.
+  it("pays the price offered when they are sent, and only then", function()
+    with_app(function()
+      local moved = {}
+      local old_transfer = MultiplayerSession.transferStaff
+      MultiplayerSession.transferStaff = function(_, from, to, entity)
+        moved[#moved + 1] = {from = from, to = to, entity = entity}
+        return true
+      end
+      local ok, err = pcall(function()
+        local world, a, b, _, queued = make(false)
+        local spent, got = {}, {}
+        a.balance, b.balance = 1000, 500
+        function a.spendMoney(h, amount) h.balance = h.balance - amount; spent[#spent + 1] = amount end
+        function b.receiveMoney(h, amount) h.balance = h.balance + amount; got[#got + 1] = amount end
+        local asked, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 1500})
+        assert.is_false(asked)
+        assert.equal("not enough money", why)
+        asked, why = handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = -5})
+        assert.is_false(asked)
+        assert.equal("no such price", why)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        local offer = queued[1].message.mp_offer
+        assert.equal(500, offer.price)
+        assert.equal(1000, a.balance) -- (nothing paid yet)
+        -- Kept: nothing paid.
+        MultiplayerSession.resolveOffer(world, offer, false)
+        assert.equal(0, #spent)
+        -- Sent, but the asker spent the money meanwhile: not sent.
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        a.balance = 100
+        MultiplayerSession.resolveOffer(world, queued[2].message.mp_offer, true)
+        assert.equal(0, #moved)
+        -- Sent and paid.
+        a.balance = 1000
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon", price = 500}))
+        MultiplayerSession.resolveOffer(world, queued[3].message.mp_offer, true)
+        assert.equal(1, #moved)
+        assert.same({500}, spent)
+        assert.same({500}, got)
+        assert.equal(500, a.balance)
+        assert.equal(1000, b.balance)
+        -- (A free ask has no price.)
+        assert.is_true(handlers.ask_staff(world, {hospital = 1, to = 2, staff = 40, cat = "Surgeon"}))
+        assert.is_nil(queued[4].message.mp_offer.price)
+      end)
+      MultiplayerSession.transferStaff = old_transfer
+      if not ok then error(err, 0) end
     end)
   end)
 end)

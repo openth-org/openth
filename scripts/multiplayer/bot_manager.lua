@@ -33,6 +33,34 @@
 local M = {}
 M.__index = M
 
+-- string.format that rounds a fraction given for %d instead of failing:
+-- Lua 5.3 and later refuse it ("number has no integer representation"), and
+-- one such line used to end the whole day's routine (Lua 5.5 on the servers,
+-- 2026-11-29: a level goal that was not a whole number stopped an assistant
+-- hiring a doctor).
+local function fmt(pattern, ...)
+  local ok, text = pcall(string.format, pattern, ...)
+  if ok then return text end
+  local n, values = select("#", ...), {...}
+  for i = 1, n do
+    local v = values[i]
+    if type(v) == "number" then
+      values[i] = (v ~= v or v == math.huge or v == -math.huge) and 0 or math.floor(v + 0.5)
+    end
+  end
+  return string.format(pattern, (table.unpack or unpack)(values, 1, n))
+end
+M.fmt = fmt -- (tests)
+
+--! A level goal's value as a number, 0 for none or not a number (a
+--! referral before any patient was cured or died made the cure rate 0 / 0
+--! in the game until the next one, Hospital:updatePercentages).
+local function goal_now(ok, now)
+  now = ok and tonumber(now) or 0
+  if now ~= now or now == math.huge or now == -math.huge then return 0 end
+  return now
+end
+
 -- Rooms it leaves alone (none: the training room is run by M:training).
 local SKIP_ROOMS = {}
 -- Doctors with a skill a room needs.
@@ -43,8 +71,11 @@ local RESERVE = 3000
 -- referred to a team mate with the rooms, the rest sent home; and at most one
 -- referral to the same hospital in this many game days (the person there
 -- gets a fax for each one, Jan on eu2).
-local REFER_SHARE = 0.5
-local REFER_GAP_DAYS = 3
+-- (Jan, 2026-11-28: referring is what multiplayer adds, and the bots let
+-- most such patients wait or sent them home: now a patient it cannot treat
+-- goes to an ally who can, one referral in this many game days, the allies
+-- in turn; an ally who said no is not asked again, M:checkReferrals.)
+local REFER_GAP_DAYS = 14
 -- A room nobody has used for this many game days (about 5 months) is taken
 -- down for its floor (Jan, eu2), and none of the kind is built again for
 -- REMOVED_REBUILD_DAYS unless patients keep asking for it. While the level's
@@ -52,6 +83,10 @@ local REFER_GAP_DAYS = 3
 -- year) and with no space left (M:projects, M:outOfSpace).
 local VACANT_DAYS, VACANT_DAYS_VALUE = 150, 360
 local REMOVED_REBUILD_DAYS = 180
+-- A corridor object bought again within a week, with no more of them than
+-- before the last purchase (the game refused it: never placed), is not
+-- bought again for this many days (M:projects, M:doProject).
+local REFUSED_BUY_WEEK, REFUSED_BUY_DAYS = 7, 20
 -- A kind of room a person sharing the hospital took away is not built again
 -- by the bot for a year, while they play, unless they ask for it (Jan,
 -- 2026-11-14: he sold the research room, everything researched, and the bot
@@ -64,12 +99,74 @@ local STAFF_ROOMS = {staff_room = true, training = true, research = true}
 -- is too short to be seen at a daily look; M:noteRoomUse.)
 local KEEP_ROOMS = {gp = true, toilets = true}
 -- Rooms worth a second (third) copy when their queues grow.
-local COPIES = {gp = 6, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 2,
+-- (GP's offices: 10. Argus, 2026-11-28: Fergus, Clive and Agnes had their
+-- 6 with queues of 14 to 24 each and floor to spare; his own 8 had none.
+-- 14, Argus 2026-11-30: Bertie's 10, each with its doctor, had 5 or 6
+-- waiting at each.)
+local COPIES = {gp = 14, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 4,
     cardiogram = 2, scanner = 2, ultrascan = 2, blood_machine = 2, x_ray = 2, inflation = 2,
     fracture_clinic = 2, hair_restoration = 2, slack_tongue = 2, electrolysis = 2, dna_fixer = 1,
     jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1}
+-- Big rooms whose second (third) copy waits while the floor is scarce (no
+-- land left to buy): only for patients queueing for the ones it has, and only
+-- while FLOOR_KEEP tiles stay free for the small rooms every patient goes
+-- through (GP's offices, diagnosis): M:bigCopyBlocked. (Jan's 3-year races,
+-- 2026-12-10: without the language model's plans, Bot Agnes on level 5's
+-- cramped side built four operating theatres and two wards on her three
+-- plots, found no floor for a GP's office from month 18 and lost: queues of
+-- 20, 139 deaths, $200,000 unspent. The bot with the plans, on the same land,
+-- built two theatres, one ward and eight GP's offices.)
+local BIG_COPIES = {operating_theatre = true, ward = true}
+local FLOOR_KEEP = 50
+M.FLOOR_KEEP = FLOOR_KEEP
+-- Staff rooms: one for every this many staff, up to COPIES.staff_room
+-- (Argus, 2026-11-28: Clive had one with 4 sofas for 56 staff, six doctors
+-- in it at once; Argus has three with 6 sofas each for 53).
+local STAFF_PER_STAFF_ROOM = 18
+-- Sofas a new staff room gets besides the one it needs (more where they fit).
+local STAFF_ROOM_SOFAS = 3
+M.STAFF_PER_STAFF_ROOM = STAFF_PER_STAFF_ROOM
 -- Queue per room above which another room of the type helps.
 local BUSY_QUEUE = 5
+-- A GP's office: another one once more than this many wait per office
+-- (Argus, 2026-11-28: "build another when a queue exceeds 2-3").
+local GP_BUSY_QUEUE = 3
+-- Spending for the hospital's value (Argus, 2026-11-30): once the bank has
+-- VALUE_PUSH_CASH of the money goal (a level with none: VALUE_PUSH_CURED of
+-- the cures it asks for) while the value goal is not met, the money goes to
+-- what adds value: every plot it can get, a decontamination room nobody is
+-- sent to (its queue set to 0), and an atom analyser and a computer in each
+-- research department, until the value is reached. Their score: above
+-- corridor things and most rooms. Not before VALUE_PUSH_FROM (game days:
+-- where the starting money is half the money goal already, the bots spent
+-- it all on land in their first fortnight), and never the bank below half
+-- the money goal (M.valueSpare).
+local VALUE_PUSH_CASH, VALUE_PUSH_CURED, VALUE_PUSH_SCORE, VALUE_PUSH_FROM = 0.5, 0.9, 40, 120
+local VALUE_RESEARCH_OBJECTS = {"analyser", "computer"}
+
+--! Is it time to spend for the hospital's value (see VALUE_PUSH_CASH)?
+--!param s the state (M:assess): day, goals, goal_progress
+function M.valuePush(s)
+  local value = s.goal_progress and s.goal_progress.value
+  if not value or value >= 1 or (s.day or 0) < VALUE_PUSH_FROM then return false end
+  if s.goals.balance then return (s.goal_progress.balance or 0) >= VALUE_PUSH_CASH end
+  local cured = s.goal_progress.num_cured
+  return cured ~= nil and cured >= VALUE_PUSH_CURED
+end
+
+--! The money a value purchase may use: what is in the bank above half the
+--! money goal (and above `reserve`).
+function M.valueSpare(s, reserve)
+  local cash = s.goals and s.goals.balance
+  return s.balance - math.max(reserve, cash and cash.want * VALUE_PUSH_CASH or 0)
+end
+-- What each patient waiting above that line is worth to another room (a
+-- queue of 10 for one room: 18, above a bench's 15).
+local BUSY_ROOM_SCORE = 3
+-- Fewer staff of a kind than its rooms need: each patient waiting at those
+-- rooms adds this to the hire, up to the most (M.shortStaffScore; 7 waiting:
+-- 24, above most benches).
+local STAFF_QUEUE_SCORE, STAFF_QUEUE_MAX = 2, 40
 -- The model's plan names a room the hospital has: another one only while at
 -- least this many patients per room wait for those (M.planRoomWanted).
 local PLAN_COPY_QUEUE = 2
@@ -100,6 +197,20 @@ local SHARE_MATE_DAYS = 30
 -- (Asks: the same kind at most once in 3 months, Jan 2026-11-12; an
 -- emergency sooner, it is over in days.)
 local GIVE_DAYS, ASK_DAYS, ASK_DAYS_EMERGENCY = 20, 90, 7
+-- Game days after anybody offered a hospital staff of a kind (its
+-- mp_staff_offered, MultiplayerSession's create_offer) before a bot offers
+-- it another of that kind by itself (Jan, 2026-12-12: several bots offered
+-- him a surgeon in one go). Asked for, it sends one anyway.
+local OFFER_QUIET_DAYS = 30
+-- Game days between faxes asking an ally for a member of staff of one kind
+-- (M:askStaff; an answer comes within MultiplayerSession.OFFER_DAYS = 20),
+-- and before the same one is asked for again (they said no).
+local ASK_STAFF_DAYS, ASK_SAME_DAYS = 25, 60
+-- Game days it keeps someone it asked for, or the kind a room it waits to
+-- build needs, when an ally asks in turn (M:staffAskAnswer).
+local KEEP_ASKED_DAYS = 120
+-- An ask with money for one it would keep: sent for this many months of their pay.
+local ASK_PRICE_MONTHS = 6
 -- Game days a specialist must be missing (a room waits for one, or cannot work
 -- without one) before the allies are asked for one (an emergency: sooner), and
 -- before an allied bot lends one although the ally could hire (Jan, 2026-11-07:
@@ -138,6 +249,9 @@ local RIVAL_WARN_DAYS = 120
 -- advisor and no ask to the allies before month 13 of the game), and at most
 -- every RESCUE_DAYS (3 months).
 local RESCUE_FROM_MONTH, RESCUE_DAYS = 13, 90
+-- A bot sharing a person's hospital that may answer its faxes opens it from
+-- this game day on (mid-January), if the person has not (M:think).
+local OPEN_BY_DAY = 15
 -- Waiting areas (Jan, 2026-11-03): by each room's door and the reception
 -- benches for the queue, a plant and a radiator, and a drinks machine by
 -- every third, within WAITING_R tiles. Not by rooms nobody queues for.
@@ -147,6 +261,21 @@ local DRINKS_R = 8
 local WAITING_R = 4
 -- Thirsty patients this near a waiting place (a box) count for it.
 local DRY_R = 6
+-- Heating (Argus, 2026-11-28): the level stays at medium, HEAT_LEVEL of 10;
+-- radiators go where patients are cold and leave where they are hot. A
+-- patient is cold below COLD_WARMTH and hot above HOT_WARMTH (the game's
+-- comfort, Humanoid:tickDay: 11 to 18 degrees; the bots counted hot from
+-- 0.75, never reached, so they only ever turned the heating up: Fergus,
+-- Agnes and Clive had it at 8).
+local HEAT_LEVEL = 5
+local COLD_WARMTH, HOT_WARMTH = 0.22, 0.36
+-- A radiator warms its corner slowly: none more within RADIATOR_WAIT_R
+-- tiles for RADIATOR_WAIT_DAYS game days after one was put there.
+local RADIATOR_WAIT_R, RADIATOR_WAIT_DAYS = 8, 14
+-- Once a game week a corridor radiator with at least HOT_PATIENTS hot
+-- patients within HOT_R tiles, where the heat map is above HOT_HEAT, is sold.
+local HOT_R, HOT_PATIENTS, HOT_HEAT = 4, 3, 0.38
+M.HEAT_LEVEL, M.COLD_WARMTH, M.HOT_WARMTH = HEAT_LEVEL, COLD_WARMTH, HOT_WARMTH
 local MAX_HANDYMEN = 8
 -- Junior doctors (Argus, 2026-11-14): looked for every JUNIOR_DAYS; from
 -- JUNIORS_GONE_DAY on (the 4th month) none works anywhere but in training.
@@ -169,6 +298,8 @@ local EARNERS = {operating_theatre = 25, scanner = 10, x_ray = 8, cardiogram = 8
 -- The score a team mate's wish adds: before the bot's own ideas, after the
 -- basics of an opening hospital (90 and more).
 local WISH = 50
+-- At least this score for a wished project: before everything else.
+local WISH_FIRST = 100
 -- The size a bot gives a room (square). A room for one doctor or one machine
 -- gets the game's smallest (Jan, 2026-11-11: bots' rooms were too large and
 -- the land was gone early; a GP's office of 4x4 instead of 5x5 is a third
@@ -239,29 +370,88 @@ local function SIZES_OF(id)
   return SIZES[id] or smallest_size(id)
 end
 
--- A hard bot's research in its first two years (Jan, 2026-11-12): mostly
--- cures (the machines that earn), then diagnosis, a share each for the rest;
--- once every cure machine is found, or after two years, the game's even
--- split again. (Percent of the research; the areas are the game's.)
-local HARD_RESEARCH = {cure = 70, diagnosis = 27, drugs = 1, improvements = 1, specialisation = 1}
-local EVEN_RESEARCH = {cure = 20, diagnosis = 20, drugs = 20, improvements = 20, specialisation = 20}
-local HARD_RESEARCH_DAYS = 720
-M.HARD_RESEARCH, M.EVEN_RESEARCH, M.HARD_RESEARCH_DAYS = HARD_RESEARCH, EVEN_RESEARCH, HARD_RESEARCH_DAYS
+-- Research shares, every bot (its own hospital, or an assistant allowed to
+-- set them): all of the research (100%) over the areas with something left
+-- to research, none to specialisation (Argus, 2026-11-28: the share of an
+-- area that was done was lost, and specialisation goes nowhere unless a
+-- disease is picked). Argus, 2026-11-30: while diagnosis or cure equipment
+-- is left, 10% improvements, 50% drugs and 40% to one of the two, taking
+-- turns: diagnosis until it finds a new room, then cure until it finds one,
+-- and so on, so that rooms of both kinds come; improvements never above
+-- 20% then. Once both are done, 20% improvements and 80% drugs. An area
+-- with nothing left gives its share to the largest one still open.
+-- (It replaces the hard bots' 70% cure of their first two years, Jan
+-- 2026-11-12.)
+local RESEARCH_TURNS = {drugs = 50, improvements = 10, equipment = 40}
+local RESEARCH_DONE_EQUIPMENT = {drugs = 80, improvements = 20}
+local RESEARCH_AREAS = {"cure", "diagnosis", "drugs", "improvements", "specialisation"}
+M.RESEARCH_TURNS, M.RESEARCH_DONE_EQUIPMENT = RESEARCH_TURNS, RESEARCH_DONE_EQUIPMENT
 
---! The research shares a bot wants now (area -> percent), or nil: leave them.
---!param policy the hospital's research_policy; day: game day; hard: a hard bot
-function M.researchWanted(policy, day, hard)
-  if not hard or not policy then return nil end
-  local cure_left = policy.cure and policy.cure.current
-  if day < HARD_RESEARCH_DAYS and cure_left then return HARD_RESEARCH end
-  return EVEN_RESEARCH
+--! How many machines (rooms) of each equipment area research has found in
+--! `hosp` so far: {cure = n, diagnosis = n} (those the level started with
+--! not counted).
+function M.equipmentFound(hosp)
+  local found = {cure = 0, diagnosis = 0}
+  local research = hosp and hosp.research
+  local cfg = hosp and hosp.world and hosp.world.map and hosp.world.map.level_config
+  if not (research and research.research_progress and cfg and cfg.objects) then return found end
+  for item, progress in pairs(research.research_progress) do
+    local area = type(item) == "table" and item.research_category
+    local c = area and item.thob and cfg.objects[item.thob]
+    if c and found[area] and progress.discovered and c.StartAvail ~= 1 then
+      found[area] = found[area] + 1
+    end
+  end
+  return found
+end
+
+--! The research shares a bot wants now (area -> percent, 100 in all), or
+--! nil: leave them (nothing left to research).
+--!param policy the hospital's research_policy; drain: the research
+--! department's drain (an area researching it has nothing to research yet:
+--! it gets no share); found: M.equipmentFound (whose turn it is)
+function M.researchWanted(policy, drain, found)
+  if not policy then return nil end
+  local function open(area)
+    local c = policy[area]
+    return c and c.current and c.current ~= drain and true or false
+  end
+  local shares
+  if open("diagnosis") or open("cure") then
+    local turn
+    if open("diagnosis") and open("cure") then
+      found = found or {}
+      turn = (found.diagnosis or 0) <= (found.cure or 0) and "diagnosis" or "cure"
+    else
+      turn = open("diagnosis") and "diagnosis" or "cure"
+    end
+    shares = {[turn] = RESEARCH_TURNS.equipment, drugs = RESEARCH_TURNS.drugs,
+        improvements = RESEARCH_TURNS.improvements}
+  else
+    shares = {drugs = RESEARCH_DONE_EQUIPMENT.drugs, improvements = RESEARCH_DONE_EQUIPMENT.improvements}
+  end
+  local want, left, best = {}, 0, nil
+  for _, area in ipairs(RESEARCH_AREAS) do
+    local n = shares[area]
+    if n and open(area) then
+      want[area] = n
+      if not best or n > want[best] then best = area end
+    elseif n then
+      left = left + n
+    end
+  end
+  if not best then return nil end
+  want[best] = want[best] + left
+  for _, area in ipairs(RESEARCH_AREAS) do want[area] = want[area] or 0 end
+  return want
 end
 
 --! Set the research shares (lowered ones first, so the raised ones have
 --! room), a few days apart at most once.
 function M:researchPolicy(s)
-  local policy = s.hosp.research and s.hosp.research.research_policy
-  local want = M.researchWanted(policy, s.day, M.hard)
+  local research = s.hosp.research
+  local policy = research and research.research_policy
+  local want = M.researchWanted(policy, research and research.drain, M.equipmentFound(s.hosp))
   if not want or (self.research_set_day and s.day - self.research_set_day < 7) then return end
   local lower, raise = {}, {}
   for _, area in ipairs({"cure", "diagnosis", "drugs", "improvements", "specialisation"}) do
@@ -281,7 +471,7 @@ function M:researchPolicy(s)
       parts[#parts + 1] = a[1] .. " " .. a[2] .. "%"
     end
   end
-  self:note(string.format("day %d: research %s", s.day, table.concat(parts, ", ")))
+  self:note(fmt("day %d: research %s", s.day, table.concat(parts, ", ")))
 end
 
 --! The size and extras for a new room of this type.
@@ -294,6 +484,25 @@ function M.planRoomWanted(id, n, q)
   return n < (COPIES[id] or 1) and q / n >= PLAN_COPY_QUEUE
 end
 
+-- Every room gets a radiator and a plant at least (Jan, 2026-11-29: in March
+-- no bot had a plant in its rooms, and the staff rooms no radiator: the
+-- experts' rooms the bots learn from have none). (Not a plant in the room of
+-- a bot that researches hard: its floor is for desks.)
+local COMFORT_IN_ROOMS = {"radiator", "plant"}
+-- Days before an extra that did not fit into a room is tried there again
+-- (the editor leaves it out, and the room is shut while it is open).
+local EXTRA_RETRY_DAYS = 60
+
+--! Add a radiator and a plant to a new room's extras if it has none.
+function M.comfortExtras(id, extras)
+  for _, obj in ipairs(COMFORT_IN_ROOMS) do
+    if not (obj == "plant" and id == "research" and M.research_heavy) then
+      extras[obj] = math.max(extras[obj] or 0, 1)
+    end
+  end
+  return extras
+end
+
 function M.roomPlan(id)
   -- What an expert player builds (bot_learned.lua, learnt from their saved
   -- games): their size, and what they put in besides what the room needs
@@ -301,7 +510,17 @@ function M.roomPlan(id)
   local recipe = M.learned and M.Learned and M.Learned.recipe(M.learned, id, SIZES_OF(id))
   if recipe then
     local rt = TheApp and TheApp.rooms and TheApp.rooms[id]
-    return math.max(recipe.w, recipe.d), M.Learned.extras(recipe.objects, rt and rt.objects_needed)
+    local size, extras = math.max(recipe.w, recipe.d), M.Learned.extras(recipe.objects, rt and rt.objects_needed)
+    -- (A bot set to research hard, Bot Clive's character: its own bigger
+    -- room with four desks, not the experts' 6 x 6, where only two fitted.
+    -- Jan, 2026-11-28.)
+    if id == "research" and M.research_heavy then
+      size = math.max(size, SIZES_OF(id))
+      extras.desk = 3
+    end
+    if id == "staff_room" then extras.sofa = math.max(extras.sofa or 0, STAFF_ROOM_SOFAS) end
+    M.comfortExtras(id, extras)
+    return size, extras
   end
   local extras = EXTRAS[id] or DEFAULT_EXTRAS
   local copy = {}
@@ -309,7 +528,24 @@ function M.roomPlan(id)
   -- (No plant: the floor is for desks.)
   if id == "research" and M.research_heavy then copy.desk, copy.plant = 3, nil end
   if id == "research" and M.hard and not M.research_heavy then copy.desk, copy.plant = 2, nil end
+  if id == "staff_room" then copy.sofa = math.max(copy.sofa or 0, STAFF_ROOM_SOFAS) end
+  M.comfortExtras(id, copy)
   return SIZES_OF(id), copy
+end
+
+--! The size a room of type `id` may be taken in to (edit:shrink): its
+--! planned size while there is `land` left to buy, else one more than its
+--! smallest (shrink_size); never below the size the type is planned at
+--! (M.roomPlan, the experts' recipe): their things do not fit a smaller
+--! room. 2026-12-10: 67 of 78 shrinks in the 3-year races failed, each
+--! closing the room and stopping the bot for 3 to 44 game days (an operating
+--! theatre built 6x7 by the recipe, taken in to 6x6: no place for its x-ray
+--! viewer).
+function M.shrinkTo(id, land)
+  local base = (land and SIZES_OF or shrink_size)(id)
+  local plan = M.roomPlan(id)
+  if base and plan then return math.max(base, plan) end
+  return base or plan
 end
 
 --! A manager for the bot `bot` (its helpers: drawRoom, hireCategory,
@@ -320,6 +556,15 @@ function M.new(bot, ctx)
   self.bot, self.log, self.rand, self.pick = bot, ctx.log, ctx.rand, ctx.pick
   self.sabotage, self.lines, self.typing = ctx.sabotage, ctx.lines, ctx.typing
   self.fill_in = ctx.fill
+  -- bot_chat of english.lua, and game words as references (bot.lua: ref) so
+  -- that each player's game writes them in its language.
+  self.chat = ctx.chat or {}
+  self.ref = ctx.ref or function(_, _, text) return text end
+  self.names_ref = ctx.names_ref or function(names, word)
+    if #names <= 1 then return names[1] or "" end
+    return table.concat(names, ", ", 1, #names - 1) .. " " .. (word or "and") .. " " .. names[#names]
+  end
+  self.line_ref = ctx.line_ref or function(text) return text end
   self.demand = {}         -- room id -> patients who needed it lately (decaying)
   self.next_project = 0    -- game day of the next project
   self.next_daily = -1
@@ -327,14 +572,19 @@ function M.new(bot, ctx)
   self.called = {}         -- machine entity id -> day a handyman was sent
   self.answered = {}       -- message number -> true
   self.referred_day = {}   -- hospital index -> game day this hospital last referred a patient there
+  self.last_referral = nil -- game day of its last referral (any ally)
+  self.referrals = {}      -- patient mp_id -> {to = ally index, day, patient, seen = offer seen open}
+  self.refer_refused = {}  -- ally index -> true: said no to a referral (not asked again)
   self.room_used = {}      -- room id -> last game day somebody used it (a patient; staff in staff-only rooms)
   self.removed_type = {}   -- room type id -> game day a room of it was removed for being empty
+  self.extra_tried = {}    -- "edit:<object>@room<id>" -> game day it was last put into the editor
   self.noticed = {}        -- saboteur entity id -> day it was noticed
   self.boost = {}          -- project key -> extra score from the model's plan
   self.wishes = {}         -- project key -> {until = last game day, had = how many then} (a team mate's wish)
   self.sent_to_lab = {}    -- staff mp_id -> game day it was sent into the research room
   self.hands_off = {}      -- project key -> last game day a team mate keeps it for themselves
   self.failed = {}         -- project key -> day it failed (try again later)
+  self.bought_last = {}    -- "buy:..." project key -> {day, count}: its last purchase, how many there were
   self.history = {}        -- what it did lately (for the model's report and chat)
   self.left = {}           -- why patients left: cured, kicked, fed_up, over_priced
   self.lost = {}           -- disease id -> patients who left uncured
@@ -344,6 +594,7 @@ function M.new(bot, ctx)
   self.shared = {}         -- ally hospital index -> {item key -> game day offered}
   self.gave = {}           -- "<ally index>:<category>" -> game day a specialist was sent
   self.asked_for = {}      -- category -> game day the allies were asked for one
+  self.asked_staff = {}    -- mp_id of an ally's staff member -> game day asked for (M:askStaff)
   self.lacking = {}        -- specialist category -> game day it was first missing for a room
   self.ally_lack = {}      -- "<ally index>:<category>" -> game day an ally was first missing one
   self.blocked_spec = {}   -- category -> {day, room}: a room patients need waits for this specialist
@@ -360,6 +611,23 @@ function M.new(bot, ctx)
   -- Bot:applyLevel sets M.learned.)
   M.learned, M.Learned = bot.expert_data, ctx.learned_module
   return self
+end
+
+--! A setting of the bot's character (bot_personality.lua), or `default`.
+function M:knob(name, default)
+  local p = self.bot.persona
+  local v = p and p[name]
+  if v == nil then return default end
+  return v
+end
+
+--! Game days times its character's pace, rounded up or down by chance (so
+--! that 1.35 times one or two days still comes out longer on average).
+function M:paced(days)
+  local d = days * self:knob("pace", 1)
+  local whole = math.floor(d)
+  if d > whole and self.rand() < d - whole then whole = whole + 1 end
+  return whole
 end
 
 function M:note(text)
@@ -386,6 +654,36 @@ end
 --------------------------------------------------------------------------------
 
 local function avg(sum, n) return n > 0 and sum / n or 0 end
+
+-- A staff room this near a research department (tiles between the doors,
+-- along x and y) counts as beside it (Argus, 2026-11-22). (24, not 14:
+-- Jan, 2026-11-28, his assistant built a second staff room by research
+-- 17 tiles from an empty one; the rule is for walks like Mount Everest's.)
+M.STAFF_NEAR_RESEARCH = 24
+
+--! Has the hospital a research department but no staff room near it?
+function M.staffFarFromResearch(world, hosp)
+  -- (Nobody to rest there without a researcher at work.)
+  if hosp.countStaffOfCategory and hosp:countStaffOfCategory("Researcher") == 0 then return false end
+  local research, staff = {}, {}
+  for _, r in pairs(world.rooms) do
+    if r.hospital == hosp and r.is_active and r.door and r.door.tile_x and r.getEntranceXY and not r.crashed then
+      local id = r.room_info.id
+      if id == "research" or id == "staff_room" then
+        local x, y = r:getEntranceXY(false)
+        local list = id == "research" and research or staff
+        list[#list + 1] = {x, y}
+      end
+    end
+  end
+  if #research == 0 or #staff == 0 then return false end
+  for _, a in ipairs(research) do
+    for _, b in ipairs(staff) do
+      if math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) <= M.STAFF_NEAR_RESEARCH then return false end
+    end
+  end
+  return true
+end
 
 --! What a player would see on the screen and in the reports, as numbers.
 function M:assess()
@@ -427,6 +725,8 @@ function M:assess()
   s.waiting_for = {}
   local thirst, warm, toilet, happy, n = 0, 0, 0, 0, 0
   s.patients, s.cold, s.hot = 0, 0, 0
+  -- (Where in the corridors patients are cold or hot: radiators.)
+  s.chilly, s.hot_spots = {}, {}
   -- Thirsty patients (over the game's own 0.7) with no drinks machine within
   -- the 8 tiles they walk to find one (Patient: findObjectNear): where one is
   -- missing. (Jan, 2026-11-13: Agnes had 3 machines for 44 patients, none
@@ -441,9 +741,16 @@ function M:assess()
           not world:findObjectNear(p, "drinks_machine", 8) then
         s.dry[#s.dry + 1] = {p.tile_x, p.tile_y}
       end
-      local w = a.warmth or 0.5
+      local w = a.warmth or 0.3
       warm = warm + w
-      if w < 0.25 then s.cold = s.cold + 1 elseif w > 0.75 then s.hot = s.hot + 1 end
+      local in_corridor = not world:getRoom(p.tile_x, p.tile_y)
+      if w < COLD_WARMTH then
+        s.cold = s.cold + 1
+        if in_corridor then s.chilly[#s.chilly + 1] = {p.tile_x, p.tile_y} end
+      elseif w > HOT_WARMTH then
+        s.hot = s.hot + 1
+        if in_corridor then s.hot_spots[#s.hot_spots + 1] = {p.tile_x, p.tile_y} end
+      end
       n = n + 1
       local d = p.disease
       if p.diagnosed then
@@ -470,13 +777,18 @@ function M:assess()
   for room, v in pairs(need) do self.demand[room] = (self.demand[room] or 0) + v end
   for room in pairs(s.rooms) do self.demand[room] = nil end
 
+  -- A research department with no staff room near it (M.STAFF_NEAR_RESEARCH
+  -- tiles from door to door): its researchers walk far for a rest.
+  s.staff_far_from_research = M.staffFarFromResearch(world, hosp)
+
   -- Staff.
-  s.staff, s.fatigue, s.staff_happy = {}, 0, 0
+  s.staff, s.fatigue, s.staff_happy, s.staff_total = {}, 0, 0, 0
   local sn = 0
   for _, st in ipairs(hosp.staff) do
     if not st.fired then
       local c = st.humanoid_class
       s.staff[c] = (s.staff[c] or 0) + 1
+      s.staff_total = s.staff_total + 1
       if c ~= "Receptionist" and c ~= "Handyman" then
         s.fatigue = s.fatigue + ((st.attributes and st.attributes.fatigue) or 0)
         s.staff_happy = s.staff_happy + ((st.attributes and st.attributes.happiness) or 0.5)
@@ -503,7 +815,7 @@ function M:assess()
         rooms = em_rooms, days = days}
     if self.noted_emergency ~= em then
       self.noted_emergency = em
-      self:note(string.format("day %d: emergency on: %d %s, cured in %s", s.day, s.emergency.victims,
+      self:note(fmt("day %d: emergency on: %d %s, cured in %s", s.day, s.emergency.victims,
           s.emergency.disease, table.concat(em.disease.treatment_rooms or {}, ", ")))
     end
   end
@@ -526,6 +838,7 @@ function M:assess()
   local comfort = {} -- corridor benches, plants, radiators, drinks machines
 
   s.objects, s.litter, s.worn, s.rats, s.saboteurs, s.machines = {}, 0, {}, {}, {}, {}
+  s.radiators = {} -- corridor radiators: {e, x, y}
   local me = world:getHospitalIndex(hosp)
   for _, e in ipairs(world.entities) do
     if e.tile_x and hosp:isInHospital(e.tile_x, e.tile_y) then
@@ -535,6 +848,7 @@ function M:assess()
       elseif t and not world:getRoom(e.tile_x, e.tile_y) then
         s.objects[t] = (s.objects[t] or 0) + 1
         if WAITING[t] then comfort[#comfort + 1] = {t, e.tile_x, e.tile_y} end
+        if t == "radiator" and e.mp_id then s.radiators[#s.radiators + 1] = {e = e, x = e.tile_x, y = e.tile_y} end
       end
       -- (A machine's second part, like the operating table's, has no strength.)
       if class.is(e, Machine) and e.hospital == hosp and e.strength and e.getRemainingUses then
@@ -575,7 +889,7 @@ function M:assess()
   for name, g in pairs(group or {}) do
     if g.win_value then
       local ok, now = pcall(ec.getAttribute, ec, hosp, name)
-      s.goals[name] = {now = ok and tonumber(now) or 0, want = g.win_value}
+      s.goals[name] = {now = goal_now(ok, now), want = g.win_value}
     end
   end
   -- How far each goal is (1 = met; a death rate is met below its value).
@@ -694,6 +1008,108 @@ function M:available(room_id)
   return d and d.is_discovered and not SKIP_ROOMS[room_id]
 end
 
+--! What a first staff room and first toilets are worth to the hospital of
+--! state `s` (M:projects), nil while it needs none yet (fewer than three
+--! rooms; fewer than six patients). `opening`: the GP's office, pharmacy
+--! and general diagnosis do not all stand yet; these come first (Jan,
+--! 2026-11-12). After them both come soon, and the longer the hospital goes
+--! without them, the more they are worth: the model's plans always had them
+--! early (days 26 to 84 in eight two-year races, 2026-11-29), but without
+--! the model they scored below every ward and extra GP's office, and two
+--! bots filled their floor without a staff room: their staff stayed tired
+--! and unhappy, and the hospitals collapsed (reputation 0 by year two).
+function M.comfortRooms(s, opening)
+  local staff_room, toilets
+  if not s.rooms.staff_room and s.room_count >= 3 then
+    staff_room = opening and 5 + s.fatigue * 12 or
+        math.min(75, 30 + s.fatigue * 20 + 5 * math.max(0, s.room_count - 4))
+  end
+  if not s.rooms.toilets and s.patients >= 6 then
+    toilets = opening and 2 + s.toilet * 8 or
+        math.min(60, 18 + s.toilet * 15 + math.min(s.patients, 40) * 0.4 + 3 * math.max(0, s.room_count - 5))
+  end
+  return staff_room, toilets
+end
+
+--! Do patients wait for a room of type `id` (one diagnosed for it in the
+--! hospital now, or about two asking for it lately)?
+function M.patientsWaitFor(s, demand, id)
+  return (s.waiting_for and s.waiting_for[id] or 0) >= 1 or (demand[id] or 0) >= 2
+end
+
+--! The level's SPECIALISTS rules (mp_specialists), or nil (outside the game,
+--! as in the tests).
+local function specialistsRules()
+  local cth = rawget(_G, "corsixth")
+  return cth and cth.require("mp_specialists") or nil
+end
+
+--! TRIAGE (mp_triage): a room `hosp` may not build (false outside TRIAGE,
+--! as in the tests).
+function M.triageForbidden(hosp, room_id)
+  local cth = rawget(_G, "corsixth")
+  return cth ~= nil and cth.require("mp_triage").forbiddenRoom(hosp, room_id)
+end
+
+--! TRIAGE: the rooms a back hospital cures in (its side's, room id list,
+--! sorted), or nil (the front hospital, or no TRIAGE game).
+function M.triageRooms(world, hosp)
+  local cth = rawget(_G, "corsixth")
+  local triage = cth and cth.require("mp_triage")
+  local plan = triage and triage.settings(world)
+  if not plan then return nil end
+  local side = triage.sideOf(hosp.player_index or world:getHospitalIndex(hosp))
+  if not side then return nil end
+  local ids = {}
+  for id, owner in pairs(plan.owners) do
+    if owner == side or owner == "both" then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  return #ids > 0 and ids or nil
+end
+
+--! SPECIALISTS: may `hosp` hire doctors of `cat`? nil outside SPECIALISTS.
+function M.specialistsMayHire(world, hosp, cat)
+  local sp = specialistsRules()
+  return sp and sp.mayHire(world, hosp, cat)
+end
+
+--! SPECIALISTS: the index of the team mate whose role hires `cat`, or nil.
+function M.specialistsHirer(world, hosp, cat)
+  local sp = specialistsRules()
+  return sp and sp.hirerOf(world, hosp, cat) or nil
+end
+
+--! Another staff room for the staff there are (STAFF_PER_STAFF_ROOM each,
+--! at most COPIES.staff_room): its score, or nil. Bot:drawRoom puts it
+--! beside the rooms farthest on foot from the staff rooms there are.
+function M.moreStaffRooms(s)
+  local have = s.rooms.staff_room or 0
+  if have == 0 then return nil end
+  local wanted = math.min(COPIES.staff_room, math.ceil((s.staff_total or 0) / STAFF_PER_STAFF_ROOM))
+  if have >= wanted then return nil end
+  return 6 + 4 * (wanted - have) + (s.fatigue or 0) * 10
+end
+
+--! May it take on the project `key` (M:projects), as its people let it
+--! (Bot:mayDo)? builds: it may build rooms (not left to the person by the
+--! game option or the switch); corridors: it may furnish the corridors too.
+--! What a team mate asked for (self.wishes) is done all the same.
+function M:mayTake(key, builds, corridors)
+  local bot = self.bot
+  -- (Land: as its people let it, building or not. Jan, 2026-11-21.)
+  if key == "buy:land" then return bot:mayDo("plots") end
+  if self.wishes[key] then return true end
+  -- (A radiator in the corridors is heating and a corridor thing: only when
+  -- its people let it do both. Argus, 2026-11-28, heating; 2026-12-16: "The
+  -- assistant still buys heaters, even when the purchase of hallway items
+  -- is disabled.")
+  if key:find("^buy:radiator") and not bot:mayDo("heating") then return false end
+  if not builds and (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then return false end
+  if not corridors and key:find("^buy:") then return false end
+  return true
+end
+
 --! Every project worth doing now with its score (higher is more urgent).
 function M:projects(s)
   local bot, hosp = self.bot, s.hosp
@@ -707,13 +1123,17 @@ function M:projects(s)
   local builds = not bot:leavesBuilding()
   if not builds and not self.said_hands_off then
     self.said_hands_off = true
-    self:note(string.format("day %d: leaves the rooms and corridors to the person (game option)", s.day))
+    self:note(fmt("day %d: leaves the rooms and corridors to the person (game option)", s.day))
+  end
+  -- (The corridors' things have their own switch: Argus let his bot build
+  -- rooms and put the benches and plants down himself, 2026-12-13.)
+  local corridors = builds and bot:mayDo("corridor")
+  if builds and not corridors and not self.said_corridors_off then
+    self.said_corridors_off = true
+    self:note(fmt("day %d: leaves the corridors to the person (assistant switch)", s.day))
   end
   local function add(key, score, run, cost)
-    if not builds and not self.wishes[key] and key ~= "buy:land" and
-        (key:find("^room:") or key:find("^buy:") or key:find("^edit:")) then
-      return
-    end
+    if not self:mayTake(key, builds, corridors) then return end
     -- (Not what a team mate said they would do themselves.)
     if self.hands_off[key] and s.day <= self.hands_off[key] then return end
     -- (Not a room just taken down for standing empty, unless patients ask
@@ -727,8 +1147,26 @@ function M:projects(s)
     -- for them; not what a plan or a wish lifted that high.)
     local basic = score >= 90
     score = score + (self.boost[key] or 0) + (self.wishes[key] and WISH or 0) + self:goalBonus(key, s)
+    -- (Asked for by a person: comes first, also before hiring for an
+    -- opening hospital. Jan, eu2 2026-12-13: a ward he asked Agnes for on
+    -- day 8 waited behind a doctor's hire until day 12.)
+    if self.wishes[key] then score = math.max(score, WISH_FIRST) end
+    -- (What its character likes more or less: bot_personality.lua.)
+    score = score + (self:knob("scores", {})[key:match("^[^@]+")] or 0)
     listed[key] = true
     if self.failed[key] and s.day < self.failed[key] then return end
+    -- (A purchase the game refused never shows up: Bot Dora "bought" a
+    -- bench at 40,31 eleven times in three weeks, each refused, and the
+    -- bench outscored hiring a researcher; Jan, 2026-11-29.)
+    local last = self.bought_last[key]
+    if last and s.day > last.day and s.day - last.day <= REFUSED_BUY_WEEK and
+        self:objectCount(key) <= last.count then
+      self.bought_last[key] = nil
+      self.failed[key] = s.day + REFUSED_BUY_DAYS
+      self:note(fmt("day %d: %s never showed up after the last purchase: not again before day %d", s.day, key,
+          self.failed[key]))
+      return
+    end
     if score > 0.5 then list[#list + 1] = {key = key, score = score, run = run, cost = cost or 0, basic = basic} end
   end
   local rooms_by_id = {}
@@ -740,19 +1178,44 @@ function M:projects(s)
     -- person sharing the hospital took away, unless they ask for it.)
     if id == "research" and not M.researchLeft(hosp) then return end
     if self:mateRemoved(id, s.day) and not self.wishes["room:" .. id] then return end
-    -- A room for a specialist (a psychiatrist, surgeons, a researcher) waits
-    -- until one is on the staff or on the hiring list: an empty room helps
-    -- nobody.
+    -- A room for a specialist (a psychiatrist, surgeons, a researcher) with
+    -- none on the staff or the hiring list: built when patients wait for it
+    -- or a team mate asked for it, the specialist hired once there is one
+    -- and the allies asked meanwhile (M:askAllies); else it waits (an empty
+    -- room nobody needs helps nobody). (Jan, 2026-11-28: he asked his
+    -- assistant for a research room three times; it said yes and built
+    -- nothing, as no researcher was for hire. Jan, 2026-11-29: a patient
+    -- with unexpected swelling waited for an operating theatre that was
+    -- only built in March, when a surgeon came on the list.)
+    local wanted_now = self.wishes["room:" .. id] or M.patientsWaitFor(s, self.demand, id)
+    -- (SPECIALISTS: a Mind or Body hospital never has a researcher on its
+    -- hiring list, and no patient waits for a research room: with research
+    -- of its own left it is wanted now, built, and a researcher asked of
+    -- the Lab, M:askAllies. Jan, 2026-12-12: his assistant never built one.)
+    if id == "research" and M.specialistsMayHire(world, hosp, "Researcher") == false then wanted_now = true end
     for cat in pairs(rt.required_staff or {}) do
       if SPECIALISTS[cat] and hosp:countStaffOfCategory(cat, 1) == 0 and not bot:canHire(cat) then
-        -- (Patients ask for the room, or an ally wished for it: the allies are asked, M:askAllies.)
-        if (self.demand[id] or 0) >= 2 or self.wishes["room:" .. id] then self.blocked_spec[cat] = {day = s.day, room = id} end
-        return
+        if wanted_now then self.blocked_spec[cat] = {day = s.day, room = id} end
+        if not wanted_now then return end
       end
     end
     local want, extras = M.roomPlan(id)
     if id == "training" then
       want, extras.lecture_chair = self:trainingPlan()
+    end
+    -- (Another big room on scarce floor: M:bigCopyBlocked. Not what a team
+    -- mate asked for.)
+    if not self.wishes["room:" .. id] then
+      local why = self:bigCopyBlocked(s, id, size or want)
+      if why then
+        local said = self.big_copy_said or {}
+        self.big_copy_said = said
+        if not said[id] or s.day - said[id] >= 30 then
+          said[id] = s.day
+          self:note(fmt("day %d: no other %s for now: %s", s.day, id, why))
+        end
+        return
+      end
     end
     add("room:" .. id, score, function()
       -- (A team mate may have asked for it beside something: "a toilet next
@@ -766,15 +1229,22 @@ function M:projects(s)
   end
   -- (From the 3rd year a doctor hired for a need is a junior hired into a
   -- free chair of the training room, trained before he works: M:training.)
-  local trainee_chair = self:traineeChair(s)
-  local function hire(cat, score)
-    if not bot:canHire(cat) then return end
+  -- (An assistant hires only when its people let it, and only staff above
+  -- its floor: Bot:mayDo, Bot:hireFloor. No juniors to train for it.)
+  -- (`stands`: a room cannot work for want of this kind; then an assistant
+  -- hires the best on the list, above its floor or not. Jan, 2026-12-12:
+  -- on EVEREST SPECIALISTS no doctor above the floor came for weeks, and
+  -- his assistant hired none, the GP's office and the diagnosis room idle.)
+  local may_hire = bot:mayDo("hire")
+  local trainee_chair = not bot:hireFloor("Doctor") and self:traineeChair(s)
+  local function hire(cat, score, stands)
+    if not may_hire or not bot:canHire(cat, nil, not stands and bot:hireFloor(cat) or nil) then return end
     add("hire:" .. cat, score, function()
       if cat == "Doctor" and trainee_chair and bot:hireStudent(true) then
-        self:note(string.format("day %d: a junior for a need, trained first", s.day))
+        self:note(fmt("day %d: a junior for a need, trained first", s.day))
         return true
       end
-      return bot:hireCategory(cat)
+      return bot:hireCategory(cat, stands)
     end, 0)
   end
   -- (Students in the training room are not at work: the hiring rules do not
@@ -791,8 +1261,11 @@ function M:projects(s)
   -- The basics of an opening hospital.
   -- (A receptionist for a desk there is, not before: staff only for a need.)
   if s.desks > 0 and s.staffed_desks == 0 and (s.staff.Receptionist or 0) == 0 then hire("Receptionist", 100) end
-  if not s.rooms.gp then room("gp", 90) end
-  if s.rooms.gp and (s.staff.Doctor or 0) == 0 then hire("Doctor", 95) end
+  -- (TRIAGE: not in a back hospital, whose patients come diagnosed; Jan,
+  -- eu2 2026-12-19.)
+  local triage_back = M.triageRooms(world, hosp) ~= nil
+  if not s.rooms.gp and not triage_back then room("gp", 90) end
+  if s.rooms.gp and (s.staff.Doctor or 0) == 0 then hire("Doctor", 95, true) end
   -- Then as a person opens a hospital: a pharmacy and a general diagnosis
   -- next, before toilets and a staff room (they come once patients and staff
   -- need them). Jan, 2026-11-12: the bots built a GP's office, then toilets
@@ -801,6 +1274,15 @@ function M:projects(s)
       (s.rooms.general_diag or not self:available("general_diag")))
   if s.rooms.gp and not s.rooms.pharmacy then room("pharmacy", 85) end
   if s.rooms.gp and not s.rooms.general_diag then room("general_diag", 80) end
+  -- (TRIAGE: a back hospital's patients come diagnosed from the front
+  -- hospital, for its own treatment rooms: those early, as if patients
+  -- waited for them; mp_triage.)
+  for _, id in ipairs(M.triageRooms(world, hosp) or {}) do
+    if not s.rooms[id] then
+      self.demand[id] = math.max(self.demand[id] or 0, 2)
+      room(id, 45)
+    end
+  end
 
   -- Rooms the patients need (treatment first), by the decaying demand; a
   -- pharmacy and a general diagnosis are always worth it.
@@ -819,11 +1301,24 @@ function M:projects(s)
   end
   if not s.rooms.pharmacy then room("pharmacy", 6) end
   if not s.rooms.general_diag then room("general_diag", 5) end
-  -- Tired staff need a staff room; patients need toilets.
-  if not s.rooms.staff_room and s.room_count >= 3 then room("staff_room", 5 + s.fatigue * 12) end
-  if not s.rooms.toilets and s.patients >= 6 then room("toilets", 2 + s.toilet * 8) end
-  if s.rooms.staff_room and s.fatigue > 0.6 and (s.rooms.staff_room or 0) < COPIES.staff_room then
+  -- Tired staff need a staff room; patients need toilets (M.comfortRooms).
+  local staff_room_score, toilets_score = M.comfortRooms(s, opening)
+  if staff_room_score then room("staff_room", staff_room_score) end
+  if toilets_score then room("toilets", toilets_score) end
+  local more_staff_rooms = M.moreStaffRooms(s)
+  if more_staff_rooms then
+    room("staff_room", more_staff_rooms)
+  elseif s.rooms.staff_room and s.fatigue > 0.6 and (s.rooms.staff_room or 0) < COPIES.staff_room then
     room("staff_room", (s.fatigue - 0.5) * 12)
+  end
+  -- A small second staff room beside the research department when the first
+  -- is far from it (Argus, 2026-11-22; Bot:drawRoom puts a staff room beside
+  -- research when it can). Only a second: one that found no place there
+  -- stood elsewhere, the research stayed far, and another came, three for
+  -- five people in Jan's hospital (eu2 2026-12-19).
+  if s.staff_far_from_research and (s.rooms.staff_room or 0) < 2
+      and not (s.building and s.building.staff_room) then
+    room("staff_room", 4 + s.fatigue * 6)
   end
   -- A research room once the basics stand, if diseases wait for rooms it
   -- has not discovered.
@@ -831,8 +1326,14 @@ function M:projects(s)
   for id, v in pairs(self.demand) do
     if not self:available(id) then undiscovered = undiscovered + v end
   end
+  -- (A normal or hard bot: right after the first three rooms, as experts do,
+  -- to catch up on what the level has not discovered. Jan, 2026-11-28: his
+  -- assistant had none by April; it scored 6, below every ward and toilet.)
   if not s.rooms.research and s.room_count >= 4 then room("research", 6 + undiscovered * 0.4) end
-  if M.research_heavy and not s.rooms.research and s.room_count >= 3 then room("research", 30 + undiscovered * 0.4) end
+  if bot.skill ~= "easy" and not s.rooms.research and s.room_count >= 3 then
+    room("research", 40 + undiscovered * 0.4)
+  end
+  if M.research_heavy and not s.rooms.research and s.room_count >= 3 then room("research", 55 + undiscovered * 0.4) end
   -- Training: a lecture room once doctors want teaching (juniors, or doctors
   -- not yet consultants) and a consultant can teach them (on the staff or
   -- the hiring list), when money allows.
@@ -859,26 +1360,39 @@ function M:projects(s)
         if where == lab then
           working = working + 1
         elseif not st.pickup and st.mp_id and s.day - (self.sent_to_lab[st.mp_id] or -99) > 10 then
-          -- (From the corridor first, then a staff room, then another room;
-          -- never the training room's teacher or students.)
-          local rank = not where and 1 or where.room_info.id == "staff_room" and 2 or
-              where.room_info.id == "training" and 9 or 3
-          if rank < spare_rank then spare, spare_rank = st, rank end
+          -- (From the corridor first, then a staff room; never one at work
+          -- in another room, nor the training room's teacher or students.
+          -- Jan, 2026-11-29: his assistant hired one researcher for two
+          -- desks, while five researchers were for hire: the doctors with
+          -- the research skill in his GP's office, psychiatry and diagnosis
+          -- rooms counted as spare, and taking one would have emptied that
+          -- room, so nobody was hired and nobody moved.)
+          -- (Nor one on the way back to his room: from a break, or sent out
+          -- while it was edited. Jan, eu2 2026-12-19: the bot in his
+          -- hospital took the consultant he had put into the training room
+          -- for the lab, twice.)
+          local back_to = st.last_room
+          local returning = back_to and back_to ~= lab and back_to.is_active and
+              back_to.room_info.id ~= "staff_room"
+          local rank = not where and 1 or where.room_info.id == "staff_room" and 2 or nil
+          if rank and not returning and rank < spare_rank then spare, spare_rank = st, rank end
         end
       end
     end
     -- (At least two researchers, a hard bot three: Jan, 2026-11-12.)
     local wanted = math.min(M.research_heavy and 4 or M.hard and 3 or 2, math.max(1, desks))
     if working < wanted then
+      -- (An empty lab first, above benches and radiators: Jan, 2026-11-29,
+      -- his assistant's lab stood empty while it bought corridor things.)
       if spare then
-        add("staff:research", working == 0 and 14 or 6, function()
+        add("staff:research", working == 0 and 30 or 10, function()
           self.sent_to_lab[spare.mp_id] = s.day
           return bot:moveStaffInto(spare, lab)
         end, 0)
       else
         -- (The second and third soon too: Jan, 2026-11-12, a lab with fewer
         -- researchers than desks.)
-        hire("Researcher", working == 0 and 14 or 10)
+        hire("Researcher", working == 0 and 30 or 14)
       end
     end
   end
@@ -891,11 +1405,16 @@ function M:projects(s)
   end
   -- Busy rooms: another one of the type. (A room without its doctor at
   -- this moment is no reason not to: the doctor may be on a break.)
+  -- (Worth BUSY_ROOM_SCORE a waiting patient above the line: Jan,
+  -- 2026-11-21, his assistant bought benches (score 15-16) for weeks while
+  -- a dozen waited for its one cardiogram, which scored 7 at 1.2 a patient.)
   for id, n in pairs(s.rooms) do
     local per = s.queue[id] / n
-    -- (GP's offices: at most COPIES.gp (6), rich or not, and only for a queue.)
-    if per > busy_q and n < (COPIES[id] or 1) + (COPIES[id] and id ~= "gp" and more or 0) then
-      room(id, (per - busy_q + 1) * 1.2)
+    -- (GP's offices: at most COPIES.gp, rich or not, and only for a queue,
+    -- above GP_BUSY_QUEUE.)
+    local line = id == "gp" and GP_BUSY_QUEUE or busy_q
+    if per > line and n < (COPIES[id] or 1) + (COPIES[id] and id ~= "gp" and more or 0) then
+      room(id, (per - line + 1) * BUSY_ROOM_SCORE)
     end
   end
   -- A second operating theatre once the first works and somebody waits for
@@ -922,9 +1441,30 @@ function M:projects(s)
   -- Bertie's corridors were full of idle doctors.)
   local cap = {Doctor = want.Doctor + M.doctorSlack(want.Doctor),
       Nurse = want.Nurse + math.max(M.nurseSlack(want.Nurse), 1 + math.floor(s.patients / 20))}
+  -- (A plain doctor only for the places a plain doctor can work in: a room
+  -- that needs a specialist gets one (that kind's line here, s.short), not a
+  -- doctor who cannot work there. The specialists at work in their rooms
+  -- are not free for the others. Jan, 2026-11-28: his assistant hired four
+  -- consultants in a month for a theatre, a psychiatry and a research room
+  -- while no specialist was for hire, then the specialists too.)
+  local plain, busy_specialists = 0, 0
+  for id, n in pairs(s.rooms) do
+    plain = plain + ((rooms_by_id[id] and rooms_by_id[id].required_staff or {}).Doctor or 0) * n
+  end
+  for cat, k in pairs(want) do
+    if SPECIALISTS[cat] then busy_specialists = busy_specialists + math.min(staff(cat), k) end
+  end
+  -- (Patients waiting at the rooms each kind works in: M.shortStaffScore.)
+  local queued_for = {}
+  for id in pairs(s.rooms) do
+    for cat in pairs(rooms_by_id[id] and rooms_by_id[id].required_staff or {}) do
+      queued_for[cat] = (queued_for[cat] or 0) + (s.queue[id] or 0)
+    end
+  end
   for cat, k in pairs(want) do
     local have = staff(cat)
-    if have < k then hire(cat, 8 + (k - have) * 2) end
+    if cat == "Doctor" then k, have = plain, have - busy_specialists end
+    if have < k then hire(cat, M.shortStaffScore(k - have, queued_for[cat])) end
   end
   -- A spare nurse once two rooms need one (M.nurseSlack): a ward whose only
   -- nurse is on a break stands still.
@@ -946,8 +1486,16 @@ function M:projects(s)
     if sh.built or s.building[sh.room] or self:available(sh.room) then
       local score = (sh.room == "research" and 15 or 45) + math.min(20, (s.queue[sh.room] or 0) * 2)
       if sh.emergency then score = score + 35 end
-      hire(sh.cat, score)
+      hire(sh.cat, score, sh.built or sh.emergency)
     end
+  end
+  -- SPECIALISTS: a team mate's room lacks a specialist only this hospital's
+  -- role hires, and it has none to spare: one hired for them (offered by
+  -- M:helpAllies, or sent when they ask, M:staffAskAnswer). Not by a bot
+  -- sharing a person's hospital: its staff are the person's to give. (Jan,
+  -- 2026-12-12: nobody hired the specialist the team lacked.)
+  if not bot:sharesWithPerson() then
+    for _, cat in ipairs(self:hireForAllies(s)) do hire(cat, 20) end
   end
   -- The emergency's rooms it lacks, built at once (room() waits for a
   -- specialist on the staff or the hiring list).
@@ -995,11 +1543,12 @@ function M:projects(s)
   -- No floor for what it wants: first a room that is bigger than it needs
   -- taken in by a row (no cost, and the land may be gone), then land.
   -- With no land left to buy, rooms go down to one more than their smallest
-  -- size, the plant and radiator still in (shrink_size).
+  -- size, the plant and radiator still in (shrink_size); never below the
+  -- size the type is planned at (M.shrinkTo).
   local wanted = self:landWanted(s)
   local _, land_price
   if wanted then _, land_price = bot:cheapestPlot() end
-  local size_of = land_price and SIZES_OF or shrink_size
+  local function size_of(id) return M.shrinkTo(id, land_price ~= nil) end
   -- (One room at a time, a month apart: each edit closes the room a while.)
   -- (Never in a hospital a person plays in too: the rooms are theirs as well.)
   if wanted and #bot:hospitalMates() == 0 and
@@ -1020,11 +1569,64 @@ function M:projects(s)
   -- (Only with money to spare and no loan: Jan, 2026-11-12, Bertie bought
   -- two plots with $14,000 in the bank and $20,000 owed, its land a quarter
   -- full.)
-  if not wanted and value_left and value_left < 1 and (value_left >= 0.8 or s.goals_left == 1) and
-      s.balance > 3 * RESERVE and (hosp.loan or 0) == 0 then
+  -- (Or at any point of the way when the money in the bank, past a balance
+  -- goal, would make up all the value still missing: Jan, 2026-11-28, Agnes
+  -- sat on $968,903 with her value at 262,430 of 355,000, three goals left,
+  -- and bought no land while her floor had no room for another room.)
+  if not wanted and value_left and value_left < 1 and (hosp.loan or 0) == 0 then
     local _, price = bot:cheapestPlot()
-    if price and price < s.balance - VALUE_LAND_SPARE then
+    local value, cash = s.goals.value, s.goals.balance
+    local spare = s.balance - math.max(VALUE_LAND_SPARE, cash and cash.want or 0)
+    local rich = price and value and spare - price >= 0 and spare >= value.want - value.now
+    if rich then
+      add("buy:land", 10, function() return bot:buyPlot() end, price)
+    elseif price and (value_left >= 0.8 or s.goals_left == 1) and s.balance > 3 * RESERVE and
+        price < s.balance - VALUE_LAND_SPARE then
       add("buy:land", 6, function() return bot:buyPlot() end, price)
+    end
+  end
+  -- Half the money goal in the bank (no money goal: 90% of the cures) and
+  -- the value goal still short: the money goes into value (M.valuePush).
+  if M.valuePush(s) and bot:mayDo("plots") then
+    if not self.value_push_day then
+      self.value_push_day = s.day
+      self:note(fmt("day %d: spending for the hospital's value (%d of %d)", s.day, s.goals.value.now,
+          s.goals.value.want))
+    end
+    local _, price = bot:cheapestPlot()
+    if price and (hosp.loan or 0) == 0 and M.valueSpare(s, RESERVE) >= price then
+      add("buy:land", VALUE_PUSH_SCORE, function() return bot:buyPlot() end, price)
+    end
+  end
+  if M.valuePush(s) then
+    local decon = rooms_by_id.decontamination
+    if decon and not (s.rooms.decontamination or s.building.decontamination) and
+        M.valueSpare(s, RESERVE) >= bot:roomCost(decon) then
+      self.value_decon = true
+      room("decontamination", VALUE_PUSH_SCORE - 2)
+    end
+    for _, rm in pairs(world.rooms) do
+      if rm.hospital == hosp and rm.built and rm.is_active and not rm.crashed and rm.room_info.id == "research" then
+        local have = {}
+        for o in pairs(rm.objects or {}) do
+          if o.object_type then have[o.object_type.id] = true end
+        end
+        for _, obj in ipairs(VALUE_RESEARCH_OBJECTS) do
+          local key = "edit:" .. obj .. "@room" .. rm.id
+          if not have[obj] and bot:extraAllowed(rm, obj) and
+              s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
+            local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
+            if ok and cost and M.valueSpare(s, RESERVE) >= cost then
+              add(key, VALUE_PUSH_SCORE - 4, function()
+                self.extra_tried[key] = s.day
+                local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
+                if done then self:note(fmt("day %d: a %s into research #%d, for the value", s.day, obj, rm.id)) end
+                return done, why
+              end, cost)
+            end
+          end
+        end
+      end
     end
   end
   -- A room nobody has used for about five months: taken down for its floor.
@@ -1046,7 +1648,7 @@ function M:projects(s)
         if ok then
           self.removed_type[kind] = s.day
           self.room_used[rm.id] = nil
-          self:note(string.format("day %d: removing %s #%d: nobody used it for %d days%s", s.day, kind, rm.id, days,
+          self:note(fmt("day %d: removing %s #%d: nobody used it for %d days%s", s.day, kind, rm.id, days,
               value_goal and " and there is no space left (the value goal is not met)" or ""))
         end
         return ok, why
@@ -1054,7 +1656,11 @@ function M:projects(s)
     end
   end
 
-  -- Reception: more desks for more patients, or a long queue.
+  -- Reception: more desks for more patients, or a long queue. All of them at
+  -- the main reception, by the first one (Bot:anchor; buyCorridor puts a
+  -- desk near it): one entrance for the patients, and the hospital is built
+  -- out from there. (Argus, 2026-11-29, as he and Matrofft play; a desk in
+  -- each bought plot, tried the same day, spread the hospital's entrances.)
   local desks_wanted = math.min(MAX_DESKS, 1 + math.floor((s.patients or 0) / DESK_PATIENTS))
   if (s.reception_queue or 0) > DESK_QUEUE and (s.staffed_desks or 0) >= s.desks then
     desks_wanted = math.max(desks_wanted, math.min(MAX_DESKS, s.desks + 1))
@@ -1095,7 +1701,11 @@ function M:projects(s)
     local function place(id, d, score)
       local ok, cost = pcall(hosp.getObjectBuildCost, hosp, id)
       if ok then
-        add("buy:" .. id .. "@" .. d.key, score, function() return bot:buyCorridor(id, d.x, d.y) end, cost or 0)
+        add("buy:" .. id .. "@" .. d.key, score, function()
+          local done = bot:buyCorridor(id, d.x, d.y)
+          if done and id == "radiator" then self:noteRadiator(d.x, d.y, s.day) end
+          return done
+        end, cost or 0)
       end
     end
     for i, d in ipairs(s.doors) do
@@ -1108,7 +1718,7 @@ function M:projects(s)
         place("bench", d, ((d.queue >= 2 or M.hard) and 8 or 3) + missing * 2 + d.queue * 0.5)
       end
       if not comfort_near(s, "plant", d.x, d.y, COMFORT_APART) then place("plant", d, 2 + (1 - s.happiness)) end
-      if not comfort_near(s, "radiator", d.x, d.y, COMFORT_APART) and
+      if not comfort_near(s, "radiator", d.x, d.y, COMFORT_APART) and not self:radiatorWaiting(d.x, d.y, s.day) and
           (not bot.coldAround or bot:coldAround(d.x, d.y, WAITING_R)) then
         place("radiator", d, 2 + s.cold * 0.5)
       end
@@ -1169,8 +1779,24 @@ function M:projects(s)
     end
     local benches = s.objects.bench or 0
     if benches < waiting * 0.6 and benches < 40 then buy("bench", 1 + (waiting * 0.6 - benches) * 0.5) end
+    -- Radiators: the first by the reception; then by the waiting place most
+    -- cold patients stand near (Argus, 2026-11-28: where it is coldest),
+    -- not again near one put down lately (M:radiatorWaiting).
     local radiators = s.objects.radiator or 0
-    if radiators < 2 + s.room_count / 3 and (s.cold > 2 or radiators == 0) then buy("radiator", 2 + s.cold * 0.5) end
+    if radiators == 0 then buy("radiator", 2 + s.cold * 0.5) end
+    local cold_door, cold_n = nil, 0
+    if #s.chilly >= 2 and radiators < 3 + s.room_count / 2 then
+      for _, d in ipairs(s.doors) do
+        if not self:radiatorWaiting(d.x, d.y, s.day) then
+          local count = 0
+          for _, t in ipairs(s.chilly) do
+            if math.abs(t[1] - d.x) <= DRY_R and math.abs(t[2] - d.y) <= DRY_R then count = count + 1 end
+          end
+          if count > cold_n then cold_door, cold_n = d, count end
+        end
+      end
+    end
+    if cold_door and cold_n >= 2 then place("radiator", cold_door, 3 + cold_n * 0.7) end
     if (s.objects.bin or 0) < 2 and s.litter > 8 then buy("bin", 1.5) end
     if (s.objects.plant or 0) < 2 + s.room_count / 4 then buy("plant", 0.8 + (1 - s.happiness)) end
   end
@@ -1200,17 +1826,57 @@ function M:projects(s)
       end
       local wanted_here = not costly and 0 or (M.hard and 1 + (rm.id * 7) % 3 or 1)
       local key = "edit:extinguisher@room" .. rm.id
-      if have < wanted_here and rm:getPatientCount() == 0 and bot:extraAllowed(rm, "extinguisher") then
+      if have < wanted_here and rm:getPatientCount() == 0 and bot:extraAllowed(rm, "extinguisher") and
+          s.day - (self.extra_tried[key .. ":" .. have] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
         local ok, cost = pcall(hosp.getObjectBuildCost, hosp, "extinguisher")
         add(key, 2.5 + (wanted_here - have), function()
+          self.extra_tried[key .. ":" .. have] = s.day
           local done, why = bot:editRoom(rm, {"buy:extinguisher", "place", "done"})
           if done then
-            self:note(string.format("day %d: a fire extinguisher into %s #%d (%d of %d)", s.day,
+            self:note(fmt("day %d: a fire extinguisher into %s #%d (%d of %d)", s.day,
                 rm.room_info.id, rm.id, have + 1, wanted_here))
           end
           return done, why
         end, ok and cost or 0)
         break
+      end
+    end
+  end
+  -- A radiator and a plant in every room that has none (M.comfortExtras):
+  -- one at a time, into a room nobody is in; where one did not fit, not
+  -- again for EXTRA_RETRY_DAYS (a bot test, 2026-11-29: a GP's office too
+  -- small for a plant was opened in the editor every day).
+  if s.balance > RESERVE then
+    local rooms = {}
+    for _, rm in pairs(world.rooms) do
+      if rm.hospital == hosp and rm.built and rm.is_active and not rm.crashed then rooms[#rooms + 1] = rm end
+    end
+    table.sort(rooms, function(a, b) return a.id < b.id end)
+    local found = false
+    for _, rm in ipairs(rooms) do
+      local have = {}
+      for o in pairs(rm.objects or {}) do
+        local oid = o.object_type and o.object_type.id
+        if oid then have[oid] = true end
+      end
+      local comfort = M.comfortExtras(rm.room_info.id, {})
+      for _, obj in ipairs(COMFORT_IN_ROOMS) do
+        local key = "edit:" .. obj .. "@room" .. rm.id
+        -- (Not into a training room with a lecture on: an edit sends the
+        -- teacher and the students out. Jan, eu2 2026-12-19.)
+        local lecture = rm.room_info.id == "training" and next(rm.humanoids or {}) ~= nil
+        if not found and not lecture and comfort[obj] and not have[obj] and rm:getPatientCount() == 0 and
+            bot:extraAllowed(rm, obj) and
+            s.day - (self.extra_tried[key] or -EXTRA_RETRY_DAYS) >= EXTRA_RETRY_DAYS then
+          found = true
+          local ok, cost = pcall(hosp.getObjectBuildCost, hosp, obj)
+          add(key, 3 + (obj == "radiator" and s.cold * 0.3 or 1 - s.happiness), function()
+            self.extra_tried[key] = s.day
+            local done, why = bot:editRoom(rm, {"buy:" .. obj, "place", "done"})
+            if done then self:note(fmt("day %d: a %s into %s #%d", s.day, obj, rm.room_info.id, rm.id)) end
+            return done, why
+          end, ok and cost or 0)
+        end
       end
     end
   end
@@ -1448,14 +2114,86 @@ function M:juniors(s)
   end
   if not bot:canHireSenior(category) or s.balance < RESERVE + 5000 then return end
   if not bot:hireCategory(category) then return end
-  local name = tostring(pick.profile:getFullName())
+  local name = (tostring(pick.profile:getFullName()):gsub("^<LocalisedString> Current value:", ""))
   if t and t.teacher and #t.students < t.chairs and bot:moveStaffInto(pick, t.room) then
-    self:note(string.format("day %d: hired a %s for junior %s%s, who goes to the training room", s.day,
+    self:note(fmt("day %d: hired a %s for junior %s%s, who goes to the training room", s.day,
         category:lower(), name, at_gp and " (in a GP's office)" or ""))
   else
     self:issue({kind = "fire_staff", staff = pick.mp_id})
-    self:note(string.format("day %d: hired a %s for junior %s%s, who is let go", s.day, category:lower(), name,
+    self:note(fmt("day %d: hired a %s for junior %s%s, who is let go", s.day, category:lower(), name,
         at_gp and " (in a GP's office)" or ""))
+  end
+end
+
+--! Every GP's office with patients waiting has its doctor (Argus,
+--! 2026-11-30: Clive had 10 offices, a doctor in 3, patients queuing at the
+--! others while doctors wandered the corridors). Once a game week each such
+--! office, the longest queue first, with no doctor in it or on the way, gets
+--! one: a consultant from the corridor, else a consultant from another room
+--! nobody waits for (never the research department, a staff room or the
+--! training room), then a doctor (not a junior) the same way.
+local GP_STAFF_DAYS = 7
+M.GP_STAFF_DAYS = GP_STAFF_DAYS
+
+--! The doctor to send to a GP's office (M:staffGPs), or nil: by rank, then
+--! from the corridor before another room. `taken`: doctors already sent.
+function M.gpDoctor(world, hosp, flag, taken)
+  local NOT_FROM = {research = true, staff_room = true, training = true, gp = true}
+  local best, best_key
+  for _, st in ipairs(hosp.staff or {}) do
+    local p = st.profile
+    if st.humanoid_class == "Doctor" and p and st.mp_id and st.tile_x and not st.fired and not st.pickup and
+        not taken[st] and not st.on_call and not st.going_to_staffroom and not st.staffroom_needed and
+        not flag(p, "is_junior") then
+      local rm = world:getRoom(st.tile_x, st.tile_y)
+      local from_room
+      if rm then
+        local q = rm.door and rm.door.queue and rm.door.queue:reportedSize() or 0
+        if not NOT_FROM[rm.room_info.id] and q == 0 and rm:getPatientCount() == 0 then from_room = 1 end
+      else
+        from_room = 0
+      end
+      if from_room then
+        local key = (flag(p, "is_consultant") and 0 or 2) + from_room
+        if not best_key or key < best_key or (key == best_key and st.mp_id < best.mp_id) then
+          best, best_key = st, key
+        end
+      end
+    end
+  end
+  return best
+end
+
+function M:staffGPs(s)
+  if s.day - (self.gp_staff_day or -99) < GP_STAFF_DAYS then return end
+  self.gp_staff_day = s.day
+  local bot = self.bot
+  local world, hosp = bot.world, s.hosp
+  local dispatcher = world.dispatcher
+  local offices = {}
+  for _, rm in pairs(world.rooms) do
+    if rm.hospital == hosp and rm.is_active and not rm.crashed and rm.room_info.id == "gp" and not rm.staff_member then
+      local q = rm.door and rm.door.queue and rm.door.queue:reportedSize() or 0
+      local coming = false
+      for _, call in pairs(dispatcher and dispatcher.call_queue[rm] or {}) do
+        if call.assigned then coming = true end
+      end
+      if q > 0 and not coming then offices[#offices + 1] = {room = rm, queue = q} end
+    end
+  end
+  table.sort(offices, function(a, b)
+    if a.queue ~= b.queue then return a.queue > b.queue end
+    return a.room.id < b.room.id
+  end)
+  local taken = {}
+  for _, o in ipairs(offices) do
+    local doc = M.gpDoctor(world, hosp, bot.flag, taken)
+    if not doc then break end
+    taken[doc] = true
+    if bot:moveStaffInto(doc, o.room) then
+      self:note(fmt("day %d: %s into GP's office #%d (%d waiting, no doctor)", s.day,
+          tostring(doc.profile:getFullName()), o.room.id, o.queue))
+    end
   end
 end
 
@@ -1499,6 +2237,17 @@ end
 
 function M.doctorSlack(n)
   return 1 + math.floor(n / 8)
+end
+
+--! The score of hiring one of a kind its rooms need more of: `short` people
+--! fewer than its rooms need, `queued` patients waiting at the rooms that
+--! need that kind (one person takes turns in two rooms, and both queues
+--! grow). 2026-12-10: in the 3-year races Bot Agnes, with no model, kept one
+--! nurse for a pharmacy, a ward and a cardiogram for nine months (queues of
+--! 7 to 11), and one psychiatrist for two psychiatry rooms for a year
+--! (queue 12 to 20): the hire scored 10, the benches 15 to 30.
+function M.shortStaffScore(short, queued)
+  return 8 + short * 2 + math.min(STAFF_QUEUE_MAX, (queued or 0) * STAFF_QUEUE_SCORE)
 end
 
 --! How many nurses more than its rooms need (`n`) a hospital keeps: none
@@ -1595,7 +2344,7 @@ function M:surplusDoctors(s)
   if have - need <= M.doctorSlack(need) or #spare == 0 then return end
   local st = spare[1]
   if self:issue({kind = "fire_staff", staff = st.mp_id}) then
-    self:note(string.format("day %d: let go %s, a doctor no room needs (%d doctors for %d places)", s.day,
+    self:note(fmt("day %d: let go %s, a doctor no room needs (%d doctors for %d places)", s.day,
         tostring(st.profile:getFullName()), have, need))
   end
 end
@@ -1621,8 +2370,9 @@ function M:skilledStaff(s)
     if worst and s.balance >= RESERVE + 5000 and bot:canHireSkilled(category, STAFF_MIN_SKILL) and
         bot:hireCategory(category) then
       self:issue({kind = "fire_staff", staff = worst.mp_id})
-      self:note(string.format("day %d: hired a better %s for %s (skill %d%%), who is let go", s.day,
-          category:lower(), tostring(worst.profile:getFullName()), math.floor(worst.profile.skill * 100 + 0.5)))
+      self:note(fmt("day %d: hired a better %s for %s (skill %d%%), who is let go", s.day,
+          category:lower(), (tostring(worst.profile:getFullName()):gsub("^<LocalisedString> Current value:", "")),
+          math.floor(worst.profile.skill * 100 + 0.5)))
     end
   end
 end
@@ -1690,7 +2440,7 @@ function M:training(s)
     if hire_v and hire_v >= (best_v or -1) + 1 and s.balance > 20000 then
       if bot:hireTeacher() then
         self.teacher_sent = s.day
-        self:note(string.format("day %d: hired a teacher (%d special skills) for the training room",
+        self:note(fmt("day %d: hired a teacher (%d special skills) for the training room",
             s.day, math.floor(hire_v)))
         return
       end
@@ -1698,7 +2448,7 @@ function M:training(s)
     if best and best ~= teacher then
       if bot:moveStaffInto(best, room) then
         self.teacher_sent = s.day
-        self:note(string.format("day %d: %s teaches (%d special skills)", s.day,
+        self:note(fmt("day %d: %s teaches (%d special skills)", s.day,
             tostring(best.profile:getFullName()), bot.specialisms(best.profile)))
         return
       end
@@ -1736,7 +2486,7 @@ function M:training(s)
     if not target and (over or bot.flag(leaving.profile, "is_consultant")) then target = self:roomOf("staff_room") end
     if target and bot:moveStaffInto(leaving, target) then
       self.student_day = s.day
-      self:note(string.format("day %d: %s trained, back to the %s", s.day,
+      self:note(fmt("day %d: %s trained, back to the %s", s.day,
           tostring(leaving.profile:getFullName()), target.room_info.id))
       return
     end
@@ -1747,7 +2497,7 @@ function M:training(s)
       bot:extraAllowed(room, "lecture_chair") then
     self.chair_day = s.day
     if bot:editRoom(room, {"buy:lecture_chair", "place", "done"}) then
-      self:note(string.format("day %d: one more lecture chair (%d)", s.day, chairs))
+      self:note(fmt("day %d: one more lecture chair (%d)", s.day, chairs))
       return
     end
   end
@@ -1770,7 +2520,7 @@ function M:training(s)
     if pick and bot:moveStaffInto(pick, room) then
       filled = true
       self.student_day = s.day
-      self:note(string.format("day %d: %s to the training room%s", s.day, tostring(pick.profile:getFullName()),
+      self:note(fmt("day %d: %s to the training room%s", s.day, tostring(pick.profile:getFullName()),
           review and " (staff review)" or ""))
     end
   end
@@ -1779,7 +2529,7 @@ function M:training(s)
   if full and not filled and #students < chairs and teacher and s.balance > TRAIN_HIRE_FLOOR and
       bot:hireStudent() then
     self.student_day = s.day
-    self:note(string.format("day %d: hired a student for the training room (%d of %d chairs taken)", s.day,
+    self:note(fmt("day %d: hired a student for the training room (%d of %d chairs taken)", s.day,
         #students, chairs))
   end
   if review and #students >= chairs then self.staff_review = s.day end
@@ -1813,6 +2563,37 @@ function M:landFill(s)
   return self.fill
 end
 
+--! Is the floor scarce: no plot of land left that it could buy (asked once
+--! a game day).
+function M:floorScarce(s)
+  if self.scarce_day ~= s.day then
+    self.scarce_day = s.day
+    self.scarce = self.bot:cheapestPlot() == nil
+  end
+  return self.scarce
+end
+
+--! Why another big room of this kind (BIG_COPIES) waits, or nil: on scarce
+--! floor (M:floorScarce) a second (third) operating theatre or ward only
+--! for patients queueing at the ones it has (more than BUSY_QUEUE each), and
+--! only while FLOOR_KEEP tiles of floor stay free besides it for the small
+--! rooms (GP's offices, diagnosis) every patient needs.
+--!param s (table) the day's state (M:state)
+--!param id (string) the room kind
+--!param size (number) optional: the side of the room it would draw
+function M:bigCopyBlocked(s, id, size)
+  local have = s.rooms[id] or 0
+  if not BIG_COPIES[id] or have < 1 or not self:floorScarce(s) then return nil end
+  if (s.queue[id] or 0) / have <= BUSY_QUEUE then
+    return "no land left to buy, and the ones it has keep up"
+  end
+  local side = size or M.roomPlan(id) or 6
+  if self.bot:freeFloor() - side * side < FLOOR_KEEP then
+    return "no land left to buy, and the floor is kept for GP's offices and diagnosis"
+  end
+  return nil
+end
+
 --! Does it need land: how many kinds of room found no floor in the last 30
 --! days, or nil. Not while plenty of floor is free (then the rooms were
 --! badly placed, more land would not help), unless three kinds failed.
@@ -1830,7 +2611,11 @@ function M:landWanted(s, free_floor, fill)
       -- too small for it. Jan, 2026-11-13: Bertie's second operating theatre
       -- did not fit for weeks, seven patients queued for the first, and it
       -- bought no land: 120 tiles of floor were free, here and there.)
-      if ((self.no_space_tries or {})[key] or 0) >= 3 then again = true end
+      -- (A big room it plans for, research above all, already twice: Jan's
+      -- assistant found no floor for its research room in months 1 and 2
+      -- and bought no land, 2026-11-28.)
+      local big = key == "room:research" or key == "room:operating_theatre" or key == "room:ward"
+      if ((self.no_space_tries or {})[key] or 0) >= (big and 2 or 3) then again = true end
     end
   end
   if wanted < 3 and wanted > 0 and not again and (free_floor or self.bot:freeFloor()) >= 120 then wanted = 0 end
@@ -1839,21 +2624,20 @@ function M:landWanted(s, free_floor, fill)
   return wanted
 end
 
--- A plot an ally offers is taken when less than this much of its own land is
--- free (its rooms take more than 65% of the indoor floor).
+-- An ally asking for one of its plots does not get it while less than this
+-- much of its own land would be free (its rooms take more than 65% of the
+-- indoor floor): M:plotRequest.
 local PLOT_TAKE_FREE = 0.35
-local PLOT_LINES = {
-  take = {"Thanks, %s, I'll take the plot. I was running out of room.",
-      "A plot, %s? Yes please, my hospital is getting cramped."},
-  roomy = {"Thanks, %s, but I still have plenty of room.", "No thanks, %s, my land is mostly empty still."},
-  broke = {"Sorry %s, I cannot afford that plot right now.", "I'd love it, %s, but I cannot pay for the plot."},
-}
+-- (What it says about plots: bot_chat.plot and bot_chat.plot_ask in english.lua.)
 
---! An ally offers a plot (offer.plot, offer.price): take it when little of
---! its own land is free (under PLOT_TAKE_FREE, by MultiplayerSession.landFill)
---! and it can pay, with a loan if need be (the loan is taken when the plot
---! changes hands: MultiplayerSession.botBorrow). (An ally asking for one of
---! its plots: M:plotRequest.)
+--! An ally offers a plot (offer.plot, offer.price): it takes it whenever it
+--! can pay, with a loan if need be (the loan is taken when the plot changes
+--! hands: MultiplayerSession.botBorrow). A plot adds to the hospital's value
+--! and floor, and the ally knows why it gives it. (Jan, 2026-11-28: Agnes
+--! and Fergus said no to free plots again and again, "still plenty of room"
+--! by the share of their land in use, while their floor was in bits, no
+--! room fitted and the team missed the value goal. An ally asking for one
+--! of its plots: M:plotRequest.)
 --!return (bool, string) accept, and the line to say (%s: the other player's name)
 function M:plotAnswer(offer)
   local world = self.bot.world
@@ -1862,55 +2646,82 @@ function M:plotAnswer(offer)
   local price = offer.price or 0
   local borrow = math.max(0, MultiplayerSession.maxLoan(world, hosp) - (hosp.loan or 0))
   local verdict, why = true, "take"
-  if free >= PLOT_TAKE_FREE then
-    verdict, why = false, "roomy"
-  elseif price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
+  if price > 0 and hosp.balance + borrow - price < MultiplayerSession.BOT_AUCTION_RESERVE then
     verdict, why = false, "broke"
   end
-  self.log(string.format("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",
+  self.log(fmt("plot %s offered for $%d: %d%% of its land free, balance $%d, may borrow $%d: %s",
       tostring(offer.plot), price, math.floor(free * 100 + 0.5), math.floor(hosp.balance), borrow,
       verdict and "accepts" or ("declines (" .. why .. ")")))
-  return verdict, self.pick(PLOT_LINES[why])
+  return verdict, self.pick(self.chat.plot[why])
 end
 
 --! Do the most urgent project it can afford (one at a time, like a person).
-function M:doProject(s)
+function M:doProject(s, wishes_only)
   local bot = self.bot
   if s.day < self.next_project then return end
   local list = self:projects(s)
+  -- (Off its turn, M:requests: only what a team mate wished.)
+  if wishes_only then
+    local wished = {}
+    for _, p in ipairs(list) do
+      if self.wishes[p.key] then wished[#wished + 1] = p end
+    end
+    list = wished
+  end
+  -- (Its character may keep more in the bank, borrow sooner or later, and
+  -- build at its own pace: bot_personality.lua.)
+  local reserve = math.max(RESERVE, self:knob("reserve", RESERVE))
+  local borrow = self:knob("borrow", URGENT)
+  local function later(days) return bot:later(self:paced(days)) end
   for i = 1, math.min(#list, 6) do
+    -- (Between projects its think may stop for now: Bot:pause.)
+    if bot.pause then bot:pause() end
     local p = list[i]
     -- (Something urgent it cannot pay: a loan, then it is done.)
-    local short = p.cost + RESERVE - s.balance
+    local short = p.cost + reserve - s.balance
     -- (Once in a few days: the bank may say no.)
     -- (Not for a project that found no floor in the last month: Bot Dora
     -- borrowed for an X-ray room and a scanner again and again, and neither
     -- fitted; 2026-11-14.)
     local floorless = self.no_space[p.key] and s.day - self.no_space[p.key] <= 30
-    if short > 0 and p.score >= URGENT and not p.basic and not floorless and
+    if short > 0 and p.score >= borrow and not p.basic and not floorless and
         s.day - (self.loan_day or -99) > 5 then
       local amount = math.ceil(short / 5000) * 5000
       if s.loan + amount <= s.max_loan and s.hosp.opened and self:issue({kind = "loan", amount = amount}) then
         self.loan_day = s.day
-        self:note(string.format("day %d: loan of $%d for %s", s.day, amount, p.key))
-        self.next_project = bot:later(1)
+        self:note(fmt("day %d: loan of $%d for %s", s.day, amount, p.key))
+        self.next_project = later(1)
         return
       end
     end
-    if s.balance - p.cost >= RESERVE or p.basic then
+    if s.balance - p.cost >= reserve or p.basic then
+      local buys = p.key:find("^buy:") and p.key ~= "buy:land"
+      local had = buys and self:objectCount(p.key)
       local ok, why = p.run()
       if ok then
-        self:note(string.format("day %d: %s (score %.1f, $%d)", s.day, p.key, p.score, math.floor(s.balance)))
+        self:note(fmt("day %d: %s (score %.1f, $%d)", s.day, p.key, p.score, math.floor(s.balance)))
         self:noteSpent(p.key, p.cost)
+        if buys then self.bought_last[p.key] = {day = s.day, count = had} end
         if p.key == "buy:land" or p.key == "edit:shrink" then self.no_space, self.no_space_tries = {}, {} end
         self.no_space[p.key] = nil
         if self.no_space_tries then self.no_space_tries[p.key] = nil end
         self.boost[p.key] = nil
         self.boost[(p.key:gsub("@.*$", ""))] = nil -- (buy:bench@desk... was the plan's buy:bench)
-        if self.wishes[p.key] then self:tellWisher(self.wishes[p.key], "wish_done", p.key) end
+        local furnished_later = bot.furnishing and p.key == "room:" .. tostring(bot.furnishing.room_id)
+        if self.wishes[p.key] and furnished_later then
+          -- (Told once its furniture is in, M:roomFurnished: Agnes said
+          -- "Your Ward room is done" of a ward she then took down for want
+          -- of a place for its desk, eu2 2026-12-13.)
+          self.wish_rooms = self.wish_rooms or {}
+          self.wish_rooms[p.key] = self.wishes[p.key]
+        elseif self.wishes[p.key] and not (self.hire_for and self.hire_for[p.key:match("^hire:(.+)$") or ""]) then
+          -- (A hire for an ally: the offer of that person is the answer,
+          -- M:sendAskedStaff.)
+          self:tellWisher(self.wishes[p.key], "wish_done", p.key)
+        end
         self.wishes[p.key] = nil
         -- Rooms take a few days to build; staff and objects less.
-        self.next_project = bot:later(p.key:find("^room:") and self.rand(2, 4) or self.rand(1, 2))
+        self.next_project = later(p.key:find("^room:") and self.rand(2, 4) or self.rand(1, 2))
         return
       end
       if why == "busy" then
@@ -1919,7 +2730,7 @@ function M:doProject(s)
       end
       if why == "space" then
         -- Out of floor: buy land, then try again.
-        self:note(string.format("day %d: no space for %s", s.day, p.key))
+        self:note(fmt("day %d: no space for %s", s.day, p.key))
         local w = self.wishes[p.key]
         if w and not w.told_space then
           w.told_space = true
@@ -1935,8 +2746,10 @@ function M:doProject(s)
         -- worn machines that then exploded; 2026-11-14.)
         self.failed[p.key] = s.day + math.min(30, 5 * self.no_space_tries[p.key])
       else
-        self.failed[p.key] = s.day + (why == "money" and 3 or 10)
-        self:note(string.format("day %d: %s failed (%s)", s.day, p.key, tostring(why or "?")))
+        -- (A spot being cleared for it: corridor objects sold, Bot:clearSpot;
+        -- the room goes there in two days.)
+        self.failed[p.key] = s.day + (why == "money" and 3 or why == "clearing" and 2 or 10)
+        self:note(fmt("day %d: %s failed (%s)", s.day, p.key, tostring(why or "?")))
       end
     elseif self.wishes[p.key] and not self.wishes[p.key].told_money then
       self.wishes[p.key].told_money = true
@@ -1958,13 +2771,17 @@ end
 
 --! Small things a player does every day: handymen to worn machines, the
 --! heating, a loan when money runs out, faxes, rats and evil handymen. A
---! helper (a person runs the hospital too) only sends the handymen.
+--! helper (a person runs the hospital too) sends the handymen, and does
+--! what its people let it (Bot:mayDo): better staff, faxes, the loan.
 function M:daily(s)
   local bot = self.bot
   local hosp = s.hosp
   local helper = bot:sharesWithPerson()
+  local mates = #bot:hospitalMates() > 0
   self:noteRoomUse(s)
-  if not helper then self:researchPolicy(s) end
+  -- (Research shares: not while its person is here, nor with the research
+  -- switch off. Jan, 2026-11-21.)
+  if not helper and bot:mayDo("research") then self:researchPolicy(s) end
   -- Machines half worn: a handyman to each (once in a while per machine).
   -- Repaired early, a machine seldom loses strength (the game takes it
   -- with the share used up) and does not explode while the handyman walks.
@@ -1997,37 +2814,139 @@ function M:daily(s)
       end
     end
   end
-  -- Dirty tricks (in a race), also when a person shares the hospital: they
-  -- have had the time to deal with them first.
+  -- Dirty tricks (in a race): only with no person of the hospital in the
+  -- game (M:defend).
   self:defend(s)
-  if helper then return end
-  self:juniors(s)
-  self:skilledStaff(s)
+  -- Better staff and the loan, as its people let it, also while they are
+  -- here (a bot alone in its hospital does it all).
+  if bot:mayDo("replace") then
+    self:juniors(s)
+    self:skilledStaff(s)
+  end
+  if mates and bot:mayDo("loan") then self:assistantLoan(s) end
+  -- Heating, as its people let it (also while they are here: Argus,
+  -- 2026-11-28, assistants keep to the same rules when heating is on).
+  if bot:mayDo("heating") then self:heating(s) end
+  if helper then
+    if bot:mayDo("faxes") then self:answerFaxes(s) end
+    self:checkReferrals(s)
+    return
+  end
   self:surplusDoctors(s)
-  self:training(s)
+  self:staffGPs(s)
+  -- A decontamination room built for the value (M.valuePush): nobody
+  -- queues for it (Argus, 2026-11-30: its queue limit 0).
+  if self.value_decon then
+    for _, rm in pairs(bot.world.rooms) do
+      local door = rm.door
+      if rm.hospital == hosp and rm.is_active and rm.room_info.id == "decontamination" and door and door.queue and
+          door.mp_id and door.queue.max_size ~= 0 then
+        self:issue({kind = "queue_size", owner = door.mp_id, size = 0})
+        self:note(fmt("day %d: decontamination #%d is for the value: nobody queues for it", s.day, rm.id))
+      end
+    end
+  end
+  -- (The training room's students are juniors: none for an assistant.)
+  if not mates then self:training(s) end
   -- Its floor in pieces (Bot:repairFloor): looked at once a game week, every
   -- 2 days while it is being mended. (Not when it leaves the building to the
   -- person it shares with: those are their things.)
+  -- Then two doors near each other a long walk apart because of a corridor
+  -- object (Bot:repairWalks).
   if s.day >= (self.floor_check or 0) and not bot:leavesBuilding() then
     local sold = bot:repairFloor()
+    if not sold and bot.repairWalks then sold = bot:repairWalks() end
+    -- (Then an object that splits the corridor around it, or a drinks
+    -- machine beside another: Bot:repairCorridor.)
+    if not sold and bot.repairCorridor then sold = bot:repairCorridor() end
     self.floor_check = s.day + (sold and 2 or 7)
-    if sold then self:note(string.format("day %d: %s", s.day, sold)) end
-  end
-  -- Heating: warmer when patients are cold, cooler when they are hot.
-  -- (Not while the boiler is broken: the heating cannot be set then.)
-  if hosp.opened and s.patients >= 4 and (s.objects.radiator or 0) > 0 and
-      not (hosp.heating and hosp.heating.heating_broke) then
-    if s.cold > s.patients / 4 and s.heat < 8 then
-      self:issue({kind = "set_heat", level = s.heat + 1})
-    elseif s.hot > s.patients / 4 and s.heat > 3 then
-      self:issue({kind = "set_heat", level = s.heat - 1})
-    end
+    if sold then self:note(fmt("day %d: %s", s.day, sold)) end
   end
   -- Money: a loan before the bank account runs dry.
   if s.balance < 1500 and s.loan + 5000 <= s.max_loan and hosp.opened then
-    if self:issue({kind = "loan", amount = 5000}) then self:note(string.format("day %d: loan of $5,000", s.day)) end
+    if self:issue({kind = "loan", amount = 5000}) then self:note(fmt("day %d: loan of $5,000", s.day)) end
   end
-  self:answerFaxes(s)
+  if bot:mayDo("faxes") then self:answerFaxes(s) end
+  self:checkReferrals(s)
+end
+
+--! Was a radiator put down within RADIATOR_WAIT_R tiles of x, y in the last
+--! RADIATOR_WAIT_DAYS days (its warmth still spreading)?
+function M:radiatorWaiting(x, y, day)
+  for _, r in ipairs(self.radiators_put or {}) do
+    if day - r[3] < RADIATOR_WAIT_DAYS and math.abs(r[1] - x) <= RADIATOR_WAIT_R and
+        math.abs(r[2] - y) <= RADIATOR_WAIT_R then
+      return true
+    end
+  end
+  return false
+end
+
+--! A radiator was put down by x, y today (M:radiatorWaiting).
+function M:noteRadiator(x, y, day)
+  local kept = {}
+  for _, r in ipairs(self.radiators_put or {}) do
+    if day - r[3] < RADIATOR_WAIT_DAYS then kept[#kept + 1] = r end
+  end
+  kept[#kept + 1] = {x, y, day}
+  self.radiators_put = kept
+end
+
+--! The heating (Argus, 2026-11-28): the level kept at medium (HEAT_LEVEL),
+--! one step a day; radiators added where patients are cold (M:projects);
+--! once a game week a corridor radiator sold where patients are hot
+--! (HOT_PATIENTS within HOT_R tiles, the heat map above HOT_HEAT there).
+--! (Not while the boiler is broken: the heating cannot be set then.)
+function M:heating(s)
+  local hosp, bot = s.hosp, self.bot
+  if not hosp.opened or (hosp.heating and hosp.heating.heating_broke) then return end
+  if s.heat ~= HEAT_LEVEL then
+    self:issue({kind = "set_heat", level = s.heat + (s.heat > HEAT_LEVEL and -1 or 1)})
+    return
+  end
+  -- (Selling a hot corridor radiator: only when its people let it furnish
+  -- the corridors, Argus, 2026-12-16.)
+  if not bot:mayDo("corridor") then return end
+  if s.day < (self.cool_check or 0) or #s.hot_spots < HOT_PATIENTS then return end
+  self.cool_check = s.day + 7
+  local best, best_n
+  for _, r in ipairs(s.radiators or {}) do
+    local n = 0
+    for _, t in ipairs(s.hot_spots) do
+      if math.abs(t[1] - r.x) <= HOT_R and math.abs(t[2] - r.y) <= HOT_R then n = n + 1 end
+    end
+    if n >= HOT_PATIENTS and (not best or n > best_n) then
+      local heat = bot.temperatureAround and bot:temperatureAround(r.x, r.y, 2)
+      if heat and heat > HOT_HEAT then best, best_n = r, n end
+    end
+  end
+  if best and self:issue({kind = "sell_object", object = best.e.mp_id}) then
+    self:note(fmt("day %d: sold the radiator at %d,%d: %d patients hot near it", s.day, best.x, best.y,
+        best_n))
+  end
+end
+
+-- The loan in a hospital a person plays too (Argus and Jan, 2026-11-21): in
+-- a month's last days, once, with more than ASSIST_LOAN_ABOVE in the bank,
+-- what leaves at least ASSIST_LOAN_KEEP is paid back.
+local ASSIST_LOAN_ABOVE, ASSIST_LOAN_KEEP, ASSIST_LOAN_DAYS = 10000, 5000, 3
+
+--! An assistant repays the loan at the end of a month (M:daily, when its
+--! people let it: Bot:mayDo "loan").
+function M:assistantLoan(s)
+  if s.loan <= 0 or s.balance <= ASSIST_LOAN_ABOVE then return end
+  local date = self.bot.world:date()
+  if date:dayOfMonth() <= date:lastDayOfMonth() - ASSIST_LOAN_DAYS then return end
+  local month = date:monthOfGame()
+  if self.loan_repaid_month == month then return end
+  -- (In steps of $5000, like the bank manager: Argus, 2026-11-24, owed $9,000.)
+  local amount = math.min(s.loan, math.floor((s.balance - ASSIST_LOAN_KEEP) / 5000) * 5000)
+  if amount > 0 and self:issue({kind = "loan", amount = -amount}) then
+    self.loan_repaid_month = month
+    self:noteSpent("loan", amount)
+    self:note(fmt("day %d: repaid $%d of the loan ($%d left), the month's end", s.day, amount,
+        s.loan - amount))
+  end
 end
 
 --! The month in one line for the log: why patients left, which diseases
@@ -2043,7 +2962,7 @@ function M:monthLine(s)
   for i = 1, math.min(5, #lost) do top[#top + 1] = lost[i][1] .. "=" .. lost[i][2] end
   local hosp = s.hosp
   local queues = {}
-  for id, n in pairs(s.rooms) do queues[#queues + 1] = string.format("%s:%d/%d", id, s.queue[id] or 0, n) end
+  for id, n in pairs(s.rooms) do queues[#queues + 1] = fmt("%s:%d/%d", id, s.queue[id] or 0, n) end
   table.sort(queues)
   local staff, n = {}, 0
   for c, k in pairs(s.staff) do staff[#staff + 1] = c .. "=" .. k; n = n + k end
@@ -2052,14 +2971,14 @@ function M:monthLine(s)
   local consultants = #self:doctorsWhere(function(p) return self.bot.flag(p, "is_consultant") end)
   local goals = {}
   for name, g in pairs(s.goals or {}) do
-    goals[#goals + 1] = string.format("%s %d/%d", name, math.floor(g.now), g.want)
+    goals[#goals + 1] = fmt("%s %d/%d", name, math.floor(g.now), g.want)
   end
   table.sort(goals)
   -- (Its floor, Bot:floorReport: in how many parts, with and without its
   -- corridor objects, and what must be reached.)
   local ok, floor_text = pcall(self.bot.floorReport, self.bot)
   if not ok then floor_text = "?" end
-  return string.format("month %d: left %s; lost most: %s; in hospital %d; queues %s, reception %d; psychiatrists %d,"
+  return fmt("month %d: left %s; lost most: %s; in hospital %d; queues %s, reception %d; psychiatrists %d,"
       .. " surgeons %d; prices %d%%; reputation %d, $%d; loan $%d; staff %d (%s), juniors %d, consultants %d;"
       .. " staff happy %d%%, tired %d%%; patients happy %d%%, thirsty %d%% (%d with no drinks machine near);"
       .. " land %d%% full; goals %s; floor %s", s.month,
@@ -2088,25 +3007,32 @@ function M:monthly(s)
         changed = self:issue({kind = "set_price", disease = id, percent = 100}) or changed
       end
     end
-    if changed then self:note(string.format("day %d: prices back to 100%%", s.day)) end
+    if changed then self:note(fmt("day %d: prices back to 100%%", s.day)) end
   end
   -- Loan: repay it once the money flows in again (the balance up since a
   -- month ago), keeping $12,000; or what it can spare above $25,000.
   local flowing = self.last_balance and s.balance > self.last_balance
   self.last_balance = s.balance
-  if s.loan > 0 and (s.balance > 25000 or (flowing and s.balance > 17000)) then
+  -- (Not in a hospital a person plays too: M:assistantLoan.)
+  if s.loan > 0 and (s.balance > 25000 or (flowing and s.balance > 17000)) and #self.bot:hospitalMates() == 0 then
     local keep = s.balance > 25000 and 20000 or 12000
-    local amount = math.min(s.loan, math.floor((s.balance - keep) / 1000) * 1000)
+    local amount = math.min(s.loan, math.floor((s.balance - keep) / 5000) * 5000)
     if amount > 0 and self:issue({kind = "loan", amount = -amount}) then
       self:noteSpent("loan", amount)
-      self:note(string.format("day %d: repaid $%d of the loan ($%d left)", s.day, amount, s.loan - amount))
+      self:note(fmt("day %d: repaid $%d of the loan ($%d left)", s.day, amount, s.loan - amount))
     end
   end
-  -- Research: aim it at the disease whose treatment room it lacks most.
-  if s.rooms.research then
+  -- Research: aim it at the disease whose treatment room it lacks most
+  -- (unless its people switched research off).
+  if s.rooms.research and self.bot:mayDo("research") then
     local best, best_v
+    -- (SPECIALISTS: only the rooms of its role; a team mate sends the rest.)
+    local specialists = corsixth.require("mp_specialists")
     for room_id, v in pairs(self.demand) do
-      if not self:available(room_id) and (not best_v or v > best_v) then best, best_v = room_id, v end
+      if not self:available(room_id) and (not best_v or v > best_v) and
+          not specialists.othersRoom(hosp, room_id) and not M.triageForbidden(hosp, room_id) then
+        best, best_v = room_id, v
+      end
     end
     -- (Not a room this level does not have at all: canConcentrateResearch
     -- fails on it.)
@@ -2116,7 +3042,7 @@ function M:monthly(s)
       if hosp.disease_casebook[diag] and hosp:canConcentrateResearch(diag) then
         if self:issue({kind = "concentrate_research", disease = diag}) then
           self.research_room = best
-          self:note(string.format("day %d: research on %s (for a %s)", s.day, diag, best))
+          self:note(fmt("day %d: research on %s (for a %s)", s.day, diag, best))
         end
       end
       for id, entry in pairs(best ~= self.research_room and hosp.disease_casebook or {}) do
@@ -2125,7 +3051,7 @@ function M:monthly(s)
         if rooms and rooms[#rooms] == best and hosp:canConcentrateResearch(id) then
           if self:issue({kind = "concentrate_research", disease = id}) then
             self.research_room = best
-            self:note(string.format("day %d: research on %s (for a %s)", s.day, id, best))
+            self:note(fmt("day %d: research on %s (for a %s)", s.day, id, best))
           end
           break
         end
@@ -2164,7 +3090,8 @@ function M:answerFaxes(s)
           if not s.rooms[r] and self:available(r) then
             missing = true
             self.demand[r] = (self.demand[r] or 0) + 1
-          elseif not s.rooms[r] and hosp.room_discoveries[r] and not SKIP_ROOMS[r] then
+          elseif not s.rooms[r] and hosp.room_discoveries[r] and not SKIP_ROOMS[r] and
+              not M.triageForbidden(hosp, r) then
             -- (Not discovered yet: research to ask for, M:askForNeeds.)
             self.research_need[r] = s.day
           end
@@ -2189,27 +3116,32 @@ function M:answerFaxes(s)
             self.demand[r] = (self.demand[r] or 0) + 2
             if not self:available(r) then
               buildable = false
-              if hosp.room_discoveries[r] then self.research_need[r] = s.day end
+              if hosp.room_discoveries[r] and not M.triageForbidden(hosp, r) then self.research_need[r] = s.day end
             end
           end
         end
         -- (Never "research": that is an autopsy, and it costs the hospital
         -- a lot of reputation when it comes out.)
+        -- A team mate whose hospital has the rooms gets the patient first
+        -- (M:referTarget: one referral in REFER_GAP_DAYS, the allies in turn,
+        -- none to one who said no); else it waits while the room is built,
+        -- or goes home.
+        local mate, mate_index
+        if missing then mate, mate_index = self:referTarget(patient, rooms, s.day) end
         if not missing then
           pick, why = index.wait, "the room is there"
+        elseif mate and index.wait then
+          pick, why = index.wait, "referred to " .. tostring(mate.name)
+          refer_to = mate_index
+          self.referred_day[mate_index] = s.day
+          self.last_referral = s.day
+          if patient and patient.mp_id then
+            self.referrals[patient.mp_id] = {to = mate_index, day = s.day, patient = patient}
+          end
         elseif buildable and s.balance > 15000 then
           pick, why = index.wait, "building the room"
         else
-          -- About half go to a team mate whose hospital has the rooms (not
-          -- every one: the person there gets a fax for each), the rest home.
-          local mate, mate_index = self:referTarget(patient, rooms, s.day)
-          if mate and index.wait and self.rand() < REFER_SHARE then
-            pick, why = index.wait, "referred to " .. tostring(mate.name)
-            refer_to = mate_index
-            self.referred_day[mate_index] = s.day
-          else
-            pick, why = index.send_home, "no room for it"
-          end
+          pick, why = index.send_home, "no room for it"
         end
       elseif index.accept_vip or index.refuse_vip then
         local good = s.reputation >= 450 and s.room_count >= 5 and s.litter < 10
@@ -2228,7 +3160,7 @@ function M:answerFaxes(s)
           if patient_id then self:issue({kind = "offer_patient", to = refer_to, patient = patient_id}) end
           self:issue({kind = "fax_choice", msg = id, choice = pick})
         end)
-        self:note(string.format("day %d: fax #%d (%s): %s, %s", s.day, id, tostring(icon.type), choice_name, why))
+        self:note(fmt("day %d: fax #%d (%s): %s, %s", s.day, id, tostring(icon.type), choice_name, why))
       end
     end
   end
@@ -2348,26 +3280,57 @@ function M:referTarget(patient, rooms, day)
   local world = self.bot.world
   local mine = world.ui.hospital
   if not (patient and patient.mp_id and MultiplayerSession.referable(patient)) then return nil end
+  if self.last_referral and day - self.last_referral < REFER_GAP_DAYS then return nil end
   local n = world.mp_coop and world.mp_coop.players or 0
+  local best, best_i
   for i = 1, n do
     local h = world.hospitals[i]
-    local last = self.referred_day[i]
     -- (Allies only: in a race everyone for themselves the rivals may trade,
-    -- but a bot does not hand its patients to them.)
+    -- but a bot does not hand its patients to them. Not one who said no.)
     if h and h ~= mine and not h.mp_place and world:mpMayTrade(mine, h) and not world:mpRivals(mine, h) and
-        not (last and day - last < REFER_GAP_DAYS) then
+        not self.refer_refused[i] then
       local has = true
       for _, r in ipairs(rooms) do
         if h:countRoomOfType(r, 1) == 0 then has = false break end
       end
-      if has then return h, i end
+      -- (The ally it referred to longest ago, or never: the allies in turn.)
+      if has and (not best or (self.referred_day[i] or -1) < (self.referred_day[best_i] or -1)) then
+        best, best_i = h, i
+      end
     end
   end
-  return nil
+  return best, best_i
 end
 
---! A race: throw out evil handymen once noticed, shoot attack rats.
+--! Its referrals answered: once the offer is closed, a patient still in its
+--! hospital was refused (or the fax was left unanswered), and that ally is
+--! not asked again; one who walked over was taken. (Every game day.)
+function M:checkReferrals(s)
+  for id, r in pairs(self.referrals) do
+    local p = r.patient
+    if p.mp_offer then
+      r.seen = true
+    elseif not r.seen and s.day - r.day > 10 then
+      self.referrals[id] = nil -- (the offer never opened: refused by the game)
+    elseif r.seen then
+      self.referrals[id] = nil
+      if p.hospital == s.hosp and not p.going_home and p.tile_x then
+        self.refer_refused[r.to] = true
+        local h = self.bot.world.hospitals[r.to]
+        self:note(fmt("day %d: %s said no to a referred patient: no more referrals there", s.day,
+            tostring(h and h.name)))
+      end
+    end
+  end
+end
+
+--! A race: throw out evil handymen once noticed, shoot attack rats, pick up
+--! and throw on litter bombs. Not in a hospital it shares with a person who
+--! is in the game, also while they give no orders for a while: the tricks are
+--! theirs to deal with (Jan, 2026-11-21: Argus's assistant threw out two
+--! evil handymen by itself). Once they have left the game it defends again.
 function M:defend(s)
+  if self.bot.hospitalMates and #self.bot:hospitalMates() > 0 then return end
   for _, e in ipairs(s.saboteurs) do
     local id = e.mp_id
     if id then
@@ -2375,7 +3338,7 @@ function M:defend(s)
       if s.day >= self.noticed[id] and not self.noticed[-id] then
         self.noticed[-id] = true
         self:issue({kind = "fire_staff", staff = id})
-        self:note(string.format("day %d: threw out an evil handyman", s.day))
+        self:note(fmt("day %d: threw out an evil handyman", s.day))
         -- (Throwing him out tells who sent him, as it tells a person.)
         local owner = e.mp_saboteur and e.mp_saboteur.owner
         if self.bot.fiery then self.bot:tellRival("handyman", owner) end
@@ -2391,7 +3354,7 @@ function M:defend(s)
     if s.day >= self.rats_from then
       if not self.rats_shooting then
         self.rats_shooting = true
-        self:note(string.format("day %d: shooting %d rats", s.day, #s.rats))
+        self:note(fmt("day %d: shooting %d rats", s.day, #s.rats))
       end
       for i = 1, math.min(#s.rats, 4) do
         local rat = s.rats[i]
@@ -2411,10 +3374,12 @@ end
 function M:defendBombs(s)
   local sab = self.sabotage
   if not (sab and sab.heldBomb) then return end
-  -- (A bot sharing a person's hospital leaves the bombs to the person, while
-  -- they are there: Jan, 2026-11-14, the bomb window flashed up on his screen
-  -- each time the bot picked one up to throw it on.)
-  if self.bot.sharesWithPerson and self.bot:sharesWithPerson() then return end
+  -- (A bot sharing a person's hospital leaves the bombs to the person while
+  -- they are in the game, also while they give no orders for a while: Jan,
+  -- 2026-11-14, the bomb window flashed up on his screen each time the bot
+  -- picked one up to throw it on; 2026-11-21, it still did once he counted
+  -- as away. Once the person has left the game it defends as before.)
+  if self.bot.hospitalMates and #self.bot:hospitalMates() > 0 then return end
   local world = self.bot.world
   local held = sab.heldBomb(world, s.hosp)
   if held then
@@ -2430,7 +3395,7 @@ function M:defendBombs(s)
     local x, y
     if target then x, y = self.bot:bombSpot(target) end
     if x and self:issue({kind = "litter_bomb_throw", bomb = held.mp_id, x = x, y = y}) then
-      self:note(string.format("day %d: threw the litter bomb on at hospital %d", s.day, world:getHospitalIndex(target)))
+      self:note(fmt("day %d: threw the litter bomb on at hospital %d", s.day, world:getHospitalIndex(target)))
     end
     return
   end
@@ -2446,7 +3411,7 @@ function M:defendBombs(s)
       end
       if s.day >= self.bombs_seen[key] and (b.fuse or 0) >= BOMB_LEAVE_HOURS then
         if self:issue({kind = "litter_bomb_pick", bomb = e.mp_id}) then
-          self:note(string.format("day %d: picked up a litter bomb", s.day))
+          self:note(fmt("day %d: picked up a litter bomb", s.day))
         end
         return
       end
@@ -2485,7 +3450,7 @@ function M:notice(text)
   if not kind then return end
   local day = self.bot:gameDay()
   self.tricks[kind] = day
-  self:note(string.format("day %d: dirty trick noticed: %s", day, kind))
+  self:note(fmt("day %d: dirty trick noticed: %s", day, kind))
   if self.bot.fiery then self.bot:tellRival(kind) end
 end
 
@@ -2558,7 +3523,7 @@ function M:report()
   local s = self.state
   if not s then return nil end
   local lines = {}
-  local function add(fmt, ...) lines[#lines + 1] = string.format(fmt, ...) end
+  local function add(pattern, ...) lines[#lines + 1] = fmt(pattern, ...) end
   add("Month %d of the game, day %d. Mode: %s.", s.month, s.day, self.bot.mode)
   add("Money $%d, loan $%d (up to $%d), reputation %d, patients in the hospital %d, open: %s. Rooms take %d%% of its floor.",
       math.floor(s.balance), s.loan, s.max_loan, s.reputation, s.patients, tostring(s.hosp.opened or false),
@@ -2569,18 +3534,18 @@ function M:report()
     for _, p in ipairs(problems) do add("- %s", p) end
   end
   local goals = {}
-  for name, g in pairs(s.goals) do goals[#goals + 1] = string.format("%s %d of %d", name, math.floor(g.now), g.want) end
+  for name, g in pairs(s.goals) do goals[#goals + 1] = fmt("%s %d of %d", name, math.floor(g.now), g.want) end
   table.sort(goals)
   add("Goals to win the level: %s.", #goals > 0 and table.concat(goals, ", ") or "none")
   local rooms = {}
   for id, n in pairs(s.rooms) do
-    rooms[#rooms + 1] = string.format("%s x%d (queue %d%s)", id, n, s.queue[id] or 0, s.unstaffed[id] and ", unstaffed" or "")
+    rooms[#rooms + 1] = fmt("%s x%d (queue %d%s)", id, n, s.queue[id] or 0, s.unstaffed[id] and ", unstaffed" or "")
   end
   table.sort(rooms)
   add("Rooms: %s.", #rooms > 0 and table.concat(rooms, "; ") or "none")
   local needed = {}
   for id, v in pairs(self.demand) do
-    if v >= 0.5 then needed[#needed + 1] = string.format("%s (%.1f%s)", id, v, self:available(id) and "" or ", not researched") end
+    if v >= 0.5 then needed[#needed + 1] = fmt("%s (%.1f%s)", id, v, self:available(id) and "" or ", not researched") end
   end
   table.sort(needed)
   add("Rooms patients needed lately but it does not have: %s.", #needed > 0 and table.concat(needed, ", ") or "none")
@@ -2590,7 +3555,7 @@ function M:report()
   add("Staff: %s; tiredness %.0f%%, staff happiness %.0f%%.", table.concat(staff, ", "), s.fatigue * 100, s.staff_happy * 100)
   local machines = {}
   for _, m in ipairs(s.machines) do
-    machines[#machines + 1] = string.format("%s strength %d of %d, %d uses left", m.room, m.strength, m.new, m.left)
+    machines[#machines + 1] = fmt("%s strength %d of %d, %d uses left", m.room, m.strength, m.new, m.left)
   end
   table.sort(machines)
   add("Reception: %d desks (%d staffed), queue %d. Litter %d. Machines: %s.", s.desks, s.staffed_desks,
@@ -2603,7 +3568,7 @@ function M:report()
     for index, h in ipairs(world.hospitals) do
       local _, name = self.bot:playerOfHospital(index)
       if name and world:mpRivals(s.hosp, h) then
-        rivals[#rivals + 1] = string.format("%s: reputation %d, money $%d%s", name, h.reputation or 0,
+        rivals[#rivals + 1] = fmt("%s: reputation %d, money $%d%s", name, h.reputation or 0,
             math.floor(h.balance or 0), h.mp_place and (", placed " .. h.mp_place) or "")
       end
     end
@@ -2614,7 +3579,7 @@ function M:report()
   for k, v in pairs(self.left) do left[#left + 1] = k .. " " .. v end
   table.sort(left)
   local lost = {}
-  for d, n in pairs(self.lost) do lost[#lost + 1] = string.format("%s %d", d, n) end
+  for d, n in pairs(self.lost) do lost[#lost + 1] = fmt("%s %d", d, n) end
   table.sort(lost)
   add("Patients so far: %s. Left uncured, by disease: %s.", #left > 0 and table.concat(left, ", ") or "none",
       #lost > 0 and table.concat(lost, ", ") or "none")
@@ -2626,7 +3591,7 @@ end
 --! project that fixes it (for the top of the model's report).
 function M:problems(s)
   local out = {}
-  local function add(fmt, ...) out[#out + 1] = string.format(fmt, ...) end
+  local function add(pattern, ...) out[#out + 1] = fmt(pattern, ...) end
   local hosp = s.hosp
   local e = s.emergency
   if e then
@@ -2635,7 +3600,7 @@ function M:problems(s)
     table.sort(need)
     add("EMERGENCY: %d %s patients by helicopter, %d cured, %d dead so far%s. They need: %s."
         .. " Every one of those rooms must work, with all its staff, before anything else.",
-        e.victims, e.disease, e.cured, e.killed, e.days and string.format(", %d days left", e.days) or "",
+        e.victims, e.disease, e.cured, e.killed, e.days and fmt(", %d days left", e.days) or "",
         table.concat(need, ", "))
   end
   for _, sh in ipairs(s.short or {}) do
@@ -2730,9 +3695,15 @@ end
 --! bigger (bigger:<room>).
 function M:wishMenu()
   local items = {}
+  -- (TRIAGE: no GP's office in a back hospital, whose patients come
+  -- diagnosed. Jan, eu2 2026-12-19: he asked Bot Agnes, a back hospital,
+  -- for GP's offices; she said yes and built one in her own hospital.)
+  local triage_back = M.triageRooms(self.bot.world, self.bot.world.ui.hospital) ~= nil
   for _, k in ipairs(M.menu()) do
     local room_id = k:match("^room:(.+)$")
-    if not room_id or self:available(room_id) then items[#items + 1] = k end
+    if not room_id or (self:available(room_id) and not (triage_back and room_id == "gp")) then
+      items[#items + 1] = k
+    end
   end
   -- (A team mate may always ask for land.)
   items[#items + 1] = "buy:land"
@@ -2768,6 +3739,19 @@ end
 
 --! How many of a project's thing this hospital has: rooms of the type (also
 --! ones still being built), staff of the kind, or corridor objects.
+--! How many objects of the type a "buy:<object>[@...]" project key buys the
+--! hospital has (anywhere on its land, in rooms too).
+function M:objectCount(key)
+  local id = key:match("^buy:([%w_]+)")
+  local world = self.bot.world
+  local hosp = world.ui.hospital
+  local n = 0
+  for _, e in ipairs(world.entities or {}) do
+    if e.object_type and e.object_type.id == id and e.tile_x and hosp:isInHospital(e.tile_x, e.tile_y) then n = n + 1 end
+  end
+  return n
+end
+
 function M:howMany(key)
   local world = self.bot.world
   local hosp = world.ui.hospital
@@ -2821,6 +3805,24 @@ function M:wish(key, peer)
     for _, rt in ipairs(TheApp.rooms) do known = known or rt.id == place end
     if not known or not key:find("^room:") then place = nil end
   end
+  -- A specialist for an ally in another hospital ("Clive, a surgeon for
+  -- me"): the bot sends one it can spare, or hires one and sends that
+  -- (M:sendAskedStaff). Jan, eu2 2026-12-13: Clive hired six surgeons for
+  -- Jan's asks, said "ready" and kept every one.
+  local cat = key:match("^hire:(.+)$")
+  local bot = self.bot
+  local world = bot.world
+  local theirs = cat and peer and bot.lobby and bot.lobby.peer_hospital and bot.lobby.peer_hospital[peer]
+  local mine = world and world.ui and world.ui.hospital
+  if theirs and mine and world.hospitals[theirs] and world.hospitals[theirs] ~= mine then
+    self.hire_for = self.hire_for or {}
+    self.hire_for[cat] = {index = theirs, peer = peer, until_day = bot:gameDay() + 60}
+    self:note(fmt("wish: a %s for hospital %d", cat, theirs))
+    if M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine)) > 0 then
+      self.next_project = math.min(self.next_project, bot:gameDay())
+      return true -- (one it can spare goes; nobody hired for it)
+    end
+  end
   for _, k in ipairs(self:wishMenu()) do
     if k == key then
       self.wishes[key] = {until_day = self.bot:gameDay() + 60, had = self:howMany(key), peer = peer, near = place}
@@ -2836,8 +3838,11 @@ end
 local function wish_words(key)
   local kind, what = key:match("^(%a+):([^:]+)")
   local function room_name(id)
-    local ok, name = pcall(function() return _S.rooms_short[id] end)
-    return (ok and type(name) == "string" and name or id:gsub("_", " ")) .. " room"
+    -- (The room's short name from its definition: "GP", "X-Ray". The
+    -- strings name rooms their own way, rooms_short.gps_office.)
+    local rt = rawget(_G, "TheApp") and TheApp.rooms and room_types()[id]
+    local name = rt and rt.name and plain(rt.name)
+    return (name or (id:gsub("_", " "))) .. " room"
   end
   if kind == "room" then
     return room_name(what)
@@ -2850,7 +3855,8 @@ local function wish_words(key)
   elseif kind == "remove" then
     return room_name(what)
   elseif kind == "hire" then
-    return "a " .. what:lower()
+    -- ("your surgeon is ready": "your a surgeon" before, eu2 2026-12-13.)
+    return what:lower()
   elseif key == "buy:land" then
     return "more land"
   end
@@ -2876,10 +3882,26 @@ function M:tellWisher(w, kind, key)
       local lines = (kind == "wish_done" and key:find("^add:") and self.lines.wish_done_add) or
           (kind == "wish_done" and key:find("^remove:") and self.lines.wish_done_remove) or
           (kind == "wish_done" and w.near_missed and self.lines.wish_done_far) or self.lines[kind]
-      local line = self.fill_in(self.pick(lines), {name = name, what = wish_words(key),
-          near = w.near_missed and near_words(w.near_missed) or ""})
+      local line = self.fill_in(self.pick(lines), {name = name, what = self.ref("wish", key, wish_words(key)),
+          near = w.near_missed and self.ref("near", w.near_missed, near_words(w.near_missed)) or ""})
       bot:say(line, self.typing(line), peer)
     end
+  end
+end
+
+--! A room drawn for a team mate's wish is furnished (`ok`) or was given up
+--! (Bot:furnishTick): they hear it now. Given up, the wish stands: the room
+--! is tried again once M:failed lets it.
+function M:roomFurnished(room_id, ok)
+  local key = "room:" .. tostring(room_id)
+  local w = self.wish_rooms and self.wish_rooms[key]
+  if not w then return end
+  self.wish_rooms[key] = nil
+  if ok then
+    self:tellWisher(w, "wish_done", key)
+  else
+    self.wishes[key] = w
+    self:tellWisher(w, "wish_room_failed", key)
   end
 end
 
@@ -2924,7 +3946,7 @@ function M:shareResearch(s)
   local mine = s.hosp
   if not world.mp_coop or not world.mpMayTrade or not MultiplayerSession.shareableResearch then return end
   if world.mp_coop.sharing_off then return end -- (the room's owner switched it off)
-  local every = bot:sharesWithPerson() and SHARE_MATE_DAYS or SHARE_DAYS
+  local every = bot:sharesWithPerson() and SHARE_MATE_DAYS or self:knob("share_days", SHARE_DAYS)
   for index, h in ipairs(world.hospitals) do
     local peer = bot:playerOfHospital(index)
     -- (Never to a rival: in a race only to team mates.)
@@ -2932,20 +3954,47 @@ function M:shareResearch(s)
       local seen = self.shared[index] or {}
       self.shared[index] = seen
       local items = MultiplayerSession.shareableResearch(mine, h)
+      -- (Not what another hospital's open offer brings them already: every
+      -- ally shared the same with everybody at once, and all but the first
+      -- offer came to nothing. Jan, 2026-12-12.)
+      local offered = M.openResearchOffers(world, index)
       local keys, new = {}, false
       for _, item in ipairs(items) do
-        keys[#keys + 1] = item.key
-        if not seen[item.key] then new = true end
+        if not offered[item.key] then
+          keys[#keys + 1] = item.key
+          if not seen[item.key] then new = true end
+        end
       end
       if new and s.day - (seen.offered or -999) >= every and
           self:issue({kind = "offer_research", to = index, items = table.concat(keys, ";"), price = 0}) then
         seen.offered = s.day
         for _, key in ipairs(keys) do seen[key] = s.day end
-        self:note(string.format("day %d: research for hospital %d: %s", s.day, index, table.concat(keys, ",")))
+        self:note(fmt("day %d: research for hospital %d: %s", s.day, index, table.concat(keys, ",")))
         -- (No chat line: the offer arrives as a fax in their messages.)
       end
     end
   end
+end
+
+--! The research keys of the open research offers to hospital `index`, from
+--! any hospital (the offers wait in every game's message queue): key -> true.
+function M.openResearchOffers(world, index)
+  local out = {}
+  local panel = world.ui and world.ui.bottom_panel
+  for _, icon in ipairs(panel and panel.allMessageIcons and panel:allMessageIcons() or {}) do
+    local offer = type(icon.message) == "table" and icon.message.mp_offer
+    if offer and offer.kind == "research" and offer.to == index and offer.items then
+      for key in tostring(offer.items):gmatch("[^;]+") do out[key] = true end
+    end
+  end
+  return out
+end
+
+--! Was hospital `h` offered staff of kind `cat` (by anybody) within
+--! OFFER_QUIET_DAYS of `day`?
+function M.offeredLately(h, cat, day)
+  local at = h and h.mp_staff_offered and h.mp_staff_offered[cat]
+  return at ~= nil and day - at < OFFER_QUIET_DAYS
 end
 
 --! Allied hospitals (not its own, played by somebody, on its side): index ->
@@ -2964,7 +4013,37 @@ end
 
 -- (Specialists for the rooms patients use: a research room waits.)
 -- (A consultant too, for the training room: Jan, 2026-11-12.)
-local function lends(sh) return (SPECIALISTS[sh.cat] or sh.cat == "Consultant") and sh.room ~= "research" end
+--! A shortage allies lend for: a specialist or a consultant, not a research
+--! room's researcher, except in SPECIALISTS for a hospital whose role never
+--! hires researchers (Mind, Body): the Lab sends them. (`world`, `hosp`: the
+--! hospital that lacks them.)
+local function lends(sh, world, hosp)
+  if not (SPECIALISTS[sh.cat] or sh.cat == "Consultant") then return false end
+  if sh.room ~= "research" then return true end
+  return world ~= nil and M.specialistsMayHire(world, hosp, sh.cat) == false
+end
+
+--! SPECIALISTS: the kinds of specialist a team mate's room (built or being
+--! built) lacks that only this hospital's role hires, while it has none to
+--! spare (and none is on the way to them, M.shortStaff): one of each to hire
+--! for them, M:projects.
+function M:hireForAllies(s)
+  local world, mine = self.bot.world, s.hosp
+  local out = {}
+  for _, cat in ipairs(SPECIAL_ORDER) do
+    if M.specialistsMayHire(world, mine, cat) and
+        M.spareStaff(world, mine, cat, s.emergency and s.emergency.rooms) == 0 then
+      local lacked = false
+      for _, ally in ipairs(self:allies()) do
+        for _, sh in ipairs(M.shortStaff(world, ally.hosp, M.emergencyRooms(world, ally.hosp))) do
+          if sh.cat == cat and (sh.built or sh.building) and lends(sh, world, ally.hosp) then lacked = true end
+        end
+      end
+      if lacked then out[#out + 1] = cat end
+    end
+  end
+  return out
+end
 
 --! The name of a room type for the chat ("operating theatre").
 local function room_name(id)
@@ -2978,9 +4057,52 @@ end
 --! as any offer of staff; a bot accepts an ally's), at most once in
 --! GIVE_DAYS per ally and kind. (A bot sharing a person's hospital leaves
 --! its staff to the person.)
+--! The room a specialist of kind `cat` works in, for the line that offers one.
+local SPECIALIST_ROOM = {Surgeon = "operating_theatre", Psychiatrist = "psych", Researcher = "research"}
+
+--! A specialist an ally asked this bot for (M:wish): offered to them as
+--! soon as it has one beyond what its own rooms need (the one it hired for
+--! them, if it had none to spare). True if it offered one.
+function M:sendAskedStaff(s)
+  local bot, world = self.bot, self.bot.world
+  local mine = s.hosp
+  for cat, h in pairs(self.hire_for or {}) do
+    local target = world.hospitals[h.index]
+    if s.day > h.until_day or not target then
+      self.hire_for[cat] = nil
+    elseif M.spareStaff(world, mine, cat, s.emergency and s.emergency.rooms) > 0 then
+      local pick
+      for _, st in ipairs(mine.staff) do
+        if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+            st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+            (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
+          pick = st
+        end
+      end
+      if pick and self:issue({kind = "offer_staff", to = h.index, staff = pick.mp_id}) then
+        self.hire_for[cat] = nil
+        self.gave[h.index .. ":" .. cat] = s.day
+        local who = plain(pick.profile:getFullName())
+        self:note(fmt("day %d: offered %s (%s) to hospital %d, as asked", s.day, who, cat, h.index))
+        local peers, people = bot:peopleOfHospital(h.index)
+        if #peers > 0 then
+          local room = SPECIALIST_ROOM[cat] or "gp"
+          local line = self.fill_in(self.pick(self.lines.staff_sent), {names = self.names_ref(people),
+              who = who, kind = self.ref("staff", cat, cat:lower()), room = self.ref("room", room, room_name(room)),
+              urgent = ""})
+          bot:say(line, self.typing(line), table.concat(peers, ","))
+        end
+        return true
+      end
+    end
+  end
+  return false
+end
+
 function M:helpAllies(s)
   local bot, world = self.bot, self.bot.world
   local mine = s.hosp
+  if self:sendAskedStaff(s) then return end
   if bot:sharesWithPerson() then return end
   for _, ally in ipairs(self:allies()) do
     local h, index = ally.hosp, ally.index
@@ -2988,7 +4110,7 @@ function M:helpAllies(s)
     -- How long each kind has been missing there (the same days they count).
     local missing = {}
     for _, sh in ipairs(short) do
-      if lends(sh) and (sh.built or sh.building) then
+      if lends(sh, world, h) and (sh.built or sh.building) then
         local key = index .. ":" .. sh.cat
         missing[key] = true
         self.ally_lack[key] = self.ally_lack[key] or s.day
@@ -3000,26 +4122,27 @@ function M:helpAllies(s)
     for _, sh in ipairs(short) do
       local key = index .. ":" .. sh.cat
       local lacking = self.ally_lack[key] and s.day - self.ally_lack[key] >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS)
-      if lends(sh) and (sh.built or sh.building) and s.day - (self.gave[key] or -999) >= GIVE_DAYS and
-          (lacking or not bot:canHire(sh.cat, h)) and
+      if lends(sh, world, h) and (sh.built or sh.building) and s.day - (self.gave[key] or -999) >= self:knob("lend_days", GIVE_DAYS) and
+          not M.offeredLately(h, sh.cat, s.day) and (lacking or not bot:canHire(sh.cat, h)) and
           M.spareStaff(world, mine, sh.cat, s.emergency and s.emergency.rooms) > 0 then
         -- (The least skilled of them: it keeps its best.)
         local pick
         for _, st in ipairs(mine.staff) do
           if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
-              st:fulfillsCriterion(sh.cat) and (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
+              st:fulfillsCriterion(sh.cat) and not self:keepsOwn(st, sh.cat, s.day) and
+              (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
             pick = st
           end
         end
         if pick and self:issue({kind = "offer_staff", to = index, staff = pick.mp_id}) then
           self.gave[key] = s.day
           local who = plain(pick.profile:getFullName())
-          self:note(string.format("day %d: offered %s (%s) to hospital %d for its %s", s.day, who, sh.cat, index, sh.room))
+          self:note(fmt("day %d: offered %s (%s) to hospital %d for its %s", s.day, who, sh.cat, index, sh.room))
           local peers, people = bot:peopleOfHospital(index)
           if #peers > 0 then
-            local line = self.fill_in(self.pick(self.lines.staff_sent), {names = table.concat(people, " and "),
-                who = who, kind = sh.cat:lower(), room = room_name(sh.room),
-                urgent = sh.emergency and self.pick(self.lines.staff_for_emergency) or ""})
+            local line = self.fill_in(self.pick(self.lines.staff_sent), {names = self.names_ref(people),
+                who = who, kind = self.ref("staff", sh.cat, sh.cat:lower()), room = self.ref("room", sh.room, room_name(sh.room)),
+                urgent = sh.emergency and self.line_ref(self.pick(self.lines.staff_for_emergency)) or ""})
             bot:say(line, self.typing(line), table.concat(peers, ","))
           end
           return -- (one at a time)
@@ -3038,7 +4161,7 @@ function M:lackedStaff(s)
   local lacks = {}
   local have_cat = {}
   for _, sh in ipairs(s.short) do
-    if lends(sh) and (sh.built or sh.building) then
+    if lends(sh, self.bot.world, s.hosp) and (sh.built or sh.building) then
       lacks[#lacks + 1] = sh
       have_cat[sh.cat] = true
     end
@@ -3102,6 +4225,13 @@ function M:askAllies(s)
       self.cannot_hire_since[sh.cat] = s.day
     end
     local looked_twice = sh.test or (self.cannot_hire_since[sh.cat] and s.day > self.cannot_hire_since[sh.cat])
+    -- (A fax to the ally with the least senior one of that kind, asking for
+    -- them by name: M:askStaff. The chat below asks only when no ally has
+    -- one. Not for the tests' made-up need.)
+    if days >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS) and cannot_hire and looked_twice and
+        not sh.test and self:askStaff(s, sh) then
+      return
+    end
     if days >= (sh.emergency and LACK_EMERGENCY_DAYS or LACK_DAYS) and cannot_hire and looked_twice and
         s.day - (self.asked_for[sh.cat] or -999) >= wait then
       local bot_spares, spare_peers, spare_names, everybody = false, {}, {}, {}
@@ -3116,28 +4246,177 @@ function M:askAllies(s)
           if spare then spare_peers[#spare_peers + 1], spare_names[#spare_names + 1] = peer, names[i] end
         end
       end
+      -- (SPECIALISTS: nobody on the team has one, and only one hospital's
+      -- role hires them: its people are asked to hire one; a bot there hires
+      -- one by itself, M:hireForAllies, and nobody else could help. Jan,
+      -- 2026-12-12.)
+      local hirer = #spare_peers == 0 and M.specialistsHirer(world, s.hosp, sh.cat)
+      local hirer_peers, hirer_names = {}, {}
+      if hirer then
+        hirer_peers, hirer_names = bot:peopleOfHospital(hirer)
+        if #hirer_peers == 0 then bot_spares = true end
+      end
       -- (Nobody to read it, or an allied bot sends one anyway.)
       if not bot_spares and #everybody > 0 then
         self.asked_for[sh.cat] = s.day
-        local urgent = sh.emergency and self.pick(self.lines.staff_for_emergency) or ""
-        local needs = sh.need .. " " .. sh.cat:lower() .. (sh.need > 1 and "s" or "")
+        local urgent = sh.emergency and self.line_ref(self.pick(self.lines.staff_for_emergency)) or ""
+        local needs = self.ref("count", sh.need .. ":" .. sh.cat, sh.need .. " " .. sh.cat:lower() .. (sh.need > 1 and "s" or ""))
+        local kind, room = self.ref("staff", sh.cat, sh.cat:lower()), self.ref("room", sh.room, room_name(sh.room))
         local line, to
         if #spare_peers > 0 then
-          line = self.fill_in(self.pick(self.lines.staff_ask_one), {names = table.concat(spare_names, " or "),
-              kind = sh.cat:lower(), room = room_name(sh.room), needs = needs, have = sh.have, urgent = urgent})
+          line = self.fill_in(self.pick(self.lines.staff_ask_one), {names = self.names_ref(spare_names, "or"),
+              kind = kind, room = room, needs = needs, have = sh.have, urgent = urgent})
           to = table.concat(spare_peers, ",")
+        elseif #hirer_peers > 0 then
+          line = self.fill_in(self.pick(self.lines.staff_ask_hire), {names = self.names_ref(hirer_names, "or"),
+              kind = kind, room = room, needs = needs, have = sh.have, urgent = urgent})
+          to = table.concat(hirer_peers, ",")
         else
-          line = self.fill_in(self.pick(self.lines.staff_ask_all), {kind = sh.cat:lower(), room = room_name(sh.room),
+          line = self.fill_in(self.pick(self.lines.staff_ask_all), {kind = kind, room = room,
               needs = needs, have = sh.have, urgent = urgent})
           to = "team"
         end
-        self:note(string.format("day %d: asked the allies for a %s (%s), missing for %d days", s.day, sh.cat,
+        self:note(fmt("day %d: asked the allies for a %s (%s), missing for %d days", s.day, sh.cat,
             sh.room, days))
         bot:say(line, self.typing(line), to)
         return
       end
     end
   end
+end
+
+--! How senior a doctor is: 0 a junior, 1 a doctor, 2 a consultant (other
+--! staff 1).
+function M.seniority(profile, flag)
+  if flag(profile, "is_junior") then return 0 end
+  if flag(profile, "is_consultant") then return 2 end
+  return 1
+end
+
+--! Its allies' staff who can work as `cat` (a Surgeon, Psychiatrist,
+--! Researcher, Consultant) and may be asked for (not on the way, not
+--! offered, not asked for in ASK_SAME_DAYS), least senior first, then the
+--! least skilled: {staff, ally}.
+function M:askableStaff(s, cat)
+  local bot = self.bot
+  local world = bot.world
+  local out = {}
+  -- (SPECIALISTS: the ally whose role hires this kind is asked first, and
+  -- an ally who cannot hire them is only asked for one beyond what its
+  -- rooms need. Jan, eu2 2026-12-13: Agnes asked Argus, the Lab, for
+  -- surgeons, and Bertie asked Jan for the one his theatre needed.)
+  local hirer = M.specialistsHirer(world, s.hosp, cat)
+  for _, ally in ipairs(self:allies()) do
+    local spare = M.spareStaff(world, ally.hosp, cat, M.emergencyRooms(world, ally.hosp))
+    if spare > 0 or not hirer or hirer == ally.index then
+      for _, st in ipairs(ally.hosp.staff) do
+        if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
+            st.profile and st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+            s.day - (self.asked_staff[st.mp_id] or -999) >= ASK_SAME_DAYS then
+          out[#out + 1] = {staff = st, ally = ally, rank = M.seniority(st.profile, bot.flag),
+              skill = st.profile.skill or 0, spare = spare > 0, hirer = hirer == ally.index}
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.spare ~= b.spare then return a.spare end
+    if a.hirer ~= b.hirer then return a.hirer end
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.skill ~= b.skill then return a.skill < b.skill end
+    return a.staff.mp_id < b.staff.mp_id
+  end)
+  return out
+end
+
+--! A specialist its room lacks (M:askAllies decides when): a fax to the ally
+--! who has the least senior one of that kind, asking for that one by name
+--! (handlers.ask_staff). They send them, or keep them: then the next time
+--! another is asked for. At most one ask of a kind in ASK_STAFF_DAYS. A
+--! person asked gets a line in the chat too. (Jan, 2026-12-12: "my allied
+--! bots never ask their fellow allies for specialties that they are
+--! missing"; the least senior, as he asked.)
+--!return true if it asked
+function M:askStaff(s, sh)
+  local bot = self.bot
+  if not bot:mayDo("hire") then return false end
+  if s.day - (self.asked_staff_for and self.asked_staff_for[sh.cat] or -999) < ASK_STAFF_DAYS then return true end
+  local best = self:askableStaff(s, sh.cat)[1]
+  if not best then return false end
+  local st, ally = best.staff, best.ally
+  if not self:issue({kind = "ask_staff", to = ally.index, staff = st.mp_id, cat = sh.cat, room = sh.room}) then
+    return false
+  end
+  self.asked_staff_for = self.asked_staff_for or {}
+  self.asked_staff_for[sh.cat] = s.day
+  self.asked_staff[st.mp_id] = s.day
+  local who = plain(st.profile:getFullName())
+  self:note(fmt("day %d: asked hospital %d for %s (%s, %s) for its %s", s.day, ally.index, who, sh.cat,
+      ({"junior", "doctor", "consultant"})[best.rank + 1], sh.room))
+  local peers, people = bot:peopleOfHospital(ally.index)
+  if #peers > 0 then
+    local urgent = sh.emergency and self.line_ref(self.pick(self.lines.staff_for_emergency)) or ""
+    local needs = self.ref("count", sh.need .. ":" .. sh.cat, sh.need .. " " .. sh.cat:lower() .. (sh.need > 1 and "s" or ""))
+    local line = self.fill_in(self.pick(self.lines.staff_ask_one), {names = self.names_ref(people, "or"),
+        kind = self.ref("staff", sh.cat, sh.cat:lower()), room = self.ref("room", sh.room, room_name(sh.room)),
+        needs = needs, have = sh.have, urgent = urgent})
+    bot:say(line, self.typing(line), table.concat(peers, ","))
+  end
+  return true
+end
+
+--! Does it keep staff member `st` (of kind `cat`) whatever it can spare:
+--! one it asked for itself, or of a kind a room it waits to build needs
+--! (that room is no room yet, and M.spareStaff would count them spare), for
+--! KEEP_ASKED_DAYS? (In a six-bot game a psychiatrist asked for went on to a
+--! third hospital the week he came; in a SPECIALISTS game a surgeon asked
+--! for was offered on four days later, M:helpAllies.)
+function M:keepsOwn(st, cat, day)
+  if self.asked_staff and self.asked_staff[st.mp_id] and day - self.asked_staff[st.mp_id] < KEEP_ASKED_DAYS then
+    return true
+  end
+  -- (After a room of its own waited for one of these, it keeps what its
+  -- rooms need, not every one it has: Clive kept seven surgeons for 120
+  -- days after his theatre once waited, while Jan's and Argus's theatres
+  -- had queues. eu2 2026-12-13.)
+  local blocked = self.blocked_spec and self.blocked_spec[cat]
+  if not (blocked and day - blocked.day <= KEEP_ASKED_DAYS) then return false end
+  local world = self.bot.world
+  return M.spareStaff(world, st.hospital, cat, M.emergencyRooms(world, st.hospital)) <= 0
+end
+
+--! A team mate asks for one of its staff (handlers.ask_staff, by fax): sent
+--! if it can do without them: one more of that kind than its rooms need, or
+--! another on its hiring list to take their place.
+--!return (boolean) send them
+function M:staffAskAnswer(offer)
+  local bot, world = self.bot, self.bot.world
+  local mine = world.ui.hospital
+  local st = world:getEntityById(offer.entity)
+  if not st or st.hospital ~= mine or st.fired or st.mp_in_transit then return false end
+  local cat = offer.cat
+  if not (cat and st.fulfillsCriterion and st:fulfillsCriterion(cat)) then cat = st.humanoid_class end
+  -- (Each answer with its reason in the log: Clive's refusals of surgeons
+  -- left no trace of why. eu2 2026-12-13.)
+  local who = plain(st.profile and st.profile:getFullName() or "?")
+  local function answer(yes, why)
+    self:note(fmt("asked for %s (%s) by hospital %s: %s (%s)", who, tostring(cat), tostring(offer.from),
+        yes and "sent" or "kept", why))
+    return yes
+  end
+  if self:keepsOwn(st, cat, bot:gameDay()) then return answer(false, "my rooms need them") end
+  local spare = M.spareStaff(world, mine, cat, M.emergencyRooms(world, mine))
+  if spare > 0 then return answer(true, fmt("%d beyond what my rooms need", spare)) end
+  -- (Money offered for them, a person's ask from the staff window: one of
+  -- two or more of the kind goes for ASK_PRICE_MONTHS of their pay. Jan,
+  -- 2026-12-12.)
+  local price = offer.price or 0
+  if price > 0 and price >= (st.profile and st.profile.wage or 0) * ASK_PRICE_MONTHS and
+      mine:countStaffOfCategory(cat) >= 2 then
+    return answer(true, "paid for")
+  end
+  if mine.balance >= RESERVE and bot:canHire(cat) then return answer(true, "I can hire another") end
+  return answer(false, mine.balance < RESERVE and "no money to hire another" or "nobody to hire in their place")
 end
 
 --------------------------------------------------------------------------------
@@ -3157,14 +4436,14 @@ end
 --! Dollars in the chat: $850, $20k.
 local function money(n)
   n = math.max(0, math.ceil(n))
-  if n >= 1000 then return string.format("$%dk", math.ceil(n / 1000)) end
-  return string.format("$%d", n)
+  if n >= 1000 then return fmt("$%dk", math.ceil(n / 1000)) end
+  return fmt("$%d", n)
 end
 
 --! A value of requirement `name` in the chat (money for the bank and the value).
 local function amount(name, v)
   if name == "balance" or name == "value" then return money(v) end
-  return string.format("%d", math.floor(v + 0.5))
+  return fmt("%d", math.floor(v + 0.5))
 end
 
 --! Game days from the first (tests, MP_BOT_TEST_WIN).
@@ -3193,7 +4472,7 @@ function M.requirements(world, hosp)
       local crit = goals[name]
       if crit.win_value then
         local ok, now = pcall(ec.getAttribute, ec, hosp, name)
-        now = ok and tonumber(now) or 0
+        now = goal_now(ok, now)
         -- (max_min 1: at least this much; else at most.)
         local atleast = crit.max_min == 1
         local good = atleast and now >= crit.win_value or (not atleast and now <= crit.win_value)
@@ -3336,12 +4615,12 @@ function M:winChat(s)
   local first = 0
   -- Somebody on its side got there: a good word, from one bot.
   if #newly > 0 and self:isCaller() then
-    say(self.fill_in(self.pick(self.lines.win_good), {names = join_names(newly)}))
+    say(self.fill_in(self.pick(self.lines.win_good), {names = self.names_ref(newly)}))
     first = 3
   end
   -- The people who share its hospital got there with it.
   if i_newly and #mates > 0 then
-    say(self.fill_in(self.pick(self.lines.win_own), {names = join_names(mates)}))
+    say(self.fill_in(self.pick(self.lines.win_own), {names = self.names_ref(mates)}))
     first = 3
   elseif mine and (#newly > 0 or (i_newly and human_met)) then
     say(self.pick(self.lines.win_me_too), first + 3)
@@ -3351,7 +4630,7 @@ function M:winChat(s)
     local line = self:needLine(me)
     if line then
       self.need_next = s.day + 180
-      self:note(string.format("day %d: tells the team what it still needs for the win", s.day))
+      self:note(fmt("day %d: tells the team what it still needs for the win", s.day))
       say(line, first + 6)
     end
   end
@@ -3386,8 +4665,8 @@ function M:rivalWatch(s)
   self.rival_next = s.day + RIVAL_WARN_DAYS
   if not self:isCaller() or self:sideReaders() == 0 then return end
   local line = self.fill_in(self.pick(#names > 1 and self.lines.win_rivals or self.lines.win_rival),
-      {names = join_names(names)})
-  self:note(string.format("day %d: warns the team: %s meet the winning conditions", s.day, join_names(names)))
+      {names = self.names_ref(names)})
+  self:note(fmt("day %d: warns the team: %s meet the winning conditions", s.day, join_names(names)))
   bot:say(line, self.typing(line), "team")
 end
 
@@ -3418,7 +4697,7 @@ local function round500(n) return math.floor((n + 250) / 500) * 500 end
 
 --! Dollars in a chat line: $4,000.
 local function price_text(n)
-  local text = string.format("%d", math.max(0, math.floor(n + 0.5)))
+  local text = fmt("%d", math.max(0, math.floor(n + 0.5)))
   local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
   return "$" .. (out:gsub("^,", ""))
 end
@@ -3543,37 +4822,40 @@ function M:rivalOffer(offer, name)
     if (s.queue[room] or 0) / math.max(1, s.rooms[room] or 1) > RIVAL_QUEUE then
       return false, say(L.rival_patient_busy)
     end
-    self:note(string.format("day %d: takes a patient from %s (rival)", s.day, name))
+    self:note(fmt("day %d: takes a patient from %s (rival)", s.day, name))
     return true, say(L.rival_patient_yes)
   elseif offer.kind == "research" then
     local value, any = self:offerValue(s, offer.items)
+    -- (What its character pays a rival: bot_personality.lua.)
+    if value > 0 then value = math.max(500, round500(value * self:knob("pays", 1))) end
     if price == 0 then
       if any then
-        self:note(string.format("day %d: takes free research from %s (rival)", s.day, name))
+        self:note(fmt("day %d: takes free research from %s (rival)", s.day, name))
         return true, say(L.rival_research_free)
       end
       return false, say(L.rival_research_useless)
     end
     if value <= 0 then return false, say(L.rival_research_useless) end
     if price > value then
-      self:note(string.format("day %d: research from %s for $%d: too dear (worth $%d)", s.day, name, price, value))
+      self:note(fmt("day %d: research from %s for $%d: too dear (worth $%d)", s.day, name, price, value))
       return false, say(L.rival_research_dear, {value = price_text(value)})
     end
     local last = self.rival_bought[offer.from]
     if last and s.day - last < RIVAL_BUY_DAYS then return false, say(L.rival_research_later) end
     if s.balance - price < RESERVE then return false, say(L.rival_broke) end
     self.rival_bought[offer.from] = s.day
-    self:note(string.format("day %d: buys research from %s for $%d (worth $%d)", s.day, name, price, value))
+    self:note(fmt("day %d: buys research from %s for $%d (worth $%d)", s.day, name, price, value))
     return true, say(L.rival_research_yes, {value = price_text(price)})
   elseif offer.kind == "staff" then
     local kind = self:lackedKind(s, world:getEntityById(offer.entity))
     if not kind then return false end
-    if price > RIVAL_STAFF_PAY then
-      return false, say(L.rival_staff_dear, {value = price_text(RIVAL_STAFF_PAY), kind = kind:lower()})
+    local most = round500(RIVAL_STAFF_PAY * self:knob("pays", 1))
+    if price > most then
+      return false, say(L.rival_staff_dear, {value = price_text(most), kind = self.ref("staff", kind, kind:lower())})
     end
     if s.balance - price < RESERVE then return false, say(L.rival_broke) end
-    self:note(string.format("day %d: buys a %s from %s for $%d", s.day, kind, name, price))
-    return true, say(L.rival_staff_yes, {kind = kind:lower()})
+    self:note(fmt("day %d: buys a %s from %s for $%d", s.day, kind, name, price))
+    return true, say(L.rival_staff_yes, {kind = self.ref("staff", kind, kind:lower())})
   end
   return false
 end
@@ -3623,11 +4905,11 @@ function M:askForNeeds(s)
   if not world.mp_coop or s.month < ASK_FROM_MONTH or self.asked_month == s.month then return end
   if bot:sharesWithPerson() or s.hosp.mp_place then return end
   local function ask(target, set, vars, what)
-    vars.name = table.concat(target.who.names, " and ")
+    vars.name = self.names_ref(target.who.names)
     local line = self.fill_in(self.pick(set), vars)
     self.player_asked[target.index] = s.day
     self.asked_month = s.month
-    self:note(string.format("day %d: asks hospital %d (%s) for %s", s.day, target.index,
+    self:note(fmt("day %d: asks hospital %d (%s) for %s", s.day, target.index,
         target.who.bot and "a bot" or "a person", what))
     bot:say(line, self.typing(line), table.concat(target.who.peers, ","))
   end
@@ -3645,9 +4927,9 @@ function M:askForNeeds(s)
         for _, target in ipairs(self:askable(s, rivals)) do
           local item = research_for_room(target.hosp, s.hosp, rid)
           if item then
-            local vars = {item = plain(item.name), room = room_name(rid)}
+            local vars = {item = self.ref("obj", item.object.id, plain(item.name)), room = self.ref("room", rid, room_name(rid))}
             if rivals then
-              vars.price = price_text(M.researchValue(world, s.hosp, item.key, need))
+              vars.price = price_text(math.max(500, round500(M.researchValue(world, s.hosp, item.key, need) * self:knob("pays", 1))))
               ask(target, self.lines.research_buy, vars, item.key .. " for " .. vars.price)
             else
               ask(target, self.lines.research_please, vars, item.key .. " (free)")
@@ -3665,7 +4947,8 @@ function M:askForNeeds(s)
       for _, target in ipairs(self:askable(s, true)) do
         if M.spareStaff(world, target.hosp, sh.cat, M.emergencyRooms(world, target.hosp)) > 0 then
           self.rival_staff_asked[sh.cat] = s.day
-          ask(target, self.lines.staff_ask_rival, {kind = sh.cat:lower(), room = room_name(sh.room)},
+          ask(target, self.lines.staff_ask_rival, {kind = self.ref("staff", sh.cat, sh.cat:lower()),
+              room = self.ref("room", sh.room, room_name(sh.room))},
               "a " .. sh.cat)
           return
         end
@@ -3741,18 +5024,19 @@ function M:botRequest(peer, name, text)
     for _, it in ipairs(shareable) do
       if plain(it.name) == ask.item then item = it end
     end
+    local item_word = item and item.object and self.ref("obj", item.object.id, ask.item) or ask.item
     if not item or world.mp_coop.sharing_off then
-      self:note(string.format("day %d: %s asked for %s research: none to give", s.day, name, tostring(ask.item)))
-      return reply(L.ask_research_none, {item = ask.item})
+      self:note(fmt("day %d: %s asked for %s research: none to give", s.day, name, tostring(ask.item)))
+      return reply(L.ask_research_none, {item = item_word})
     end
     local price = rival and math.max(MultiplayerSession.RIVAL_MIN_PRICE or 1000, ask.price or 0) or 0
     if rival and not self:helpsRival(s, h) then
-      self:note(string.format("day %d: %s (ahead) asked for %s research: refused", s.day, name, item.key))
+      self:note(fmt("day %d: %s (ahead) asked for %s research: refused", s.day, name, item.key))
       return reply(L.ask_rival_ahead)
     end
     if self:issue({kind = "offer_research", to = index, items = item.key, price = price}) then
-      self:note(string.format("day %d: offers %s research to %s for $%d (asked)", s.day, item.key, name, price))
-      reply(rival and L.ask_research_sold or L.ask_research_shared, {item = ask.item, price = price_text(price)})
+      self:note(fmt("day %d: offers %s research to %s for $%d (asked)", s.day, item.key, name, price))
+      reply(rival and L.ask_research_sold or L.ask_research_shared, {item = item_word, price = price_text(price)})
     end
   elseif ask.set == "staff_ask_rival" then
     local cat
@@ -3761,11 +5045,11 @@ function M:botRequest(peer, name, text)
     end
     if not cat then return end
     if rival and not self:helpsRival(s, h) then
-      self:note(string.format("day %d: %s (ahead) asked for a %s: refused", s.day, name, cat))
+      self:note(fmt("day %d: %s (ahead) asked for a %s: refused", s.day, name, cat))
       return reply(L.ask_rival_ahead)
     end
     if M.spareStaff(world, s.hosp, cat, s.emergency and s.emergency.rooms) < 1 then
-      self:note(string.format("day %d: %s asked for a %s: none to spare", s.day, name, cat))
+      self:note(fmt("day %d: %s asked for a %s: none to spare", s.day, name, cat))
       return reply(L.ask_staff_none, {kind = ask.kind})
     end
     local pick
@@ -3775,10 +5059,10 @@ function M:botRequest(peer, name, text)
         pick = st
       end
     end
-    local price = rival and RIVAL_STAFF_PRICE or 0
+    local price = rival and round500(RIVAL_STAFF_PRICE * self:knob("asks", 1)) or 0
     if pick and self:issue({kind = "offer_staff", to = index, staff = pick.mp_id, price = price > 0 and price or nil}) then
       local who = plain(pick.profile:getFullName())
-      self:note(string.format("day %d: offers %s (%s) to %s for $%d (asked)", s.day, who, cat, name, price))
+      self:note(fmt("day %d: offers %s (%s) to %s for $%d (asked)", s.day, who, cat, name, price))
       reply(L.ask_staff_sold, {who = who, kind = ask.kind, price = price_text(price)})
     end
   end
@@ -3790,7 +5074,7 @@ end
 
 --! Dollars with thousands separators: 20,000.
 local function dollars(n)
-  local text = string.format("%d", math.max(0, math.floor(n + 0.5)))
+  local text = fmt("%d", math.max(0, math.floor(n + 0.5)))
   local out = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
   return (out:gsub("^,", ""))
 end
@@ -3839,7 +5123,7 @@ function M:failing(s)
       if c.name ~= "months_played" then sum, n = sum + c.progress, n + 1 end
     end
     if n > 0 and sum / n < 0.3 then
-      reasons[#reasons + 1] = string.format("far behind on the goals after %d months (%d%% of the way)", s.month,
+      reasons[#reasons + 1] = fmt("far behind on the goals after %d months (%d%% of the way)", s.month,
           math.floor(100 * sum / n + 0.5))
     end
   end
@@ -3858,14 +5142,20 @@ function M:failing(s)
     if #self.rep_hist > 4 then table.remove(self.rep_hist, 1) end
   end
   if #self.rep_hist >= 4 and s.reputation < 250 and s.reputation <= self.rep_hist[1] - 50 then
-    reasons[#reasons + 1] = string.format("reputation %d and falling (it was %d three months ago)",
+    reasons[#reasons + 1] = fmt("reputation %d and falling (it was %d three months ago)",
         math.floor(s.reputation), math.floor(self.rep_hist[1]))
   end
   return reasons
 end
 
+--! goalWords as a reference (each game writes it in its language).
+function M:goalRef(s)
+  local words, name = self:goalWords(s)
+  return self.ref("goal", name or "other", words)
+end
+
 --! What the weakest of the level's goals needs, in words after "to": raise the
---! value of my hospital, cure more patients...
+--! value of my hospital, cure more patients... (and the goal's name).
 function M:goalWords(s)
   local me = M.requirements(self.bot.world, s.hosp)
   local worst
@@ -3876,7 +5166,8 @@ function M:goalWords(s)
       num_cured = "cure more patients", percentage_cured = "cure more patients",
       percentage_killed = "keep more patients alive", staff_happiness = "make my staff happier",
       patient_happiness = "make my patients happier", balance = "get my finances back in order"}
-  return words[worst and worst.name or ""] or "get back on track"
+  local name = worst and words[worst.name] and worst.name or nil
+  return words[worst and worst.name or ""] or "get back on track", name
 end
 
 --! A project in words after "to": build a new X-Ray room, hire a surgeon...
@@ -3896,6 +5187,13 @@ local function purpose_words(key)
     return "replace the machine in the " .. wish_words("room:" .. what)
   end
   return nil
+end
+
+--! spentWords as a reference ("<project key>:<sum>"), or nil.
+function M:spentRef(day)
+  local words = self:spentWords(day)
+  if not words then return nil end
+  return self.ref("spent", self.spent.key .. ":$" .. dollars(self.spent.cost), words)
 end
 
 --! The bot's last big spending (M:noteSpent) in words for the chat: "the new
@@ -3929,7 +5227,7 @@ function M:spentWords(day)
   else
     return nil
   end
-  return string.format("%s ($%s)", words, dollars(sp.cost))
+  return fmt("%s ($%s)", words, dollars(sp.cost))
 end
 
 --------------------------------------------------------------------------------
@@ -3963,51 +5261,7 @@ local PLOT_FRESH_DAYS = 30
 local PLOT_SENT_DAYS = 1
 -- What it says: {name}, {plot}, {price}, {terms} ("for free", "for $8,000"),
 -- {want} (the value goal).
-local PLOT_ASK_LINES = {
-  free = {"Plot {plot} is yours, {name}, free of charge. Just accept the fax.",
-      "You can have plot {plot} for nothing, {name}. The offer is in your faxes.",
-      "Sure, {name}: plot {plot}, free. Accept the fax and it's yours."},
-  price = {"You can have plot {plot} for ${price}, {name}: what it cost me. My bank is low, sorry.",
-      "Plot {plot} is yours for ${price}, {name}. That's what I paid, and I'm short of cash right now.",
-      "{name}, I'm low on money, so plot {plot} is ${price}, what it cost me. The offer is in your faxes."},
-  wait = {"Plot {plot} is yours {terms}, {name}. Somebody is on it right now: the fax comes once they're off.",
-      "You can have plot {plot} {terms}, {name}. I'll send the offer as soon as nobody is on it.",
-      "{name}, plot {plot} is yours {terms} once the people on it have walked off. The fax follows."},
-  in_use = {"Sorry {name}, I use plot {plot}: there are rooms or things of mine on it.",
-      "Plot {plot} is in use, {name}. My rooms and things stand on it.",
-      "I can't give you plot {plot}, {name}, my rooms and things are on it."},
-  land = {"Sorry {name}, I need plot {plot} myself: my hospital would be short of floor without it.",
-      "I'd be too cramped without plot {plot}, {name}. I need the space.",
-      "{name}, plot {plot} stays with me: I need the land for my rooms."},
-  fresh = {"Sorry {name}, I only just bought plot {plot} for my next rooms.",
-      "Plot {plot} is for my next rooms, {name}. I bought it for them.",
-      "{name}, I bought plot {plot} a few days ago to build on. It stays with me."},
-  value = {"Sorry {name}, without plot {plot} my hospital value would be under the {want} the level asks for.",
-      "I need plot {plot} for the hospital value goal ({want}), {name}.",
-      "{name}, plot {plot} counts towards my hospital value, and I need it for the level's goal of {want}."},
-  none = {"Sorry {name}, I have no plot to spare right now.",
-      "I have no land to spare, {name}. My plots are all in use.",
-      "Nothing to spare, {name}: I use all my land or need it."},
-  not_mine = {"Plot {plot} isn't mine, {name}.", "I don't own plot {plot}, {name}.",
-      "{name}, plot {plot} belongs to somebody else, not me."},
-  no_such = {"There is no plot {plot}, {name}.", "Plot {plot}? There's no such plot, {name}."},
-  start = {"Plot {plot} is my starting plot, {name}. That one stays with me.",
-      "I can't give away plot {plot}, {name}: my hospital started there."},
-  joins = {"Plot {plot} joins the rest of my land to my hospital, {name}. I can't give it away.",
-      "Without plot {plot} the rest of my land would be cut off, {name}. Sorry."},
-  far = {"Plot {plot} doesn't touch your land, {name}, so I can't hand it over.",
-      "{name}, plot {plot} would have to touch your land for me to give it to you."},
-  offered = {"I've already offered plot {plot}, {name}. Check the faxes.",
-      "Plot {plot} is already on offer, {name}."},
-  auction = {"Ask me again after the auction, {name}.", "Not during the auction, {name}. Ask me again after it."},
-  same = {"We share this hospital, {name}: its land is yours as much as mine.",
-      "No need, {name}: we run the same hospital and its land."},
-  -- (A plot promised once nobody is on it, Bot:plotWaitTick: people kept
-  -- walking over it.)
-  busy = {"Sorry {name}, people keep walking over plot {plot}. Ask me again later.",
-      "{name}, plot {plot} is never empty of people for long. Try asking me again later."},
-}
-M.PLOT_ASK_LINES = PLOT_ASK_LINES
+-- (The lines: bot_chat.plot_ask in english.lua.)
 -- plotRefusal's reasons -> the line it says.
 local PLOT_REFUSED = {["no such plot"] = "no_such", ["not your plot"] = "not_mine", ["starting plot"] = "start",
     ["an auction is on"] = "auction", ["plot not empty"] = "in_use", ["joins your land"] = "joins",
@@ -4103,7 +5357,7 @@ end
 --! first (MultiplayerSession.plotsTouching), then the smallest, then the
 --! lowest number; with none, it says why it keeps the best of the rest.
 --!return {give = true: offer `plot` for `price` (wait = "people": once nobody
---! is on it), why = the kind of answer (a key of PLOT_ASK_LINES), line = what
+--! is on it), why = the kind of answer (a key of bot_chat.plot_ask), line = what
 --! it says}
 function M:plotRequest(asker, plot, keep, name)
   local bot, world = self.bot, self.bot.world
@@ -4115,10 +5369,12 @@ function M:plotRequest(asker, plot, keep, name)
   local function answer(why, detail, want)
     v.why = why
     local price = v.price > 0 and dollars(v.price)
-    v.line = self.fill_in(self.pick(PLOT_ASK_LINES[why]), {name = name, plot = v.plot or "", price = price or "",
-        terms = price and ("for $" .. price .. ", what it cost me") or "for free", want = want and money(want) or ""})
-    self.log(string.format("plot request from %s (plot %s): %s%s", tostring(name), tostring(plot or "any"),
-        v.give and string.format("offers plot %d for $%d", v.plot, v.price) or ("keeps it: " .. why),
+    v.line = self.fill_in(self.pick(self.chat.plot_ask[why]), {name = name, plot = v.plot or "", price = price or "",
+        terms = self.ref("terms", price and ("price:$" .. price) or "free",
+            price and ("for $" .. price .. ", what it cost me") or "for free"),
+        want = want and money(want) or ""})
+    self.log(fmt("plot request from %s (plot %s): %s%s", tostring(name), tostring(plot or "any"),
+        v.give and fmt("offers plot %d for $%d", v.plot, v.price) or ("keeps it: " .. why),
         detail and (" (" .. detail .. ")") or ""))
     return v
   end
@@ -4141,7 +5397,7 @@ function M:plotRequest(asker, plot, keep, name)
   end
   local land = indoor_floor(world, hosp)
   local function detail(info, p)
-    return string.format("land %d%% full without it, bank $%d, it cost $%d", math.floor(info.fill * 100 + 0.5),
+    return fmt("land %d%% full without it, bank $%d, it cost $%d", math.floor(info.fill * 100 + 0.5),
         math.floor(hosp.balance), math.floor(MultiplayerSession.plotPaid(world, p)))
   end
   local function offer(p, wait, info)
@@ -4213,12 +5469,12 @@ function M:askForHelp(s, reasons)
     local p = list[i]
     if not pick and p.cost > 0 and purpose_words(p.key) then pick = p end
   end
-  local vars = {goal = self:goalWords(s)}
+  local vars = {goal = self:goalRef(s)}
   local line
   if pick then
     local need = pick.cost + RESERVE - s.balance
     vars.amount = dollars(math.min(30000, math.max(2000, math.ceil(math.max(need, pick.cost) / 1000) * 1000)))
-    vars.purpose = purpose_words(pick.key)
+    vars.purpose = self.ref("purpose", pick.key, purpose_words(pick.key))
     line = self.fill_in(self.pick(self.lines.rescue_ask), vars)
     -- (The server cuts a chat line at 200 letters: a long room name takes the short form.)
     if #line > 195 then pick = nil end
@@ -4227,7 +5483,7 @@ function M:askForHelp(s, reasons)
     vars.amount = dollars(math.min(30000, math.max(5000, math.ceil((2 * RESERVE - s.balance) / 1000) * 1000)))
     line = self.fill_in(self.pick(self.lines.rescue_ask_plain), vars)
   end
-  self:note(string.format("day %d: asked the team for $%s (%s)", s.day, vars.amount, pick and pick.key or "no project"))
+  self:note(fmt("day %d: asked the team for $%s (%s)", s.day, vars.amount, pick and pick.key or "no project"))
   self.bot:say(line, self.typing(line), "team")
 end
 
@@ -4258,7 +5514,7 @@ function M:rescue(s)
   if test_from then too_early = s.day < test_from else too_early = (s.month or 0) < RESCUE_FROM_MONTH end
   if #reasons == 0 or too_early or s.day < (self.rescue_next or 0) then return end
   self.rescue_next = s.day + RESCUE_DAYS
-  self:note(string.format("day %d: failing its objectives: %s", s.day, table.concat(reasons, "; ")))
+  self:note(fmt("day %d: failing its objectives: %s", s.day, table.concat(reasons, "; ")))
   wait = {at = bot:now(), reasons = reasons}
   self.rescue_wait = wait
   local text = (self:report() or "") .. "\nFAILING ITS OBJECTIVES: " .. table.concat(reasons, "; ") .. "."
@@ -4435,9 +5691,9 @@ function M:diagnose(s)
       local st = r.staff_member
       local inside = 0
       for _ in pairs(r.humanoids or {}) do inside = inside + 1 end
-      self.log(string.format("diag gp#%d door %s,%s active %s: doctor %s, inside %d, queue %d (size %d, expected %d,"
+      self.log(fmt("diag gp#%d door %s,%s active %s: doctor %s, inside %d, queue %d (size %d, expected %d,"
           .. " max %s)", r.id, tostring(r.door and r.door.tile_x), tostring(r.door and r.door.tile_y),
-          tostring(r.is_active), st and (act(st) .. " fatigue " .. string.format("%.2f", st.attributes.fatigue or 0)) or "none",
+          tostring(r.is_active), st and (act(st) .. " fatigue " .. fmt("%.2f", st.attributes.fatigue or 0)) or "none",
           inside, q and q:reportedSize() or -1, q and q:size() or -1, q and q:expectedSize() or -1,
           tostring(q and q.max_size)))
     end
@@ -4468,7 +5724,7 @@ function M:diagnose(s)
   local vl = {}
   for k, v in pairs(gpv) do vl[#vl + 1] = k .. ":" .. v end
   table.sort(vl)
-  self.log(string.format("diag patients %d, diagnosed %d, progress %.2f; gp visits %s; %s", n, diag,
+  self.log(fmt("diag patients %d, diagnosed %d, progress %.2f; gp visits %s; %s", n, diag,
       n > 0 and prog / n or 0, table.concat(vl, " "), table.concat(list, " ")))
   local docs = {}
   for _, st in ipairs(hosp.staff) do
@@ -4486,6 +5742,21 @@ end
 --------------------------------------------------------------------------------
 
 --! Called from Bot:think twice a second.
+--! Off its turn (Bot:hospitalTurn: another bot of its hospital runs it
+--! now), once a game day: only what somebody asked this bot for, so that
+--! nobody waits a month for it: staff for an ally (M:sendAskedStaff) and a
+--! team mate's wishes.
+function M:requests()
+  if not next(self.wishes) and not next(self.hire_for or {}) then return end
+  local day = self.bot:gameDay()
+  if day < (self.next_request or 0) then return end
+  self.next_request = day + 1
+  local s = self:assess()
+  self.s = s
+  if self:sendAskedStaff(s) or not next(self.wishes) then return end
+  self:doProject(s, true)
+end
+
 function M:think()
   local bot = self.bot
   local day = bot:gameDay()
@@ -4512,8 +5783,14 @@ function M:think()
   -- Failing its objectives: a review by the model, and a word to the allies.
   self:rescue(s)
   if s.hosp.mp_place then return end -- out of the race (or won): no more building
-  if not s.hosp.opened and s.staffed_desks > 0 and s.rooms.gp and (s.staff.Doctor or 0) > 0 and
-      not bot:sharesWithPerson() then
+  -- (Sharing a person's hospital: once it may answer the faxes, it opens
+  -- it too, from mid-January, if the person has not. Jan, 2026-11-28.)
+  local person = bot:sharesWithPerson()
+  local opens = not person or (bot:mayDo("faxes") and s.day >= OPEN_BY_DAY)
+  -- (Its own hospital opens once its desk has a receptionist, on the first
+  -- day; the GP's office and its doctor follow. Argus, 2026-11-30.)
+  local ready = s.staffed_desks > 0 and (not person or (s.rooms.gp and (s.staff.Doctor or 0) > 0))
+  if not s.hosp.opened and ready and opens then
     bot:openHospital()
   end
   if s.month ~= self.last_month then

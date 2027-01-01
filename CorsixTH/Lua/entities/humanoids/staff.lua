@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-corsixth.require("announcer")
+cth_require("announcer")
 
 local AnnouncementPriority = _G["AnnouncementPriority"] --[[@as AnnouncementPriority]]
 local Humanoid = _G['Humanoid'] ---@type Humanoid
@@ -267,7 +267,6 @@ function Staff:fire()
   self:setDynamicInfoText(_S.dynamic_info.staff.actions.fired)
   self.fired = true
   self.going_home = true
-  self.hospital:changeReputation("kicked")
   self:despawn()
   self.hover_cursor = nil
   self.hospital:announceStaffLeave(self)
@@ -564,6 +563,12 @@ end
 -- Sets the Hospital for a member of staff
 --!param hospital (Hospital) - hospital to assign to member of staff
 function Staff:setHospital(hospital)
+  -- A handyman's plot is his hospital's land: one who moves to another
+  -- hospital (multiplayer) looks after all of its land. (He kept the old
+  -- plot, found no tile to go to there and froze the game, Argus 2026-11-23.)
+  if self.parcelNr and self.parcelNr ~= 0 and hospital ~= self.hospital then
+    self.parcelNr = 0
+  end
   Humanoid.setHospital(self, hospital)
   self:updateDynamicInfo()
 end
@@ -632,10 +637,26 @@ function Staff:isIdle()
     -- In the corridor and not on_call (e.g. watering or going to room).
     if class.is(self, Handyman) then return not self.on_call end
 
-    -- The staff is free, unless going back to the training/research.
+    -- The staff is free, unless going back to the training/research: on the
+    -- way into it. (Sent out of it while it was edited, or with no place left
+    -- in it, a doctor wandered with it as his last room for good: never free,
+    -- so no call took him, and the meander that sends him back only runs for
+    -- free staff. A multiplayer bot's training room, edited for a plant,
+    -- left 22 doctors wandering beside six GP's offices with nobody in them,
+    -- Argus 2026-11-30.)
+    -- (Only while that room has a door on the map: one being edited or
+    -- deleted has none, and its entrance could not be looked up, which
+    -- stopped every game at the end of the day: eu2, 2026-12-13.)
     room = self.last_room
-    if room and (room.room_info.id == "training" or room.room_info.id == "research") then
-      return false
+    local door = room and room.door
+    if door and door.tile_x and door.tile_y and
+        (room.room_info.id == "training" or room.room_info.id == "research") then
+      local x, y = room:getEntranceXY(true)
+      for _, action in ipairs(self.action_queue or {}) do
+        if action.name == "walk" and action.is_entering and action.x == x and action.y == y then
+          return false
+        end
+      end
     end
 
     return true

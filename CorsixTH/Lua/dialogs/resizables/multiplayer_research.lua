@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -28,7 +28,9 @@ class "UIMultiplayerResearch" (UIResizable)
 ---@operator call: UIMultiplayerResearch
 local UIMultiplayerResearch = _G["UIMultiplayerResearch"] ---@type UIMultiplayerResearch
 
-local col = {
+-- The window's greens; in a game with a hospital each, in the other
+-- player's colour (MultiplayerSession.windowColours).
+local GREEN = {
   bg             = Colours.PanelDefault,
   button         = Colours.PanelDefault,
   setting        = Colours.Setting,
@@ -40,13 +42,13 @@ local col = {
 local WIDTH = 420
 local ROWS = 8
 local ROW_H = 23
-local BAR_X, BAR_W = 20, 260 -- the price bar, in window coordinates
+local BAR_X, BAR_W = 20, 260 -- the price slider, in window coordinates
 
 --!param target (Hospital) optional; the hospital to offer to (default: the next one)
 function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   local S = _S.multiplayer_window
-  local height = 40 + 30 + ROWS * (ROW_H + 2) + 35 + 40 + 40 + 40
-  self:UIResizable(ui, WIDTH, height, col.bg)
+  local height = 40 + ROWS * (ROW_H + 2) + 5 + 38 + 30 + 75
+  self:UIResizable(ui, WIDTH, height, GREEN.bg)
   self.esc_closes = true
   self.resizable = false
   self.on_top = true
@@ -55,6 +57,8 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   self.world = ui.app.world
   self.hospital = ui.hospital
   self.target = target or self:_nextTarget(nil)
+  local col = MultiplayerSession.windowColours(GREEN, self.world, self.target)
+  self:setColour(col.bg)
   self.selected = {}
   self.page = 1
   self.price = 0
@@ -62,13 +66,15 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   self.min_price = self.target and self.world:mpRivals(self.hospital, self.target) and
       MultiplayerSession.RIVAL_MIN_PRICE or 0
 
-  local title = self.target and S.research_caption:format(self.target.name) or S.trade_alone
-  self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(title).lowered = true
   if not self.target then
+    self:addBevelPanel(20, 10, WIDTH - 40, 20, col.title):setLabel(S.trade_alone).lowered = true
     self:addBevelPanel(WIDTH - 140, height - 45, 120, 30, col.button):setLabel(S.trade_close)
         :makeButton(0, 0, 120, 30, nil, self.close)
     return
   end
+  -- Who it goes to and the buttons to change it, as in the trade window
+  -- (Argus, 2026-11-28: one header for both, no "Next player" below).
+  self.who_panel = MultiplayerSession.addTargetHeader(self, self.target, self.previousPlayer, self.nextPlayer)
   self.items = MultiplayerSession.shareableResearch(self.hospital, self.target)
 
   -- The list (one page of ROWS) and its paging.
@@ -77,7 +83,7 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
     local y = 40 + (row - 1) * (ROW_H + 2)
     local panel = self:addBevelPanel(20, y, WIDTH - 40, ROW_H, col.setting, nil, nil, nil, col.setting_active)
     self.rows[row] = panel:makeToggleButton(0, 0, WIDTH - 40, ROW_H, nil,
-        function(window, state) window:toggleRow(row, state) end)
+        --[[persistable:mp_research_toggle_row]] function(window, state) window:toggleRow(row, state) end)
   end
   local y = 40 + ROWS * (ROW_H + 2) + 5
   self.all_button = self:addBevelPanel(20, y, 100, 28, col.setting, nil, nil, nil, col.setting_active)
@@ -86,24 +92,30 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   self.page_panel.lowered = true
   -- (The game's font has no arrows or slashes: words instead.)
   self:addBevelPanel(280, y, 55, 28, col.button):setLabel(S.research_previous)
-      :makeButton(0, 0, 55, 28, nil, function(window) window:turnPage(-1) end)
+      :makeButton(0, 0, 55, 28, nil, --[[persistable:mp_research_page_back]] function(window) window:turnPage(-1) end)
   self:addBevelPanel(345, y, 55, 28, col.button):setLabel(S.research_next)
-      :makeButton(0, 0, 55, 28, nil, function(window) window:turnPage(1) end)
+      :makeButton(0, 0, 55, 28, nil, --[[persistable:mp_research_page_more]] function(window) window:turnPage(1) end)
 
-  -- The price: a bar to drag or click, and one step down / up.
+  -- The price: a slider over the prices (the trade window's money slider;
+  -- Argus, 2026-11-28), the price beside it.
   y = y + 38
-  self.price_y = y
-  self.bar = self:addBevelPanel(BAR_X, y, BAR_W, 28, col.caption)
-  self.bar.lowered = true
+  local step = MultiplayerSession.RESEARCH_PRICE_STEP
+  self.prices = {}
+  for price = self.min_price, MultiplayerSession.RESEARCH_MAX_PRICE, step do self.prices[#self.prices + 1] = price end
+  local n = #self.prices
+  -- (The slider's knob a tenth of the bar or so: a page of that many.)
+  self.price_page = math.max(1, math.ceil(n / 9))
+  local bar = self:addBevelPanel(BAR_X, y + 4, BAR_W, 20, col.caption)
+  bar.lowered = true
+  self.price_bar = bar:makeScrollbar(col.button,
+      --[[persistable:multiplayer_research_price_slider]] function() self:_priceFromBar() end,
+      1, n + self.price_page - 1, self.price_page, 1)
+  self.price_bar.direction = "x"
+  self.price_bar:setRange(1, n + self.price_page - 1, self.price_page, 1)
   self.price_panel = self:addBevelPanel(BAR_X + BAR_W + 10, y, WIDTH - 40 - BAR_W - 10, 28, col.caption)
   self.price_panel.lowered = true
-  y = y + 34
-  self:addBevelPanel(BAR_X, y, 125, 26, col.button):setLabel("-$500")
-      :makeRepeatButton(0, 0, 125, 26, nil, function(window) window:setPrice(window.price - 500) end)
-  self:addBevelPanel(BAR_X + BAR_W - 125, y, 125, 26, col.button):setLabel("+$500")
-      :makeRepeatButton(0, 0, 125, 26, nil, function(window) window:setPrice(window.price + 500) end)
 
-  -- Offer, next player (with three or four players), close; status line.
+  -- Status line; offer, close.
   y = height - 75
   self.status_panel = self:addBevelPanel(20, y, WIDTH - 40, 22, col.bg)
   self.status_panel.lowered = true
@@ -111,10 +123,6 @@ function UIMultiplayerResearch:UIMultiplayerResearch(ui, target)
   y = height - 45
   self:addBevelPanel(20, y, 120, 30, col.button):setLabel(S.research_offer)
       :makeButton(0, 0, 120, 30, nil, self.offer)
-  if (self.world.mp_coop and self.world.mp_coop.players or 1) > 2 then
-    self:addBevelPanel(150, y, 120, 30, col.button):setLabel(S.trade_next_player)
-        :makeButton(0, 0, 120, 30, nil, self.nextPlayer)
-  end
   self:addBevelPanel(WIDTH - 140, y, 120, 30, col.button):setLabel(S.trade_close)
       :makeButton(0, 0, 120, 30, nil, self.close)
 
@@ -176,63 +184,32 @@ function UIMultiplayerResearch:toggleAll(state)
   self:_showPage()
 end
 
---! Set the price, in steps of $500 from $0 (a rival: $1,000) to $20,000.
+--! Set the price, in steps of $500 from $0 (a rival: $1,000) to $20,000,
+--! and put the slider's knob there.
 function UIMultiplayerResearch:setPrice(price)
   local S = _S.multiplayer_window
   local step = MultiplayerSession.RESEARCH_PRICE_STEP
   price = math.floor((price + step / 2) / step) * step
   self.price = math.max(self.min_price or 0, math.min(MultiplayerSession.RESEARCH_MAX_PRICE, price))
   self.price_panel:setLabel(self.price > 0 and S.research_price:format(self.price) or S.research_free)
-end
-
---! Is (x, y), in window coordinates, on the price bar?
-function UIMultiplayerResearch:_onBar(x, y)
-  return self.price_y and x >= BAR_X and x < BAR_X + BAR_W and y >= self.price_y and y < self.price_y + 28
-end
-
-function UIMultiplayerResearch:_priceAt(x)
-  self:setPrice((x - BAR_X) / BAR_W * MultiplayerSession.RESEARCH_MAX_PRICE)
-end
-
-function UIMultiplayerResearch:onMouseDown(button, x, y)
-  local s = TheApp.gfx:getUIScale()
-  if button == "left" and self:_onBar(x / s, y / s) then
-    self.dragging_price = true
-    self:_priceAt(x / s)
-    return true
+  if self.price_bar and self.prices then
+    local index = math.floor((self.price - (self.min_price or 0)) / step) + 1
+    if self.price_bar.value ~= index then
+      self.price_bar:setRange(1, #self.prices + self.price_page - 1, self.price_page, index)
+    end
   end
-  return UIResizable.onMouseDown(self, button, x, y)
 end
 
-function UIMultiplayerResearch:onMouseMove(x, y, dx, dy)
-  if self.dragging_price then
-    local s = TheApp.gfx:getUIScale()
-    self:_priceAt(x / s)
-    return true
-  end
-  return UIResizable.onMouseMove(self, x, y, dx, dy)
-end
-
-function UIMultiplayerResearch:onMouseUp(button, x, y)
-  if self.dragging_price then
-    self.dragging_price = false
-    return true
-  end
-  return UIResizable.onMouseUp(self, button, x, y)
+--! The slider moved: its place (1 = the least) is the price.
+function UIMultiplayerResearch:_priceFromBar()
+  local price = self.prices[math.max(1, math.min(#self.prices, self.price_bar.value or 1))]
+  if price then self:setPrice(price) end
 end
 
 function UIMultiplayerResearch:draw(canvas, x_, y_)
   UIResizable.draw(self, canvas, x_, y_)
   MultiplayerSession.drawTitleTabs(canvas, self, x_, y_, self.target)
-  if not self.price_y then return end
-  -- The filled part of the price bar and its handle.
-  local s = TheApp.gfx:getUIScale()
-  local x, y = self.x * s + x_, self.y * s + y_
-  local filled = math.floor((BAR_W - 8) * self.price / MultiplayerSession.RESEARCH_MAX_PRICE)
-  canvas:drawRect(canvas:mapRGB(150, 76, 206), x + (BAR_X + 4) * s, y + (self.price_y + 8) * s,
-      filled * s, 12 * s)
-  canvas:drawRect(canvas:mapRGB(246, 238, 255), x + (BAR_X + 2 + filled) * s, y + (self.price_y + 4) * s,
-      6 * s, 20 * s)
+  MultiplayerSession.drawTargetFrame(canvas, self, self.who_panel, x_, y_)
 end
 
 --! Send the offer: a command, so every peer creates it at the same step.
@@ -256,9 +233,17 @@ function UIMultiplayerResearch:offer()
   self:_showPage()
 end
 
-function UIMultiplayerResearch:nextPlayer()
+--! The player before this one (wrapping), as nextPlayer goes the other way.
+function UIMultiplayerResearch:previousPlayer()
+  local h = MultiplayerSession.stepTarget(self.world, self.target, -1,
+      function(other) return self.world:mpMayTrade(self.hospital, other) end)
+  if h then return self:nextPlayer(h) end
+end
+
+--!param target (Hospital) optional: this player instead of the next one
+function UIMultiplayerResearch:nextPlayer(target)
   local ui = self.ui
-  local target = self:_nextTarget(self.target)
+  target = target or self:_nextTarget(self.target)
   local price, selected = self.price, self.selected
   self:close()
   local window = UIMultiplayerResearch(ui, target)

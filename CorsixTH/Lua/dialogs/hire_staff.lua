@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local Window = _G['Window'] ---@type Window
+local Window = cth_require("window")
 
 class "UIHireStaff" (Window)
 
@@ -160,6 +160,7 @@ function UIHireStaff:hire()
   else
     table.remove(self.world:staffPool(self.ui.hospital)[self.category], self.current_index)
   end
+  local UIPlaceStaff = cth_require("dialogs.place_staff")
   local place_window = UIPlaceStaff(self.ui, profile, self.mouse_up_x, self.mouse_up_y)
   place_window.mp_pool_index = self.current_index -- used in multiplayer
   self.ui:addWindow(place_window)
@@ -183,9 +184,17 @@ function UIHireStaff:_mpFollow()
     else
       self.current_index = math.max(1, math.min(self.current_index, #pool))
       local was_ours = self.mp_hiring and self.mp_hiring[self.mp_shown]
+      -- Who hired them (a person or a bot of this hospital), or they left
+      -- the list: it is made anew at each month's start. (Jan, 2026-11-28,
+      -- read "Your team mate just hired that candidate" with nobody else
+      -- hiring in his hospital.) Nothing when this player hired them.
+      local session = TheApp.mp_session
+      local by = MultiplayerSession.hired_by and MultiplayerSession.hired_by[self.mp_shown]
+      if by and by == session.peer_id then was_ours = true end
       if not was_ours and pool[self.current_index] and self.ui.adviser then
-        self.ui.adviser:say({text = "Your team mate just hired that candidate. Here is the next one.",
-            priority = 5})
+        local S = _S.multiplayer_window
+        local name = by and session.peer_name and session.peer_name(by)
+        self.ui.adviser:say({text = name and S.hire_taken_by:format(name) or S.hire_gone, priority = 5})
       end
     end
     self:updateTooltips()
@@ -268,6 +277,18 @@ function UIHireStaff:draw(canvas, x, y)
   end
 end
 
+--! The big buttons beside the window on a touch screen (dialogs/touch_close.lua;
+--! Jan, 2026-12-21: "the 'Hire,' 'X' and the 'Next' button are right next to
+--! each other, it is easy to mis-click"): the person before, the next one,
+--! Hire (gold), and the cross under them, each well apart.
+function UIHireStaff:touchActions()
+  return {
+    {kind = "prev", fn = self.movePrevious},
+    {kind = "next", fn = self.moveNext},
+    {kind = "hire", text = _S.touch_controls.hire, primary = true, fn = self.hire},
+  }
+end
+
 function UIHireStaff:movePrevious()
   self:moveBy(-1)
   self.ui:tutorialStep(2, 4, 5)
@@ -338,3 +359,5 @@ function UIHireStaff:afterLoad(old, new)
     self.face_parts = TheApp.gfx:loadRaw("Face01V", 65, 1350, nil, "Data", "MPalette.dat", false, { flags = DrawFlags.Nearest })
   end
 end
+
+return UIHireStaff

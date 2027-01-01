@@ -184,7 +184,12 @@ function TrainingRoom:doStaffUseCycle(humanoid)
 end
 
 function TrainingRoom:onHumanoidEnter(humanoid)
-  if not class.is(humanoid, Doctor) then
+  -- (A room closed while waiting to be edited sends everybody out, doctors
+  -- too: the editor opens only once it is empty. A doctor put back into it
+  -- sat down and stayed, so it never emptied and the edit waited for good;
+  -- Jan's game on eu1, 2026-12-16. Their last room stays this one: the
+  -- meander takes them back once it is open again.)
+  if not class.is(humanoid, Doctor) or not self.is_active then
     -- use default behavior for staff other than doctors
     return Room.onHumanoidEnter(self, humanoid)
   end

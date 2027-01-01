@@ -18,8 +18,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local UIResizable = _G['UIResizable'] ---@type UIResizable
-local Window = _G['Window'] ---@type Window
+local UIResizable = cth_require("dialogs.resizable")
+local Window = cth_require("window")
 
 --! Custom key bindings
 class "UIHotkeyAssign" (UIResizable)
@@ -28,40 +28,47 @@ class "UIHotkeyAssign" (UIResizable)
 ---@operator call: UIHotkeyAssign
 local UIHotkeyAssign = _G["UIHotkeyAssign"] ---@type UIHotkeyAssign
 
+--! Child window for setting key bindings
+class "UIHotkeyAssignKeyPane" (Window)
+
+---@class UIHotkeyAssignKeyPane: Window
+---@operator call: UIHotkeyAssignKeyPane
+local UIHotkeyAssignKeyPane = _G["UIHotkeyAssignKeyPane"] ---@type UIHotkeyAssignKeyPane
+
 local col_bg = {
-  red = 154,
-  green = 146,
-  blue = 198,
+  red = 107,
+  green = 158,
+  blue = 97,
 }
 
 local col_hotkeybox = {
-  red = 81,
-  green = 76,
-  blue = 150,
+  red = 52,
+  green = 98,
+  blue = 46,
 }
 
 local col_hotkeybox_lowered = {
-  red = 41,
-  green = 36,
-  blue = 90,
+  red = 26,
+  green = 58,
+  blue = 22,
 }
 
 local col_highlight = {
-  red = 174,
-  green = 166,
-  blue = 218,
+  red = 127,
+  green = 178,
+  blue = 117,
 }
 
 local col_shadow = {
-  red = 134,
-  green = 126,
-  blue = 178,
+  red = 87,
+  green = 138,
+  blue = 77,
 }
 
 local col_caption = {
-  red = 174,
-  green = 166,
-  blue = 218,
+  red = 127,
+  green = 178,
+  blue = 117,
 }
 
 local hotkey_backup = {}
@@ -529,13 +536,14 @@ function UIHotkeyAssign:buttonAccept()
   hotkeys_backedUp = false
 
   self:close()
+  local UIOptions = cth_require("dialogs.resizables.options")
   local window = UIOptions(self.ui, "menu")
   self.ui:addWindow(window)
 end
 
 function UIHotkeyAssign:buttonDefaults()
   -- Copy the default hotkeys into the app's current hotkey table.
-  self.app.hotkeys = corsixth.require("config_finder").hotkeys_defaults()
+  self.app.hotkeys = cth_require("config_finder").hotkeys_defaults()
 
   -- Reload all hotkey boxes' text.
   for _, v in pairs(self.key_windows) do
@@ -549,6 +557,7 @@ function UIHotkeyAssign:buttonCancel()
   hotkeys_backedUp = false
 
   self:close()
+  local UIOptions = cth_require("dialogs.resizables.options")
   local window = UIOptions(self.ui, "menu")
   self.ui:addWindow(window)
 end
@@ -556,6 +565,7 @@ end
 function UIHotkeyAssign:close()
   UIResizable.close(self)
   if self.mode == "menu"  then
+    local UIOptions = cth_require("dialogs.resizables.options")
     self.ui:addWindow(UIOptions(self.ui, "menu"))
   end
 end
@@ -570,13 +580,6 @@ function UIHotkeyAssign:showKeyPane(pane)
     v.button:setToggleState(k == pane)
   end
 end
-
---! Child window for setting key bindings
-class "UIHotkeyAssignKeyPane" (Window)
-
----@class UIHotkeyAssignKeyPane: Window
----@operator call: UIHotkeyAssignKeyPane
-local UIHotkeyAssignKeyPane = _G["UIHotkeyAssignKeyPane"] ---@type UIHotkeyAssignKeyPane
 
 function UIHotkeyAssignKeyPane:UIHotkeyAssignKeyPane(x, y, ui, key_options, app_hotkeys)
   self:Window()
@@ -640,3 +643,5 @@ function UIHotkeyAssignKeyPane:resetAllButtonText(app_hotkeys)
     self.hotkey_buttons[k]:setText(string.upper(array_join(app_hotkeys[k], "+")))
   end
 end
+
+return UIHotkeyAssign

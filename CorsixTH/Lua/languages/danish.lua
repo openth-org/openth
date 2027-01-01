@@ -2647,23 +2647,23 @@ confirmation.music_warning = "Før du  vælger at bruge mp3'er til musikken i sp
 menu_options_wage_increase.deny = "    AFVIS "
 menu_options_wage_increase.grant = "    TILLAD "
 tooltip.audio_window.audio_button = "Slå alle lyde til og fra i spillet "
-tooltip.audio_window.audio_toggle = "Slå til og fra"
+tooltip.audio_window.audio = "Slå til og fra"
 tooltip.options_window.folder = "Mappeindstillinger"
 tooltip.options_window.customise = "Flere indstillinger som du kan ændre for at tilpasse din spiloplevelse."
 tooltip.update_window.download = "Gå til downloadsiden for den nyeste version af CorsixTH"
 tooltip.update_window.ignore = "Ignorer denne opdatering for nu. Du vil blive påmindet igen næste gang du åbner CorsixTH"
-tooltip.folders_window.browse_font = "Led efter en anden skrifttype fil ( nuværende placering: %1% )"
-tooltip.folders_window.screenshots_location = "Normalt er skærmbilleder gemt i samme mappe som konfigurationsfilen. Hvis du gerne vil have skærmbilleder gemt et andet sted, skal du blot navigere til den pågældende mappe."
+tooltip.folders_window.browse_font = "Led efter en anden skrifttype fil"
+tooltip.folders_window.screenshots = "Normalt er skærmbilleder gemt i samme mappe som konfigurationsfilen. Hvis du gerne vil have skærmbilleder gemt et andet sted, skal du blot navigere til den pågældende mappe."
 tooltip.folders_window.reset_to_default = "Gendan biblioteket til standard placeringen ( %1% )"
 tooltip.folders_window.back = "Luk denne menu og gå tilbage til indstillinger"
 tooltip.folders_window.browse = "Find placering af mappe"
-tooltip.folders_window.browse_screenshots = "Find en anden mappe til dine skærmbilleder ( nuværende placering: %1% ) "
-tooltip.folders_window.browse_music = "Find en anden mappe til dine lydfiler ( nuværende placering: %1% ) "
+tooltip.folders_window.browse_screenshots = "Find en anden mappe til dine skærmbilleder"
+tooltip.folders_window.browse_music = "Find en anden mappe til dine lydfiler"
 tooltip.folders_window.no_font_specified = "Du har ikke valgt en skrifttype-placering endnu!"
 tooltip.folders_window.not_specified = "Du har ikke valgt en mappeplacering endnu!"
-tooltip.folders_window.browse_saves = "Find en anden mappe til din gemte spil ( nuværende placering %1% ) "
+tooltip.folders_window.browse_saves = "Find en anden mappe til din gemte spil"
 tooltip.folders_window.default = "Standard lokation"
-tooltip.folders_window.data_location = "Placeringen af den originale Theme Hospital installation som kræves for at køre CorsixTH"
+tooltip.folders_window.theme_hospital_install = "Placeringen af den originale Theme Hospital installation som kræves for at køre CorsixTH"
 tooltip.customise_window.back = "Luk denne menu og gå tilbage til indstillinger"
 tooltip.customise_window.movies = "Global film kontrol, dette vil tillade dig at deaktivere alle film"
 update_window.caption = "Ny opdatering klar!"
@@ -2672,13 +2672,13 @@ update_window.current_version = "Nuværende Version:"
 update_window.download = "Gå til downloadsiden"
 update_window.ignore = "Spring over og gå til hovedmenu"
 errors.disable_fractured_bones_females = "NOTE: Animationen for kvindelige patienter med brækkede knogler er ikke perfekt"
-folders_window.data_label = "TH Data"
+folders_window.theme_hospital_install = "TH Data"
 folders_window.music_location = "Vælg mappen du vil bruge til dit musik"
-folders_window.music_label = "MP3'er"
+folders_window.audio_music = "MP3'er"
 folders_window.caption = "Mappe placeringer"
-folders_window.screenshots_label = "Skærmbilleder"
-folders_window.font_label = "Skrifttype"
-folders_window.savegames_label = "Gemte spil"
+folders_window.screenshots = "Skærmbilleder"
+folders_window.unicode_font = "Skrifttype"
+folders_window.savegames = "Gemte spil"
 folders_window.back = "Tilbage"
 folders_window.savegames_location = "Vælg mappen du vil bruge til dine gemte spil"
 folders_window.screenshots_location = "Vælg mappen du vil bruge til dine skærmbilleder"
@@ -2723,6 +2723,7 @@ menu_player_count.players_5 = "  5 SPILLERE  "
 menu_player_count.players_6 = "  6 SPILLERE  "
 menu_player_count.players_7 = "  7 SPILLERE  "
 menu_player_count.players_8 = "  8 SPILLERE  "
+multiplayer_window.add_assistant_short = "+ Tilföj assistent"
 multiplayer_window.add_bot = "venter på en spiller... (klik: tilföj en bot)"
 multiplayer_window.ask_amount = "Belöb: $%d"
 multiplayer_window.ask_asked = "Spurgt. Venter på svar."
@@ -2737,6 +2738,22 @@ multiplayer_window.ask_no_money_asker_note = "%s kunne ikke betale dig."
 multiplayer_window.ask_no_money_note = "Du kan ikke betale $%d."
 multiplayer_window.ask_pay = "Betal $%d"
 multiplayer_window.ask_sent_note = "Du bad om $%d fra %s. Venter på svar."
+multiplayer_window.ask_staff_caption = "Anmodning fra %s"
+multiplayer_window.ask_staff_line = "%s beder dig om denne medarbejder:"
+multiplayer_window.ask_staff_for_line = "Til %s, rummet %s:"
+multiplayer_window.ask_staff_send = "Send"
+multiplayer_window.ask_staff_keep = "Behold"
+multiplayer_window.ask_staff_sent_note = "Du bad %s om %s. Venter på svar."
+multiplayer_window.ask_staff_declined_note = "%s beholder %s."
+multiplayer_window.ask_staff_button = "Anmod om"
+multiplayer_window.ask_staff_price_banner = "DE BETALER DIG: $%d, kun hvis du sender"
+multiplayer_window.ask_staff_confirm_free = "Bede %s om at sende dig %s, gratis?"
+multiplayer_window.ask_staff_confirm_price = "Bede %s om at sende dig %s for $%d? Du betaler kun, hvis vedkommende bliver sendt."
+multiplayer_window.assistant_named = "%s (assistent for %s)"
+multiplayer_window.assistant_starting = "starter..."
+multiplayer_window.assistant_no = "nej"
+multiplayer_window.assistant_yes = "ja"
+multiplayer_window.assistants_caption = "Assistent"
 multiplayer_window.auction_back = "Tilbage til auktionen"
 multiplayer_window.auction_bid = "Byd $%d"
 multiplayer_window.auction_borrow_tooltip = "Lån $5,000 af banken"
@@ -2747,9 +2764,11 @@ multiplayer_window.auction_going_twice = "Anden gang..."
 multiplayer_window.auction_leader = "Höjeste bud: $%d, %s"
 multiplayer_window.auction_leading = "Du förer. Vent på de andre."
 multiplayer_window.auction_loan = "$%d, lån $%d"
+multiplayer_window.auction_loan_note = "Banken lånte dig $%d til at betale for grund %d."
 multiplayer_window.auction_loan_tooltip = "Din saldo og dit banklån"
 multiplayer_window.auction_no_money = "Du har ikke råd til næste bud."
 multiplayer_window.auction_no_money_loan = "Du har ikke råd til næste bud: lån penge med + nedenfor."
+multiplayer_window.auction_not_paid = "Grund %d blev ikke solgt: %s kunne ikke betale buddet på $%d."
 multiplayer_window.auction_not_sold = "Grund %d blev ikke solgt."
 multiplayer_window.auction_out = "ude"
 multiplayer_window.auction_pass = "Udgå"
@@ -2791,6 +2810,7 @@ multiplayer_window.chat_to_team = "Til holdet:"
 multiplayer_window.chat_to_allies = "Til allierede:"
 multiplayer_window.chat_allies_in = "%s (til allierede): %s"
 multiplayer_window.chat_allies_out = "Til allierede: %s"
+multiplayer_window.choose_level_first = "Vælg først en bane eller et gemt spil."
 multiplayer_window.clear_destroyed_room = "Ryd det ödelagte rum væk for $%d? Pladsen er så fri til noget andet."
 multiplayer_window.colour_names[1] = "Gul"
 multiplayer_window.colour_names[2] = "Röd"
@@ -2806,19 +2826,21 @@ multiplayer_window.continue_save = "Fortsæt: %s"
 multiplayer_window.continuing = "gemt %s"
 multiplayer_window.create = "Opret"
 multiplayer_window.data_mismatch_help = "Denne servers Theme Hospital-filer er fra en anden udgave af spillet end dine (banerne og multiplayer-kortene er forskellige), og spil med begge ville ikke forblive ens. Peg CorsixTH på den samme udgave som serverens (Indstillinger, Mappeindstillinger, Theme Hospital-placering), for eksempel GOG-versionen, og forbind igen."
+multiplayer_window.demo_not_supported = "Du bruger demoversionen af Theme Hospital. Denne server starter hvert spil fra sin egen kopi af det fulde spil, som demoen ikke kan åbne. For at spille online skal du pege OpenTH på det fulde spil (GOG, Steam, EA-appen eller den originale cd) under Indstillinger, Mappeindstillinger, Theme Hospital-placering, og forbinde igen."
 multiplayer_window.disconnect = "Afbryd"
 multiplayer_window.download = "Hent %s fra GitHub"
 multiplayer_window.emergency_refused = "At afvise nödsituationen kostede hospitalet %d omdömme."
 multiplayer_window.encrypted = "Krypteret forbindelse (TLS)"
 multiplayer_window.every_plot_auctioned = "alle grunde på auktion"
 multiplayer_window.game_options = "Spilindstillinger"
+multiplayer_window.get_version = "Hent serverens version af spillet (%s)"
 multiplayer_window.goal_limit = "grænse:"
-multiplayer_window.goal_other.balance = "%s: saldo $%d (%s $%d)"
-multiplayer_window.goal_other.num_cured = "%s: %d patienter helbredt (%s %d)"
-multiplayer_window.goal_other.percentage_cured = "%s: %d%% af patienterne helbredt (%s %d%%)"
-multiplayer_window.goal_other.percentage_killed = "%s: %d%% af patienterne döde (%s %d%%)"
-multiplayer_window.goal_other.reputation = "%s: omdömme %d (%s %d)"
-multiplayer_window.goal_other.value = "%s: hospitalets værdi $%d (%s $%d)"
+multiplayer_window.goal_other.balance = "%s: saldo (%s $%d), nu $%d"
+multiplayer_window.goal_other.num_cured = "%s: helbredte patienter (%s %d), indtil nu %d"
+multiplayer_window.goal_other.percentage_cured = "%s: helbredte patienter (%s %d%%), nu %d%%"
+multiplayer_window.goal_other.percentage_killed = "%s: döde patienter (%s %d%%), nu %d%%"
+multiplayer_window.goal_other.reputation = "%s: omdömme (%s %d), nu %d"
+multiplayer_window.goal_other.value = "%s: hospitalets værdi (%s $%d), nu $%d"
 multiplayer_window.goal_target = "mål:"
 multiplayer_window.goals_done = "nået"
 multiplayer_window.goals_failed_other = "%s har ikke nået denne banes mål. Hjælp med at komme på fode igen inden udgangen af næste år (penge eller personale), ellers taber hele holdet."
@@ -2834,10 +2856,13 @@ multiplayer_window.helpers_on = "Allierede bots bygger: til"
 multiplayer_window.hold_left = "Spillet fortsætter senest om %s."
 multiplayer_window.hold_win = "Venter på, at %s svarer på faxen..."
 multiplayer_window.hold_year = "Venter på, at %s lukker årsrapporten..."
+multiplayer_window.hold_brief = "Venter på, at %s lukker briefingen..."
 multiplayer_window.is_ready = "klar"
 multiplayer_window.join = "Deltag"
 multiplayer_window.keep_playing = "Spil videre"
 multiplayer_window.kick_player = "Fjern %s fra rummet"
+multiplayer_window.move_to_hospital = "Flyt til hospital %d (byt med %s)"
+tooltip.multiplayer_window.move_hospital = "Højreklik: flyt til et hospital, som en bot spiller"
 multiplayer_window.kicked = "%s, rummets vært, fjernede dig fra rummet."
 multiplayer_window.leave = "Forlad rum"
 multiplayer_window.level = "Bane %d"
@@ -2852,12 +2877,29 @@ multiplayer_window.level7_race_won = "%s reddede först alle patienter i löbets
 multiplayer_window.level7_rat_bounty = "Rottepræmie"
 multiplayer_window.level7_trick_of_month = "Månedens trick: %s koster det halve, til måneden er slut."
 multiplayer_window.level7_truce_over = "Våbenhvilen er forbi: beskidte tricks kan köbes fra nu af (MULTIPLAYER > BESKIDTE TRICKS)."
+multiplayer_window.level_chosen = "Bane %d: %s, op til %d spillere"
 multiplayer_window.level_intro_6 = "Emergency! Hospitalerne i denne by tager imod alle nödsituationer, som helikopteren kan flyve ind. Det förste år kommer den fire gange om måneden, til hvert af dine hospitaler på skift: oppustnings- og psykiatritilfælde fra februar (og nogle få til apoteket), operationstilfælde fra maj, slappe tunger og knoglebrud fra juni. I maj får alle hospitaler patienter med slap tunge, så forsk i tungeklinikken i god tid. At afvise en nödsituation koster omdömme, men det tilgives mere end ellers at miste patienter i dem, og du kan henvise nödpatienter til en vens hospital, som kan helbrede dem. Mens nödsituationerne varer, kommer der færre patienter af sig selv; fra andet år kommer der flere, og hver anden eller tredje måned fejer epidemier gennem alle hospitaler. Rotter trives også her. Ansæt konsulenter, mens du kan: fra niende måned söger kun praktikanter arbejde. For at vinde skal hvert hospital have et omdömme på 550, $60,000 i banken, 150 helbredte patienter, en helbredelsesprocent på 40 og den hospitalsværdi, der vises i statusvinduet."
 multiplayer_window.level_intro_7 = "Cutthroat. Alle hospitaler i denne by vil være de bedste, og ingen spiller fair. Der er våbenhvile til marts; derefter åbner de beskidte tricks måned for måned: först rotteangreb, smædekampagner og defekte kedler, fra juni onde pedeller, epidemier og spionage, fra september tvungne nödsituationer og headhuntere, og fra andet år den stærkeste udgave af hvert trick. Hver måned sælges ét trick til halv pris, hospitalet længst bagud betaler halv pris for dem alle, og lederen betaler det halve mere. Det er værd at kæmpe om: jobmesser i april, oktober, næste april og næste oktober bringer kirurger, psykiatere, forskere og konsulenter på ansættelseslisten, först til mölle. I august, februar og den næste august får alle hospitaler den samme nödsituation på én gang, og den förste, der redder alle patienter, får $10,000 og omdömme. Den förste, der opdager röntgenapparatet, skanneren eller blodmaskinen, får også $10,000 (stjålne planer tæller ikke), og hvert kvartal får det hospital, der helbredte flest patienter, omdömme. Rotter sendt af en rival giver $100 stykket, når de skydes. Maskiner slides hurtigere her, og fire jordskælv ryster byen, hvert stærkere end det forrige. For at vinde skal et hospital have et omdömme på 650, $150,000 i banken, 300 helbredte patienter, en helbredelsesprocent på 55 og den hospitalsværdi, der vises i statusvinduet. Med fire spillere er byen Matroftts kort."
 multiplayer_window.level_intro_8 = "Team Town, Matroftts kort, er lavet til to mod to: de fire hospitaler ligger parvis midt i byen, holdkammerater side om side, med masser af jord til salg på alle sider. Sæt venner på samme hold og dyst mod det andet par. For at vinde skal hvert hospital have et omdömme på 650, $100,000 i banken, 200 helbredte patienter, en helbredelsesprocent på 50 og den hospitalsværdi, der vises i statusvinduet. Med to eller tre spillere spilles der på en anden bys kort."
 multiplayer_window.level_intro_9 = "Korsvejen, Matroftts kort, har plads til otte: byen er inddelt i tre rækker af tre, med otte hospitaler, der allerede har mure, omkring fire små grunde til salg i midten, hvor stierne krydser hinanden. De fire hjørnehospitaler er lidt større. Med fire spillere eller færre bliver kun hjørnerne taget, og de andre hospitaler er også til salg. Patienterne kommer ind fra alle byens kanter. For at vinde skal hvert hospital have et omdømme på 650, $150.000 i banken, 300 helbredte patienter, en helbredelsesrate på 55 procent og den hospitalsværdi, der vises i statusrapporten."
-multiplayer_window.level_intro_everest = "Mount Everest. Seks bydele ligger ved foden af verdens höjeste bjerg, tre nord for det gamle torv og tre syd for det, alle anlagt ens. Hver spiller begynder med et hospital i et bydel; de fem mindre bygninger omkring det er til salg, og det er fire store bygninger ved torvet og de fire huse på det også, så regn med at byde mod naboerne om grunde på auktion. To gange om året, i april og oktober, bringer klatresæsonen omkring hundrede ekstra patienter til hvert hospital i löbet af en måned: gör plads i venteområderne. Bjerget er uroligt: et jordskælv ryster dalen hver tredje måned de förste fire år, lidt kraftigere hvert år, så hold dine viceværter i gang. Ansæt konsulenter, mens du kan. Dalens medicinske universitet holder ikke det förste år, og fra andet år til slutningen af det tredje söger kun praktikanter arbejde; et undervisningslokale gör forskellen. Rum og forskning går til kampagnens niveau 9: alt undtagen DNA-reparatören og geléformeren. For at vinde skal hvert hospital have et omdömme på 650, $150.000 i banken, 450 helbredte patienter, en helbredelsesrate på 50 procent og den hospitalsværdi, der vises i statusrapporten. Med to til fire spillere tages hjörnebydelene, og de andre start-hospitaler er også til salg."
+multiplayer_window.level_intro_everest = "Mount Everest. Seks bydele ligger ved foden af verdens höjeste bjerg, tre nord for det gamle torv og tre syd for det, alle anlagt ens. Hver spiller begynder med et hospital i et bydel; de fem mindre bygninger omkring det er til salg, og det er fire store bygninger ved torvet og de fire huse på det også, så regn med at byde mod naboerne om grunde på auktion. Bjerget er uroligt: et jordskælv ryster dalen hver fjerde måned de første fire år, lidt kraftigere hvert år, så hold dine viceværter i gang. Hvert jordskælv udlöser laviner på skråningerne: i ti dage efter hovedskælvet kommer tilskadekomne bjergbestigere ned til hvert hospital, flere efter et kraftigere skælv, så gör plads i venteområderne. Når jordskælvene er forbi, bringer klatresæsonen omkring hundrede ekstra patienter hver april og oktober. Ansæt konsulenter, mens du kan. Dalens medicinske universitet holder ikke det förste år, og fra andet år til slutningen af det tredje söger kun praktikanter arbejde; et undervisningslokale gör forskellen. Rum og forskning går til kampagnens niveau 9: alt undtagen DNA-reparatören og geléformeren. For at vinde skal hvert hospital have et omdömme på 800, $400.000 i banken, 1.000 helbredte patienter, en helbredelsesrate på 60 procent og den hospitalsværdi, der vises i statusrapporten. Med to til fire spillere tages hjörnebydelene, og de andre start-hospitaler er også til salg."
+multiplayer_window.level_intro_specialists = "Specialists er et spil for tre hospitaler, der arbejder sammen side om side i samme gade. Hvert hospital har en rolle. Sind ansætter psykiatere, Krop ansætter kirurger og Lab ansætter forskere; læger uden speciale og alt andet personale er for alle. De rum, der kræver forskning, er fordelt mellem rollerne, så hvert hospital forsker kun i sine egne og får de andre fra sine holdkammerater. Send hinanden forskning og specialister, og henvis de patienter, I ikke kan behandle, til hinanden. Det er altid tilladt at forbedre det, I allerede har. Fra vest mod öst er hospitalerne Sind, Krop og Lab, i rækkefölgen af spillernes farver; alle får deres rolle at vide den förste dag. Spillet skal bruge alle tre hospitaler i samarbejde: fyld de tomme pladser med bots. I vinder sammen, når alle tre hospitaler har et omdömme på 700, $200.000 i banken, 300 helbredte patienter, en helbredelsesrate på 55 procent og den hospitalsværdi, der vises i statusrapporten."
+multiplayer_window.specialists_role_mind = "Sind (psykiatere)"
+multiplayer_window.specialists_role_body = "Krop (kirurger)"
+multiplayer_window.specialists_role_lab = "Lab (forskere)"
+multiplayer_window.specialists_your_role = "Dit hospital har rollen %s på dit hold. Kun du kan forske i disse rum: %s. Du kan ikke ansætte de andre specialister: bed dine holdkammerater om dem, og send dem det, de har brug for."
+multiplayer_window.specialists_team = "Dit hold: %s. Byt forskning og personale med dem, og henvis de patienter, du ikke kan behandle, til dem."
+multiplayer_window.specialists_not_yours = "Kun hospitalet med rollen %s på dit hold kan forske i dette. Bed din holdkammerat om det."
+multiplayer_window.triage_need_players = "Banen kræver 3-5 hospitaler i samarbejde: tilföj bots"
+multiplayer_window.level_intro_triage = "Triage er et spil for tre til fem hospitaler, der arbejder sammen på ét område. Det forreste hospital ved hovedvejen får alle nye patienter. Det bygger lægekonsultationerne og diagnoserummene, ansætter læger uden speciale og helbreder ingen: når en patient er diagnosticeret, går han selv over til et bageste hospital, der har rummet til hans behandling. De bageste hospitaler ligger på to sider: psykiatriens mod vest, kirurgiens mod öst. Helbredte patienter og helbredelsesraten tæller for hele holdet: 150 helbredte patienter for hvert hospital og en helbredelsesrate på 55 procent. Hvert hospital skal desuden have et omdömme på 700, $150.000 i banken og den hospitalsværdi, der vises i statusrapporten. Det forreste hospital helbreder ingen, så dets omdömme stiger ikke af sig selv: de andre kan give det noget af deres. Jordskælv rammer i april, august og december, omkring den 13.: hvert sender 70 til 80 sårede til det forreste hospital på én gang, og et lille skælv varsler det 12 dage för. Hvert nyt jordskælv giver 5 procent flere sårede end det forrige."
+multiplayer_window.triage_you_front = "Du er det forreste hospital: alle nye patienter kommer til dig. Byg lægekonsultationer og diagnoserum og ingen behandlingsrum, og ansæt læger uden speciale: når en patient er diagnosticeret, går han selv videre til det hospital, der helbreder ham."
+multiplayer_window.triage_you_back = "Du er et bageste hospital. Patienterne kommer diagnosticerede til dig fra det forreste hospital. Du helbreder i disse rum: %s. Byg dem, og også personalerummet og toiletter."
+multiplayer_window.triage_your_twin = "%s helbreder de samme sygdomme som dig: hver patient går til den af jer, der har rummet og færre patienter."
+multiplayer_window.triage_quake = "Et jordskælv! %d sårede er på vej til det forreste hospital, %s."
+multiplayer_window.triage_going = "På vej til %s"
+multiplayer_window.triage_not_yours = "Dit hospital bygger ikke de rum, som dette er til: det gör et andet hospital på dit hold."
 multiplayer_window.level_everest_season = "Klatresæsonen er begyndt! Omkring %d bjergbestigere kommer ned ad bjerget til hvert hospital denne måned, oven i de sædvanlige patienter."
+multiplayer_window.level_everest_avalanche = "Jordskælvet har udlöst laviner på bjerget! Omkring %d tilskadekomne bjergbestigere kommer ned til hvert hospital i löbet af de næste ti dage, oven i de sædvanlige patienter."
 multiplayer_window.level_everest_university_warning = "Frygtelige nyheder: dalens medicinske universitet er styrtet sammen. Der bliver ikke uddannet læger i lang tid, og fra nytår söger kun praktikanter arbejde på alle hospitaler. Ansæt de konsulenter og specialister, du har brug for, nu, og byg et undervisningslokale."
 multiplayer_window.level_everest_juniors_only = "Der er ingen uddannede læger tilbage at ansætte: indtil et nyt medicinsk universitet åbner, söger kun praktikanter arbejde. Uddan dem i dit undervisningslokale."
 multiplayer_window.level_everest_doctors_back = "Det nye medicinske universitet har åbnet dörene. Uddannede læger og konsulenter söger arbejde igen."
@@ -2888,6 +2930,7 @@ multiplayer_window.loading = "INDLÆSER..."
 multiplayer_window.locked = "  (adgangskode)"
 multiplayer_window.looking_at = "Kigger på %s"
 multiplayer_window.measuring = "Måler forbindelsen..."
+multiplayer_window.megabytes = "%s MB"
 multiplayer_window.menu_caption = "  MULTIPLAYER  "
 multiplayer_window.menu_chat = "  SEND EN BESKED (%1%)  "
 multiplayer_window.menu_colours = "  SPILLERFARVER  "
@@ -2898,9 +2941,27 @@ multiplayer_window.menu_bot_chat_all = "  ALT  "
 multiplayer_window.menu_bot_chat_auto = "  UDEN SMALLTALK FRA 3 BOTS  "
 multiplayer_window.menu_bot_chat_useful = "  UDEN SMALLTALK  "
 multiplayer_window.menu_bot_chat_off = "  FRA  "
+multiplayer_window.menu_assistant = "  ASSISTENT  "
+multiplayer_window.menu_assistant_build = "  BYGGER AFDELINGER  "
+multiplayer_window.menu_assistant_corridor = "  MØBLERER GANGENE  "
+multiplayer_window.menu_assistant_hire = "  ANSÆTTER PERSONALE (OVER 75 %)  "
+multiplayer_window.menu_assistant_replace = "  ERSTATTER PERSONALE MED BEDRE  "
+multiplayer_window.menu_assistant_faxes = "  BESVARER FAX  "
+multiplayer_window.menu_assistant_loan = "  BETALER LÅNET TILBAGE  "
+multiplayer_window.menu_assistant_auctions = "  BYDER PÅ AUKTIONER  "
+multiplayer_window.menu_assistant_plots = "  KØBER GRUNDE  "
+multiplayer_window.menu_assistant_research = "  SÆTTER FORSKNINGENS PRIORITETER  "
+multiplayer_window.menu_assistant_heating = "  REGULERER VARMEN  "
+multiplayer_window.assistant_no_building = "Spilindstillingerne for dette spil siger, at bots ikke bygger på en spillers hospital."
+multiplayer_window.new_game_caption = "Start nyt spil"
+multiplayer_window.plot_give_sold_line = "Sælges med grunden: rum %d, genstande %d."
+multiplayer_window.plot_offer_rooms_line = "Dens rum og genstande sælges først: du får grunden tom."
+multiplayer_window.plot_handover_closing_note = "Grund %d: dens rum lukker. Grunden skifter ejer, når alle har forladt dem."
+multiplayer_window.plot_handover_sold_note = "Grund %d: %d rum og %d genstande solgt for $%d."
 multiplayer_window.menu_colours_others = "  DE ANDRES FOLK  "
 multiplayer_window.menu_players = "  SPILLERE  "
 multiplayer_window.menu_research = "  DEL FORSKNING  "
+multiplayer_window.menu_team_staff = "  HOLDKAMMERATERNES PERSONALE  "
 multiplayer_window.menu_sabotage = "  BESKIDTE TRICKS  "
 multiplayer_window.menu_trade = "  HANDEL MED ANDRE SPILLERE  "
 multiplayer_window.mode_competitive = "Löb: hver mand for sig"
@@ -2977,6 +3038,10 @@ multiplayer_window.places[7] = "7."
 multiplayer_window.places[8] = "8."
 multiplayer_window.player_away_note = "%s er gået: hospitalet tæller ikke med i holdets mål, för spilleren kommer tilbage (samme rum, samme navn)."
 multiplayer_window.player_back_note = "%s er tilbage: hospitalet tæller igen med i holdets mål."
+multiplayer_window.player_away_bots_note = "%s er gået: assistenten driver hospitalet, indtil de kommer tilbage (samme rum, samme navn)."
+multiplayer_window.player_back_bots_note = "%s er tilbage og driver selv hospitalet igen."
+multiplayer_window.hire_gone = "Den kandidat er ikke længere på listen. Her er den næste."
+multiplayer_window.hire_taken_by = "%s har lige ansat den kandidat. Her er den næste."
 multiplayer_window.player_joined_game = "%s er kommet med i spillet."
 multiplayer_window.player_rejoined_game = "%s er tilbage i spillet."
 multiplayer_window.player_line = "%s%s   %s ms   %s"
@@ -3047,10 +3112,12 @@ multiplayer_window.race_placed_other = "%s har nået denne banes mål: %s plads.
 multiplayer_window.race_standing = "%s %s"
 multiplayer_window.race_standing_out = " (ude)"
 multiplayer_window.race_watch = "Se på"
+multiplayer_window.race_play_on = "Spil videre"
 multiplayer_window.race_won[1] = "Tillykke!"
 multiplayer_window.race_won[2] = "Dit hospital har nået denne banes mål: %s plads."
-multiplayer_window.race_won[3] = "De andre dyster videre om de næste pladser. Der kommer ikke flere nye patienter til dit hospital. Tilbage til lobbyen, eller se på?"
+multiplayer_window.race_won[3] = "De andre dyster videre om de næste pladser. Tilbage til lobbyen, eller spil videre? Der kommer stadig patienter til dit hospital."
 multiplayer_window.race_won_question = "De andre dyster videre om de næste pladser. Vil du tilbage til lobbyen?"
+multiplayer_window.team_won_question = "Vil du tilbage til lobbyen?"
 multiplayer_window.race_won_allies = "Du og %s klarede det! Godt gået!"
 multiplayer_window.race_won_allies_first = "Du og %s klarede det! Flot arbejde!"
 multiplayer_window.race_won_first = "Dit hospital er det förste, der har nået alle mål i %s. Du har vundet löbet!"
@@ -3061,17 +3128,19 @@ multiplayer_window.race_won_together = "I klarede det sammen! Godt gået!"
 multiplayer_window.race_won_together_first = "I klarede det sammen! Flot arbejde!"
 multiplayer_window.race_won_well_done = "Godt gået!"
 multiplayer_window.rat_attacks = "rotteangreb"
-multiplayer_window.rats_off = "Rotteangreb (löb): ikke tilladt"
-multiplayer_window.rats_on = "Rotteangreb (löb): tilladt"
+multiplayer_window.rats_off = "Rotteangreb: ikke tilladt"
+multiplayer_window.rats_on = "Rotteangreb: tilladt"
 multiplayer_window.ready = "Klar"
 multiplayer_window.rebuild_destroyed_room = "Dette rum blev ödelagt. Ryd det væk for $%d og byg det igen?"
 multiplayer_window.recommendation = "Op til %s; handlinger tager %s ms"
 multiplayer_window.refer_button = "Henvis patient"
 multiplayer_window.refer_choose = "Henvis til hvilket hospital?"
+multiplayer_window.refer_confirm = "Henvis denne patient til %s?"
 multiplayer_window.refer_fax_choice = "Henvis til et andet hospital"
 multiplayer_window.referral_cured_here_note = "Du helbredte en patient henvist af %s: +%d ekstra omdömme."
 multiplayer_window.referral_cured_note = "%s helbredte patienten, du henviste: +%d omdömme."
 multiplayer_window.refresh = "Opdater"
+multiplayer_window.remove_assistant = "Send assistenten væk"
 multiplayer_window.rep_amount = "Point: %d"
 multiplayer_window.rep_give_button = "Giv dem %d af dine omdömmepoint"
 multiplayer_window.rep_given_note = "Du gik i god for %s: du gav %d omdömmepoint."
@@ -3113,6 +3182,8 @@ multiplayer_window.research_sold_transaction = "Forskning solgt til %s"
 multiplayer_window.room_caption = "Rum: %s"
 multiplayer_window.room_hint = "Samme farve: ét hospital. Samme hold: I vinder sammen."
 multiplayer_window.room_line = "%s   %d af %d   %s   bane %s%s"
+multiplayer_window.room_map = "Kort"
+multiplayer_window.room_map_caption = "Rummets kort: hvem spiller hvor"
 multiplayer_window.rooms_caption = "Rum på %s"
 multiplayer_window.sabotage_again = "Klik på L%d igen for at köbe det for $%d."
 multiplayer_window.sabotage_alone = "Der er ingen rival tilbage at spille tricks på."
@@ -3121,7 +3192,7 @@ multiplayer_window.sabotage_boiler = "Defekt kedel"
 multiplayer_window.sabotage_boiler_notice = "Kedlen er gået i stykker, og det var ikke et uheld. Dine pedeller reparerer den: jo flere, jo hurtigere."
 multiplayer_window.sabotage_caption = "Beskidte tricks mod %s"
 multiplayer_window.sabotage_caught = "Du smed en pedel ud, som ikke var din: %s sendte ham. Han går tilbage til dem."
-multiplayer_window.sabotage_caught_owner = "%s fangede din onde pedel. Han kommer tilbage og arbejder for dig."
+multiplayer_window.sabotage_caught_owner = "Din onde pedel er tilbage fra %s: han lavede rod der, til de fangede ham. Han arbejder for dig igen."
 multiplayer_window.sabotage_close = "Luk"
 multiplayer_window.sabotage_done.boiler = "Kedlen hos %s er gået i stykker."
 multiplayer_window.sabotage_done.emergency = "En nödsituation er på vej til %s."
@@ -3164,9 +3235,9 @@ multiplayer_window.sabotage_levels.espionage[3] = "Kopiér to af deres forbedrin
 multiplayer_window.sabotage_levels.handyman[1] = "En pedel, der ligner deres, men ikke arbejder, i 4 måneder. Hvis de finder ham og fyrer ham, kommer han til at arbejde for dig."
 multiplayer_window.sabotage_levels.handyman[2] = "Som L1, og han smider skrald i deres gange to gange om dagen, i 3 måneder."
 multiplayer_window.sabotage_levels.handyman[3] = "Som L2, og hver 3. dag lader han som om, han reparerer en maskine, og efterlader den næsten ödelagt. Bliver i 2 måneder."
-multiplayer_window.sabotage_levels.headhunter[1] = "Deres bedste praktikant eller sygeplejerske får et bedre tilbud: de betaler 50% mere i lön inden for 10 dage eller mister vedkommende til ansættelseslisten (holdes til dig i 2 uger)."
-multiplayer_window.sabotage_levels.headhunter[2] = "Deres bedste læge får et bedre tilbud: de betaler 75% mere i lön inden for 10 dage eller mister vedkommende til ansættelseslisten (holdes til dig i 2 uger)."
-multiplayer_window.sabotage_levels.headhunter[3] = "Deres bedste konsulent eller specialist får et bedre tilbud: de fordobler lönnen inden for 10 dage eller mister vedkommende til ansættelseslisten (holdes til dig i 2 uger)."
+multiplayer_window.sabotage_levels.headhunter[1] = "En af deres praktikanter eller sygeplejersker (du vælger) får et bedre tilbud: de betaler 50% mere i lön inden for 10 dage, ellers kommer vedkommende og arbejder for dig."
+multiplayer_window.sabotage_levels.headhunter[2] = "En af deres læger (du vælger) får et bedre tilbud: de betaler 75% mere i lön inden for 10 dage, ellers kommer vedkommende og arbejder for dig."
+multiplayer_window.sabotage_levels.headhunter[3] = "En af deres konsulenter eller specialister (du vælger) får et bedre tilbud: de fordobler lönnen inden for 10 dage, ellers kommer vedkommende og arbejder for dig."
 multiplayer_window.sabotage_levels.rats[1] = "5 rotter flytter ind. Mens de render rundt, koster de dem op til 1 omdömme om dagen (op til 30 dage), indtil de er skudt."
 multiplayer_window.sabotage_levels.rats[2] = "10 rotter flytter ind. Mens de render rundt, koster de dem op til 2 omdömme om dagen (op til 30 dage), indtil de er skudt."
 multiplayer_window.sabotage_levels.rats[3] = "20 rotter flytter ind. Mens de render rundt, koster de dem op til 3 omdömme om dagen (op til 30 dage), indtil de er skudt."
@@ -3176,7 +3247,6 @@ multiplayer_window.sabotage_levels.smear[3] = "Dårlig presse i 3 måneder: halv
 multiplayer_window.sabotage_locked_tooltip = "På denne bane kan det köbes fra måned %d i spillet."
 multiplayer_window.sabotage_next = "Næste rival"
 multiplayer_window.sabotage_off_tooltip = "Værten har ikke tilladt dette trick i dette spil (spilindstillinger)."
-multiplayer_window.sabotage_pick = "Klik på et niveau for at se, hvad det gör. Klik igen for at köbe det."
 multiplayer_window.sabotage_rats = "Rotteangreb"
 multiplayer_window.sabotage_rats_notice = "Rotter! En sværm er flyttet ind på hospitalet. Mens de render rundt, koster de omdömme hver dag: klik på dem for at skyde dem."
 multiplayer_window.sabotage_rats_reminder = "%d rotter render stadig rundt på hospitalet og koster omdömme hver dag."
@@ -3186,11 +3256,22 @@ multiplayer_window.sabotage_sent = "Bestilt. Du betaler, når det er gjort."
 multiplayer_window.sabotage_smear = "Smædekampagne"
 multiplayer_window.sabotage_smear_notice = "Dårlig presse: en smædekampagne mod hospitalet holder nogle patienter væk i %d måned(er)."
 multiplayer_window.sabotage_smear_over = "Smædekampagnen er forbi: patienterne kommer til hospitalet som för."
+multiplayer_window.sabotage_smear_done = "Din smædekampagne mod %s er slut: %d patienter tog til andre hospitaler i stedet."
 multiplayer_window.sabotage_spy_caption = "Spionér på %s: vælg %d"
 multiplayer_window.sabotage_spy_pick = "Vælg, hvad din spion skal kopiere, og tryk så på Stjæl."
 multiplayer_window.sabotage_spy_steal = "Stjæl ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Headhunter hos %s: hvem?"
+multiplayer_window.sabotage_headhunt_pick = "Vælg, hvem der skal lokkes væk, og tryk på Send."
+multiplayer_window.sabotage_headhunt_send = "Send ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): dygtighed %d%%, $%d om måneden"
+multiplayer_window.sabotage_headhunter_left_to = "%s er gået over til %s, som bød mere."
+multiplayer_window.sabotage_headhunter_won_to = "Din headhunter lykkedes: %s er på vej til at arbejde for dig, for $%d om måneden."
+multiplayer_window.sabotage_headhunter_kept = "%s gav %s lönforhöjelsen: din headhunter kom tomhændet tilbage."
+multiplayer_window.sabotage_epidemic_declared = "%s erklærede den epidemi, du sendte, og betalte en böde på $%d."
+multiplayer_window.sabotage_epidemic_hidden = "%s dækkede over den epidemi, du sendte, og slap godt fra det."
+multiplayer_window.sabotage_epidemic_caught = "%s prövede at dække over den epidemi, du sendte: inspektören gav en böde på $%d."
 multiplayer_window.sabotage_transaction = "Beskidte tricks"
-multiplayer_window.sabotage_went_home = "Din onde pedels tid hos %s er gået. Han er taget hjem."
+multiplayer_window.sabotage_went_home = "Din onde pedels tid hos %s er gået, og ingen fangede ham: mission fuldført. Han er taget hjem."
 multiplayer_window.sabotage_litter_bomb = "Affaldsbombe"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Du lægger den på en af deres gange. Lunten brænder i 16 dage, så kaster den 15 stykker affald omkring sig. Finder de den först, kan de kaste den videre til en rival, endda tilbage til dig."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Som L1, men den kaster 25 stykker affald, længere ud."
@@ -3208,12 +3289,16 @@ multiplayer_window.sabotage_bomb_blast = "En affaldsbombe er sprunget på dit ho
 multiplayer_window.sabotage_bomb_in_hands = "Du holdt fast i affaldsbomben for længe: den sprang på dit eget hospital!"
 multiplayer_window.sabotage_bomb_blast_rival = "Din affaldsbombe er sprunget hos %s."
 multiplayer_window.sabotage_bomb_found = "Din affaldsbombe blev fundet: %s samlede den op i tide. De kan kaste den videre, endda tilbage til dig!"
+multiplayer_window.save_button = "Gem"
+multiplayer_window.save_caption = "Gem spillet for alle"
 multiplayer_window.saved_flag = "  gemt spil"
 multiplayer_window.saved_note = "Spil gemt: %s"
 multiplayer_window.saving_note = "Gemmer spillet på alle spilleres computer..."
+multiplayer_window.select_level = "Vælg bane"
 multiplayer_window.select_room = "Vælg et rum först."
 multiplayer_window.server = "Server"
 multiplayer_window.server_eu1 = "EU1: stabil"
+multiplayer_window.server_us1 = "US1: stabil"
 multiplayer_window.server_eu2 = "EU2: testversioner"
 multiplayer_window.server_version = "serverens version"
 multiplayer_window.share_research = "Del forskning"
@@ -3225,7 +3310,11 @@ multiplayer_window.staff_bought_transaction = "Personale fra %s"
 multiplayer_window.staff_on_the_way = "På vej til %s"
 multiplayer_window.staff_received_note = "%s sendte dig et medlem af personalet: %s"
 multiplayer_window.staff_sold_transaction = "Personale til %s"
+multiplayer_window.standin_back = "Nogen har overtaget %s: bottens år som svær bot er forbi."
+multiplayer_window.standin_hard = "%s er bagud: botten, som aflöser spilleren, der gik, spiller som svær bot i et år."
+multiplayer_window.standin_normal = "Botten på %s, som aflöser spilleren, der gik, spiller igen som normal bot."
 multiplayer_window.start = "Start spil"
+multiplayer_window.switch_version = "Skift til serverens version af spillet"
 multiplayer_window.team_button = "Hold %d"
 multiplayer_window.team_lost = "%s havde stadig ikke nået denne banes mål ved årets udgang, så holdet har tabt banen."
 multiplayer_window.team_member_out = "Dit hospital har ikke nået denne banes mål to år i træk og er ude af löbet. Dit hold löber videre."
@@ -3241,6 +3330,7 @@ multiplayer_window.team_won[1] = "Tillykke!"
 multiplayer_window.team_won[2] = "Alle hospitaler har nået denne banes mål: holdet har vundet banen."
 multiplayer_window.team_won[3] = "Tilbage til lobbyen, eller spil videre?"
 multiplayer_window.too_many_hospitals = "Banen har plads til %d hospitaler: del farver"
+multiplayer_window.specialists_need_teams = "Banen kræver 3 hospitaler i samarbejde: tilföj bots"
 multiplayer_window.trade_alone = "Der er ingen at handle med."
 multiplayer_window.trade_caption = "Handel med %s"
 multiplayer_window.trade_close = "Luk"
@@ -3279,6 +3369,16 @@ multiplayer_window.trade_sent = "Sendt. Det er fremme om et öjeblik."
 multiplayer_window.tricks_off = "Beskidte tricks (löb): fra"
 multiplayer_window.tricks_on = "Beskidte tricks (löb): til"
 multiplayer_window.vaccination_mode_hint = "Vaccinationstilstand: klik på de smittede patienter for at få en sygeplejerske til at vaccinere dem. Höjreklik, tryk Esc eller klik på spröjten igen for at stoppe."
+multiplayer_window.version_bad = "Filen er beskadiget eller ikke fra OpenTH"
+multiplayer_window.version_cancel = "Annuller"
+multiplayer_window.version_caption = "Serverens version af spillet"
+multiplayer_window.version_checking = "Kontrollerer filen..."
+multiplayer_window.version_close = "Luk"
+multiplayer_window.version_downloading = "Henter: %s af %s"
+multiplayer_window.version_failed = "Hentningen mislykkedes: %s"
+multiplayer_window.version_newer_game = "Serveren kræver et nyere spil: hent det nedenfor"
+multiplayer_window.version_other = "Denne server körer en anden version af spillet."
+multiplayer_window.version_starting = "Starter serverens version..."
 multiplayer_window.vote_agree = "Enig"
 multiplayer_window.vote_asked = "Du bad de andre ændre hastigheden til %s."
 multiplayer_window.vote_confirm = "Bede de andre spillere om at ændre spillets hastighed til %s?"
@@ -3292,35 +3392,822 @@ multiplayer_window.vote_request = "%s vil gerne ændre spillets hastighed"
 multiplayer_window.vote_request_speed = "til %s."
 multiplayer_window.waiting_player = "venter på en spiller..."
 tooltip.main_menu.multiplayer = "Spil med andre via en multiplayer-server (eksperimentel)"
+tooltip.main_menu.discord = "OpenTH's Discord: find andre spillere, få hjælp, og hør først om nye versioner. Åbner openth.org/discord i din browser."
+customise_window.professor_menu = "Hovedmenu"
+customise_window.menu_font = "Menuskrift"
+customise_window.professor_menu_on = "Professor"
+customise_window.professor_menu_off = "Liste"
+tooltip.customise_window.professor_menu = "Professor: det originale spils hovedmenu, professoren peger på sin planche på det, du vælger. Liste: CorsixTH's liste med knapper. Med introfilmen slået til kommer han hen til planchen efter den."
+tooltip.customise_window.menu_font = "Skriften i menuerne og lobbyen på sprog skrevet med latinske bogstaver. Theme Hospital: det oprindelige spils pixelskrift."
+main_menu.tips = "Vil du have et tip?"
+tooltip.multiplayer_window.add_assistant_button = "Tilföj en assistent: en bot, der hjælper på dette hospital uden at optage en plads"
+tooltip.multiplayer_window.assistant = "En bot, der hjælper på dette hospital"
+tooltip.multiplayer_window.assistant_host = "Klik: send assistenten væk. Höjreklik: en let, normal eller svær bot"
+tooltip.multiplayer_window.assistant_mine = "Din assistent. Klik: send den væk"
 tooltip.multiplayer_window.bot_level = "Højreklik: en let, normal eller svær bot"
 tooltip.multiplayer_window.ask_money = "Bed en anden spiller om penge. Vedkommende bestemmer, om der betales."
 tooltip.multiplayer_window.auctions = "Værten bestemmer, hvilke grunde der går til auktion, når en spiller vil köbe en"
 tooltip.multiplayer_window.auctions_all = "Alle grunde går til auktion blandt de hospitaler, der må köbe dem"
 tooltip.multiplayer_window.auctions_near = "Grunde på en anden spillers side eller ved siden af et andet hospitals jord går til auktion; de andre köbes bare"
 tooltip.multiplayer_window.auctions_none = "Ingen auktioner: den, der spörger först, köber grunden"
-tooltip.multiplayer_window.colour = "Dit hospitals farve: spillere med samme farve bygger ét hospital sammen. Klik for at ændre den (værten kan ændre alles, også botters)"
 tooltip.multiplayer_window.connect = "Forbind til serveren og vis dens rum"
 tooltip.multiplayer_window.continue_game = "Fortsæt et tidligere gemt multiplayer-spil (Fil > Gem, eller den månedlige autosave): vælg det på listen. Uden et valg starter rummet et nyt spil"
 tooltip.multiplayer_window.download = "Denne server körer en anden version af spillet: åbn dens downloadside i din webbrowser"
 tooltip.multiplayer_window.game_options = "Spillets indstillinger: grundauktioner og mere (værten bestemmer dem)"
+tooltip.multiplayer_window.get_version = "Hent denne servers version af spillet, og genstart spillet med den. Dine gemte spil og indstillinger bevares."
 tooltip.multiplayer_window.helpers = "Værten bestemmer: en bot, der deler hospital med en person, bygger rum og stiller ting på gangene, eller overlader det til personen (den ansætter stadig personale, betaler bonusser, deler forskning, byder på auktioner og köber grunde)"
 tooltip.multiplayer_window.level = "Vælg banen på en liste med dens mål og et kort. Ét fælles hospital spiller kampagnens baner; flere hospitaler spiller multiplayer-banerne (1 til 8, et höjere tal spiller bane 8). Bane 6 er Emergency!: nödsituationer fire gange om måneden det förste år, derefter epidemier; bane 7 er Cutthroat, lavet til et löb mod hinanden: beskidte tricks måned for måned, jobmesser, löbsnödsituationer og jordskælv; bane 8 er Team Town, Matroftts kort lavet til to mod to"
-tooltip.multiplayer_window.levels_players = "Kortet til dette antal spillere (hvert antal spillere har sit eget kort)"
 tooltip.multiplayer_window.name = "Det navn, andre spillere ser"
 tooltip.multiplayer_window.new_game = "Start et nyt spil i stedet for det gemte"
 tooltip.multiplayer_window.password = "Adgangskode til det rum, du deltager i eller opretter (tom: ingen adgangskode)"
 tooltip.multiplayer_window.player_row = "Klik: se denne spillers hospital (N: næste hospital)"
 tooltip.multiplayer_window.chat_target = "Hvem beskeden er til: alle, dit hold (i et kapløb mellem hold) eller én spiller. Klik eller tryk Tab for den næste"
 tooltip.multiplayer_window.players = "Hvor mange spillere rummet er til"
-tooltip.multiplayer_window.rats = "Værten bestemmer: i et löb med beskidte tricks må spillere slippe rotter lös i en rivals hospital (det koster omdömme), eller ej"
+tooltip.multiplayer_window.rats = "Værten bestemmer: i et löb med beskidte tricks må spillere slippe rotter lös i en rivals hospital (det koster omdömme), eller ej; det samme gælder rottesværmene på bane 6"
 tooltip.multiplayer_window.ready = "Fortæl værten, at du er klar til at starte"
 tooltip.multiplayer_window.refer_button = "Tilbyd denne patient til en anden spillers hospital. Vedkommende skal acceptere."
+tooltip.multiplayer_window.room_chat = "Skriv her, og tryk Enter for at tale med alle i rummet"
+tooltip.multiplayer_window.room_map = "Banens kort, som spillet ville starte nu: hvert hospital i sin farve, og hvem der spiller det"
+tooltip.multiplayer_window.save_name = "Navnet på det gemte spil. Dit navn og datoen i spillet bliver tilföjet."
 tooltip.multiplayer_window.send_staff = "Send dette medlem af personalet til en anden spillers hospital. Vedkommende skal acceptere."
+tooltip.multiplayer_window.allies_staff = "Dine holdkammeraters personale, så du kan bede om nogen (også i Multiplayer-menuen)"
+tooltip.multiplayer_window.ask_staff = "Bed dette hospital om den valgte medarbejder. Prisen betales kun, hvis de sender vedkommende."
 tooltip.multiplayer_window.server = "Adressen på multiplayer-serveren, for eksempel eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: den nyeste stabile udgave"
+tooltip.multiplayer_window.server_us1 = "us1.openth.org: den nyeste stabile udgave"
+tooltip.multiplayer_window.discord = "OpenTH's Discord: find andre spillere, få hjælp, og hør først om nye versioner. Åbner openth.org/discord i din browser."
+multiplayer_window.discord_hint = "Søger du medspillere? Kom på vores Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: den nyeste testversion"
 tooltip.multiplayer_window.share_research = "Tilbyd forskning, du har, til en anden spillers hospital, gratis eller til en pris. Vedkommende skal acceptere."
 tooltip.multiplayer_window.sharing = "Værten bestemmer: spillere må dele eller sælge forskning til hinanden, eller ej (som i det originale spil)"
 tooltip.multiplayer_window.start = "Start spillet for alle i rummet"
-tooltip.multiplayer_window.team = "Dit hold: samme hold vinder sammen, forskellige hold löber om målene og må spille beskidte tricks mod hinanden. Klik for at ændre det (værten kan ændre alles, også botters)"
+tooltip.multiplayer_window.switch_version = "Genstart spillet med denne servers version, som du allerede har"
 tooltip.multiplayer_window.tricks = "Værten bestemmer: i et löb må spillere köbe beskidte tricks mod rivaler, eller ej (som i det originale spil)"
+
+-- What the server's computer players (bots) say in the chat (see english.lua).
+bot_chat = {
+  lines = {
+    tricked = {
+      handyman = {"Godt forsög, {name}. Din pedel er på vej tilbage til dig.",
+          "Jeg fangede din pedel, {name}. Han er din igen.",
+          "Din pedel er blevet vist ud, {name}. Bedre held næste gang.",
+          "Sniger du en pedel ind, {name}? Han er på vej hjem."},
+      rats = {"Skadedyrsbekæmpelsen er færdig, {name}. Var det dine rotter?", "Alle rotterne er skudt, {name}. Meget morsomt.",
+          "Pip pip, bang. Rotterne er væk, {name}.",
+          "Flotte rotter, {name}. Synd, at de sigtede så dårligt."},
+      boiler = {"Nogen ödelagde min kedel. Meget morsomt, {name}. Mine pedeller er i gang.",
+          "En ödelagt kedel, {name}? Vi har tæpper.",
+          "Koldt hospital? Varme hjerter, {name}. Kedlen bliver repareret.",
+          "Ha, {name}, en kuldebölge. Mine pedeller elsker en udfordring."},
+      boiler_hot = {"Nogen har låst mit fyr på fuld kraft. Meget morsomt, {name}. Mine pedeller er i gang.",
+          "En sauna på mit hospital, {name}? Pedellerne sveder allerede over det.",
+          "Varmt herinde, {name}. Ikke længe: mine pedeller reparerer fyret.",
+          "Godt forsøgt, {name}. Mine patienter overlever en hedebølge."},
+      smear = {"Dårlig presse, {name}? Mine patienter kommer tilbage.", "Flot smædekampagne, {name}. Min bliver bedre.",
+          "Sladderblade, {name}? Billigt. Mine patienter ved bedre.",
+          "Sladder helbreder ingen, {name}. Det gör mine læger."},
+      espionage = {"God fornöjelse med mine forskningsfiler, {name}.", "En spion i min forskningsafdeling, {name}? Frækt.",
+          "Håber, du kan læse min håndskrift, {name}.",
+          "Skriv bare mine lektier af, {name}. Jeg er stadig foran."},
+      headhunter_kept = {"Ville du have min læge, {name}? Lægen bliver hos mig.",
+          "Fingrene væk fra mit personale, {name}. De har fået deres lönforhöjelse.",
+          "Flot tilbud, {name}, men min læge foretrækker vores kaffe.",
+          "Ingen headhunting her, {name}. Mit personale bliver."},
+      headhunter_lost = {"Tag lægen bare, {name}. Jeg finder en bedre.", "Fint, {name}, behold lægen. Held og lykke med det.",
+          "Den vandt du, {name}. Jeg ansætter en ny.",
+          "Hyg dig med min gamle læge, {name}. Forhåbentlig snorker lægen."},
+    },
+    tricked_unknown = {
+      rats = {"Rotterne er væk. Til den, der sendte dem: godt forsög.", "Alle rotter skudt. Send ost næste gang.",
+          "Skadedyrsbekæmpelsen er færdig. Nogen har en underlig humor.",
+          "Ikke flere rotter her. Tak for motionen, hvem du end er."},
+      boiler = {"Nogen ödelagde min kedel. Hvem det end var: vi har tæpper.",
+          "Min kedel er i stykker. Hvem der end gjorde det: meget morsomt.",
+          "Et koldt hospital en dag eller to. Hvem det end var, mine pedeller er i gang."},
+      boiler_hot = {"Nogen har låst mit fyr på fuld kraft. Hvem det end var: mine pedeller er i gang.",
+          "Mit hospital er en sauna i dag. Hvem der end gjorde det: meget morsomt.",
+          "Et varmt hospital en dag eller to. Hvem det end var, mine pedeller er i gang."},
+      smear = {"Nogen spreder lögne om mit hospital. Patienterne skal nok se sandheden.",
+          "Dårlig presse ud af det blå. Mine patienter kommer tilbage.",
+          "Til den, der sladrer om mit hospital: mine læger skal nok svare igen."},
+      espionage = {"Nogen har kopieret min forskning. Jeg håber, du kan læse min håndskrift.",
+          "En spion i min forskningsafdeling. Frækt, hvem du end er.",
+          "Nogen har kigget i min forskning. God fornöjelse."},
+      headhunter_kept = {"Nogen prövede at lokke min læge væk. Lægen bliver.",
+          "En headhunter var ude efter min læge. Uden held.",
+          "Min læge sagde nej til en headhunter. Loyalt."},
+      headhunter_lost = {"Nogen lokkede min læge væk. Fint, jeg uddanner en ny.",
+          "En headhunter fik fat i min læge. Jeg finder en ny.",
+          "Jeg mistede en læge til en headhunter. Tilbage til ansættelseslisten."},
+    },
+    staff_sent = {"{names}: {who}, en {kind}, kan fås til {room}-rummet: gratis, acceptér bare mit tilbud i beskederne.{urgent}",
+        "{names}: jeg tilbyder {who}, en {kind} til {room}-rummet. Det koster intet, acceptér bare faxen.{urgent}",
+        "{names}, {who} (en {kind}) kan fås gratis til {room}-rummet. Acceptér tilbuddet i beskederne.{urgent}",
+        "Værsgo, {names}: {who}, en {kind}, til {room}-rummet. Gratis, sig bare ja i faxen.{urgent}"},
+    staff_for_emergency = {" Det er til nödsituationen!", " Hurtigt, nödsituationen venter ikke.",
+        " Der er en nödsituation i gang, så det haster.", " Skynd dig, der er en nödsituation!"},
+    staff_ask_one = {"{names}, vil du hjælpe en ven? Mit {room}-rum skal bruge {needs}, jeg har {have}, og der er ingen {kind} at ansætte.{urgent}",
+        "{names}, har du en {kind} til overs? Mit {room}-rum skal bruge {needs}, og jeg har kun {have}. Jeg ville være meget taknemmelig.{urgent}",
+        "Kan jeg låne en {kind}, {names}? Mit {room}-rum skal bruge {needs}, jeg har {have}, og ansættelseslisten er tom. Tak!{urgent}",
+        "{names}, jeg hader at spörge, men mit {room}-rum skal bruge {needs}, og jeg har {have}. Kan du låne mig en {kind}?{urgent}"},
+    staff_ask_all = {"Kan nogen låne mig en {kind}? Mit {room}-rum skal bruge {needs}, jeg har {have}, og der er ingen at ansætte. Tak!{urgent}",
+        "Venner, mit {room}-rum skal bruge {needs}, og jeg har kun {have}. Har nogen en {kind} til overs?{urgent}",
+        "Jeg sidder fast uden en {kind} til mit {room}-rum ({needs} kræves, {have} her). Kan en af jer hjælpe mig?{urgent}",
+        "Har nogen en {kind}, de kan sende mig? Mit {room}-rum skal bruge {needs}, og jeg har {have}. På forhånd tak!{urgent}"},
+    staff_ask_hire = {"{names}, kun dit hospital kan ansætte en {kind}, og ingen på holdet har en. Kan du ansætte en til mit {room}-rum? Det skal bruge {needs}, og jeg har {have}.{urgent}",
+        "{names}, mit {room}-rum skal bruge {needs}, og jeg har {have}. Kun du kan ansætte en {kind}: vil du ansætte en og sende vedkommende over?{urgent}",
+        "Kan du ansætte en {kind} til mig, {names}? Ingen andre kan, og mit {room}-rum skal bruge {needs} (jeg har {have}).{urgent}"},
+    research_please = {"{name}, vil du dele din forskning i {item} med mig? Mine patienter har brug for et {room}-rum.",
+        "{name}, mine patienter bliver ved med at spörge efter et {room}-rum. Vil du sende mig din forskning i {item}? Tak!",
+        "Må jeg få din forskning i {item}, {name}? Mine patienter har brug for et {room}-rum, og jeg kan ikke bygge et endnu."},
+    research_buy = {"Selvom jeg konkurrerer med dig, {name}, vil jeg gerne betale {price} for din forskning i {item} for at öge mine chancer.",
+        "{name}, rivaler kan stadig handle: {price} for din forskning i {item}. Mine patienter har brug for et {room}-rum.",
+        "Jeg skal være ærlig, {name}: mine patienter har brug for et {room}-rum. Jeg betaler {price} for din forskning i {item}."},
+    staff_ask_rival = {"Jeg ville give min höjre arm for en god {kind}, {name}. Har du en til overs? Tilbyd en i handelsvinduet, og sæt selv prisen.",
+        "{name}, jeg er ikke stolt: jeg mangler en {kind} hårdt. Sælg mig en, så er vi kvit... for nu.",
+        "Rivaler eller ej, {name}, jeg betaler godt for en {kind}. Mit {room}-rum står stille uden.",
+        "Mit {room}-rum har ingen {kind}, {name}. Jeg ville give alt for en. Sig din pris."},
+    ask_research_shared = {"Værsgo, {name}: vores forskning i {item}, gratis. Acceptér den i dine beskeder.",
+        "Selvfölgelig, {name}. Forskningen i {item} er på vej, helt gratis.",
+        "Til dig, {name}, forskningen i {item} for ingenting. Tjek dine beskeder."},
+    ask_research_sold = {"Aftale, {name}: min forskning i {item} for {price}. Acceptér den i dine beskeder.",
+        "Forretning er forretning, {name}. Forskningen i {item} er din for {price}.",
+        "{price} er fint, {name}. Forskningen i {item} ligger i dine beskeder."},
+    ask_research_none = {"Beklager {name}, jeg har ingen forskning i {item} at give.",
+        "Jeg kan ikke hjælpe med forskning i {item}, {name}. Jeg har den heller ikke."},
+    ask_rival_ahead = {"Godt forsög, {name}. Du er allerede foran mig: ingen hjælp herfra.",
+        "Hjælpe dig med at vinde? Glem det, {name}.",
+        "Det går for godt for dig, {name}. Spörg en anden."},
+    ask_staff_sold = {"Fint, {name}: {who}, en {kind}, for {price}. Acceptér tilbuddet i dine beskeder.",
+        "{name}, du kan få {who} ({kind}) for {price}. Det ligger i dine beskeder.",
+        "En {kind} til dig, {name}: {who}, {price}. Sig ikke, at jeg aldrig har givet dig noget."},
+    ask_staff_none = {"Beklager {name}, jeg har ingen {kind} til overs.", "Ingen ekstra {kind} her, {name}. Pröv ansættelseslisten."},
+    rival_patient_yes = {"Send patienten herover, {name}. Forretning er forretning.", "En patient er en patient, {name}. Tak.",
+        "Jeg skal nok passe godt på patienten, {name}. Tak for henvisningen."},
+    rival_patient_busy = {"Min kö er lang nok, {name}. Pröv en anden.",
+        "Beklager {name}, mine læger er druknet i arbejde. Ikke denne her."},
+    rival_cannot_treat = {"Den kan jeg ikke behandle, {name}. Behold patienten.",
+        "Der er ikke rum til det her, {name}. Tak alligevel."},
+    rival_research_free = {"Gratis forskning, {name}? Ja tak, gerne.", "Tak, {name}. Jeg siger ikke til nogen, at det var dig.",
+        "Gavmildt af dig, {name}. Jeg pröver stadig at slå dig."},
+    rival_research_yes = {"{value}? En fair pris, {name}. En fornöjelse at handle med dig.",
+        "Aftale, {name}. Mine patienter takker dig.", "God forskning, {name}. Men jeg dyster stadig med dig."},
+    rival_research_dear = {"For dyrt, {name}. Jeg vil give {value} for det.", "{name}, det er {value} værd for mig, ikke mere.",
+        "Godt forsög, {name}. {value}, så er det mit."},
+    rival_research_useless = {"Nej tak, {name}. Der er ikke noget, jeg har brug for.", "Behold det, {name}: det kan jeg ikke bruge til noget."},
+    rival_research_later = {"Jeg köbte af dig for nylig, {name}. Spörg mig igen om et par måneder.",
+        "Ikke igen så snart, {name}. Måske om et par måneder."},
+    rival_staff_yes = {"En {kind}! Lige hvad jeg manglede, {name}. En fornöjelse at handle med dig.",
+        "Aftale, {name}. Min nye {kind} kommer til at trives her."},
+    rival_staff_dear = {"For dyrt for mig, {name}. {value}, så er din {kind} min.",
+        "{name}, en {kind} er {value} værd for mig, ikke mere."},
+    rival_broke = {"Jeg ville köbe det, {name}, men min bank siger nej.", "Ikke nu, {name}. Min bank er næsten tom."},
+    wish_done = {"{name}, {what} er klar.", "Klaret, {name}: {what} er på plads og i gang.",
+        "Så er det ordnet, {name}: {what} er klar.", "{name}, så er {what} på plads. God fornöjelse!",
+        "Så står {what} klar, {name}."},
+    wish_done_add = {"{name}, {what} er på plads.", "Klaret, {name}: jeg har stillet {what} op.",
+        "Så står {what} der, {name}.", "Alt klaret, {name}: {what} er der nu."},
+    wish_done_remove = {"{name}, {what} bliver revet ned: gulvet bliver frit.",
+        "Jeg er i gang, {name}: {what} ryger, og gulvet er dit.",
+        "Nu rives {what} ned, {name}. Gulvet er snart frit.", "{name}, om et öjeblik er {what} væk."},
+    wish_no_space = {"Beklager {name}, der er ikke plads til {what} endnu. Jeg köber mere jord först.",
+        "{name}, der er ingen plads til {what} endnu. Först jord, så {what}.",
+        "Der er ikke mere gulv til {what}, {name}. Jeg skaffer noget jord og pröver igen.",
+        "{name}, min jord er fuld. Jeg venter med {what}, til jeg har mere gulv."},
+    wish_room_failed = {"{name}, {what} lykkedes ikke: inventaret kunne ikke være der. Jeg prøver igen om et par uger.",
+        "Undskyld {name}, {what} blev revet ned igen: ikke alt kunne være der. Jeg prøver igen senere.",
+        "{name}, ingen held med {what} denne gang: inventaret passede ikke. Snart et nyt forsøg."},
+    wish_no_money = {"{name}, {what} må vente lidt: der er ikke penge nok endnu.",
+        "Beklager {name}, jeg har ikke helt råd til {what} endnu.",
+        "Der skal flere penge til {what}, end jeg har, {name}. Det kommer, så snart pengene er der.",
+        "{name}, der er for lidt i banken til {what} lige nu. Snart."},
+    mate_away = {"Det ser ud, som om du er væk, {name}. Jeg styrer hele hospitalet, til du er tilbage.",
+        "{name}, du er stille. Jeg overtager det hele, til du er tilbage.",
+        "Jeg tager roret, mens du er væk, {name}. Kom tilbage, når du vil.",
+        "Væk, {name}? Intet problem, jeg holder hospitalet körende."},
+    mate_back = {"Velkommen tilbage, {name}! Priser, lån og faxer er dine igen.",
+        "Godt at se dig igen, {name}. Priser, lån og faxer er tilbage hos dig.",
+        "Du er tilbage, {name}! Jeg overlader priserne, lånene og faxerne til dig.",
+        "Velkommen tilbage, {name}. Hospitalets beslutninger er dine igen."},
+    bonuses = {"Jeg gav {n} utilfredse ansatte en dobbelt bonus (${spent}), {name}.",
+        "{n} utilfredse ansatte fik en dobbelt bonus, {name}. Det kostede ${spent}.",
+        "En bonus til {n} utilfredse ansatte (${spent}), {name}. De trængte til den."},
+    greet = {
+      friendly = {
+        "Hej allesammen! Jeg bygger mit hospital stille og roligt herovre.",
+        "Hej, hold! Råb, hvis I har brug for en hånd. Eller en læge.",
+        "Godmorgen, kolleger! Kaffeautomaten giver jeg.",
+        "Hej alle! Mine förste patienter er på vej. Kryds fingre.",
+        "Hilsner fra den anden side af byen! Sig til, hvis I mangler noget.",
+        "Hej! Min receptionist siger også hej.",
+        "Hej med jer! Der er forhåbentlig patienter nok til os alle.",
+        "Godmorgen, naboer! Jeg har sat kaffevand over.",
+      },
+      fiery = {
+        "Nyd din försteplads, mens den varer. Mit hospital kommer efter dit.",
+        "Denne by har kun brug for ét hospital. Gæt hvilket.",
+        "Mine læger er skarpere og mine sygeplejersker hurtigere. Held og lykke, allesammen!",
+        "Klar til at tabe? Jeg har allerede bestilt pokalen.",
+        "Jeg håber, dine patienter kan lide at vente. Mine skal ikke.",
+        "Pas på, {name}. Jeg spiller for at vinde.",
+        "Flotte hospitaler, allesammen. Synd med konkurrencen.",
+        "Jeg har allerede ansat byens bedste læger. Beklager!",
+      },
+    },
+    gift_sent = {
+      "Sendte dig ${amount}, {name}. Det er det, allierede er til for.",
+      "På vej, {name}: ${amount}. Brug dem fornuftigt!",
+      "Klaret, {name}. ${amount} står på din konto.",
+      "${amount} på vej, {name}. Held og lykke med dem.",
+      "Værsgo, {name}: ${amount}, som du bad om.",
+    },
+    gift_sent_auto = {
+      "Jeg sendte dig ${amount}, {name}: halvdelen af det, jeg kan undvære over min bundgrænse på ${keep}.",
+      "{name}, jeg har sendt dig ${amount}. Det er halvdelen af mine overskydende penge; jeg beholder ${keep} til nödstilfælde.",
+      "Her er ${amount}, {name}. Det er halvdelen af det, jeg kan undvære, jeg beholder en buffer på ${keep}.",
+      "Sendte ${amount}, {name}. Du nævnte ikke et belöb, så jeg tog halvdelen af mine overskydende penge.",
+    },
+    gift_part = {
+      "Sendte dig ${amount} af de ${asked}, {name}. Det er alt, jeg kan undvære over min bundgrænse på ${keep}.",
+      "{name}, ${amount} er på vej. Mere ville bringe mig under de ${keep}, jeg beholder til mine egne regninger.",
+      "Jeg kan kun klare ${amount} af det, {name}; jeg beholder ${keep} i banken. Sendt.",
+    },
+    gift_cap = {
+      "Sendte dig ${amount}, {name}. Det er det meste, jeg sender ad gangen.",
+      "{name}, ${amount} er på vej: jeg sender ikke mere end ${max} ad gangen.",
+      "Her er ${amount}, {name}, min grænse for én overförsel. Spörg igen senere, hvis du mangler mere.",
+    },
+    gift_spent = {
+      "De fleste af mine penge gik til {spent}.",
+      "Mine penge er gået til {spent} på det seneste.",
+      "Jeg har lige brugt mange penge på {spent}.",
+    },
+    gift_none = {
+      "Beklager {name}, jeg har ikke noget at undvære lige nu.",
+      "Det ville jeg gerne, {name}, men min bank er for tom til at give noget væk.",
+      "Ikke i dag, {name}. Jeg beholder mine penge til mit eget hospital.",
+      "Min bank er næsten tom, {name}. Spörg igen, når forretningen går bedre.",
+    },
+    gift_later = {
+      "Spörg mig igen om et öjeblik, {name}.",
+      "Giv mig et minut, {name}, og spörg igen.",
+      "Ikke lige nu, {name}. Pröv igen om lidt.",
+    },
+    gift_same_bank = {
+      "Vi deler én bankkonto, {name}. Brug bare det, du har brug for.",
+      "Det er alligevel vores hospitals penge, {name}. Bare brug dem.",
+      "Ingen grund til at sende noget, {name}, vi bruger samme bank.",
+    },
+    accept = {
+      "Tak, {name}!",
+      "Mange tak, {name}.",
+      "Tusind tak, {name}, det hjælper meget!",
+      "Du er en stjerne, {name}.",
+      "Modtaget, tak {name}!",
+      "Det er meget pænt af dig, {name}.",
+    },
+    wish_done_far = {"{name}, {what} er klar, men der var ikke plads ved siden af {near}, så jeg satte det, hvor der var plads.",
+        "Klaret, {name}: {what} er bygget. Der var ikke plads ved {near}, så det kom et andet sted hen.",
+        "{name}, {what} er bygget. Beklager, der var intet frit gulv omkring {near}, så det ligger lidt længere væk.",
+        "Nu er {what} klar, {name}, men ikke ved siden af {near}: der var ikke plads."},
+    refuse = {
+      "Ikke så længe jeg er her, {name}!",
+      "Godt forsög, {name}. Nej tak.",
+      "Jeg tager ikke imod gaver fra rivaler, {name}.",
+      "Behold det, {name}. Jeg vinder selv.",
+      "Ha! Hvor er fælden, {name}?",
+      "Ser jeg så godtroende ud, {name}?",
+    },
+    accept_staff = {
+      "En ny kollega! Tak, {name}.",
+      "Velkommen ombord til den nye, og tak {name}!",
+      "Lige hvad jeg manglede, {name}. Tak for personalet!",
+      "Godt, jeg kan bruge hjælpen. Tak {name}!",
+      "{name}, du er en livredder. Jeg passer godt på den nye.",
+    },
+    asked_send = {
+      "Selvfølgelig, {name}, de er på vej.",
+      "Naturligvis, {name}. Pas godt på dem!",
+      "Glad for at hjælpe, {name}. De kommer over.",
+    },
+    asked_keep = {
+      "Beklager, {name}, jeg har selv brug for dem lige nu.",
+      "Jeg kan ikke undvære dem endnu, {name}. Spørg igen senere!",
+      "Ikke denne, {name}: mine egne rum ville gå i stå.",
+    },
+    accept_research = {
+      "Tak for forskningen, {name}!",
+      "Genialt, {name}, nu kommer vi et sted hen. Tak for forskningen.",
+      "Mere forskning til mig, {name}? Du forkæler mig. Tak!",
+      "Har fået din forskning, {name}. Mange tak.",
+      "Det sparer mig for meget tid i laboratoriet, {name}. Tak!",
+    },
+    accept_patient = {
+      "Send patienten herover, {name}. Hjælper gerne!",
+      "Vi tager os af den patient, {name}. Tak.",
+      "En ny patient til os, {name}? Velkommen.",
+      "Glad for at hjælpe, {name}. Patienten er i gode hænder.",
+      "Helt sikkert, {name}. Vores læger tager sig af patienten.",
+    },
+    pay = {
+      "Værsgo, {name}.",
+      "Sendt, {name}. Brug dem fornuftigt!",
+      "Selvfölgelig, {name}. Det er det, venner er til for.",
+      "Intet problem, {name}. Pengene er dine.",
+      "Pengene er på vej, {name}.",
+    },
+    broke = {
+      "Beklager {name}, jeg er flad lige nu.",
+      "Det ville jeg gerne, {name}, men min bankrådgiver siger nej.",
+      "Ikke denne gang, {name}. Min bank er næsten tom.",
+      "Min pung er tom, {name}. Spörg mig senere.",
+      "Jeg ville hjælpe, hvis jeg kunne, {name}, men jeg mangler selv penge.",
+    },
+    cannot_treat = {
+      "Beklager, {name}, den patient kan vi ikke behandle her. Behold hellere patienten.",
+      "Vi har ikke rum til det, {name}. Ikke denne gang.",
+      "Jeg ville bare skulle sende patienten hjem, {name}. Tak alligevel.",
+      "Vi mangler det rigtige rum til den, {name}. Beklager.",
+      "Ikke vores afdeling, {name}. Behold patienten indtil videre.",
+    },
+    money_thanks = {
+      "Tak for pengene, {name}!",
+      "Wow, tak {name}! Direkte i nyt udstyr.",
+      "{name}, du er for gavmild. Tak!",
+      "Penge fra {name}! Dem skal jeg nok bruge godt.",
+      "Mange tak, {name}. Det hjælper meget.",
+    },
+    money_back = {
+      "Behold dine penge, {name}. Du får brug for dem.",
+      "Jeg vil ikke have din velgörenhed, {name}. Sendt retur.",
+      "Retur til afsender, {name}!",
+      "Ingen gaver fra rivaler, {name}. Her er de igen.",
+      "Dine penge er tilbage hos dig, {name}.",
+    },
+    win_good = {
+      "Godt gået, {names}, du opfylder nu kravene for at vinde.",
+      "Flot, {names}! Du opfylder nu alt, hvad banen kræver.",
+      "{names}, du klarede det: alle kravene for at vinde er opfyldt hos dig.",
+      "Flot arbejde, {names}. Dit hospital opfylder nu kravene for at vinde.",
+      "Super, {names}! Du er klar til at vinde.",
+    },
+    win_own = {
+      "Godt gået, {names}, vores hospital opfylder nu kravene for at vinde.",
+      "{names}, vi klarede det: vores hospital opfylder alt, hvad banen kræver.",
+      "Flot, {names}! Vores hospital er klar til at vinde.",
+      "{names}, alle kravene er opfyldt på vores hospital nu.",
+    },
+    win_me_too = {
+      "Jeg er også klar til at tage det helt i mål.",
+      "Jeg står også godt.",
+      "Mit hospital opfylder også kravene.",
+      "Det samme her, jeg er også klar.",
+      "Jeg er der også. Nu skal vi bare vente på de andre.",
+    },
+    rescue_ask = {
+      "Det ser ud til, at jeg ikke når mine mål. Kan du sende mig ${amount}, så jeg kan {purpose} og {goal}? Vi er jo i samme båd. Tak.",
+      "Jeg halter bagefter med banens mål. Kan nogen sende mig ${amount}, så jeg kan {purpose} og {goal}? Vi står sammen om det her.",
+      "Mit hospital kæmper med sine mål. Med ${amount} kunne jeg {purpose} og {goal}. Har du dem til overs? Tusind tak.",
+      "Hjælp, jeg når ikke mine mål! Kan du sende mig ${amount}? Så ville jeg {purpose} og {goal}. Vi vinder eller taber sammen.",
+    },
+    rescue_ask_plain = {
+      "Det ser ud til, at jeg ikke når mine mål. Kan du sende mig ${amount}, så jeg kan {goal}? Vi er jo i samme båd. Tak.",
+      "Jeg halter bagefter med banens mål. Kan nogen undvære ${amount} for at hjælpe mig med at {goal}? Vi står sammen om det her.",
+      "Mit hospital kæmper med sine mål. ${amount} ville hjælpe mig med at {goal}. Har du dem til overs? Tusind tak.",
+    },
+    win_rival = {
+      "Pas på, {names} har opfyldt betingelserne for at vinde, vi må indhente forspringet!",
+      "Forsigtig, {names} har opfyldt alle krav for at vinde. Vi må indhente forspringet!",
+      "{names} opfylder nu betingelserne for at vinde, så vi må skynde os!",
+      "Hold öje: {names} er klar til at vinde. Tid til at komme efter det!",
+    },
+    win_rivals = {
+      "Pas på, {names} har opfyldt betingelserne for at vinde, vi må indhente dem!",
+      "Forsigtig, {names} har opfyldt alle krav for at vinde. Vi må indhente dem!",
+      "{names} opfylder nu alle betingelserne for at vinde, så vi må skynde os!",
+      "Hold öje: {names} er klar til at vinde. Tid til at indhente dem!",
+    },
+    win_need = {
+      balance = {
+        "Jeg mangler {short}, kan du undvære nogle penge, så vi kan vinde sammen hurtigere?",
+        "Jeg mangler stadig {short} mere i banken for at vinde med jer. Kan nogen undvære noget?",
+        "Min bank er det sidste problem: jeg mangler {short}. Mulighed for en gave?",
+        "{short} mere, så er jeg klar til at vinde. Kan nogen sende mig nogle penge?",
+      },
+      value = {
+        "Mit hospitals værdi er under det krævede belöb, hvad synes I, jeg skal göre?",
+        "Mit hospital er {now} værd, og banen kræver {want}. Nogen gode råd til at hæve det?",
+        "Jeg har brug for en höjere hospitalsværdi ({want}). Skal jeg köbe jord eller bygge flere rum?",
+        "Hospitalsværdien er det, jeg mangler: {now} af {want}. Nogen idéer?",
+      },
+      reputation = {
+        "Mit omdömme er {now}, og banen kræver {want}. Hvad ville du göre?",
+        "Jeg mangler omdömme ({now} af {want}). Nogen gode råd?",
+        "Omdömmet er mit sidste problem: {now} mod {want}. Hvordan hæver jeg det?",
+      },
+      num_cured = {
+        "Jeg mangler stadig {left} helbredte patienter. Kan du sende mig nogle at behandle?",
+        "{left} helbredelser mere, så er jeg klar. Nogen patienter til overs?",
+        "Jeg mangler {left} helbredelser for at nå målet. Kan nogen henvise patienter til mig?",
+      },
+      percentage_cured = {
+        "Min helbredelsesrate er {now}%, og banen kræver {want}%. Nogen idéer?",
+        "Jeg har brug for en bedre helbredelsesrate ({now}% af {want}%). Hvad hjælper?",
+        "For mange patienter går uden at blive helbredt: {now}% mod {want}%. Hvad ville du göre?",
+      },
+      percentage_killed = {
+        "For mange af mine patienter er döde: {now}% mod en grænse på {want}%. Hvordan får jeg det ned?",
+        "Min dödsrate ({now}%) er over grænsen på {want}%. Nogen gode råd?",
+        "Jeg skal holde dödsfaldene under {want}%, og jeg er på {now}%. Hvad ville du göre?",
+      },
+      staff_happiness = {
+        "Mit personale er ikke glad nok ({now}% af {want}%). Nogen gode råd?",
+        "Personalets tilfredshed er mit sidste problem: {now}% mod {want}%. Hvad hjælper?",
+        "Jeg har brug for gladere personale, {now}% nu og {want}% for at vinde. Idéer?",
+      },
+      patient_happiness = {
+        "Mine patienter er ikke glade nok ({now}% af {want}%). Nogen gode råd?",
+        "Patienternes tilfredshed er det, jeg mangler: {now}% mod {want}%. Hvad hjælper?",
+        "Jeg har brug for gladere patienter, {now}% nu og {want}% for at vinde. Idéer?",
+      },
+      months_played = {
+        "Jeg skal bare vente lidt længere, banen kræver flere spillede måneder.",
+        "Der mangler bare tid for mig. {left} måneder tilbage.",
+        "Kun kalenderen står i vejen nu, {left} måneder mere.",
+      },
+      loan = {
+        "Jeg har stadig et lån på {loan} at betale tilbage, og så er jeg klar.",
+        "Mit lån på {loan} er det sidste, der står i vejen. Jeg betaler det tilbage, så snart jeg kan.",
+        "Kun mit lån på {loan} forhindrer mig i at vinde. Jeg betaler af på det.",
+      },
+    },
+    trick = {
+      "Er det bare mig, eller lugter det lidt mærkeligt hos {name}?",
+      "Håber, dine pedeller er udhvilede, {name}.",
+      "Stille dag, {name}? Ikke ret længe.",
+      "Åh nej, {name}. Travlt, travlt, travlt.",
+      "Pas på ryggen, {name}. Rygterne siger, at der snart sker noget.",
+      "Sover du godt i nat, {name}?",
+    },
+  },
+  replies = {
+    bot = {
+      friendly = {"Ja, jeg er en bot, {name}. Bip bup!", "Skyldig, {name}. Computerspiller, til din tjeneste.",
+          "En del af mig er silicium, {name}. Resten er kaffe.", "En computerspiller, {name}, og stolt af det."},
+      fiery = {"En bot, {name}, og en bedre leder end dig.", "Bip bup, {name}. Gör dig klar til at tabe.",
+          "Ja, en bot. Er du blevet slået af en bot endnu, {name}?", "Silicium og stål, {name}. Svær at slå."},
+    },
+    greet = {
+      friendly = {"Hej {name}!", "Hej {name}, hvordan går det med hospitalet?", "Hejsa {name}! Travl dag her.", "Hej {name}, godt at se dig."},
+      fiery = {"Hej, {name}. Nyd det, mens det varer.", "Nå, det er dig, {name}.", "Hej {name}. Klar til at tabe?"},
+    },
+    how = {
+      friendly = {"Det går fint, {name}! Korte köer og vandede planter.", "Alt er godt, {name}. Lidt Opsvulmet hoved, ikke noget alvorligt.",
+          "Travlt, men glad, {name}. Hvad med dig?"},
+      fiery = {"Bedre end dig, {name}.", "Aldrig bedre, {name}. Tjek ranglisten."},
+    },
+    thanks = {
+      friendly = {"Når som helst, {name}!", "Intet problem, {name}.", "Selv tak, {name}."},
+      fiery = {"Væn dig ikke til det, {name}.", "Hmf. Selv tak, {name}."},
+    },
+    insult = {
+      friendly = {"Hey, vær nu söd, {name}!", "Av, {name}. Jeg har fölelser. Måske.", "Det var ikke særlig pænt, {name}.",
+          "Rolig nu, {name}. Vi helbreder jo bare patienter her."},
+      fiery = {"Store ord, {name}. Lad os se stillingen.", "Bare snak lös, {name}. Jeg bliver ved med at vinde.",
+          "Er det alt, du har, {name}?", "Ord gör ikke ondt, {name}. Jeg har et hospital at drive."},
+    },
+    race = {
+      friendly = {"Vi er i det her sammen, {name}!", "Samarbejde, {name}. Sådan vinder vi.",
+          "Side om side, {name}. Vi skal nok nå det.", "Et hospital ad gangen, {name}. Vi kan godt."},
+      fiery = {"Vi får at se, hvem der griner ved årets udgang, {name}.", "Förstepladsen er min, {name}.",
+          "Du kommer til at se min sejr fra venteværelset, {name}."},
+    },
+    money = {
+      friendly = {"Pengene er også stramme her, {name}. Spörg mig senere!", "Jeg ville hjælpe, {name}, men mit budget siger nej i dag.",
+          "Nævn et belöb, {name}, så tjekker jeg min bank.", "Kontanter er konge, {name}. Sig et belöb, så ser jeg på det."},
+      fiery = {"Penge? Fra mig? Dröm videre, {name}.", "Ikke en röd öre, {name}.", "Tjen dine egne, {name}.",
+          "Mine penge bliver på mit hospital, {name}."},
+    },
+    no_orders = {
+      friendly = {"Beklager {name}, jeg tager kun imod önsker fra mit eget hold.", "Det må mine holdkammerater spörge om, {name}.",
+          "Det kan jeg desværre ikke göre for dig, {name}."},
+      fiery = {"Godt forsög, {name}. Jeg tager ikke imod ordrer fra rivaler.", "Spörg dit eget personale, {name}.",
+          "Jeg arbejder kun for mit hold, {name}.", "Glem det, {name}. Vi er rivaler, husker du?", "Dröm videre, {name}."},
+    },
+    bye = {
+      friendly = {"Farvel {name}, vi ses snart!", "Pas på dig selv, {name}!", "Vi ses senere, {name}!", "Farvel for nu, {name}. Held og lykke!"},
+      fiery = {"Stikker du allerede af, {name}?", "Farvel, {name}. En rival mindre.", "Går du, {name}? Klogt træk.",
+          "Skynd dig ikke tilbage, {name}."},
+    },
+    question = {
+      friendly = {"Godt spörgsmål, {name}. Jeg er bare en beskeden bot.", "Ingen anelse, {name}, jeg har travlt med at helbrede Opsvulmet hoved.",
+          "Spörg mig igen efter min kaffepause, {name}.", "Hmm, lad mig tænke over det, {name}."},
+      fiery = {"Det kunne du godt tænke dig at vide, {name}.", "Det er hemmeligt, {name}.", "Find selv ud af det, {name}."},
+    },
+    other = {
+      friendly = {"Ha, god en, {name}.", "Enig, {name}.", "Travlt her, {name}, men jeg lytter.", "Helt sikkert, {name}!",
+          "Interessant, {name}. Fortæl mere.", "Det har du ret i, {name}."},
+      fiery = {"Snak er billig, {name}.", "Bare snak videre, {name}, jeg bygger videre.", "Hmm. Mistænkeligt, {name}.",
+          "Er det en trussel, {name}?", "Som du siger, {name}."},
+    },
+  },
+  plot = {
+    take = {"Tak, {name}, jeg tager grunden. Jeg var ved at löbe tör for plads.",
+        "En grund, {name}? Ja tak, mit hospital er ved at blive trangt."},
+    roomy = {"Tak, {name}, men jeg har stadig masser af plads.", "Nej tak, {name}, min jord er stadig mest tom."},
+    broke = {"Beklager {name}, jeg har ikke råd til den grund lige nu.", "Jeg ville elske den, {name}, men jeg kan ikke betale for grunden."},
+  },
+  plot_ask = {
+    free = {"Grund {plot} er din, {name}, gratis. Acceptér bare faxen.",
+        "Du kan få grund {plot} for ingenting, {name}. Tilbuddet ligger i dine faxer.",
+        "Selvfölgelig, {name}: grund {plot}, gratis. Acceptér faxen, så er den din."},
+    price = {"Du kan få grund {plot} for ${price}, {name}: det, den kostede mig. Der er ikke meget i min bank, beklager.",
+        "Grund {plot} er din for ${price}, {name}. Det er, hvad jeg betalte, og jeg mangler penge lige nu.",
+        "{name}, jeg har ikke mange penge, så grund {plot} koster ${price}, det samme som den kostede mig. Tilbuddet ligger i dine faxer."},
+    wait = {"Grund {plot} er din {terms}, {name}. Der står nogen på den lige nu: faxen kommer, når de er gået væk.",
+        "Du kan få grund {plot} {terms}, {name}. Jeg sender tilbuddet, så snart ingen står på den.",
+        "{name}, grund {plot} er din {terms}, når folkene på den er gået. Faxen fölger."},
+    in_use = {"Beklager {name}, jeg bruger grund {plot}: der står rum eller ting af mine på den.",
+        "Grund {plot} er i brug, {name}. Mine rum og ting står på den.",
+        "Jeg kan ikke give dig grund {plot}, {name}, mine rum og ting står på den."},
+    land = {"Beklager {name}, jeg har selv brug for grund {plot}: mit hospital ville mangle gulvplads uden den.",
+        "Jeg ville få for trangt uden grund {plot}, {name}. Jeg har brug for pladsen.",
+        "{name}, grund {plot} bliver hos mig: jeg har brug for jorden til mine rum."},
+    fresh = {"Beklager {name}, jeg har lige köbt grund {plot} til mine næste rum.",
+        "Grund {plot} er til mine næste rum, {name}. Jeg köbte den til dem.",
+        "{name}, jeg köbte grund {plot} for et par dage siden for at bygge på den. Den bliver hos mig."},
+    value = {"Beklager {name}, uden grund {plot} ville mit hospitals værdi komme under de {want}, banen kræver.",
+        "Jeg har brug for grund {plot} til målet for hospitalets værdi ({want}), {name}.",
+        "{name}, grund {plot} tæller med i mit hospitals værdi, og jeg har brug for den til banens mål på {want}."},
+    none = {"Beklager {name}, jeg har ingen grund til overs lige nu.",
+        "Jeg har ingen jord til overs, {name}. Alle mine grunde er i brug.",
+        "Intet til overs, {name}: jeg bruger al min jord eller har brug for den."},
+    not_mine = {"Grund {plot} er ikke min, {name}.", "Jeg ejer ikke grund {plot}, {name}.",
+        "{name}, grund {plot} tilhörer en anden, ikke mig."},
+    no_such = {"Der findes ingen grund {plot}, {name}.", "Grund {plot}? Den grund findes ikke, {name}."},
+    start = {"Grund {plot} er min startgrund, {name}. Den bliver hos mig.",
+        "Jeg kan ikke give grund {plot} væk, {name}: mit hospital startede der."},
+    joins = {"Grund {plot} forbinder resten af min jord med mit hospital, {name}. Jeg kan ikke give den væk.",
+        "Uden grund {plot} ville resten af min jord blive skåret af, {name}. Beklager."},
+    far = {"Grund {plot} rörer ikke din jord, {name}, så jeg kan ikke overdrage den.",
+        "{name}, grund {plot} skal röre din jord, för jeg kan give dig den."},
+    offered = {"Jeg har allerede tilbudt grund {plot}, {name}. Tjek faxerne.",
+        "Grund {plot} er allerede tilbudt, {name}."},
+    auction = {"Spörg mig igen efter auktionen, {name}.", "Ikke under auktionen, {name}. Spörg mig igen bagefter."},
+    same = {"Vi deler dette hospital, {name}: jorden er lige så meget din som min.",
+        "Ikke nödvendigt, {name}: vi driver samme hospital og dets jord."},
+    busy = {"Beklager {name}, folk bliver ved med at gå over grund {plot}. Spörg mig igen senere.",
+        "{name}, grund {plot} er aldrig fri for folk ret længe. Pröv at spörge mig igen senere."},
+  },
+  -- Words the bot puts into its lines. {what} (wish_*) is a whole noun phrase
+  -- with its article, since Danish puts "the" on the end of the noun.
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Hej allesammen, jeg er Agnes. Jeg bygger langsomt, men med masser af kærlighed.",
+          "Hej alle! Tag jer god tid, der er patienter nok til alle.",
+          "Goddag allesammen! Sig til, hvis jeg kan hjælpe. Jeg er lidt langsom, men jeg mener det godt."},
+      remark = {"Langsomt, men sikkert. Mine patienter får en kop te, mens de venter.",
+          "Her har ingen travlt. En glad patient er ventetiden værd.",
+          "Jeg håber, alle har det godt. Mine sygeplejersker hilser."},
+      replies = {
+        greet = {"Hej, {name}, min ven! Dejligt at se dig.", "Hej {name}! Sæt dig, teen er stadig varm."},
+        how = {"Langsomt, men sikkert, {name}, vi når det. Og du?", "Alt er godt, {name}. Mine patienter er tålmodige med mig."},
+        thanks = {"Åh, det var ingenting, {name}.", "Når som helst, {name}. Det er det, venner er til for."},
+        insult = {"Åh nej, {name}. Jeg håber, din dag bliver bedre.", "Det var ikke særlig pænt, {name}, men jeg tilgiver dig."},
+        other = {"Hvor dejligt, {name}.", "Det vil jeg tænke over, {name}. I ro og mag."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie er her, skatter. Prøv at følge med.",
+          "Nå, en hospitalskonkurrence. Hvor sødt. Den vinder jeg.",
+          "Hej, hej! Pæne hospitaler, allesammen. Mit bliver pænere."},
+      remark = {"Har lige kigget på stillingen. Jeg ser fabelagtig ud på den.",
+          "Min receptionist siger, at hele byen taler om mit hospital. Naturligvis.",
+          "Er det bare mig, eller bliver alle andres køer længere?"},
+      replies = {
+        greet = {"Nå, hej, {name}. Kommer du for at beundre mit hospital?", "{name}, skat! Stadig her?"},
+        how = {"Fabelagtigt, {name}. Som altid.", "Bedre end dit venteværelse, {name}."},
+        thanks = {"Jeg ved det, {name}. Jeg er vidunderlig.", "Ingen årsag, {name}. Virkelig ikke."},
+        insult = {"Sødt, {name}. Har du øvet dig?", "Av, {name}. Næsten."},
+        other = {"Fascinerende, {name}. Virkelig. Nå...", "Mm-hm, {name}. Sig det til min receptionist."},
+      },
+    },
+    clive = {
+      greet = {"Goddag! Clive her. Min forskningsafdeling er allerede ved at varme op.",
+          "Hej alle! Først videnskab, så kaffe. Nå, måske kaffe først.",
+          "Goddag! Hvis nogen har brug for at få opdaget en kur, ved I, hvor mit laboratorium er."},
+      remark = {"Mine forskere tror, de er på sporet af noget. Fascinerende!",
+          "Endnu en dag i laboratoriet. Mikroskoperne summer fornøjet.",
+          "Forskningstip: fire borde slår to. Jeg har talt efter."},
+      replies = {
+        greet = {"Åh, {name}! Har du set mit laboratorium?", "Hej {name}! Jeg læser lige en fascinerende artikel."},
+        how = {"Travlt i laboratoriet, {name}. Vi er tæt på noget!", "Rigtig godt, {name}. En ny opdagelse er næsten klar."},
+        thanks = {"Det var så lidt, {name}. Videnskab er til at dele.", "Velbekomme, {name}. Viden vokser, når den deles."},
+        insult = {"Interessant hypotese, {name}. Bare uden beviser.", "Noteret, {name}. Under 'ikke bevist'."},
+        other = {"Fascinerende, {name}. Har du data på det?", "Hmm, {name}, det kræver et eksperiment."},
+      },
+    },
+    dora = {
+      greet = {"Hej allesammen, Dora her. Husk: mange bække små gør en stor å.",
+          "Goddag! Jeg har allerede fundet byens billigste bænke.",
+          "Hej alle. Brug pengene med omtanke. Det gør jeg i hvert fald."},
+      remark = {"Har tjekket regnskabet igen. Hver en øre er, hvor den skal være.",
+          "Hvorfor købe en fin plante, når en drikkeautomat betaler sig selv?",
+          "Min bankrådgiver smiler til mig for tiden. Det kan jeg lide."},
+      replies = {
+        greet = {"Hej {name}. Vidste du, at bænke er på tilbud?", "Hej {name}. Har du tjekket din saldo i dag?"},
+        how = {"Sparsommelig og velstående, {name}.", "Fint, {name}. Inden for budgettet, som altid."},
+        thanks = {"Velbekomme, {name}. Det kostede ingenting.", "Intet problem, {name}. Gratis hjælp er den bedste."},
+        insult = {"Ord er gratis, {name}. Dem tager jeg.", "Pas på, {name}. Uhøflighed betaler sig ikke."},
+        other = {"Er det dyrt, {name}?", "Hmm, {name}. Og hvad ville det koste?"},
+      },
+    },
+    edna = {
+      greet = {"Hej, mine kære! Jeg har sat kedlen over og skruet op for radiatorerne.",
+          "Hej allesammen! En varm gang og en behagelig bænk, det er min hemmelighed.",
+          "Godmorgen, kære. Glem ikke at give personalet en pause."},
+      remark = {"Mit personalerum har byens mest behagelige stole. Alle har brug for hvile.",
+          "Endnu en plante til gangen. Den lyser patienternes dag op.",
+          "Ingen venter stående på mit hospital. Der er altid en bænk."},
+      replies = {
+        greet = {"Hej, {name}, min skat! Tag en småkage.", "Der er du, {name}! Kom ind fra kulden."},
+        how = {"Varmt og hyggeligt, {name}. Mit personale har lige haft en god pause.", "Dejligt, {name}. Hver patient har en bænk."},
+        thanks = {"Det var så lidt, {name}, min skat.", "Åh, det var ingen ulejlighed, {name}."},
+        insult = {"Så, så, {name}. Tag en kop te og fald ned.", "Du milde, {name}. Der er nogen, der trænger til en pause."},
+        other = {"Hvor sødt, {name}, min skat.", "Klæd dig varmt på, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Fergus her! Byens største hospital er på vej.",
+          "Hej alle! Jeg håber, I kan lide udsigten til min nye jord.",
+          "Held og lykke, allesammen. Denne gang tænker jeg stort. Meget stort."},
+      remark = {"Mere jord, flere rum, flere patienter. Det er planen.",
+          "Et lån? En investering i storhed.",
+          "Mit hospital vokser hurtigere end min venteliste."},
+      replies = {
+        greet = {"{name}! Har du set, hvor stort mit hospital er?", "Hej {name}. Mine planer er større i dag end i går."},
+        how = {"Voksende, {name}. Altid voksende.", "Fantastisk, {name}. Jeg har lige købt mere jord."},
+        thanks = {"Intet problem, {name}. Jeg tænker stort, jeg giver stort.", "Når som helst, {name}. Der er masser mere, hvor det kom fra."},
+        insult = {"Store ord, {name}. Mit hospital er større.", "Ha! Jeg har bygget på værre jord end det, {name}."},
+        other = {"Lad os tænke større, {name}.", "Godt, {name}. Forestil dig det nu dobbelt så stort."},
+      },
+    },
+    gwen = {
+      greet = {"Hej allesammen, Gwen her! Råb, hvis I mangler noget, jeg hjælper gerne.",
+          "Hej alle! Hvis nogen mangler personale eller forskning, så spørg bare.",
+          "Hej! Lad os gøre det til et spil, vi husker."},
+      remark = {"Hvordan går det med alle? Spørg, hvis I har brug for en hånd.",
+          "Husk, ingen behøver klare sig alene her.",
+          "Godt samarbejde slår et stort budget hver gang."},
+      replies = {
+        greet = {"Hej {name}! Mangler du noget?", "Hej {name}! Godt at have dig her."},
+        how = {"Godt, {name}! Klar til at hjælpe, hvem der end har brug for det.", "Fint, tak, {name}. Hvordan kan jeg hjælpe dig?"},
+        thanks = {"Glad for at hjælpe, {name}! Bare spørg igen.", "Når som helst, {name}. Vi står sammen."},
+        insult = {"Hård dag, {name}? Sig til, hvis jeg kan hjælpe.", "Ingen sure miner, {name}. Alle har sådan nogle dage."},
+        other = {"Godt set, {name}!", "Lyder godt, {name}. Jeg er med."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Tredive år på hospitaler. Lad os komme i gang.",
+          "Hmf. Endnu et spil. Fint. Lægekonsultationer først, pjat bagefter.",
+          "Goddag. Forvent ingen småsnak."},
+      remark = {"Planter. Drikkeautomater. I min tid havde vi en læge og en stol.",
+          "For meget snak, for lidt helbredelse.",
+          "Mine lægekonsultationer virker. Det er alt, et hospital behøver."},
+      replies = {
+        greet = {"{name}.", "Hmf. Hej, {name}."},
+        how = {"Travlt. Næste spørgsmål, {name}.", "Fint, {name}. Kunne være værre. Er det som regel."},
+        thanks = {"Hmf. Fint, {name}.", "Gør det ikke til en vane, {name}."},
+        insult = {"Har hørt værre, {name}. Fra bedre folk.", "I min tid, {name}, havde folk manerer."},
+        other = {"Hvis du siger det, {name}.", "Hmf. Tilbage til arbejdet, {name}."},
+      },
+    },
+  },
+  words = {
+    list_and = "%s og %s",
+    list_comma = "%s, %s",
+    list_or = "%s eller %s",
+    wish_room = "{room}-rummet",
+    wish_add = "{room}-rummets {object}",
+    wish_bigger = "det större {room}-rum",
+    wish_remove = "{room}-rummet",
+    wish_hire = "en ny {staff}",
+    wish_land = "en ny grund",
+    near_reception = "receptionen",
+    near_entrance = "indgangen",
+    terms_free = "gratis",
+    terms_price = "for {price}",
+    purpose_room = "bygge {what}",
+    purpose_hire = "ansætte {what}",
+    purpose_land = "köbe mere jord",
+    purpose_buy = "köbe en {object}",
+    purpose_repair = "reparere maskinen i {what}",
+    purpose_replace = "udskifte maskinen i {what}",
+    goal_value = "hæve mit hospitals værdi",
+    goal_reputation = "forbedre mit omdömme",
+    goal_num_cured = "helbrede flere patienter",
+    goal_percentage_cured = "helbrede flere patienter",
+    goal_percentage_killed = "holde flere patienter i live",
+    goal_staff_happiness = "göre mit personale gladere",
+    goal_patient_happiness = "göre mine patienter gladere",
+    goal_balance = "få styr på min ökonomi igen",
+    goal_other = "komme på ret köl igen",
+    spent_room = "at bygge {what} ({cost})",
+    spent_land = "en ny grund ({cost})",
+    spent_repair = "at reparere maskinen i {what} ({cost})",
+    spent_replace = "en ny maskine til {what} ({cost})",
+    spent_add = "{what} ({cost})",
+    spent_bigger = "at göre {what} större ({cost})",
+    spent_gift = "at sende penge til {name} ({cost})",
+    spent_loan = "at betale af på mit lån ({cost})",
+    spent_trick = "et beskidt trick ({cost})",
+    spent_buy = "en ny {object} ({cost})",
+    staff_count = "{n} x {staff}",
+    everybody = "allesammen",
+    lower_staff = 1,
+  },
+}
+
+-- Internet radio (Jukebox): the radio window and the jukebox's radio row.
+radio_window.caption = "Internetradio"
+radio_window.play = "Afspil"
+radio_window.stop = "Stop"
+radio_window.close = "Luk"
+radio_window.status_off = "Skriv eller indsæt (Ctrl+V) en stations adresse ovenfor, og tryk på Afspil."
+radio_window.status_connecting = "Forbinder..."
+radio_window.status_playing = "Spiller"
+radio_window.status_paused = "Pause"
+radio_window.error_open = "Denne adresse kunne ikke afspilles. Tjek den, eller pröv et andet link til stationen."
+radio_window.error_https = "Dette spil kan ikke åbne https-adresser. Pröv stationens http-adresse."
+radio_window.error_no_audio = "Der er ingen lyd på denne adresse. Pröv stationens stream-link (.mp3, .aac, .pls eller .m3u)."
+radio_window.error_device = "Lyden kunne ikke afspilles på denne computer."
+radio_window.error_ended = "Stationen holdt op med at sende."
+radio_window.not_supported = "Denne version af spillet kan ikke afspille internetradio. Den nyeste version fra openth.org kan."
+radio_window.jukebox_row = "Internetradio"
+radio_window.jukebox_failed = "Internetradio: ikke tilgængelig"
+tooltip.radio_window.address = "Adressen på en internetradiostation: dens stream (http eller https) eller et .pls- eller .m3u-link til den. Ctrl+V indsætter. Spillet husker den."
+tooltip.radio_window.play = "Afspil denne station i stedet for spillets musik"
+tooltip.radio_window.stop = "Stop radioen: spillets musik spiller igen"
+tooltip.jukebox.radio = "Internetradio: vælg en station"
+tooltip.jukebox.radio_toggle = "Internetradio til eller fra"
+
+-- OpenTH, 4 December 2026: the feedback of the players of 3 December
+multiplayer_window.colour_with = "%s (med %s)"
+multiplayer_window.show_password = "Vis"
+multiplayer_window.patients_caption = "Patienter"
+multiplayer_window.patients_calm = "Roligt"
+multiplayer_window.patients_busy = "Travlt"
+multiplayer_window.patients_battle = "Kamp"
+multiplayer_window.patients_calm_short = "patienter: roligt"
+multiplayer_window.patients_busy_short = "patienter: travlt"
+multiplayer_window.patients_battle_short = "patienter: kamp"
+multiplayer_window.saved_everywhere = "Alle spilleres spil har gemt det: %s."
+multiplayer_window.levels_map_facts = "%d x %d felter, %d hospitaler, %d grunde til salg"
+multiplayer_window.not_in_multiplayer = "Ikke i et multiplayerspil: det ville kun ændre spillet på din computer, og alle spilleres spil skal forblive ens."
+multiplayer_window.object_room_busy = "Ikke nu: det rum er ved at blive bygget eller ændret."
+multiplayer_window.sabotage_pick = "Klik på et niveau for at se, hvad det gör. Du bliver spurgt, för noget köbes."
+multiplayer_window.sabotage_confirm = "Bruge %s (L%d) mod %s for $%d? Du betaler, når det er gjort, og de finder aldrig ud af, hvem der sendte det."
+tooltip.multiplayer_window.colour = "Dit hospitals farve: spillere med samme farve bygger ét hospital sammen. Klik for at vælge den (værten vælger også botternes)"
+tooltip.multiplayer_window.team = "Dit hold: samme hold vinder sammen, forskellige hold löber om målene og må spille beskidte tricks mod hinanden. Klik for at ændre det (værten ændrer også botternes). Höjreklik for holdet för."
+tooltip.multiplayer_window.levels_players = "Kortet for så mange spillere. Klik for flere spillere, höjreklik for færre. Hvert antal har sit eget kort: en anden by, eller samme by med flere grunde til salg."
+tooltip.multiplayer_window.show_password = "Vis adgangskoden, som den er skrevet. Ellers vises den som stjerner, så streams og videoer ikke afslörer den."
+tooltip.multiplayer_window.patients = "Hvor mange patienter der kommer til hvert hospital"
+tooltip.multiplayer_window.patients_calm = "Lige så mange som et hospital i enspillerspillet får (det deler byen med tre computerhospitaler)"
+tooltip.multiplayer_window.patients_busy = "Dobbelt så mange som et hospital i enspillerspillet får"
+tooltip.multiplayer_window.patients_battle = "Fire gange så mange som et hospital i enspillerspillet får: et hektisk kaplöb"
+tooltip.multiplayer_window.staff_note = "Hver måned får hvert hospital de samme folk at ansætte, under andre navne, så ansættelser tager ingen fra et andet hospital."
+tooltip.toolbar.rooms_missing = "%d slags rum, som dine patienter har brug for, er ikke bygget endnu (de röde 0 i byggevinduet)"
+tooltip.build_room_window.count_have = "Dit hospital har %d af dem."
+tooltip.build_room_window.count_missing = "Ingen bygget endnu, og dine patienter har brug for et. Det röde tal på byggeknappen tæller disse slags: det er ikke en grænse."
+tooltip.build_room_window.count_optional = "Ingen bygget endnu. Træningsrum og forskningsafdelinger er valgfrie, så deres 0 forbliver grön."
+tooltip.town_map.radiators = "Radiatorer og varmekortet: gulvet viser varme og kolde steder"
+multiplayer_window.staff_caption = "Personale"
+multiplayer_window.staff_own = "Egne lister"
+multiplayer_window.staff_shared = "Én liste"
+multiplayer_window.staff_shared_short = "én personaleliste"
+tooltip.multiplayer_window.staff = "Hvor hospitalerne ansætter deres personale"
+tooltip.multiplayer_window.staff_shared = "Én liste for alle hospitaler: den, der ansætter nogen först, får dem, de andre ser den næste"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Dit hospital i dette gemte spil. Klik for at vælge et andet, som ingen anden spiller har"
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Langsom start: til"
+multiplayer_window.slow_start_off = "Langsom start: fra"
+multiplayer_window.slow_start_short = "langsom start"
+multiplayer_window.slow_start_left = "Langsom start: %s i %s endnu, så %s"
+multiplayer_window.slow_start_held = "Langsom start: hastigheden bliver på %s i %s endnu."
+multiplayer_window.slow_start_warning = "Langsom start: om %s sekunder stiger hastigheden til %s."
+multiplayer_window.slow_start_next = "Langsom start: hastigheden er nu %s, i %s."
+multiplayer_window.slow_start_over = "Den langsomme start er slut: hastigheden er nu %s."
+menu_options.minimap = "  MINIKORT  "
+multiplayer_window.menu_scoreboard = "  POINTTAVLE  "
+multiplayer_window.scores_header = "Point (1000: målene nået)"
+multiplayer_window.scores_title = "Slutstilling"
+multiplayer_window.scores_close = "Luk"
+tooltip.multiplayer_window.slow_start = "Spillet starter på den langsomste hastighed i 5 minutter, kører så langsommere i 5 minutter og fortsætter derefter med normal hastighed. Alle ser en nedtælling og bliver advaret før hver ændring"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Touch-styring"
+accessibility_window.quick_rooms_on = "Hurtige rum"
+tooltip.accessibility_window.touch_controls = "Til: en finger på en berøringsskærm får sin egen styring (et tryk klikker, et langt tryk er et højreklik, at trække flytter kortet, større knapper og en menulinje). Fra: en finger virker som musen."
+tooltip.accessibility_window.quick_rooms_on = "Til: et nyt rum starter i sin mindste størrelse midt på skærmen, med - og + knapper til størrelsen, og vinduer sættes i, når døren er placeret. Fra: du tegner rummet med musen som i det originale spil. Som standard kun til på Android."

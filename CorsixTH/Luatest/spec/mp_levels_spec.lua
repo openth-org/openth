@@ -115,7 +115,7 @@ describe("Multiplayer levels", function()
     _G.SpawnAction = function() return {} end
     _G.MultiplayerSession = {tellPlayer = function() end, tellOthers = function(world, _, text)
       world.told[#world.told + 1] = {text = text, month = world.game_date:monthOfGame()}
-    end}
+    end, changeReputation = function(hospital, amount) hospital.rep = hospital.rep + amount end}
     _G._S = {multiplayer_window = {level_rats_notice = "rats", level_slack_tongue_warning = "slack",
         level7_truce_over = "truce over", level7_trick_of_month = "trick %s", level7_job_fair_soon = "fair soon",
         level7_job_fair = "fair", level7_race_emergency = "race %d", level7_race_won = "won %s %d",
@@ -137,7 +137,22 @@ describe("Multiplayer levels", function()
     assert.equal("net44", levels.levelId(4, 5))
     assert.equal("net32", levels.levelId(3, 3))
     assert.equal("net42_6", levels.levelId(4, 6))
-    assert.equal("net20_10", levels.levelId(1, 11)) -- (2 to 4 players, levels 1 to 10; 10 on map 0)
+    -- (2 to 4 players; above the list the last level for any number of
+    -- players: 10 on map 0, not 11, SPECIALISTS, for three only, on map 2,
+    -- nor 12, TRIAGE, for three to five)
+    assert.equal("net20_10", levels.levelId(1, 13))
+    assert.equal("net32_11", levels.levelId(3, 11))
+    assert.equal(3, levels.maxHospitals(11))
+    assert.is_nil(levels.ownMap(levels.LEVELS[11], 3))
+    -- TRIAGE: its own map for three to five.
+    assert.equal(5, levels.maxHospitals(12))
+    assert.equal("net30_12", levels.levelId(3, 12))
+    assert.equal("net40_12", levels.levelId(4, 12))
+    assert.equal("net50_12", levels.levelId(5, 12))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 3))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 4))
+    assert.equal("triage5.map", levels.ownMap(levels.LEVELS[12], 5))
+    assert.equal(3, levels.LEVELS[12].min_players)
     assert.equal("net33_7", levels.levelId(3, 7)) -- level 7 on map 3
     -- (with four players on a map of its own, Map:load)
     assert.equal("cutthroat4.map", levels.LEVELS[7].map_files[4])
@@ -256,6 +271,17 @@ describe("Multiplayer levels", function()
       assert.truthy(quakes[i].StartMonth > quakes[i - 1].EndMonth)
       assert.truthy(quakes[i].Severity > quakes[i - 1].Severity)
     end
+    -- TRIAGE: one every four months, in April, August and December, for
+    -- five years (warned on the 1st, the quake on the 13th: mp_triage).
+    config = {}
+    levels.apply(config, campaign, 12, 3)
+    quakes = config.quake_control
+    assert.equal(14, #quakes)
+    for i = 0, #quakes do
+      assert.equal(4 + 4 * i, quakes[i].StartMonth)
+      assert.equal(quakes[i].StartMonth, quakes[i].EndMonth)
+    end
+    assert.same({3, 4, 5}, {quakes[0].Severity, quakes[3].Severity, quakes[14].Severity})
   end)
 
   -- The level's random emergencies, and the May slack tongue ones apart.
@@ -418,7 +444,12 @@ describe("Multiplayer levels", function()
   end)
 
   it("lets rats swarm into the hospitals by turns", function()
+    -- (Only when the host allowed rat attacks: none by default.)
     local world = fake_world(2)
+    play(world, 365)
+    assert.equal(0, #world.rats)
+    world = fake_world(2)
+    world.mp_coop.rats_on = true
     play(world, 365)
     local swarms, last = {}, nil
     for _, r in ipairs(world.rats) do
@@ -442,7 +473,6 @@ describe("Multiplayer levels", function()
       hospital.name = "H" .. index
       hospital.money, hospital.rep = 0, 0
       function hospital:receiveMoney(amount) self.money = self.money + amount end
-      function hospital:changeReputation(_, _, amount) self.rep = self.rep + amount end
     end
     function world:getHospitalIndex(hospital) return hospital.index end
     function world:mpTeam(hospital) -- as World:mpTeam
@@ -629,7 +659,7 @@ describe("Multiplayer levels", function()
     assert.equal(15, world.hospitals[2].rep)
   end)
 
-  it("gives level 8 its doctors and an earthquake every three months", function()
+  it("gives level 8 its doctors and an earthquake every four months", function()
     local config = {}
     levels.apply(config, {objects = {}}, 8, 6)
     assert.equal(8, config.mp_level)
@@ -663,19 +693,63 @@ describe("Multiplayer levels", function()
       assert.truthy(staff[i].Doctors >= 5 and staff[i].Nurses >= 3)
       assert.truthy(staff[i].Receptionists >= 1 and staff[i].Handymen >= 1)
     end
-    -- Sixteen earthquakes, one in each quarter of the first four years, in
-    -- its first two months, a little stronger each year.
+    -- Twelve earthquakes, one in each four months of the first four years
+    -- (Jan, 2026-11-21: every three months were too many), in March, July
+    -- and November, never in a climbing season (April, October), a little
+    -- stronger each year.
     local quakes = config.quake_control
-    assert.equal(15, #quakes)
-    for n = 0, 15 do
-      assert.equal(3 * n + 2, quakes[n].StartMonth)
-      assert.equal(3 * n + 3, quakes[n].EndMonth)
+    assert.equal(11, #quakes)
+    for n = 0, 11 do
+      assert.equal(4 * n + 3, quakes[n].StartMonth)
+      assert.equal(quakes[n].StartMonth, quakes[n].EndMonth)
+      local calendar = (quakes[n].StartMonth - 1) % 12 + 1
+      assert.truthy(calendar ~= 4 and calendar ~= 10)
       assert.truthy(quakes[n].Severity >= 2 and quakes[n].Severity <= 6)
-      if n >= 4 then assert.truthy(quakes[n].Severity >= quakes[n - 4].Severity) end
+      if n >= 3 then assert.truthy(quakes[n].Severity >= quakes[n - 3].Severity) end
     end
   end)
 
-  it("brings about a hundred climbers to every hospital each April and October", function()
+  it("sends injured climbers to every hospital after each earthquake's main shock", function()
+    local world = fake_world(6)
+    world.map.level_config.mp_events = "everest"
+    local came = {}
+    function world:spawnPatient(hospital)
+      came[hospital.index] = came[hospital.index] or {}
+      came[hospital.index][self.day] = (came[hospital.index][self.day] or 0) + 1
+    end
+    _S.multiplayer_window.level_everest_avalanche = "avalanche %d"
+    _S.multiplayer_window.level_everest_season = "season %d"
+    _S.multiplayer_window.level_everest_university_warning = "university"
+    -- An earthquake as Earthquake has it: planned for March, its warning
+    -- from day 61, the main shock on days 85 and 86.
+    world.earthquake = {active = false, start_month = 3, size = 4, warning_timer = 600}
+    play(world, 60)
+    world.earthquake.active = true
+    play(world, 24)
+    assert.same({}, came) -- (not for the warning)
+    world.earthquake.warning_timer = 0
+    play(world, 2)
+    world.earthquake.active = false
+    play(world, 30)
+    -- 60 each (15 for each point of its size), over ten days from the main
+    -- shock, the same for every hospital.
+    for index = 1, 6 do
+      local total, first, last = 0, nil, nil
+      for day, n in pairs(came[index]) do
+        total = total + n
+        first, last = math.min(first or day, day), math.max(last or day, day)
+      end
+      assert.equal(60, total)
+      assert.equal(85, first)
+      assert.equal(94, last)
+      assert.same(came[1], came[index])
+    end
+    local told = {}
+    for _, t in ipairs(world.told) do told[#told + 1] = t.text end
+    assert.same({"avalanche 60"}, told)
+  end)
+
+  it("brings the climbing seasons back once the earthquakes are over", function()
     local world = fake_world(6)
     world.map.level_config.mp_events = "everest"
     local came = {}
@@ -688,18 +762,14 @@ describe("Multiplayer levels", function()
     _S.multiplayer_window.level_everest_university_warning = "university"
     _S.multiplayer_window.level_everest_juniors_only = "juniors"
     _S.multiplayer_window.level_everest_doctors_back = "doctors"
-    play(world, 365 * 3 + 125) -- (to the end of April in the fourth year)
-    for month = 1, 40 do
-      local season = (month - 1) % 12 + 1 == 4 or (month - 1) % 12 + 1 == 10
-      if season then
-        local n = came[month][1]
-        assert.truthy(n >= 90 and n <= 110, "month " .. month .. ": " .. n)
-        for index = 2, 6 do assert.equal(n, came[month][index]) end
-      else
-        assert.is_nil(came[month], "climbers in month " .. month)
-      end
-    end
-    -- Told: each season, the university's fall (month 9, by the 15th), the
+    play(world, 365 * 4 + 125) -- (into May of the fifth year)
+    -- No season while there are earthquakes (the first four years), then
+    -- about a hundred climbers each April and October.
+    for month = 1, 51 do assert.is_nil(came[month], "climbers in month " .. month) end
+    local n = came[52][1]
+    assert.truthy(n >= 90 and n <= 110, "April of the fifth year: " .. n)
+    for index = 2, 6 do assert.equal(n, came[52][index]) end
+    -- Told: the season, the university's fall (month 9, by the 15th), the
     -- juniors (month 13) and the new university (month 37).
     local told = {}
     for _, t in ipairs(world.told) do
@@ -707,7 +777,7 @@ describe("Multiplayer levels", function()
       told[key] = told[key] or {}
       table.insert(told[key], t.month)
     end
-    assert.same({4, 10, 16, 22, 28, 34, 40}, told.season)
+    assert.same({52}, told.season)
     assert.same({9}, told.university)
     assert.same({13}, told.juniors)
     assert.same({37}, told.doctors)
@@ -742,6 +812,20 @@ describe("Multiplayer levels", function()
       -- The one alone on team 1.
       seats = levels.teamSeats({1, 2, 3}, {[1] = 1, [2] = 2, [3] = 2}, map30)
       assert.same({[1] = 3, [2] = 1, [3] = 2}, seats)
+    end)
+
+    it("seats teams in a level's own hospitals when they fit", function()
+      -- (SPECIALISTS was a race of two teams of three on Everest's six, the
+      -- north row (1, 5, 3) against the south row (4, 6, 2); it is co-op on
+      -- one set now, {1, 2, 3}, but the seats still take a level's sets.)
+      assert.same({{1, 2, 3}}, levels.LEVELS[11].team_hospitals)
+      local fixed = {{1, 5, 3}, {4, 6, 2}}
+      local seats = levels.teamSeats({1, 2, 3, 4, 5, 6},
+          {[1] = 2, [2] = 1, [3] = 2, [4] = 1, [5] = 1, [6] = 2}, nil, fixed)
+      assert.same({[2] = 1, [4] = 5, [5] = 3, [1] = 4, [3] = 6, [6] = 2}, seats)
+      -- Teams that do not fit the sets: seated as on any level.
+      seats = levels.teamSeats({1, 2, 3, 4}, {[1] = 1, [2] = 1, [3] = 2, [4] = 2}, MAP41, fixed)
+      assert.same({[1] = 1, [2] = 3, [3] = 2, [4] = 4}, seats)
     end)
 
     it("seats three teams, each team's members together", function()
@@ -788,3 +872,91 @@ describe("Multiplayer levels", function()
   end)
 end)
 
+
+-- SPECIALISTS: a ninth plot for Body, made as the original map loads
+-- (Jan, 2026-12-16; levels.MAP_PATCHES.specialists_body_plot).
+describe("The SPECIALISTS map patch", function()
+  local W = 128
+  local PLOTS = 34 + W * W * 8
+  -- A map with only what the patch checks for: Body's wing (plot 2) with
+  -- its east wall on tile 70, 80 and the road through the garden at 77, 71.
+  local function fake_map()
+    local bytes = {}
+    for i = 1, 163948 do bytes[i] = 0 end
+    local function tile(x, y) return 34 + (y * W + x) * 8 end
+    local function plot(x, y, p) bytes[PLOTS + 2 * (y * W + x) + 1] = p end
+    for y = 75, 86 do
+      plot(69, y, 2)
+      plot(70, y, 2)
+      bytes[tile(69, y) + 6] = 16
+      bytes[tile(70, y) + 5] = 113
+    end
+    bytes[tile(77, 71) + 3] = 4
+    local parts = {}
+    for i = 1, #bytes, 4096 do
+      parts[#parts + 1] = string.char((table.unpack or unpack)(bytes, i, math.min(i + 4095, #bytes)))
+    end
+    return table.concat(parts)
+  end
+  local function tile_of(data, x, y)
+    local at = 34 + (y * W + x) * 8
+    return {data:byte(at + 1, at + 8)}
+  end
+  local function plot_of(data, x, y)
+    local lo, hi = data:byte(PLOTS + 2 * (y * W + x) + 1, PLOTS + 2 * (y * W + x) + 2)
+    return lo + 256 * hi
+  end
+  local def
+  for _, d in ipairs(levels.LEVELS) do
+    if d.name == "SPECIALISTS" then def = d end
+  end
+
+  it("adds plot 12 beside Body's wing, which only Body touches", function()
+    local data = fake_map()
+    local out, patched = levels.patchMap(def, data)
+    assert.is_true(patched)
+    assert.equal(#data, #out)
+    local count = 0
+    for y = 0, W - 1 do
+      for x = 0, W - 1 do
+        if plot_of(out, x, y) == 12 then count = count + 1 end
+      end
+    end
+    assert.equal(238, count) -- 13 x 15 floor, the walls' outside, the paved strip
+    -- The floor: hospital, walkable, buildable; no wall towards Body (the
+    -- game puts a dividing wall there while the owners differ).
+    assert.same({0, 0, 17, 0, 0, 0, 0, 0}, tile_of(out, 70, 80))
+    assert.equal(12, plot_of(out, 70, 80))
+    assert.same({0, 0, 17, 120, 121, 0, 48, 0}, tile_of(out, 70, 72)) -- the corner
+    assert.equal(16, tile_of(out, 82, 80)[6]) -- by the east wall
+    assert.equal(0, tile_of(out, 69, 80)[6]) -- Body's side of the old wall
+    assert.equal(2, plot_of(out, 69, 80))
+    -- Walls: east and south on the outside tiles, all the plot's.
+    assert.equal(113, tile_of(out, 83, 72)[5])
+    assert.equal(12, plot_of(out, 83, 80))
+    assert.equal(112, tile_of(out, 70, 87)[4])
+    assert.equal(0, plot_of(out, 84, 80)) -- (a strip of grass towards Lab)
+    -- The garden road's mouth is kerb now: not walkable.
+    assert.equal(10, tile_of(out, 77, 70)[3])
+    assert.equal(1, tile_of(out, 77, 70)[6] % 2)
+  end)
+
+  it("leaves any other map alone, and changes nothing twice", function()
+    local data = fake_map()
+    -- Not the map's size; the garden road not there (another map for three).
+    local short = data:sub(1, 1000)
+    assert.equal(short, (levels.patchMap(def, short)))
+    local road = 34 + (71 * W + 77) * 8 + 3
+    local other = data:sub(1, road - 1) .. "\0" .. data:sub(road + 1)
+    local same, patched = levels.patchMap(def, other)
+    assert.is_false(patched)
+    assert.equal(other, same)
+    -- Patched once only; a level without a patch keeps its map.
+    local out = levels.patchMap(def, data)
+    local again
+    again, patched = levels.patchMap(def, out)
+    assert.is_false(patched)
+    assert.equal(out, again)
+    assert.is_false(select(2, levels.patchMap({name = "x"}, data)))
+  end)
+end)

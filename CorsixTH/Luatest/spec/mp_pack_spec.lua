@@ -1,4 +1,4 @@
---[[ Copyright (c) 2026 CorsixTH-Multiplayer contributors
+--[[ Copyright (c) 2026 OpenTH contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the "Software"), to deal in
@@ -86,6 +86,30 @@ describe("Game packs", function()
         saved[1], saved[2], saved[3], saved[4]
   end)
 
+  it("reads every line that came before it calls the connection lost", function()
+    -- A fast server sends it all and closes while 40 lines still wait here
+    -- (eu2: a 3.5 MB pack stopped at 2.1 MB, ten lines a frame).
+    local lines = {MultiplayerLobby.encode("PACKINFO", {build = "0123abcd", size = 50, sig = "good"})}
+    for _ = 1, 25 do lines[#lines + 1] = MultiplayerLobby.encode("PACKDATA", {d = MultiplayerLobby.toBase64("xx")}) end
+    lines[#lines + 1] = MultiplayerLobby.encode("PACKEND", {size = 50})
+    local transport = {closed = true, conn = {close = function() end}}
+    function transport.receive() return table.remove(lines, 1) end
+    local pack = setmetatable({build = "0123abcd", size = 50, received = 0, parts = {}, state = "receiving",
+        transport = transport}, {__index = MultiplayerPack})
+    for _ = 1, 5 do
+      if pack.state ~= "receiving" then break end
+      pack:poll(app)
+    end
+    assert.equal("checking", pack.state, tostring(pack.error))
+    assert.equal(50, pack.received)
+    -- Closed with nothing left to read: lost.
+    local lost = setmetatable({build = "0123abcd", size = 50, received = 0, parts = {}, state = "receiving",
+        transport = {closed = true, receive = function() return nil end, conn = {close = function() end}}},
+        {__index = MultiplayerPack})
+    lost:poll(app)
+    assert.equal("failed", lost.state)
+  end)
+
   it("carries only the game's own files", function()
     for _, path in ipairs{"CorsixTH.lua", "Lua/app.lua", "Lua/dialogs/x.lua", "Campaigns/Four Corners.map",
         "Levels/st.peter's.level", "Bitmap/mp_icons.dat", "Sounds/a.wav"} do
@@ -170,6 +194,36 @@ describe("Game packs", function()
     assert.is_nil(readFile(builds .. "current.txt"))
   end)
 
+  it("counts the restarts one Connect made, for the next start to see", function()
+    local builds = dir .. "builds" .. sep
+    MultiplayerPack.switchTo(app, "0123abcd", "eu2.openth.org:47800", "Jan", 2)
+    assert.same({"eu2.openth.org:47800", "Jan", 2}, {MultiplayerPack.rejoinPending(app)})
+    MultiplayerPack.switchTo(app, "0123abcd", "eu2.openth.org:47800", "")
+    assert.same({"eu2.openth.org:47800", "", 1}, {MultiplayerPack.rejoinPending(app)})
+    -- An older build wrote two lines: that was one restart.
+    writeFile(builds .. "rejoin.txt", "eu1.openth.org:47800\nJan\n")
+    assert.same({"eu1.openth.org:47800", "Jan", 1}, {MultiplayerPack.rejoinPending(app)})
+    os.remove(builds .. "rejoin.txt")
+    assert.is_nil(MultiplayerPack.rejoinPending(app))
+  end)
+
+  it("switches to a build it has by itself, at most twice for one Connect", function()
+    local have = {build = "0123abcd", how = "switch"}
+    local installed = {build = "89abcdef", how = "install"}
+    -- The player clicked Connect; then the restart that still was not the build.
+    assert.is_true(MultiplayerPack.switchesBySelf(have, 0))
+    assert.is_true(MultiplayerPack.switchesBySelf(installed, 0))
+    assert.is_true(MultiplayerPack.switchesBySelf(have, 1))
+    -- Then the button: a build that never starts must not restart the game for ever.
+    assert.is_false(MultiplayerPack.switchesBySelf(have, 2))
+    -- A download still waits for the player (its size is on the button).
+    assert.is_false(MultiplayerPack.switchesBySelf({build = "0123abcd", how = "download"}, 0))
+    assert.is_false(MultiplayerPack.switchesBySelf({build = "0123abcd", how = "newer_game"}, 0))
+    -- Not a Connect of this game (the window opened on an older answer).
+    assert.is_false(MultiplayerPack.switchesBySelf(have, nil))
+    assert.is_false(MultiplayerPack.switchesBySelf(nil, 0))
+  end)
+
   it("starts the chosen build, and the installed game after a failed start", function()
     local install = tempDir()
     local start = assert(loadfile("../Lua/mp_pack_start.lua"))
@@ -196,5 +250,93 @@ describe("Game packs", function()
     assert.equal(builds .. "0123abcd" .. sep .. "CorsixTH.lua", (start(install, install .. "Lua" .. sep, (table.unpack or unpack)(args))))
     MultiplayerPack.afterStart(app)
     assert.is_nil(readFile(builds .. "starting.txt"))
+  end)
+
+  it("a build that switched to another one started, whatever its start left", function()
+    -- (Jan, 2026-11-27: after a download the installed game came up instead
+    -- of the new build, as if the running one had never started.)
+    local install = tempDir()
+    local start = assert(loadfile("../Lua/mp_pack_start.lua"))
+    local builds = dir .. "builds" .. sep
+    lfs.mkdir(builds:sub(1, -2))
+    local args = {"corsix-th", "--config-file=" .. dir .. "config.txt", "--hotkeys-file=" .. dir .. "hotkeys.txt"}
+    for _, build in ipairs({"0123abcd", "89abcdef"}) do
+      lfs.mkdir(builds .. build)
+      writeFile(builds .. build .. sep .. "CorsixTH.lua", "")
+    end
+    -- The first build starts; its start is cut short (no main menu).
+    writeFile(builds .. "current.txt", "0123abcd\n")
+    assert.is_not_nil((start(install, install .. "Lua" .. sep, (table.unpack or unpack)(args))))
+    assert.is_not_nil(readFile(builds .. "starting.txt"))
+    -- It runs (a player downloads the server's build in it) and switches.
+    MultiplayerPack.switchTo(app, "89abcdef", "eu2.openth.org:47800", "Jan")
+    assert.is_nil(readFile(builds .. "starting.txt"))
+    local main = start(install, install .. "Lua" .. sep, (table.unpack or unpack)(args))
+    assert.equal(builds .. "89abcdef" .. sep .. "CorsixTH.lua", main)
+    -- Loaded: it starts again next time, even if it closes before the menu.
+    MultiplayerPack.started(app)
+    assert.is_nil(readFile(builds .. "starting.txt"))
+    assert.equal(main, (start(install, install .. "Lua" .. sep, (table.unpack or unpack)(args))))
+  end)
+
+  it("writes down which game was installed when a build is chosen", function()
+    app.getFullPath = function() return dir end
+    writeFile(dir .. "app.lua", "return 1\n") -- (the stub checksum: 0123abcd)
+    MultiplayerPack.switchTo(app, "89abcdef", nil, nil)
+    local builds = dir .. "builds" .. sep
+    assert.equal("89abcdef\n", readFile(builds .. "current.txt"))
+    assert.equal("0123abcd\n", readFile(builds .. "installed.txt"))
+    MultiplayerPack.switchTo(app, nil, nil, nil)
+    assert.is_nil(readFile(builds .. "current.txt"))
+    assert.is_nil(readFile(builds .. "installed.txt"))
+  end)
+
+  it("starts a game installed after the build was chosen, not the build", function()
+    -- (The engine's CRC-32; any checksum does for the test.)
+    local saved_crc = TH.CRC32File
+    TH.CRC32File = function(text)
+      local sum = 0
+      for i = 1, #text do sum = (sum * 31 + text:byte(i)) % 4294967296 end
+      return sum
+    end
+    local start = assert(loadfile("../Lua/mp_pack_start.lua"))
+    local install = tempDir()
+    local lua = install .. "Lua" .. sep
+    lfs.mkdir(lua:sub(1, -2))
+    writeFile(lua .. "app.lua", "return 'installed'\n")
+    local builds = dir .. "builds" .. sep
+    lfs.mkdir(builds:sub(1, -2))
+    lfs.mkdir(builds .. "0123abcd")
+    writeFile(builds .. "0123abcd" .. sep .. "CorsixTH.lua", "")
+    local args = {"corsix-th", "--config-file=" .. dir .. "config.txt", "--hotkeys-file=" .. dir .. "hotkeys.txt"}
+    local function run() return start(install, lua, (table.unpack or unpack)(args)) end
+    local function choose(installed_then)
+      writeFile(builds .. "current.txt", "0123abcd\n")
+      if installed_then then writeFile(builds .. "installed.txt", installed_then .. "\n") end
+      os.remove(builds .. "starting.txt")
+    end
+    -- This game's own checksum, as the build was chosen in it: the build starts.
+    local own = string.format("%08x", TH.CRC32File("app.lua\0return 'installed'\n"))
+    choose(own)
+    assert.equal(builds .. "0123abcd" .. sep .. "CorsixTH.lua", run())
+    -- Chosen in another game (an older download): this one starts itself.
+    choose("feedbeef")
+    assert.is_nil(run())
+    assert.is_nil(readFile(builds .. "current.txt"))
+    assert.is_nil(readFile(builds .. "installed.txt"))
+    assert.is_nil(readFile(builds .. "starting.txt"))
+    -- Chosen by an older game that wrote nothing down: the dates decide.
+    os.remove(builds .. "installed.txt")
+    choose(nil)
+    lfs.touch(builds .. "current.txt", 2000000000, 2000000000)
+    lfs.touch(lua .. "app.lua", 1900000000, 1900000000)
+    assert.equal(builds .. "0123abcd" .. sep .. "CorsixTH.lua", run()) -- (chosen after this game came)
+    assert.equal(own .. "\n", readFile(builds .. "installed.txt"))
+    os.remove(builds .. "installed.txt")
+    choose(nil)
+    lfs.touch(builds .. "current.txt", 1800000000, 1800000000)
+    assert.is_nil(run()) -- (this game came after the choice)
+    assert.is_nil(readFile(builds .. "current.txt"))
+    TH.CRC32File = saved_crc
   end)
 end)

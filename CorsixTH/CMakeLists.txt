@@ -51,6 +51,22 @@ if(FETCH_UNICODE_FONT OR FETCH_SDL_MIXER OR FETCH_SOUNDFONT)
   include(FetchContent)
 endif()
 
+# OpenTH's version number, from Lua/openth_version.lua: OpenTH.exe's file
+# properties (CorsixTH.rc includes the generated openth_version.h) and the
+# macOS app's Get Info.
+set(openth_version_file ${CMAKE_CURRENT_SOURCE_DIR}/Lua/openth_version.lua)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${openth_version_file})
+file(STRINGS ${openth_version_file} openth_version_line REGEX "^return \"[0-9]+\\.[0-9]+\\.[0-9]+\"")
+if(NOT openth_version_line MATCHES "\"([0-9]+)\\.([0-9]+)\\.([0-9]+)\"")
+  message(FATAL_ERROR "No return \"<major>.<minor>.<patch>\" line in ${openth_version_file}")
+endif()
+set(OPENTH_VERSION_MAJOR ${CMAKE_MATCH_1})
+set(OPENTH_VERSION_MINOR ${CMAKE_MATCH_2})
+set(OPENTH_VERSION_PATCH ${CMAKE_MATCH_3})
+set(OPENTH_VERSION ${OPENTH_VERSION_MAJOR}.${OPENTH_VERSION_MINOR}.${OPENTH_VERSION_PATCH})
+message(STATUS "OpenTH version ${OPENTH_VERSION}")
+configure_file(openth_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/openth_version.h)
+
 # Declaration of the executable
 if(APPLE)
   set(corsixth_icon_file ${CMAKE_SOURCE_DIR}/CorsixTH/Icon.icns)
@@ -61,8 +77,17 @@ if(APPLE)
 
   set_target_properties(CorsixTH PROPERTIES LINK_FLAGS_MINSIZEREL "-dead_strip")
   set_target_properties(CorsixTH PROPERTIES XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "@executable_path/../Frameworks")
+  set_target_properties(CorsixTH PROPERTIES
+      MACOSX_BUNDLE_SHORT_VERSION_STRING ${OPENTH_VERSION}
+      MACOSX_BUNDLE_BUNDLE_VERSION ${OPENTH_VERSION})
 elseif(MSVC)
   add_executable(CorsixTH CorsixTH.rc)
+  target_include_directories(CorsixTH PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+elseif(ANDROID)
+  # Android: the game is the native library "main" that SDL's Java activity
+  # loads (android/README.md).
+  add_library(CorsixTH SHARED "")
+  set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME main)
 else()
   add_executable(CorsixTH "")
 endif()
@@ -70,6 +95,8 @@ endif()
 # Report operating system in compile_opts.os
 if(WIN32)
   set(CORSIX_TH_OS "windows")
+elseif(ANDROID)
+  set(CORSIX_TH_OS "android")
 elseif(APPLE)
   set(CORSIX_TH_OS "macos")
 else()
@@ -102,8 +129,13 @@ if(SEARCH_LOCAL_DATADIRS)
 endif()
 target_link_libraries(CorsixTH PRIVATE CorsixTH_lib)
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
   set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME corsix-th)
+elseif(WIN32)
+  # OpenTH (CorsixTH with network multiplayer): OpenTH.exe. The macOS app and
+  # the Linux package get the name when they are packed
+  # (scripts/multiplayer/build_macos_app.sh, build_linux_package.sh).
+  set_target_properties(CorsixTH PROPERTIES OUTPUT_NAME OpenTH)
 endif()
 
 if(NOT ATOMIC_BUILTIN)
@@ -315,6 +347,23 @@ if(VCPKG_TARGET_TRIPLET AND WIN32)
   endif()
 endif()
 
+# Android has no Lua C modules to load at runtime: LuaSocket is linked into
+# the game and preloaded (CORSIX_TH_LINK_LUASOCKET in main.cpp); its Lua files
+# go into the app with the game's own (android/build-native.sh).
+if(ANDROID AND VCPKG_TARGET_TRIPLET)
+  set(LUASOCKET_ROOT "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+  file(GLOB_RECURSE LUASOCKET_LIBS "${LUASOCKET_ROOT}/lib/*socket*.a" "${LUASOCKET_ROOT}/lib/*mime*.a")
+  if(LUASOCKET_LIBS)
+    message("  LuaSocket linked (multiplayer): ${LUASOCKET_LIBS}")
+    target_link_libraries(CorsixTH PRIVATE ${LUASOCKET_LIBS})
+    target_compile_definitions(CorsixTH PRIVATE CORSIX_TH_LINK_LUASOCKET)
+  endif()
+  target_link_libraries(CorsixTH PRIVATE log android)
+  # SDL is linked statically: keep its JNI_OnLoad, which registers the native
+  # methods of SDL's Java classes.
+  target_link_options(CorsixTH PRIVATE "-Wl,--undefined=JNI_OnLoad")
+endif()
+
 # Find libpng
 find_package(PNG REQUIRED)
 target_link_libraries(CorsixTH_lib PRIVATE PNG::PNG)
@@ -485,7 +534,7 @@ if(NOT USE_SOURCE_DATADIRS)
       LIBRARY DESTINATION ${CORSIX_TH_DATADIR}
       ARCHIVE DESTINATION ${CORSIX_TH_DATADIR}
     )
-    install(FILES CorsixTH.ico DESTINATION ${CORSIX_TH_DATADIR})
+    install(FILES OpenTH.ico DESTINATION ${CORSIX_TH_DATADIR})
 
     # Install dependencies
     if(CMAKE_CONFIGURATION_TYPES)
@@ -519,7 +568,14 @@ if(NOT USE_SOURCE_DATADIRS)
     )
   endif()
   install(DIRECTORY Campaigns Lua Levels Sounds DESTINATION ${CORSIX_TH_DATADIR})
-  install(DIRECTORY Bitmap DESTINATION ${CORSIX_TH_DATADIR} FILES_MATCHING REGEX ".*\\.(tab|pal|dat|png|pl8)$")
+  # (And the menu fonts with their licences, Bitmap/fonts: OpenTH, 2026-11-26.)
+  install(
+    DIRECTORY Bitmap
+    DESTINATION ${CORSIX_TH_DATADIR}
+    FILES_MATCHING
+    REGEX ".*\\.(tab|pal|dat|png|pl8)$"
+    REGEX ".*/fonts/[^/]*\\.(ttf|txt)$"
+  )
   install(FILES CorsixTH.lua ../LICENSE.txt DESTINATION ${CORSIX_TH_DATADIR})
 
   if(FETCH_SOUNDFONT)

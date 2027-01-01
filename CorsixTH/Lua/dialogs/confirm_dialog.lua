@@ -18,7 +18,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
-local Window = _G['Window'] ---@type Window
+local Window = cth_require("window")
 
 --! Dialog for "Are you sure you want to quit?" and similar yes/no questions.
 --! This dialog is also used for errors and requires some special handling
@@ -54,7 +54,8 @@ function UIConfirmDialog:UIConfirmDialog(ui, must_pause, text, callback_ok, call
   self.width = 183
   self.height = 199
   self:setDefaultPosition(0.5, 0.5)
-  self.panel_sprites = app.gfx:loadSpriteTable("QData", "Req04V", true)
+  -- (In OpenTH's panel green, as the other windows: Jan, 2026-11-26.)
+  self.panel_sprites = app.gfx:loadPanelGreenSpriteTable("QData", "Req04V", true)
   self.white_font = app.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   self.text = text
   self.callback_ok = callback_ok  -- Callback function to launch if user chooses ok
@@ -139,3 +140,5 @@ function UIConfirmDialog:afterLoad(old, new)
     self.white_font = TheApp.gfx:loadFontAndSpriteTable("QData", "Font01V", nil, nil, { apply_ui_scale = true })
   end
 end
+
+return UIConfirmDialog

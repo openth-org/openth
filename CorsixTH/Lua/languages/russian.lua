@@ -105,14 +105,14 @@ save_game_window = {
   missing_filename = "Пожалуйста, введите название нового сохранения или выберите старое для перезаписи.",
 }
 folders_window = {
-  data_label = "Данные TH",
-  music_location = "Выберите папку, которую хотите использовать под вашу музыку",
-  music_label = "Музыка MP3",
+  theme_hospital_install = "Данные TH",
+  audio_music = "Выберите папку, которую хотите использовать под вашу музыку",
+  audio_music = "Музыка MP3",
   new_th_location = "Здесь вы можете указать новую папку с установкой оригинальной Theme Hospital. Как только вы выберете новую папку, игра будет перезапущена.",
   caption = "Расположение папок",
-  screenshots_label = "Скриншоты",
-  font_label = "Шрифт",
-  savegames_label = "Сохранения",
+  screenshots = "Скриншоты",
+  unicode_font = "Шрифт",
+  savegames = "Сохранения",
   back = "Назад",
   savegames_location = "Выберите папку для размещения сохраненных игр.",
   screenshots_location = "Выберите папку для размещения скриншотов.",
@@ -361,9 +361,9 @@ tooltip = {
   audio_window = {
     back = "Закрыть окно",
     audio_button = "Включить/Выключить всё аудио в игре",
-    audio_toggle = "Включить/Выключить",
+    audio = "Включить/Выключить",
     jukebox = "Открыть музыкальный автомат, для настройки музыки",
-    soundfont_location = "Расположение файла Soundfont для воспроизведения MIDI-музыки. Если не указан, используется Soundfont по умолчанию.",
+    soundfont = "Расположение файла Soundfont для воспроизведения MIDI-музыки. Если не указан, используется Soundfont по умолчанию.",
     sound_volume = "Громкость звука",
     midi_api = "API для использования внутриигровой музыки. Не используется с пользовательской папкой с музыкой MP3.",
     browse_soundfont = "Выбрать другой файл Soundfont (sf2 или sf3) (Текущее расположение: %1%)",
@@ -449,7 +449,7 @@ tooltip = {
     select_language = "Выбрать язык игры",
     language_dropdown_item = "Выбрать %s язык",
     audio_button = "Включить или выключить весь игровой звук",
-    audio_toggle = "Переключатель вкл. или выкл.",
+    audio = "Переключатель вкл. или выкл.",
     folder = "Настройки файловых путей",
     customise = "Вы можете изменить больше настроек для улучшения игрового опыта",
     zoom_speed = "Измените скорость приближения камеры от 10 (Самая медленная) до 1000 (Самая быстрая). По умолчанию это 80.",
@@ -501,20 +501,19 @@ tooltip = {
     new_map = "Введите название для сохранения карты",
   },
   folders_window = {
-    browse_font = "Выбрать другой файл шрифта ( текущее местоположение: %1% )",
-    screenshots_location = "По-умолчанию, скриншоты сохраняются в папке рядом с файлом конфигурации. По желанию, Вы можете выбрать другую папку. Просто укажите нужный путь к ней.",
+    browse_font = "Выбрать другой файл шрифта",
+    screenshots = "По-умолчанию, скриншоты сохраняются в папке рядом с файлом конфигурации. По желанию, Вы можете выбрать другую папку. Просто укажите нужный путь к ней.",
     reset_to_default = "Сбросить в расположение по-умолчанию ( %1% )",
     back = "Закрыть это меню и вернуться в Меню Настроек",
-    music_location = "Выберите расположение ваших mp3 аудиофайлов",
-    font_location = "Местонахождение файла шрифта, способного отображать Unicode кодировку, необходимую для вашего языка. Если он не указан, то вы не можете выбрать языки, требующие для отображения больше символов, чем были в оригинальной игре. Например: Русский и Китайский ",
-    savegames_location = "По умолчанию, папка для сохраненных игр находится вместе с конфигурационным файлом. Если это не удобно, вы можете выбрать любую другую папку, просто укажите нужный путь к ней.",
-    browse_data = "Указать другое место нахождения файлов Theme Hospital (текущее местоположение: %1%)",
+    audio_music = "Выберите расположение ваших mp3 аудиофайлов",
+    unicode_font = "Местонахождение файла шрифта, способного отображать Unicode кодировку, необходимую для вашего языка. Если он не указан, то вы не можете выбрать языки, требующие для отображения больше символов, чем были в оригинальной игре. Например: Русский и Китайский ",
+    savegames = "По умолчанию, папка для сохраненных игр находится вместе с конфигурационным файлом. Если это не удобно, вы можете выбрать любую другую папку, просто укажите нужный путь к ней.",
     browse = "Просмотр папок",
-    browse_screenshots = "Указать другое местоположение папки со скриншотами ( текущее местоположение: %1% ) ",
-    browse_music = "Указать другое расположение папки с Музыкой ( текущее местоположение: %1% ) ",
+    browse_screenshots = "Указать другое местоположение папки со скриншотами",
+    browse_music = "Указать другое расположение папки с Музыкой",
     no_font_specified = "Расположение файла со шрифтом ещё не задано!",
     not_specified = "Расположение папки ещё не задано!",
-    browse_saves = "Указать  местонахождение папки с сохранениями игры ( текущее местоположение: %1% ) ",
+    browse_saves = "Указать  местонахождение папки с сохранениями игры",
     default = "Расположение по умолчанию",
     data_location = "Папка с оригинальной версией Theme Hospital, которая нужна CorsixTH для запуска",
     clear_directory = "Сбросить выбор выбранного каталога.",
@@ -3688,6 +3687,7 @@ menu_debug = {
   make_debug_patient =       "  Создать тестового пациента  ",
   lua_console =              "  (%1%) Консоль Lua  ",
   allow_falling =            "  Позволить падать пациентам  ",
+  play_as_hospital =         "  Играть за больницу  ",
 }
 menu_debug_overlay = {
   heat        = "  Температура  ",
@@ -3942,8 +3942,6 @@ menu_player_count.players_5 = "  5 Игроков  "
 menu_player_count.players_6 = "  6 Игроков  "
 menu_player_count.players_7 = "  7 Игроков  "
 menu_player_count.players_8 = "  8 Игроков  "
-multiplayer_window.add_assistant = "Добавить помощника (бота в моей больнице)"
-multiplayer_window.add_assistant_for = "Добавить помощника для %s"
 multiplayer_window.add_assistant_short = "+ Добавить помощника"
 multiplayer_window.add_bot = "ждём игрока... (щелчок: добавить бота)"
 multiplayer_window.ask_amount = "Сумма: $%d"
@@ -3959,9 +3957,22 @@ multiplayer_window.ask_no_money_asker_note = "%s не смог заплатит�
 multiplayer_window.ask_no_money_note = "У вас нет $%d."
 multiplayer_window.ask_pay = "Дать $%d"
 multiplayer_window.ask_sent_note = "Вы попросили $%d у игрока %s. Ждём ответа."
+multiplayer_window.ask_staff_caption = "Просьба от %s"
+multiplayer_window.ask_staff_line = "%s просит у вас этого сотрудника:"
+multiplayer_window.ask_staff_for_line = "Для %s, комната %s:"
+multiplayer_window.ask_staff_send = "Отправить"
+multiplayer_window.ask_staff_keep = "Оставить"
+multiplayer_window.ask_staff_sent_note = "Вы попросили у %s: %s. Ждём ответа."
+multiplayer_window.ask_staff_declined_note = "%s оставляет себе: %s."
+multiplayer_window.ask_staff_button = "Попросить"
+multiplayer_window.ask_staff_price_banner = "ВАМ ЗАПЛАТЯТ: $%d, только если отправите"
+multiplayer_window.ask_staff_confirm_free = "Попросить игрока %s прислать вам сотрудника %s бесплатно?"
+multiplayer_window.ask_staff_confirm_price = "Попросить игрока %s прислать вам сотрудника %s за $%d? Платите, только если его пришлют."
 multiplayer_window.assistant_named = "%s (помощник игрока %s)"
 multiplayer_window.assistant_starting = "запускается..."
-multiplayer_window.assistants_caption = "Помощники"
+multiplayer_window.assistant_no = "нет"
+multiplayer_window.assistant_yes = "да"
+multiplayer_window.assistants_caption = "Помощник"
 multiplayer_window.auction_back = "Назад к аукциону"
 multiplayer_window.auction_bid = "Ставка $%d"
 multiplayer_window.auction_borrow_tooltip = "Взять в банке заём $5,000"
@@ -4018,6 +4029,7 @@ multiplayer_window.chat_to_team = "Команде:"
 multiplayer_window.chat_to_allies = "Союзникам:"
 multiplayer_window.chat_allies_in = "%s (союзникам): %s"
 multiplayer_window.chat_allies_out = "Союзникам: %s"
+multiplayer_window.choose_level_first = "Сначала выберите уровень или сохранённую игру."
 multiplayer_window.clear_destroyed_room = "Убрать разрушенную комнату за $%d? Место освободится для другой постройки."
 multiplayer_window.colour_names[1] = "Жёлтый"
 multiplayer_window.colour_names[2] = "Красный"
@@ -4033,9 +4045,13 @@ multiplayer_window.continue_save = "Продолжить: %s"
 multiplayer_window.continuing = "сохранение %s"
 multiplayer_window.create = "Создать"
 multiplayer_window.data_mismatch_help = "Файлы Theme Hospital на этом сервере от другого издания игры, чем у вас (уровни и карты мультиплеера отличаются), и игры с ними не совпали бы. Укажите CorsixTH то же издание, что и на сервере (Настройки, Папки, расположение Theme Hospital), например версию GOG, и подключитесь снова."
+multiplayer_window.demo_not_supported = "Вы используете демоверсию Theme Hospital. Этот сервер начинает каждую игру со своей копии полной игры, а демоверсия не может её открыть. Чтобы играть по сети, укажите OpenTH полную игру (GOG, Steam, приложение EA или оригинальный CD) в разделе Настройки, Папки, расположение Theme Hospital, и подключитесь снова."
 multiplayer_window.disconnect = "Отключиться"
 multiplayer_window.download = "Скачать %s с GitHub"
 multiplayer_window.get_version = "Получить версию игры сервера (%s)"
+multiplayer_window.level_chosen = "Уровень %d: %s, до %d игроков"
+multiplayer_window.new_game_caption = "Начать новую игру"
+multiplayer_window.select_level = "Выбрать уровень"
 multiplayer_window.switch_version = "Перейти на версию игры сервера"
 multiplayer_window.version_caption = "Версия игры на сервере"
 multiplayer_window.version_other = "На этом сервере другая версия игры."
@@ -4053,12 +4069,12 @@ multiplayer_window.encrypted = "Зашифрованное соединение 
 multiplayer_window.every_plot_auctioned = "все участки на аукцион"
 multiplayer_window.game_options = "Настройки игры"
 multiplayer_window.goal_limit = "предел:"
-multiplayer_window.goal_other.balance = "%s: баланс $%d (%s $%d)"
-multiplayer_window.goal_other.num_cured = "%s: вылечено пациентов: %d (%s %d)"
-multiplayer_window.goal_other.percentage_cured = "%s: вылечено %d%% пациентов (%s %d%%)"
-multiplayer_window.goal_other.percentage_killed = "%s: умерло %d%% пациентов (%s %d%%)"
-multiplayer_window.goal_other.reputation = "%s: репутация %d (%s %d)"
-multiplayer_window.goal_other.value = "%s: стоимость больницы $%d (%s $%d)"
+multiplayer_window.goal_other.balance = "%s: баланс (%s $%d), сейчас $%d"
+multiplayer_window.goal_other.num_cured = "%s: вылечено пациентов (%s %d), сейчас %d"
+multiplayer_window.goal_other.percentage_cured = "%s: вылечено пациентов (%s %d%%), сейчас %d%%"
+multiplayer_window.goal_other.percentage_killed = "%s: умерло пациентов (%s %d%%), сейчас %d%%"
+multiplayer_window.goal_other.reputation = "%s: репутация (%s %d), сейчас %d"
+multiplayer_window.goal_other.value = "%s: стоимость больницы (%s $%d), сейчас $%d"
 multiplayer_window.goal_target = "цель:"
 multiplayer_window.goals_done = "достигнуто"
 multiplayer_window.goals_failed_other = "%s не выполняет цели этого уровня. Помогите ему поправиться к концу следующего года (деньгами или персоналом), иначе проиграет вся команда."
@@ -4074,10 +4090,13 @@ multiplayer_window.helpers_on = "Союзные боты строят: да"
 multiplayer_window.hold_left = "Игра продолжится не позже чем через %s."
 multiplayer_window.hold_win = "Ждём, пока %s ответит на факс..."
 multiplayer_window.hold_year = "Ждём, пока %s закроет годовой отчёт..."
+multiplayer_window.hold_brief = "Ждём, пока %s закроет инструктаж..."
 multiplayer_window.is_ready = "готов"
 multiplayer_window.join = "Войти"
 multiplayer_window.keep_playing = "Играть дальше"
 multiplayer_window.kick_player = "Убрать %s из комнаты"
+multiplayer_window.move_to_hospital = "Перейти в больницу %d (поменяться с %s)"
+tooltip.multiplayer_window.move_hospital = "Правый щелчок: перейти в больницу, где играет бот"
 multiplayer_window.kicked = "%s, хозяин комнаты, убрал вас из комнаты."
 multiplayer_window.leave = "Выйти из комнаты"
 multiplayer_window.level = "Уровень %d"
@@ -4096,8 +4115,24 @@ multiplayer_window.level_intro_6 = "Чрезвычайная ситуация! �
 multiplayer_window.level_intro_7 = "Волчьи законы. Каждая больница этого города хочет быть лучшей, и никто не играет честно. До марта действует перемирие; потом грязные приёмы открываются месяц за месяцем: сначала крысы, клевета и сломанные котлы, с июня - злые рабочие, эпидемии и шпионаж, с сентября - навязанные экстренные случаи и охотники за головами, а со второго года - сильнейший уровень каждого приёма. Каждый месяц один приём продаётся за полцены, отстающая больница платит за все вполовину, а лидер платит ещё в полтора раза больше. Есть за что побороться: ярмарки вакансий в апреле, октябре, следующем апреле и следующем октябре приносят в список найма хирургов, психиатров, исследователей и консультантов, кто успел, тот и взял. В августе, феврале и следующем августе все больницы сразу получают один и тот же экстренный случай, и первый, кто спасёт всех пациентов, получает $10,000 и репутацию. Первый, кто откроет рентген, сканер или анализатор крови, тоже получает $10,000 (украденные чертежи не считаются), а каждый квартал больница, вылечившая больше всех пациентов, получает репутацию. Крысы, присланные соперником, приносят $100 за каждую подстреленную. Аппараты здесь изнашиваются быстрее, а город потрясут четыре землетрясения, каждое сильнее предыдущего. Чтобы победить, больнице нужны репутация 650, $150,000 в банке, 300 вылеченных пациентов, доля излечения 55 процентов и стоимость больницы из отчёта об успехах. При четырёх игроках играют на карте Matroftt."
 multiplayer_window.level_intro_8 = "Командный город, карта Matroftt, создан для игры два на два: четыре больницы стоят парами посреди города, напарники рядом, а вокруг много земли на продажу. Посадите друзей в одну команду и обгоните другую пару. Чтобы победить, каждой больнице нужны репутация 650, $100,000 в банке, 200 вылеченных пациентов, доля излечения 50 процентов и стоимость больницы из отчёта об успехах. При двух или трёх игроках играют на карте другого города."
 multiplayer_window.level_intro_9 = "Перекрёсток, карта Matroftt, рассчитан на восьмерых: город разбит на три ряда по три, восемь больниц уже обнесены стенами и стоят вокруг четырёх небольших участков на продажу в центре, где пересекаются дорожки. Четыре угловые больницы немного больше. Если игроков четыре или меньше, заняты только углы, а остальные больницы тоже продаются. Пациенты приходят со всех краёв города. Для победы каждой больнице нужны репутация 650, $150 000 в банке, 300 вылеченных пациентов, 55 процентов излеченных и стоимость больницы, указанная в отчёте о прогрессе."
-multiplayer_window.level_intro_everest = "Эверест. У подножия самой высокой горы в мире раскинулись шесть кварталов: три к северу от старой городской площади и три к югу, все устроены одинаково. Каждый игрок начинает с больницы в одном квартале; пять зданий поменьше вокруг неё продаются, как и четыре больших здания у площади и четыре дома на ней, так что готовьтесь торговаться с соседями за землю на аукционах. Дважды в год, в апреле и октябре, альпинистский сезон приводит в каждую больницу за месяц примерно сотню лишних пациентов: освободите место в залах ожидания. Гора неспокойна: первые четыре года каждые три месяца долину трясёт землетрясение, с каждым годом чуть сильнее, так что не давайте разнорабочим скучать. Нанимайте консультантов, пока можно. Медицинский университет долины не продержится и года, и со второго года до конца третьего работу ищут только интерны; учебный класс решает многое. Комнаты и исследования доступны до 9-го уровня кампании: всё, кроме восстановителя ДНК и чана для желе. Для победы каждой больнице нужны репутация 650, $150 000 в банке, 450 вылеченных пациентов, 50 процентов излеченных и стоимость больницы, указанная в отчёте о прогрессе. При двух-четырёх игроках заняты угловые кварталы, а остальные стартовые больницы тоже продаются."
+multiplayer_window.level_intro_everest = "Эверест. У подножия самой высокой горы в мире раскинулись шесть кварталов: три к северу от старой городской площади и три к югу, все устроены одинаково. Каждый игрок начинает с больницы в одном квартале; пять зданий поменьше вокруг неё продаются, как и четыре больших здания у площади и четыре дома на ней, так что готовьтесь торговаться с соседями за землю на аукционах. Гора неспокойна: первые четыре года каждые четыре месяца долину трясёт землетрясение, с каждым годом чуть сильнее, так что не давайте разнорабочим скучать. Каждое землетрясение вызывает лавины на склонах: десять дней после главного толчка в каждую больницу спускаются пострадавшие альпинисты, после более сильного землетрясения их больше, так что освободите место в залах ожидания. Когда землетрясения закончатся, альпинистский сезон будет каждый апрель и октябрь приводить примерно сотню лишних пациентов. Нанимайте консультантов, пока можно. Медицинский университет долины не продержится и года, и со второго года до конца третьего работу ищут только интерны; учебный класс решает многое. Комнаты и исследования доступны до 9-го уровня кампании: всё, кроме восстановителя ДНК и чана для желе. Для победы каждой больнице нужны репутация 800, $400 000 в банке, 1000 вылеченных пациентов, 60 процентов излеченных и стоимость больницы, указанная в отчёте о прогрессе. При двух-четырёх игроках заняты угловые кварталы, а остальные стартовые больницы тоже продаются."
+multiplayer_window.level_intro_specialists = "Специалисты: игра для трёх больниц, которые работают вместе, стоя рядом на одной улице. У каждой больницы своя роль. Разум нанимает психиатров, Тело нанимает хирургов, Лаборатория нанимает исследователей; врачи без специализации и весь остальной персонал доступны всем. Комнаты, которые нужно исследовать, распределены между ролями, поэтому каждая больница исследует только свои, а остальные получает от напарников. Присылайте друг другу исследования и специалистов и направляйте друг другу пациентов, которых не можете лечить. Улучшать то, что у вас уже есть, можно всегда. С запада на восток больницы идут в порядке цветов игроков: Разум, Тело, Лаборатория; каждый узнаёт свою роль в первый день. Игре нужны все три больницы в кооперативе: займите пустые места ботами. Вы побеждаете вместе, когда у каждой из трёх больниц репутация 700, $200 000 в банке, 300 вылеченных пациентов, 55 процентов излеченных и стоимость больницы, указанная в отчёте о прогрессе."
+multiplayer_window.specialists_role_mind = "Разум (психиатры)"
+multiplayer_window.specialists_role_body = "Тело (хирурги)"
+multiplayer_window.specialists_role_lab = "Лаборатория (исследователи)"
+multiplayer_window.specialists_your_role = "Роль вашей больницы в команде: %s. Только вы можете исследовать эти комнаты: %s. Других специалистов вам нанять нельзя: просите их у напарников и присылайте им то, что им нужно."
+multiplayer_window.specialists_team = "Ваша команда: %s. Обменивайтесь с ними исследованиями и персоналом и направляйте к ним пациентов, которых не можете лечить."
+multiplayer_window.specialists_not_yours = "Это может исследовать только больница вашей команды с ролью %s. Попросите исследование у напарника."
+multiplayer_window.triage_need_players = "Нужно 3-5 больниц в кооперативе: добавьте ботов"
+multiplayer_window.level_intro_triage = "Сортировка: игра для трёх, четырёх или пяти больниц, которые работают вместе на одной территории. Передняя больница у главной дороги получает всех новых пациентов. Она строит кабинеты терапевта и комнаты для диагностики, нанимает врачей без специализации и никого не лечит: как только пациенту поставлен диагноз, он сам идёт в ту из задних больниц, где есть комната для его лечения. Задние больницы стоят с двух сторон: психиатрии на западе, хирургии на востоке. Вылеченные пациенты и процент излеченных считаются на всю команду: по 150 вылеченных пациентов на каждую больницу и 55 процентов излеченных. Кроме того, каждой больнице нужны репутация 700, $150 000 в банке и стоимость больницы, указанная в отчёте о прогрессе. Передняя больница никого не лечит, поэтому её репутация сама не растёт: другие могут отдать ей часть своей. Землетрясения случаются в апреле, августе и декабре, около 13-го числа: каждое сразу отправляет в переднюю больницу от 70 до 80 раненых, а за 12 дней до него предупреждает небольшой толчок. Каждое землетрясение приносит на 5 процентов больше раненых, чем предыдущее."
+multiplayer_window.triage_you_front = "Ваша больница передняя: все новые пациенты приходят к вам. Стройте кабинеты терапевта и комнаты для диагностики, но не кабинеты для лечения, и нанимайте врачей без специализации: после диагноза каждый пациент сам идёт дальше в ту больницу, которая его вылечит."
+multiplayer_window.triage_you_back = "Ваша больница задняя. Пациенты приходят к вам из передней больницы уже с диагнозом. Вы лечите в этих комнатах: %s. Постройте их, а также комнату отдыха и туалеты."
+multiplayer_window.triage_your_twin = "%s лечит те же болезни, что и вы: каждый пациент идёт к тому из вас, у кого есть комната и меньше пациентов."
+multiplayer_window.triage_quake = "Землетрясение! %d раненых направляются в переднюю больницу, %s."
+multiplayer_window.triage_going = "Идёт в %s"
+multiplayer_window.triage_not_yours = "Ваша больница не строит комнаты, для которых это нужно: их строит другая больница вашей команды."
 multiplayer_window.level_everest_season = "Начался альпинистский сезон! В этом месяце с горы в каждую больницу спустятся около %d альпинистов, помимо обычных пациентов."
+multiplayer_window.level_everest_avalanche = "Землетрясение вызвало лавины на горе! В ближайшие десять дней в каждую больницу спустятся около %d пострадавших альпинистов, помимо обычных пациентов."
 multiplayer_window.level_everest_university_warning = "Ужасные новости: медицинский университет долины рухнул. Ещё долго ни один врач не получит диплом, а с нового года во всех больницах работу будут искать только интерны. Наймите нужных консультантов и специалистов сейчас и постройте учебный класс."
 multiplayer_window.level_everest_juniors_only = "Нанимать дипломированных врачей больше некого: пока не откроется новый медицинский университет, работу ищут только интерны. Обучайте их в своём учебном классе."
 multiplayer_window.level_everest_doctors_back = "Новый медицинский университет открыл свои двери. Дипломированные врачи и консультанты снова ищут работу."
@@ -4138,9 +4173,26 @@ multiplayer_window.menu_bot_chat_all = "  ВСЁ  "
 multiplayer_window.menu_bot_chat_auto = "  БЕЗ БОЛТОВНИ ОТ 3 БОТОВ  "
 multiplayer_window.menu_bot_chat_useful = "  БЕЗ БОЛТОВНИ  "
 multiplayer_window.menu_bot_chat_off = "  ВЫКЛ.  "
+multiplayer_window.menu_assistant = "  ПОМОЩНИК  "
+multiplayer_window.menu_assistant_build = "  СТРОИТ ОТДЕЛЕНИЯ  "
+multiplayer_window.menu_assistant_corridor = "  ОБСТАВЛЯЕТ КОРИДОРЫ  "
+multiplayer_window.menu_assistant_hire = "  НАНИМАЕТ ПЕРСОНАЛ (ВЫШЕ 75%)  "
+multiplayer_window.menu_assistant_replace = "  ЗАМЕНЯЕТ ПЕРСОНАЛ ЛУЧШИМ  "
+multiplayer_window.menu_assistant_faxes = "  ОТВЕЧАЕТ НА ФАКСЫ  "
+multiplayer_window.menu_assistant_loan = "  ГАСИТ КРЕДИТ  "
+multiplayer_window.menu_assistant_auctions = "  ДЕЛАЕТ СТАВКИ НА АУКЦИОНАХ  "
+multiplayer_window.menu_assistant_plots = "  ПОКУПАЕТ УЧАСТКИ  "
+multiplayer_window.menu_assistant_research = "  ЗАДАЁТ ПРИОРИТЕТЫ ИССЛЕДОВАНИЙ  "
+multiplayer_window.menu_assistant_heating = "  РЕГУЛИРУЕТ ОТОПЛЕНИЕ  "
+multiplayer_window.assistant_no_building = "По настройкам этой игры боты не строят в больнице игрока."
+multiplayer_window.plot_give_sold_line = "Продаётся с участком: комнат %d, предметов %d."
+multiplayer_window.plot_offer_rooms_line = "Его комнаты и предметы сначала продаются: вы получите пустой участок."
+multiplayer_window.plot_handover_closing_note = "Участок %d: его комнаты закрываются. Участок перейдёт к новому владельцу, когда все из них выйдут."
+multiplayer_window.plot_handover_sold_note = "Участок %d: продано комнат: %d, предметов: %d, за $%d."
 multiplayer_window.menu_colours_others = "  ЛЮДИ ДРУГИХ ИГРОКОВ  "
 multiplayer_window.menu_players = "  ИГРОКИ  "
 multiplayer_window.menu_research = "  ДЕЛИТЬСЯ ИССЛЕДОВАНИЯМИ  "
+multiplayer_window.menu_team_staff = "  СОТРУДНИКИ СОЮЗНИКОВ  "
 multiplayer_window.menu_sabotage = "  ГРЯЗНЫЕ ПРИЁМЫ  "
 multiplayer_window.menu_trade = "  ОБМЕН С ДРУГИМИ ИГРОКАМИ  "
 multiplayer_window.mode_competitive = "Гонка: каждый за себя"
@@ -4217,6 +4269,11 @@ multiplayer_window.places[7] = "7-е"
 multiplayer_window.places[8] = "8-е"
 multiplayer_window.player_away_note = "%s вышел: его больница не учитывается в целях команды, пока он не вернётся (та же комната, то же имя)."
 multiplayer_window.player_back_note = "%s вернулся: его больница снова учитывается в целях команды."
+multiplayer_window.player_away_bots_note = "%s вышел: его больницей управляет помощник, пока он не вернётся (та же комната, то же имя)."
+multiplayer_window.player_back_bots_note = "%s вернулся и снова сам управляет своей больницей."
+multiplayer_window.hire_gone = "Этого кандидата больше нет в списке. Вот следующий."
+multiplayer_window.hire_taken_by = "%s только что нанял этого кандидата. Вот следующий."
+multiplayer_window.play_as_online = "Только в сетевой игре, открытой отдельно, а не во время игры онлайн."
 multiplayer_window.player_joined_game = "%s присоединился к игре."
 multiplayer_window.player_rejoined_game = "%s вернулся в игру."
 multiplayer_window.player_line = "%s%s   %s мс   %s"
@@ -4287,10 +4344,12 @@ multiplayer_window.race_placed_other = "%s достиг целей этого у
 multiplayer_window.race_standing = "%s %s"
 multiplayer_window.race_standing_out = " (выбыл)"
 multiplayer_window.race_watch = "Смотреть"
+multiplayer_window.race_play_on = "Играть дальше"
 multiplayer_window.race_won[1] = "Поздравляем!"
 multiplayer_window.race_won[2] = "Ваша больница достигла целей этого уровня: %s место."
-multiplayer_window.race_won[3] = "Остальные борются за следующие места. В вашу больницу больше не придут новые пациенты. Вернуться в лобби или смотреть?"
+multiplayer_window.race_won[3] = "Остальные борются за следующие места. Вернуться в лобби или играть дальше? Пациенты по-прежнему приходят в вашу больницу."
 multiplayer_window.race_won_question = "Остальные борются за следующие места. Хотите вернуться в лобби?"
+multiplayer_window.team_won_question = "Хотите вернуться в лобби?"
 multiplayer_window.race_won_allies = "Вы и %s справились! Молодцы!"
 multiplayer_window.race_won_allies_first = "Вы и %s справились! Отличная работа!"
 multiplayer_window.race_won_first = "Ваша больница первой достигла всех целей уровня %s. Вы выиграли гонку!"
@@ -4301,13 +4360,14 @@ multiplayer_window.race_won_together = "Вы справились вместе! 
 multiplayer_window.race_won_together_first = "Вы справились вместе! Отличная работа!"
 multiplayer_window.race_won_well_done = "Отлично!"
 multiplayer_window.rat_attacks = "нашествия крыс"
-multiplayer_window.rats_off = "Нашествие крыс (гонки): запрещено"
-multiplayer_window.rats_on = "Нашествие крыс (гонки): разрешено"
+multiplayer_window.rats_off = "Нашествие крыс: запрещено"
+multiplayer_window.rats_on = "Нашествие крыс: разрешено"
 multiplayer_window.ready = "Готов"
 multiplayer_window.rebuild_destroyed_room = "Эта комната разрушена. Убрать её за $%d и построить заново?"
 multiplayer_window.recommendation = "До %s; действия занимают %s мс"
 multiplayer_window.refer_button = "Направить пациента"
 multiplayer_window.refer_choose = "В какую больницу направить?"
+multiplayer_window.refer_confirm = "Направить этого пациента в %s?"
 multiplayer_window.refer_fax_choice = "Направить в другую больницу"
 multiplayer_window.referral_cured_here_note = "Вы вылечили пациента от игрока %s: дополнительно +%d к репутации."
 multiplayer_window.referral_cured_note = "Игрок %s вылечил направленного вами пациента: репутация +%d."
@@ -4364,7 +4424,7 @@ multiplayer_window.sabotage_boiler = "Сломанный котёл"
 multiplayer_window.sabotage_boiler_notice = "Котёл сломался, и не случайно. Ваши рабочие чинят его: чем их больше, тем быстрее."
 multiplayer_window.sabotage_caption = "Грязные приёмы против: %s"
 multiplayer_window.sabotage_caught = "Вы выгнали рабочего, который не ваш: его прислал %s. Он вернётся к нему."
-multiplayer_window.sabotage_caught_owner = "%s поймал вашего злого рабочего. Он возвращается работать на вас."
+multiplayer_window.sabotage_caught_owner = "Ваш злой рабочий вернулся от %s: он устраивал там беспорядок, пока его не поймали. Он снова работает на вас."
 multiplayer_window.sabotage_close = "Закрыть"
 multiplayer_window.sabotage_done.boiler = "В больнице %s сломался котёл."
 multiplayer_window.sabotage_done.emergency = "К больнице %s летит экстренный случай."
@@ -4407,9 +4467,9 @@ multiplayer_window.sabotage_levels.espionage[3] = "Скопируйте два �
 multiplayer_window.sabotage_levels.handyman[1] = "Рабочий, похожий на его собственного, но не работающий, на 4 месяца. Если его найдут и уволят, он придёт работать к вам."
 multiplayer_window.sabotage_levels.handyman[2] = "Как L1, и ещё он сорит в коридорах дважды в день, 3 месяца."
 multiplayer_window.sabotage_levels.handyman[3] = "Как L2, и ещё каждые 3 дня притворяется, что чинит аппарат, оставляя его почти сломанным. Остаётся на 2 месяца."
-multiplayer_window.sabotage_levels.headhunter[1] = "Лучший интерн или медсестра получает предложение получше: он должен в течение 10 дней поднять оклад на 50% или потерять сотрудника в список найма (за вами он держится 2 недели)."
-multiplayer_window.sabotage_levels.headhunter[2] = "Лучший доктор получает предложение получше: он должен в течение 10 дней поднять оклад на 75% или потерять сотрудника в список найма (за вами он держится 2 недели)."
-multiplayer_window.sabotage_levels.headhunter[3] = "Лучший консультант или специалист получает предложение получше: он должен в течение 10 дней удвоить оклад или потерять сотрудника в список найма (за вами он держится 2 недели)."
+multiplayer_window.sabotage_levels.headhunter[1] = "Один из его интернов или медсестёр (выбираете вы) получает предложение получше: он должен в течение 10 дней поднять оклад на 50% или этот сотрудник перейдёт работать к вам."
+multiplayer_window.sabotage_levels.headhunter[2] = "Один из его докторов (выбираете вы) получает предложение получше: он должен в течение 10 дней поднять оклад на 75% или этот сотрудник перейдёт работать к вам."
+multiplayer_window.sabotage_levels.headhunter[3] = "Один из его консультантов или специалистов (выбираете вы) получает предложение получше: он должен в течение 10 дней удвоить оклад или этот сотрудник перейдёт работать к вам."
 multiplayer_window.sabotage_levels.rats[1] = "Заселяются 5 крыс. Пока бегают, отнимают у него до 1 репутации в день (до 30 дней), пока их не застрелят."
 multiplayer_window.sabotage_levels.rats[2] = "Заселяются 10 крыс. Пока бегают, отнимают у него до 2 репутации в день (до 30 дней), пока их не застрелят."
 multiplayer_window.sabotage_levels.rats[3] = "Заселяются 20 крыс. Пока бегают, отнимают у него до 3 репутации в день (до 30 дней), пока их не застрелят."
@@ -4419,7 +4479,6 @@ multiplayer_window.sabotage_levels.smear[3] = "Плохая пресса на 3 
 multiplayer_window.sabotage_locked_tooltip = "На этом уровне это можно купить с %d-го месяца игры."
 multiplayer_window.sabotage_next = "Следующий соперник"
 multiplayer_window.sabotage_off_tooltip = "Хозяин комнаты не разрешил этот приём в этой игре (настройки игры)."
-multiplayer_window.sabotage_pick = "Нажмите на уровень, чтобы увидеть, что он делает. Нажмите ещё раз, чтобы купить."
 multiplayer_window.sabotage_rats = "Нашествие крыс"
 multiplayer_window.sabotage_rats_notice = "Крысы! В больницу вселилась стая. Пока они бегают, каждый день теряется репутация: щёлкайте по ним, чтобы застрелить."
 multiplayer_window.sabotage_rats_reminder = "В больнице всё ещё бегают крысы (%d), каждый день отнимая репутацию."
@@ -4429,11 +4488,22 @@ multiplayer_window.sabotage_sent = "Заказано. Платить, когда
 multiplayer_window.sabotage_smear = "Клевета"
 multiplayer_window.sabotage_smear_notice = "Плохая пресса: клеветническая кампания против больницы отпугивает часть пациентов, месяцев: %d."
 multiplayer_window.sabotage_smear_over = "Клеветническая кампания закончилась: пациенты снова идут в больницу."
+multiplayer_window.sabotage_smear_done = "Ваша клеветническая кампания против %s закончилась: %d пациентов ушли в другие больницы."
 multiplayer_window.sabotage_spy_caption = "Шпионаж за %s: выберите (%d)"
 multiplayer_window.sabotage_spy_pick = "Выберите, что скопирует шпион, и нажмите «Украсть»."
 multiplayer_window.sabotage_spy_steal = "Украсть ($%d)"
+multiplayer_window.sabotage_headhunt_caption = "Охотник за головами к %s: кого?"
+multiplayer_window.sabotage_headhunt_pick = "Выберите, кого переманить, и нажмите «Отправить»."
+multiplayer_window.sabotage_headhunt_send = "Отправить ($%d)"
+multiplayer_window.sabotage_headhunt_row = "%s (%s): мастерство %d%%, $%d в месяц"
+multiplayer_window.sabotage_headhunter_left_to = "%s ушёл работать к %s: там предложили больше."
+multiplayer_window.sabotage_headhunter_won_to = "Ваш охотник за головами преуспел: %s идёт работать к вам за $%d в месяц."
+multiplayer_window.sabotage_headhunter_kept = "%s дал прибавку (%s): ваш охотник за головами вернулся ни с чем."
+multiplayer_window.sabotage_epidemic_declared = "%s объявил о присланной вами эпидемии и заплатил штраф $%d."
+multiplayer_window.sabotage_epidemic_hidden = "%s скрыл присланную вами эпидемию, и ему это сошло с рук."
+multiplayer_window.sabotage_epidemic_caught = "%s пытался скрыть присланную вами эпидемию: инспектор оштрафовал его на $%d."
 multiplayer_window.sabotage_transaction = "Грязные приёмы"
-multiplayer_window.sabotage_went_home = "Время вашего злого рабочего в больнице %s вышло. Он ушёл домой."
+multiplayer_window.sabotage_went_home = "Время вашего злого рабочего в больнице %s вышло, и никто его не поймал: задание выполнено. Он ушёл домой."
 multiplayer_window.sabotage_litter_bomb = "Мусорная бомба"
 multiplayer_window.sabotage_levels.litter_bomb[1] = "Вы подкладываете её в один из их коридоров. Её фитиль горит 16 дней, затем она разбрасывает вокруг 15 кусков мусора. Если её найдут раньше, её можно перебросить другому сопернику, даже обратно вам."
 multiplayer_window.sabotage_levels.litter_bomb[2] = "Как L1, но разбрасывает 25 кусков мусора, дальше."
@@ -4454,9 +4524,12 @@ multiplayer_window.sabotage_bomb_found = "Вашу мусорную бомбу �
 multiplayer_window.saved_flag = "  сохранение"
 multiplayer_window.saved_note = "Игра сохранена: %s"
 multiplayer_window.saving_note = "Сохраняем игру на компьютере каждого игрока..."
+multiplayer_window.save_caption = "Сохранить игру для всех"
+multiplayer_window.save_button = "Сохранить"
 multiplayer_window.select_room = "Сначала выберите комнату."
 multiplayer_window.server = "Сервер"
 multiplayer_window.server_eu1 = "EU1: стабильный"
+multiplayer_window.server_us1 = "US1: стабильный"
 multiplayer_window.server_eu2 = "EU2: тестовые сборки"
 multiplayer_window.server_version = "версия сервера"
 multiplayer_window.share_research = "Поделиться исследованиями"
@@ -4487,6 +4560,7 @@ multiplayer_window.team_won[1] = "Поздравляем!"
 multiplayer_window.team_won[2] = "Все больницы достигли целей этого уровня: команда выиграла уровень."
 multiplayer_window.team_won[3] = "Вернуться в лобби или играть дальше?"
 multiplayer_window.too_many_hospitals = "На уровне место для %d больниц: делите цвета"
+multiplayer_window.specialists_need_teams = "Нужно 3 больницы в кооперативе: добавьте ботов"
 multiplayer_window.trade_alone = "Не с кем меняться."
 multiplayer_window.trade_caption = "Обмен с %s"
 multiplayer_window.trade_close = "Закрыть"
@@ -4538,7 +4612,14 @@ multiplayer_window.vote_request = "%s хочет сменить скорость
 multiplayer_window.vote_request_speed = "на %s."
 multiplayer_window.waiting_player = "ждём игрока..."
 tooltip.main_menu.multiplayer = "Играть с другими через сервер мультиплеера (экспериментально)"
-tooltip.multiplayer_window.add_assistant = "Правый щелчок: помощник, бот, который помогает в этой больнице и не занимает место"
+tooltip.main_menu.discord = "Discord OpenTH: находите других игроков, спрашивайте совета и первыми узнавайте о новых версиях. Открывает openth.org/discord в браузере."
+customise_window.professor_menu = "Главное меню"
+customise_window.menu_font = "Шрифт меню"
+customise_window.professor_menu_on = "Профессор"
+customise_window.professor_menu_off = "Список"
+tooltip.customise_window.professor_menu = "Профессор: главное меню из оригинальной игры, профессор у своей схемы показывает на то, что вы выбираете. Список: список кнопок CorsixTH. Если включена заставка, после неё профессор подходит к схеме."
+tooltip.customise_window.menu_font = "Шрифт меню и лобби в языках с латинским алфавитом. Theme Hospital: пиксельный шрифт оригинальной игры."
+main_menu.tips = "Нужна подсказка?"
 tooltip.multiplayer_window.add_assistant_button = "Добавить помощника: бота, который помогает в этой больнице и не занимает место"
 tooltip.multiplayer_window.assistant = "Бот, который помогает в этой больнице"
 tooltip.multiplayer_window.assistant_host = "Щелчок: отпустить помощника. Правый щелчок: лёгкий, обычный или сложный бот"
@@ -4549,7 +4630,6 @@ tooltip.multiplayer_window.auctions = "Хозяин комнаты решает,
 tooltip.multiplayer_window.auctions_all = "Каждый участок идёт на аукцион между всеми больницами, которые могут его купить"
 tooltip.multiplayer_window.auctions_near = "Участки на стороне другого игрока или рядом с землёй другой больницы идут на аукцион; остальные просто покупаются"
 tooltip.multiplayer_window.auctions_none = "Без аукционов: участок покупает тот, кто попросил первым"
-tooltip.multiplayer_window.colour = "Цвет вашей больницы: игроки с одним цветом строят одну больницу вместе. Щёлкните, чтобы сменить (хозяин комнаты может менять цвет любому, в том числе ботам)"
 tooltip.multiplayer_window.connect = "Подключиться к серверу и показать его комнаты"
 tooltip.multiplayer_window.continue_game = "Продолжить сохранённую ранее сетевую игру (Файл > Сохранить или ежемесячное автосохранение): выберите её в списке. Без выбора комната начнёт новую игру"
 tooltip.multiplayer_window.download = "На этом сервере другая версия игры: откройте страницу загрузки в браузере"
@@ -4558,24 +4638,830 @@ tooltip.multiplayer_window.switch_version = "Перезапустить игру
 tooltip.multiplayer_window.game_options = "Настройки игры: аукционы земли и другое (задаёт хозяин комнаты)"
 tooltip.multiplayer_window.helpers = "Решает хозяин: бот, деля больницу с человеком, строит кабинеты и ставит вещи в коридорах или оставляет это человеку (он по-прежнему нанимает персонал, платит премии, делится исследованиями, торгуется на аукционах и покупает участки)"
 tooltip.multiplayer_window.level = "Выберите уровень в списке с целями и картой. Одна общая больница играет уровни кампании; несколько больниц играют уровни мультиплеера (с 1 по 8, больший номер играет уровень 8). Уровень 6 - «Чрезвычайная ситуация!»: экстренные случаи четыре раза в месяц в первый год, потом эпидемии; уровень 7 - «Волчьи законы», сделан для гонки: грязные приёмы месяц за месяцем, ярмарки вакансий, гонки с экстренными случаями и землетрясения; уровень 8 - «Командный город», карта Matroftt для игры два на два"
-tooltip.multiplayer_window.levels_players = "Карта для такого числа игроков (у каждого числа игроков своя карта)"
 tooltip.multiplayer_window.name = "Имя, которое видят другие игроки"
+tooltip.multiplayer_window.save_name = "Название сохранения. К нему добавятся ваше имя и игровая дата."
 tooltip.multiplayer_window.new_game = "Начать новую игру вместо сохранённой"
 tooltip.multiplayer_window.password = "Пароль комнаты, в которую вы входите или которую создаёте (пусто: без пароля)"
 tooltip.multiplayer_window.player_row = "Щелчок: показать больницу этого игрока (N: следующая больница)"
 tooltip.multiplayer_window.chat_target = "Кому сообщение: всем, вашей команде (в гонке команд) или одному игроку. Щёлкните или нажмите Tab для следующего"
 tooltip.multiplayer_window.players = "На сколько игроков комната"
-tooltip.multiplayer_window.rats = "Решает хозяин комнаты: можно ли в гонке с грязными приёмами пускать крыс в больницу соперника (это стоит ему репутации)"
+tooltip.multiplayer_window.rats = "Решает хозяин комнаты: можно ли в гонке с грязными приёмами пускать крыс в больницу соперника (это стоит ему репутации); то же касается стай крыс на уровне 6"
 tooltip.multiplayer_window.ready = "Сообщить хозяину комнаты, что вы готовы начать"
 tooltip.multiplayer_window.refer_button = "Предложить этого пациента больнице другого игрока. Он должен согласиться."
 tooltip.multiplayer_window.room_chat = "Пишите здесь и нажмите Enter, чтобы говорить со всеми в комнате"
 tooltip.multiplayer_window.room_map = "Карта уровня, как игра началась бы сейчас: каждая больница своим цветом и кто за неё играет"
 tooltip.multiplayer_window.send_staff = "Отправить этого сотрудника в больницу другого игрока. Он должен согласиться."
+tooltip.multiplayer_window.allies_staff = "Сотрудники союзников: можно попросить кого-то (также в меню «Мультиплеер»)"
+tooltip.multiplayer_window.ask_staff = "Попросить у этой больницы выбранного сотрудника. Цена платится, только если его отправят."
 tooltip.multiplayer_window.server = "Адрес сервера мультиплеера, например eu2.openth.org:47800"
 tooltip.multiplayer_window.server_eu1 = "eu1.openth.org: новейший стабильный выпуск"
+tooltip.multiplayer_window.server_us1 = "us1.openth.org: новейший стабильный выпуск"
+tooltip.multiplayer_window.discord = "Discord OpenTH: находите других игроков, спрашивайте совета и первыми узнавайте о новых версиях. Открывает openth.org/discord в браузере."
+multiplayer_window.discord_hint = "Ищете, с кем поиграть? Заходите в наш Discord!"
 tooltip.multiplayer_window.server_eu2 = "eu2.openth.org: новейшая тестовая сборка"
 tooltip.multiplayer_window.share_research = "Предложить свои исследования больнице другого игрока, бесплатно или за деньги. Он должен согласиться."
 tooltip.multiplayer_window.sharing = "Решает хозяин комнаты: можно ли игрокам делиться исследованиями или продавать их друг другу (в оригинальной игре нельзя)"
 tooltip.multiplayer_window.start = "Начать игру для всех в комнате"
-tooltip.multiplayer_window.team = "Ваша команда: одна команда побеждает вместе, разные команды наперегонки идут к целям и могут устраивать друг другу грязные приёмы. Щёлкните, чтобы сменить (хозяин комнаты может менять любому, в том числе ботам)"
 tooltip.multiplayer_window.tricks = "Решает хозяин комнаты: можно ли в гонке покупать грязные приёмы против соперников (в оригинальной игре нельзя)"
+
+-- What the server's bots say in the chat (bot_chat in english.lua).
+bot_chat = {
+  lines = {
+    tricked = {
+      handyman = {"Хорошая попытка, {name}. Твой рабочий уже идёт обратно к тебе.",
+          "Твой рабочий пойман, {name}. Забирай его обратно.",
+          "Твоему рабочему указали на дверь, {name}. В следующий раз повезёт больше.",
+          "Подсовываешь мне рабочего, {name}? Он уже идёт домой."},
+      rats = {"С крысами покончено, {name}. Это были твои?", "Все крысы перестреляны, {name}. Очень смешно.",
+          "Пи-пи, бах. Крыс больше нет, {name}.",
+          "Милые крыски, {name}. Жаль, что целились плохо."},
+      boiler = {"Кто-то сломал мой котёл. Очень смешно, {name}. Мои рабочие уже чинят.",
+          "Сломанный котёл, {name}? У нас есть одеяла.",
+          "В больнице холодно? Зато сердца горячие, {name}. Котёл уже чинят.",
+          "Ха, {name}, похолодание. Мои рабочие любят трудности."},
+      boiler_hot = {"Кто-то заклинил мой котёл на полную мощность. Очень смешно, {name}. Мои рабочие уже чинят.",
+          "Сауна в моей больнице, {name}? Рабочие уже потеют над этим.",
+          "Жарко тут, {name}. Но ненадолго: мои рабочие чинят котёл.",
+          "Хорошая попытка, {name}. Мои пациенты переживут жару."},
+      smear = {"Плохая пресса, {name}? Мои пациенты вернутся.", "Неплохая клевета, {name}. Моя будет лучше.",
+          "Жёлтая пресса, {name}? Дёшево. Мои пациенты знают правду.",
+          "Сплетни никого не вылечат, {name}. А мои доктора вылечат."},
+      espionage = {"Приятного чтения моих исследований, {name}.", "Шпион в моём исследовательском отделе, {name}? Нахально.",
+          "Надеюсь, ты разберёшь мой почерк, {name}.",
+          "Списывай мою домашку сколько хочешь, {name}. Я всё равно впереди."},
+      headhunter_kept = {"Приглянулся мой доктор, {name}? Он остаётся у меня.",
+          "Руки прочь от моего персонала, {name}. Прибавку они уже получили.",
+          "Заманчивое предложение, {name}, но моему доктору больше нравится наш кофе.",
+          "Никакого переманивания, {name}. Мой персонал остаётся."},
+      headhunter_lost = {"Забирай, {name}. Найду кого-нибудь получше.", "Ладно, {name}, оставь себе. Удачи с этим кадром.",
+          "Этот раунд за тобой, {name}. Найму нового.",
+          "Наслаждайся моим бывшим доктором, {name}. Надеюсь, он храпит."},
+    },
+    tricked_unknown = {
+      rats = {"Крыс больше нет. Кто бы их ни прислал: хорошая попытка.", "Все крысы перестреляны. В следующий раз шлите сыр.",
+          "С крысами покончено. У кого-то странное чувство юмора.",
+          "Крыс здесь больше нет. Кто бы их ни прислал, спасибо за разминку."},
+      boiler = {"Кто-то сломал мой котёл. Кто бы это ни был: у нас есть одеяла.",
+          "Мой котёл сломан. Кто бы это ни сделал: очень смешно.",
+          "Холодная больница на денёк-другой. Кто бы это ни был, мои рабочие уже чинят."},
+      boiler_hot = {"Кто-то заклинил мой котёл на полную мощность. Кто бы это ни был: мои рабочие уже чинят.",
+          "В моей больнице сегодня сауна. Кто это сделал: очень смешно.",
+          "Денёк-другой жаркой больницы. Кто бы это ни был, мои рабочие уже чинят."},
+      smear = {"Кто-то распускает слухи о моей больнице. Пациенты узнают правду.",
+          "Плохая пресса на ровном месте. Мои пациенты вернутся.",
+          "Кто бы ни сплетничал о моей больнице: ответят мои доктора."},
+      espionage = {"Кто-то скопировал мои исследования. Удачи с моим почерком.",
+          "Шпион в моём исследовательском отделе. Нахально, кто бы это ни был.",
+          "Кто-то подсмотрел мои исследования. Приятного чтения."},
+      headhunter_kept = {"Кто-то пытался переманить моего доктора. Он остаётся.",
+          "За моим доктором приходил охотник за головами. Ничего у него не вышло.",
+          "Мой доктор отказал охотнику за головами. Вот это верность."},
+      headhunter_lost = {"Кто-то переманил моего доктора. Ладно, обучу другого.",
+          "Охотник за головами увёл моего доктора. Найду нового.",
+          "Минус один доктор из-за охотника за головами. Снова к списку найма."},
+    },
+    staff_sent = {"{names}, {room} ждёт сотрудника? Держи {who} ({kind}), бесплатно. Прими предложение в сообщениях.{urgent}",
+        "{names}: предлагаю тебе {who} ({kind}), пусть {room} работает. Бесплатно, просто прими факс.{urgent}",
+        "{names}, забирай {who} (это {kind}) даром, {room} без людей не работает. Прими предложение в сообщениях.{urgent}",
+        "Держи, {names}: {who} ({kind}), {room} ждёт. Бесплатно, просто скажи «да» в факсе.{urgent}"},
+    staff_for_emergency = {" Это для экстренного случая!", " Скорее, экстренный случай ждать не будет.",
+        " Идёт экстренный случай, так что поторопись.", " Быстрее, тут экстренный случай!"},
+    staff_ask_one = {"{names}, выручишь по-дружески? {room}: нужно {needs}, у меня {have}, а {kind} в списке найма не попадается.{urgent}",
+        "{names}, найдётся у тебя {kind} в долг? {room}: нужно {needs}, а у меня только {have}. С меня причитается.{urgent}",
+        "{names}, есть у тебя {kind} на время? {room}: нужно {needs}, у меня {have}, а в списке найма пусто. Спасибо!{urgent}",
+        "{names}, неудобно просить, но {room} простаивает: нужно {needs}, а у меня {have}. Найдётся у тебя {kind} взаймы?{urgent}"},
+    staff_ask_all = {"Есть у кого-нибудь {kind} на время? {room}: нужно {needs}, у меня {have}, а нанять некого. Спасибо!{urgent}",
+        "Друзья, {room} простаивает: нужно {needs}, а у меня только {have}. Найдётся у кого-нибудь {kind} в долг?{urgent}",
+        "{room} простаивает: нужно {needs}, есть {have}, а {kind} в списке найма не попадается. Кто-нибудь выручит?{urgent}",
+        "Может, кто-нибудь пришлёт мне сотрудника? Должность: {kind}. {room}: нужно {needs}, у меня {have}. Огромное спасибо!{urgent}"},
+    staff_ask_hire = {"{names}, нанять сотрудника ({kind}) можешь только ты, а в команде таких нет. Наймёшь одного для меня? {room}: нужно {needs}, у меня {have}.{urgent}",
+        "{names}, {room} простаивает: нужно {needs}, у меня {have}. Должность: {kind}, и нанять такого можешь только ты. Наймёшь и пришлёшь?{urgent}",
+        "Выручишь, {names}? Нужен сотрудник ({kind}), а нанять его можешь только ты. {room}: нужно {needs}, у меня {have}.{urgent}"},
+    research_please = {"{name}, поделишься исследованием «{item}»? Мои пациенты ждут, когда у меня появится {room}.",
+        "{name}, пациенты всё спрашивают, где {room}. Пришлёшь мне исследование «{item}»? Спасибо!",
+        "Можно мне твоё исследование «{item}», {name}? Пациенты ждут, а {room} у меня пока не строится."},
+    research_buy = {"Мы соперники, {name}, но ради своих шансов плачу {price} за твоё исследование «{item}».",
+        "{name}, соперники тоже могут торговать: {price} за твоё исследование «{item}». Пациенты ждут, когда у меня появится {room}.",
+        "Скажу честно, {name}: пациенты ждут, когда у меня будет {room}. Плачу {price} за твоё исследование «{item}»."},
+    staff_ask_rival = {"{name}, полцарства за хорошего сотрудника ({kind})! Найдётся лишний? Предложи его через обмен и назови цену.",
+        "{name}, мне не до гордости: вакансия «{kind}» горит. Продашь одного, и мы квиты... пока что.",
+        "Соперники мы или нет, {name}, а за сотрудника ({kind}) заплачу хорошо. {room} без него простаивает.",
+        "{name}, {room} простаивает: вакансия «{kind}» пустует. Полцарства за такого! Назови цену."},
+    ask_research_shared = {"Держи, {name}: наше исследование «{item}», бесплатно. Прими его в сообщениях.",
+        "Конечно, {name}. Исследование «{item}» уже в пути, даром.",
+        "Для тебя, {name}, исследование «{item}» бесплатно. Загляни в сообщения."},
+    ask_research_sold = {"Договорились, {name}: моё исследование «{item}» за {price}. Прими его в сообщениях.",
+        "Бизнес есть бизнес, {name}. Исследование «{item}» твоё за {price}.",
+        "{price}, так и быть, {name}. Исследование «{item}» ждёт тебя в сообщениях."},
+    ask_research_none = {"Прости, {name}, исследования «{item}» у меня нет.",
+        "С исследованием «{item}» не помогу, {name}. У меня его тоже нет."},
+    ask_rival_ahead = {"Хорошая попытка, {name}. Ты и так впереди меня: помощи от меня не жди.",
+        "Помочь тебе выиграть? Ни за что, {name}.",
+        "У тебя и так всё слишком хорошо, {name}. Проси у кого-нибудь другого."},
+    ask_staff_sold = {"Ладно, {name}: {who}, {kind}, за {price}. Прими предложение в сообщениях.",
+        "{name}, можешь забрать {who} ({kind}) за {price}. Предложение в сообщениях.",
+        "Вот тебе сотрудник, {name}: {who} ({kind}), {price}. И не говори, что я тебе ничего не даю."},
+    ask_staff_none = {"Прости, {name}, лишнего сотрудника ({kind}) у меня нет.", "Лишний сотрудник ({kind})? Не здесь, {name}. Загляни в список найма."},
+    rival_patient_yes = {"Присылай, {name}. Бизнес есть бизнес.", "Пациент есть пациент, {name}. Спасибо.",
+        "Позабочусь о нём как следует, {name}. Спасибо за направление."},
+    rival_patient_busy = {"Очередь у меня и так длинная, {name}. Попробуй кого-нибудь другого.",
+        "Прости, {name}, мои доктора завалены работой. Этого не возьму."},
+    rival_cannot_treat = {"Такого я не вылечу, {name}. Оставь его себе.",
+        "Для такого у меня нет кабинета, {name}. Но спасибо."},
+    rival_research_free = {"Бесплатные исследования, {name}? Не откажусь.", "Спасибо, {name}. Никому не скажу, что это ты.",
+        "Щедро с твоей стороны, {name}. Но обыграть тебя я всё равно попробую."},
+    rival_research_yes = {"{value}? Честная цена, {name}. Приятно иметь с тобой дело.",
+        "Договорились, {name}. Мои пациенты тебе благодарны.", "Хорошее исследование, {name}. Но гонку я не бросаю."},
+    rival_research_dear = {"Дороговато, {name}. За это могу дать {value}.", "{name}, для меня это стоит {value}, не больше.",
+        "Хорошая попытка, {name}. {value}, и оно моё."},
+    rival_research_useless = {"Нет, спасибо, {name}. Мне там ничего не нужно.", "Оставь себе, {name}: мне это ни к чему."},
+    rival_research_later = {"Мы ведь недавно уже торговали, {name}. Спроси снова через пару месяцев.",
+        "Не так скоро, {name}. Может, через пару месяцев."},
+    rival_staff_yes = {"О, {kind}! Как раз кто мне нужен, {name}. Приятно иметь с тобой дело.",
+        "Договорились, {name}. Новому сотруднику ({kind}) у меня понравится."},
+    rival_staff_dear = {"Дороговато, {name}. {value}, и этот сотрудник ({kind}) мой.",
+        "{name}, сотрудник ({kind}) стоит для меня {value}, не больше."},
+    rival_broke = {"Взять бы, {name}, но банк против.", "Не сейчас, {name}. В банке почти пусто."},
+    wish_done = {"{name}, твой заказ готов: {what}.", "Готово, {name}: {what} уже работает.",
+        "Всё готово, {name}: {what} на месте.", "{name}, {what}: готово. Пользуйся!",
+        "Сделано, {name}: {what}."},
+    wish_done_add = {"{name}, готово: {what} уже стоит.", "Готово, {name}: {what} теперь на месте.",
+        "Есть, {name}: {what} на месте.", "Всё готово, {name}: теперь есть {what}."},
+    wish_done_remove = {"{name}, {what} идёт под снос: место скоро освободится.",
+        "Уже занимаюсь, {name}: {what} под снос, место твоё.",
+        "{what} сносится, {name}. Скоро место освободится.", "{name}, ещё секунда, и {what} исчезнет."},
+    wish_no_space = {"Прости, {name}, места пока нет: {what} не влезает. Сначала куплю ещё земли.",
+        "{name}, {what} пока некуда ставить. Сначала земля, потом {what}.",
+        "Свободного пола не осталось, {name}: {what} не помещается. Докуплю земли и попробую снова.",
+        "{name}, вся моя земля занята, так что {what} подождёт, пока не будет больше места."},
+    wish_room_failed = {"{name}, {what} не получилось: оборудование не поместилось. Попробую снова через пару недель.",
+        "Извини, {name}, {what} снова снесено: не всё поместилось. Попробую позже.",
+        "{name}, на этот раз с {what} не вышло: обстановка не влезла. Скоро попробую ещё."},
+    wish_no_money = {"{name}, {what} немного подождёт: денег пока не хватает.",
+        "Прости, {name}, {what} мне пока не по карману.",
+        "{name}, {what} стоит больше, чем у меня есть. Займусь этим, как только появятся деньги.",
+        "{name}, на счету пока маловато, так что {what} чуть позже. Скоро."},
+    mate_away = {"Похоже, тебя нет на месте, {name}. Пока не вернёшься, вся больница на мне.",
+        "{name}, тебя что-то не слышно. Пока не вернёшься, беру всё на себя.",
+        "Беру штурвал, пока тебя нет, {name}. Возвращайся когда угодно.",
+        "Отлучка, {name}? Без проблем, больница будет работать."},
+    mate_back = {"С возвращением, {name}! Цены, займы и факсы снова твои.",
+        "Как хорошо, что ты снова тут, {name}. Цены, займы и факсы снова на тебе.",
+        "О, снова с нами, {name}! Цены, займы и факсы оставляю тебе.",
+        "С возвращением, {name}. Решения по больнице снова за тобой."},
+    bonuses = {"{name}, недовольным сотрудникам ({n}) выдана двойная премия (${spent}).",
+        "Двойная премия ушла недовольным сотрудникам ({n}), {name}. Это ${spent}.",
+        "Премия недовольным сотрудникам ({n}), {name}: ${spent}. Им это было нужно."},
+    greet = {
+      friendly = {
+        "Всем привет! Строю свою больницу потихоньку.",
+        "Привет, команда! Кричите, если нужна помощь. Или доктор.",
+        "Доброе утро, коллеги! Кофе с меня.",
+        "Всем привет! Первые пациенты уже в пути. Скрестим пальцы.",
+        "Привет с другого конца города! Если что нужно, пишите.",
+        "Привет! Мой регистратор тоже передаёт привет.",
+        "Всем привет! Надеюсь, пациентов хватит на всех.",
+        "Доброе утро, соседи! Ставлю чайник.",
+      },
+      fiery = {
+        "Наслаждайтесь лидерством, пока можете. Моя больница уже идёт за вашей.",
+        "Этому городу нужна только одна больница. Угадайте какая.",
+        "Мои доктора острее, а медсёстры быстрее. Удачи всем!",
+        "Готовы проиграть? Кубок уже заказан.",
+        "Надеюсь, ваши пациенты любят ждать. Моим не придётся.",
+        "Осторожнее, {name}. Я играю на победу.",
+        "Славные больницы, народ. Жаль только, что соревнуетесь со мной.",
+        "Лучшие доктора города уже работают у меня. Уж простите!",
+      },
+    },
+    gift_sent = {
+      "Лови ${amount}, {name}. Для того и нужны союзники.",
+      "Уже в пути, {name}: ${amount}. Трать с умом!",
+      "Готово, {name}. ${amount} у тебя на счету.",
+      "${amount} уже летят, {name}. Удачи с ними.",
+      "Держи, {name}: ${amount}, как и просили.",
+    },
+    gift_sent_auto = {
+      "Перевожу тебе ${amount}, {name}: это половина того, что у меня есть сверх запаса в ${keep}.",
+      "{name}, лови ${amount}. Это половина моих свободных денег; ${keep} держу на крайний случай.",
+      "Вот ${amount}, {name}. Это половина того, что могу отдать, а ${keep} оставляю про запас.",
+      "Отправлено: ${amount}, {name}. Сумма не названа, так что отдаю половину свободных денег.",
+    },
+    gift_part = {
+      "Отправляю ${amount} из ${asked}, {name}. Больше не могу: ниже ${keep} не опускаюсь.",
+      "{name}, ${amount} уже в пути. Больше нельзя: ${keep} держу на свои счета.",
+      "Могу осилить только ${amount}, {name}: ${keep} держу в банке. Отправлено.",
+    },
+    gift_cap = {
+      "Отправляю ${amount}, {name}. Больше за один раз не перевожу.",
+      "{name}, ${amount} уже в пути: больше ${max} за раз не отправляю.",
+      "Вот ${amount}, {name}, мой лимит на один перевод. Если нужно ещё, спроси позже.",
+    },
+    gift_spent = {
+      "Почти все мои деньги ушли на {spent}.",
+      "В последнее время деньги ушли на {spent}.",
+      "Только что много потрачено на {spent}.",
+    },
+    gift_none = {
+      "Прости, {name}, сейчас мне нечего дать.",
+      "Я бы с радостью, {name}, но в банке слишком мало, чтобы что-то отдавать.",
+      "Не сегодня, {name}. Деньги нужны моей собственной больнице.",
+      "В банке почти пусто, {name}. Спроси снова, когда дела пойдут в гору.",
+    },
+    gift_later = {
+      "Спроси меня ещё раз через минутку, {name}.",
+      "Дай мне минуту, {name}, и спроси снова.",
+      "Не прямо сейчас, {name}. Попробуй чуть позже.",
+    },
+    gift_same_bank = {
+      "У нас один банковский счёт, {name}. Просто трать, сколько нужно.",
+      "Это и так деньги нашей больницы, {name}. Трать на здоровье.",
+      "Ничего пересылать не нужно, {name}, банк у нас общий.",
+    },
+    accept = {
+      "Спасибо, {name}!",
+      "Очень ценю, {name}.",
+      "Ура, {name}, это очень помогает!",
+      "Ты звезда, {name}.",
+      "Получено, спасибо, {name}!",
+      "Это очень мило с твоей стороны, {name}.",
+    },
+    wish_done_far = {"{name}, {what} уже работает, но не там, где просили ({near}): рядом ничего не поместилось, пришлось строить в другом месте.",
+        "Готово, {name}: {what} уже работает. Рядом ({near}) места не было, так что стройка переехала.",
+        "{name}, твой заказ готов: {what}. Прости, рядом с указанным местом ({near}) не было свободного пола, так что стоит чуть дальше.",
+        "{name}, {what} уже на месте, только не рядом с нужным местом ({near}): там ничего не влезло."},
+    refuse = {
+      "Со мной этот номер не пройдёт, {name}!",
+      "Хорошая попытка, {name}. Нет, спасибо.",
+      "Подарков от соперников не беру, {name}.",
+      "Оставь себе, {name}. Выиграю и без этого.",
+      "Ха! А где подвох, {name}?",
+      "Думаешь, меня так легко провести, {name}?",
+    },
+    accept_staff = {
+      "Новый коллега! Спасибо, {name}.",
+      "Добро пожаловать новичку, и спасибо, {name}!",
+      "То, что нужно, {name}. Спасибо за сотрудника!",
+      "Отлично, помощь мне не помешает. Спасибо, {name}!",
+      "{name}, ты моё спасение. Обижать не буду.",
+    },
+    asked_send = {
+      "Конечно, {name}, уже в пути.",
+      "Разумеется, {name}. Береги их!",
+      "Рад помочь, {name}. Уже идут к тебе.",
+    },
+    asked_keep = {
+      "Извини, {name}, сейчас они нужны мне самому.",
+      "Пока не могу их отпустить, {name}. Спроси позже!",
+      "Только не этого, {name}: мои кабинеты встанут.",
+    },
+    accept_research = {
+      "Спасибо за исследования, {name}!",
+      "Блеск, {name}, вот теперь дело пойдёт. Спасибо за исследования.",
+      "Ещё исследования для меня, {name}? Балуешь. Спасибо!",
+      "Исследования получены, {name}. Очень ценю.",
+      "Это сэкономит мне кучу времени в лаборатории, {name}. Спасибо!",
+    },
+    accept_patient = {
+      "Присылай, {name}. С удовольствием помогу!",
+      "Мы позаботимся об этом пациенте, {name}. Спасибо.",
+      "Новый пациент для нас, {name}? Добро пожаловать.",
+      "Рады помочь, {name}. Пациент в надёжных руках.",
+      "Конечно, {name}. Наши доктора о нём позаботятся.",
+    },
+    pay = {
+      "Держи, {name}.",
+      "Отправлено, {name}. Трать с умом!",
+      "Конечно, {name}. Для того и нужны друзья.",
+      "Без проблем, {name}. Деньги твои.",
+      "Деньги уже в пути, {name}.",
+    },
+    broke = {
+      "Прости, {name}, я сейчас на мели.",
+      "Я бы с радостью, {name}, но управляющий банком против.",
+      "Не в этот раз, {name}. В банке почти пусто.",
+      "Кошелёк пуст, {name}. Спроси позже.",
+      "Хотелось бы помочь, {name}, но у меня с деньгами тоже туго.",
+    },
+    cannot_treat = {
+      "Прости, {name}, такого мы здесь не вылечим. Лучше оставь его себе.",
+      "Для такого у нас нет кабинета, {name}. Не в этот раз.",
+      "Пришлось бы просто отправить его домой, {name}. Но спасибо.",
+      "Для этого у нас нет нужной комнаты, {name}. Прости.",
+      "Не наш профиль, {name}. Пока оставь его у себя.",
+    },
+    money_thanks = {
+      "Спасибо за деньги, {name}!",
+      "Ого, спасибо, {name}! Сразу пущу на новое оборудование.",
+      "{name}, это так щедро. Спасибо!",
+      "Деньги от {name}! Найду им хорошее применение.",
+      "Очень ценю, {name}. Это сильно помогает.",
+    },
+    money_back = {
+      "Оставь свои деньги, {name}. Тебе они ещё пригодятся.",
+      "Мне не нужна твоя благотворительность, {name}. Отправляю обратно.",
+      "Вернуть отправителю, {name}!",
+      "Никаких подарков от соперников, {name}. Забирай обратно.",
+      "Твои деньги снова у тебя, {name}.",
+    },
+    win_good = {
+      "Отличная работа, {names}, теперь ты выполняешь все условия победы.",
+      "Молодец, {names}! Теперь у тебя выполнено всё, что требует уровень.",
+      "{names}, получилось: у тебя выполнены все условия победы.",
+      "Хорошая работа, {names}. Твоя больница теперь выполняет все условия победы.",
+      "Отлично, {names}! Можно побеждать.",
+    },
+    win_own = {
+      "Отличная работа, {names}, наша больница теперь выполняет все условия победы.",
+      "{names}, у нас получилось: наша больница выполняет всё, что требует уровень.",
+      "Молодец, {names}! Наша больница готова к победе.",
+      "{names}, в нашей больнице теперь выполнены все условия.",
+    },
+    win_me_too = {
+      "Моя больница тоже готова дойти до финиша.",
+      "У меня тоже всё неплохо.",
+      "Моя больница тоже выполняет все условия.",
+      "У меня то же самое, всё готово.",
+      "У меня тоже всё. Теперь осталось дождаться остальных.",
+    },
+    rescue_ask = {
+      "Похоже, я проваливаю свои цели. Пришлёте мне ${amount}, чтобы {purpose} и {goal}? Мы ведь в одной лодке. Спасибо.",
+      "Я отстаю по целям уровня. Кто-нибудь пришлёт мне ${amount}, чтобы {purpose} и {goal}? Мы в этом вместе.",
+      "Моя больница не справляется с целями. С ${amount} я смогу {purpose} и {goal}. Найдётся такая сумма? Большое спасибо.",
+      "Помогите, я проваливаю цели! Пришлёте мне ${amount}? Тогда получится {purpose} и {goal}. Побеждаем или проигрываем вместе.",
+    },
+    rescue_ask_plain = {
+      "Похоже, я проваливаю свои цели. Пришлёте мне ${amount}, чтобы {goal}? Мы ведь в одной лодке. Спасибо.",
+      "Я отстаю по целям уровня. Найдётся у кого-нибудь ${amount}, чтобы помочь мне {goal}? Мы в этом вместе.",
+      "Моя больница не справляется с целями. С ${amount} мне будет проще {goal}. Найдётся такая сумма? Большое спасибо.",
+    },
+    win_rival = {
+      "Осторожно, {names} выполняет условия победы, надо догонять!",
+      "Внимание, {names} уже выполняет все условия победы. Нужно догонять!",
+      "{names} теперь выполняет условия победы, так что поднажмём!",
+      "Тревога: {names} может победить. Пора догонять!",
+    },
+    win_rivals = {
+      "Осторожно, {names} выполняют условия победы, надо догонять!",
+      "Внимание, {names} уже выполняют все условия победы. Нужно догонять!",
+      "{names} теперь выполняют условия победы, так что поднажмём!",
+      "Тревога: {names} могут победить. Пора догонять!",
+    },
+    win_need = {
+      balance = {
+        "Мне не хватает {short}, подкинете денег, чтобы победить вместе скорее?",
+        "Чтобы победить с вами, мне нужно ещё {short} в банке. Кто-нибудь поделится?",
+        "Осталась одна проблема, банк: не хватает {short}. Может, кто-нибудь подарит?",
+        "Ещё {short}, и можно побеждать. Кто-нибудь пришлёт денег?",
+      },
+      value = {
+        "Стоимость моей больницы ниже нужной, что посоветуете?",
+        "Моя больница стоит {now}, а уровень требует {want}. Есть советы, как поднять?",
+        "Мне нужна стоимость больницы повыше ({want}). Покупать землю или строить ещё комнаты?",
+        "Мне не хватает стоимости больницы: {now} из {want}. Есть идеи?",
+      },
+      reputation = {
+        "Моя репутация {now}, а уровень требует {want}. Что бы вы сделали?",
+        "Не хватает репутации ({now} из {want}). Есть советы?",
+        "Репутация, вот моя последняя проблема: {now} против {want}. Как её поднять?",
+      },
+      num_cured = {
+        "Осталось вылечить ещё пациентов: {left}. Пришлёте мне кого-нибудь на лечение?",
+        "Вылечить ещё {left}, и всё готово. Есть лишние пациенты?",
+        "До цели осталось вылечить {left}. Кто-нибудь направит ко мне пациентов?",
+      },
+      percentage_cured = {
+        "Процент излечения у меня {now}%, а уровень требует {want}%. Есть идеи?",
+        "Мне нужен процент излечения получше ({now}% из {want}%). Что помогает?",
+        "Слишком многие уходят невылеченными: {now}% против {want}%. Что бы вы сделали?",
+      },
+      percentage_killed = {
+        "У меня умерло слишком много пациентов: {now}% при пределе {want}%. Как это снизить?",
+        "Моя смертность ({now}%) выше предела в {want}%. Есть советы?",
+        "Смертность нужно держать ниже {want}%, а у меня {now}%. Что бы вы сделали?",
+      },
+      staff_happiness = {
+        "Мой персонал недостаточно доволен ({now}% из {want}%). Есть советы?",
+        "Довольство персонала, вот моя последняя проблема: {now}% против {want}%. Что помогает?",
+        "Мне нужен персонал повеселее: сейчас {now}%, для победы {want}%. Идеи?",
+      },
+      patient_happiness = {
+        "Мои пациенты недостаточно довольны ({now}% из {want}%). Есть советы?",
+        "Не хватает довольства пациентов: {now}% против {want}%. Что помогает?",
+        "Мне нужны пациенты повеселее: сейчас {now}%, для победы {want}%. Идеи?",
+      },
+      months_played = {
+        "Мне осталось только немного подождать, уровень требует больше сыгранных месяцев.",
+        "Мне осталось только время. Месяцев до конца: {left}.",
+        "Теперь мне мешает только календарь, ещё месяцев: {left}.",
+      },
+      loan = {
+        "Мне ещё нужно вернуть заём на {loan}, и тогда всё готово.",
+        "Последнее препятствие, мой заём на {loan}. Верну его, как только смогу.",
+        "Победить мне мешает только заём на {loan}. Уже возвращаю.",
+      },
+    },
+    trick = {
+      "Это только мне кажется, или у {name} как-то странно пахнет?",
+      "Надеюсь, твои рабочие хорошо отдохнули, {name}.",
+      "Спокойный денёк, {name}? Ненадолго.",
+      "Ох, {name}. Столько дел, столько дел.",
+      "Береги спину, {name}. Ходят слухи, скоро что-то случится.",
+      "Крепко спишь по ночам, {name}?",
+    },
+  },
+  replies = {
+    bot = {
+      friendly = {"Да, я бот, {name}. Бип-буп!", "Каюсь, {name}. Компьютерный игрок к твоим услугам.",
+          "Я наполовину из кремния, {name}. Остальное кофе.", "Компьютерный игрок, {name}, и горжусь этим."},
+      fiery = {"Бот, {name}, и больницей руковожу получше тебя.", "Бип-буп, {name}. Готовься проигрывать.",
+          "Да, бот. Тебя уже обыгрывал бот, {name}?", "Кремний и сталь, {name}. Меня так просто не победить."},
+    },
+    greet = {
+      friendly = {"Привет, {name}!", "Здравствуй, {name}, как больница?", "Хей, {name}! У меня тут запарка.", "Привет, {name}, как хорошо, что ты тут."},
+      fiery = {"Привет, {name}. Радуйся, пока можешь.", "А, это ты, {name}.", "Привет, {name}. Ну что, будем проигрывать?"},
+    },
+    how = {
+      friendly = {"Всё отлично, {name}! Очереди короткие, растения политы.", "Всё хорошо, {name}. Немного раздутия головы, ничего серьёзного.",
+          "Дел много, но всё хорошо, {name}. А у тебя?"},
+      fiery = {"Получше, чем у тебя, {name}.", "Лучше не бывает, {name}. Глянь турнирную таблицу."},
+    },
+    thanks = {
+      friendly = {"Всегда пожалуйста, {name}!", "Без проблем, {name}.", "Не за что, {name}."},
+      fiery = {"Не привыкай, {name}.", "Хм. Пожалуйста, {name}."},
+    },
+    insult = {
+      friendly = {"Эй, повежливее, {name}!", "Ой, {name}. У меня есть чувства. Наверное.", "Это не очень-то мило, {name}.",
+          "Спокойно, {name}. Мы тут все просто лечим пациентов."},
+      fiery = {"Громкие слова, {name}. Посмотрим на таблицу.", "Болтай дальше, {name}. А я продолжу побеждать.",
+          "И это всё, что у тебя есть, {name}?", "Собака лает, караван идёт, {name}. Мне больницей управлять надо."},
+    },
+    race = {
+      friendly = {"Мы в одной команде, {name}!", "Командная работа, {name}. Так мы и победим.",
+          "Плечом к плечу, {name}. Мы дойдём.", "Шаг за шагом, {name}. У нас получится."},
+      fiery = {"Посмотрим, кто будет смеяться в конце года, {name}.", "Первое место моё, {name}.",
+          "Мою победу ты будешь смотреть из зала ожидания, {name}."},
+    },
+    money = {
+      friendly = {"У меня тоже с деньгами туго, {name}. Спроси позже!", "С радостью бы, {name}, но бюджет сегодня против.",
+          "Назови сумму, {name}, и я проверю свой банк.", "Наличные решают всё, {name}. Назови сумму, и посмотрим."},
+      fiery = {"Деньги? От меня? Мечтай, {name}.", "Ни цента, {name}.", "Иди и заработай, {name}.",
+          "Мои деньги остаются в моей больнице, {name}."},
+    },
+    no_orders = {
+      friendly = {"Прости, {name}, я принимаю просьбы только от своей команды.", "Это пусть просят мои товарищи по команде, {name}.",
+          "Боюсь, этого я для тебя сделать не могу, {name}."},
+      fiery = {"Хорошая попытка, {name}. Соперникам я не подчиняюсь.", "Командуй своим персоналом, {name}.",
+          "Я работаю только на свою команду, {name}.", "Ни за что, {name}. Мы соперники, не забывай.", "Мечтать не вредно, {name}."},
+    },
+    bye = {
+      friendly = {"Пока, {name}, до скорого!", "Береги себя, {name}!", "Увидимся, {name}!", "Пока, {name}. Удачи!"},
+      fiery = {"Уже сбегаешь, {name}?", "Пока, {name}. Одним соперником меньше.", "Уходишь, {name}? Мудрое решение.",
+          "Можешь не торопиться обратно, {name}."},
+    },
+    question = {
+      friendly = {"Хороший вопрос, {name}. Я всего лишь скромный бот.", "Понятия не имею, {name}, я тут лечу раздутие головы.",
+          "Спроси ещё раз после моего перерыва на кофе, {name}.", "Хм, дай подумать, {name}."},
+      fiery = {"А тебе бы хотелось знать, {name}.", "Это засекречено, {name}.", "Догадайся с трёх раз, {name}."},
+    },
+    other = {
+      friendly = {"Ха, хорошая шутка, {name}.", "Точно, {name}.", "Дел по горло, {name}, но я слушаю.", "Конечно, {name}!",
+          "Интересно, {name}. Расскажи ещё.", "В точку, {name}."},
+      fiery = {"Болтать легко, {name}.", "Болтай дальше, {name}, а я буду строить.", "Хм. Подозрительно, {name}.",
+          "Это угроза, {name}?", "Как скажешь, {name}."},
+    },
+  },
+  plot = {
+    take = {"Спасибо, {name}, участок беру. Места уже не хватало.",
+        "Участок, {name}? Да, пожалуйста, в больнице становится тесно."},
+    roomy = {"Спасибо, {name}, но места у меня ещё полно.", "Нет, спасибо, {name}, моя земля ещё почти пустая."},
+    broke = {"Прости, {name}, этот участок мне сейчас не по карману.", "Я бы с радостью, {name}, но заплатить за участок не могу."},
+  },
+  plot_ask = {
+    free = {"Участок {plot} твой, {name}, бесплатно. Просто прими факс.",
+        "Забирай участок {plot} даром, {name}. Предложение в твоих факсах.",
+        "Конечно, {name}: участок {plot}, бесплатно. Прими факс, и он твой."},
+    price = {"Участок {plot} твой за ${price}, {name}: столько он мне стоил. В банке пусто, извини.",
+        "Участок {plot} можешь забрать за ${price}, {name}. Столько за него было заплачено, а у меня сейчас туго с деньгами.",
+        "{name}, у меня мало денег, так что участок {plot} стоит ${price}, во сколько обошёлся мне. Предложение в твоих факсах."},
+    wait = {"Участок {plot} твой {terms}, {name}. Сейчас на нём кто-то стоит: факс придёт, как только уйдут.",
+        "Можешь забрать участок {plot} {terms}, {name}. Пришлю предложение, как только на нём никого не будет.",
+        "{name}, участок {plot} твой {terms}, как только с него уйдут люди. Факс следом."},
+    in_use = {"Прости, {name}, участок {plot} я использую: на нём мои комнаты или вещи.",
+        "Участок {plot} занят, {name}. На нём стоят мои комнаты и вещи.",
+        "Не могу отдать тебе участок {plot}, {name}, на нём мои комнаты и вещи."},
+    land = {"Прости, {name}, участок {plot} нужен мне: без него больнице не хватит места.",
+        "Без участка {plot} мне будет слишком тесно, {name}. Место нужно.",
+        "{name}, участок {plot} остаётся у меня: эта земля нужна под комнаты."},
+    fresh = {"Прости, {name}, участок {plot} только что куплен под новые комнаты.",
+        "Участок {plot} под мои следующие комнаты, {name}. Ради них и куплен.",
+        "{name}, участок {plot} куплен пару дней назад под стройку. Он остаётся у меня."},
+    value = {"Прости, {name}, без участка {plot} стоимость моей больницы упадёт ниже {want}, которые требует уровень.",
+        "Участок {plot} нужен мне для цели по стоимости больницы ({want}), {name}.",
+        "{name}, участок {plot} входит в стоимость моей больницы, а она нужна мне для цели уровня: {want}."},
+    none = {"Прости, {name}, лишних участков у меня сейчас нет.",
+        "Лишней земли нет, {name}. Все мои участки заняты.",
+        "Отдать нечего, {name}: вся моя земля в деле или нужна."},
+    not_mine = {"Участок {plot} не мой, {name}.", "Участок {plot} мне не принадлежит, {name}.",
+        "{name}, участок {plot} принадлежит кому-то другому, не мне."},
+    no_such = {"Участка {plot} нет, {name}.", "Участок {plot}? Нет такого участка, {name}."},
+    start = {"Участок {plot} стартовый, {name}. Он остаётся у меня.",
+        "Не могу отдать участок {plot}, {name}: с него началась моя больница."},
+    joins = {"Участок {plot} соединяет остальную мою землю с больницей, {name}. Отдать его не могу.",
+        "Без участка {plot} остальная моя земля окажется отрезанной, {name}. Прости."},
+    far = {"Участок {plot} не граничит с твоей землёй, {name}, так что передать его не могу.",
+        "{name}, чтобы отдать тебе участок {plot}, он должен граничить с твоей землёй."},
+    offered = {"Участок {plot} уже предложен, {name}. Загляни в факсы.",
+        "Участок {plot} уже выставлен, {name}."},
+    auction = {"Спроси меня ещё раз после аукциона, {name}.", "Не во время аукциона, {name}. Спроси снова после него."},
+    same = {"Мы делим эту больницу, {name}: её земля столько же твоя, сколько и моя.",
+        "Не нужно, {name}: у нас одна больница и одна земля."},
+    busy = {"Прости, {name}, по участку {plot} всё время ходят люди. Спроси меня позже.",
+        "{name}, участок {plot} надолго не пустеет. Попробуй спросить позже."},
+  },
+  -- Each bot's own lines (scripts/multiplayer/bot_personality.lua): greet, remark.
+  persona = {
+    agnes = {
+      greet = {"Всем привет, я Agnes. Строю медленно, но с любовью.",
+          "Привет всем! Не спешите, пациентов хватит на всех.",
+          "Добрый день всем! Скажите, если могу помочь. Я немного медлительная, но от чистого сердца."},
+      remark = {"Тише едешь, дальше будешь. Мои пациенты пьют чай, пока ждут.",
+          "Здесь никто не спешит. Довольный пациент стоит ожидания.",
+          "Надеюсь, у всех всё хорошо. Мои медсёстры передают привет."},
+      replies = {
+        greet = {"Привет, {name}, дорогуша! Рада тебя видеть.", "Привет, {name}! Присаживайся, чай ещё тёплый."},
+        how = {"Тихо и спокойно, {name}, но мы справимся. А ты как?", "Всё хорошо, {name}. Мои пациенты ко мне терпеливы."},
+        thanks = {"Ой, да не за что, {name}.", "Всегда пожалуйста, {name}. Для того и нужны друзья."},
+        insult = {"Ой-ой, {name}. Надеюсь, твой день станет лучше.", "Это было не очень мило, {name}, но я тебя прощаю."},
+        other = {"Как мило, {name}.", "Я подумаю об этом, {name}. Не спеша."},
+      },
+    },
+    bertie = {
+      greet = {"Bertie на месте, дорогуши. Постарайтесь не отставать.",
+          "О, конкурс больниц. Как мило. Я его выиграю.",
+          "Привет, привет! Милые больницы у всех. Моя будет милее."},
+      remark = {"Только что глянул в турнирную таблицу. Я там шикарно смотрюсь.",
+          "Мой администратор говорит, что о моей больнице говорит весь город. Естественно.",
+          "Мне кажется, или у всех остальных очереди становятся длиннее?"},
+      replies = {
+        greet = {"Ну привет, {name}. Любуешься моей больницей?", "{name}, золотце! Всё ещё здесь?"},
+        how = {"Великолепно, {name}. Как всегда.", "Получше, чем твоя приёмная, {name}."},
+        thanks = {"Знаю, {name}. Я чудесен.", "Не стоит благодарности, {name}. Правда, не стоит."},
+        insult = {"Мило, {name}. Домашняя заготовка?", "Ай, {name}. Почти больно."},
+        other = {"Увлекательно, {name}. Правда. Так вот...", "Угу, {name}. Расскажи это моему администратору."},
+      },
+    },
+    clive = {
+      greet = {"Приветствую! Это Clive. Мой исследовательский отдел уже разогревается.",
+          "Всем привет! Сначала наука, потом кофе. Ну, может, сначала кофе.",
+          "Добрый день! Кому нужно открыть лекарство, вы знаете, где моя лаборатория."},
+      remark = {"Мои учёные думают, что напали на след. Потрясающе!",
+          "Ещё один день в лаборатории. Микроскопы приятно гудят.",
+          "Совет по исследованиям: четыре стола лучше двух. Я посчитал."},
+      replies = {
+        greet = {"А, {name}! Заглянешь в мою лабораторию?", "Привет, {name}! Я как раз читаю увлекательную статью."},
+        how = {"Занят в лаборатории, {name}. Мы близки к открытию!", "Отлично, {name}. Новое открытие почти готово."},
+        thanks = {"С удовольствием, {name}. Наукой нужно делиться.", "Пожалуйста, {name}. Знания растут, когда ими делятся."},
+        insult = {"Интересная гипотеза, {name}. Только без доказательств.", "Записал, {name}. В раздел «не доказано»."},
+        other = {"Увлекательно, {name}. У тебя есть данные?", "Хм, {name}, тут нужен эксперимент."},
+      },
+    },
+    dora = {
+      greet = {"Всем привет, это Dora. Помните: копейка рубль бережёт.",
+          "Добрый день! Я уже нашла самые дешёвые скамейки в городе.",
+          "Привет всем. Тратьте с умом. Я точно буду."},
+      remark = {"Снова проверила бухгалтерию. Каждая копейка на своём месте.",
+          "Зачем покупать модное растение, если автомат с напитками сам себя окупает?",
+          "Мой банкир в последнее время мне улыбается. Мне это нравится."},
+      replies = {
+        greet = {"Привет, {name}. Знаешь, что скамейки сейчас со скидкой?", "Привет, {name}. Баланс сегодня уже проверен?"},
+        how = {"Экономно и успешно, {name}.", "Хорошо, {name}. В рамках бюджета, как всегда."},
+        thanks = {"Пожалуйста, {name}. Это ничего не стоило.", "Не за что, {name}. Бесплатная помощь самая лучшая."},
+        insult = {"Слова бесплатны, {name}. Беру.", "Осторожно, {name}. Грубость не окупается."},
+        other = {"А это дорого, {name}?", "Хм, {name}. И сколько это будет стоить?"},
+      },
+    },
+    edna = {
+      greet = {"Привет, мои дорогие! Я поставила чайник и прибавила отопление.",
+          "Всем привет! Тёплый коридор и удобная скамейка, вот мой секрет.",
+          "Доброе утро, дорогие. Не забывайте давать персоналу отдохнуть."},
+      remark = {"В моей комнате отдыха самые удобные кресла в городе. Отдых нужен всем.",
+          "Ещё одно растение в коридор. Оно скрашивает пациентам день.",
+          "В моей больнице никто не ждёт стоя. Скамейка найдётся всегда."},
+      replies = {
+        greet = {"Привет, {name}! Угощайся печеньем.", "Вот и ты, {name}! Заходи скорей в тепло."},
+        how = {"Тепло и уютно, {name}. Мой персонал как раз хорошо отдохнул.", "Чудесно, {name}. У каждого пациента есть скамейка."},
+        thanks = {"Не за что, {name}, солнышко.", "Ой, мне это было совсем не трудно, {name}."},
+        insult = {"Ну-ну, {name}. Выпей чаю и успокойся.", "Батюшки, {name}. Кому-то нужен отдых."},
+        other = {"Как славно, {name}, солнышко.", "Одевайся теплее, {name}."},
+      },
+    },
+    fergus = {
+      greet = {"Это Fergus! Самая большая больница в городе, уже скоро.",
+          "Всем привет! Надеюсь, вам нравится вид на мою новую землю.",
+          "Удачи всем. В этот раз я мыслю масштабно. Очень масштабно."},
+      remark = {"Больше земли, больше кабинетов, больше пациентов. Вот план.",
+          "Кредит? Это инвестиция в величие.",
+          "Моя больница растёт быстрее, чем очередь."},
+      replies = {
+        greet = {"{name}! Глянь, какая у меня огромная больница!", "Привет, {name}. Сегодня у меня планы ещё больше, чем вчера."},
+        how = {"Расту, {name}. Всё время расту.", "Блестяще, {name}. Только что купил ещё земли."},
+        thanks = {"Не за что, {name}. Мыслю масштабно, дарю масштабно.", "Всегда пожалуйста, {name}. Этого добра у меня полно."},
+        insult = {"Громкие слова, {name}. А больница у меня больше.", "Ха! Я строил и на худшей земле, {name}."},
+        other = {"Давай мыслить шире, {name}.", "Хорошо, {name}. А теперь представь это вдвое больше."},
+      },
+    },
+    gwen = {
+      greet = {"Всем привет, это Gwen! Кричите, если что-то нужно, с радостью помогу.",
+          "Привет всем! Если кому-то не хватит персонала или исследований, просто попросите.",
+          "Привет! Пусть эта игра запомнится."},
+      remark = {"Как у всех дела? Пишите, если нужна помощь.",
+          "Помните, здесь никому не нужно справляться в одиночку.",
+          "Хорошая командная работа всегда побеждает большой бюджет."},
+      replies = {
+        greet = {"Привет, {name}! Нужно что-нибудь?", "Привет, {name}! Рада, что ты здесь."},
+        how = {"Хорошо, {name}! Готова помочь, кому нужно.", "Нормально, спасибо, {name}. Чем тебе помочь?"},
+        thanks = {"Рада помочь, {name}! Обращайся ещё.", "Всегда пожалуйста, {name}. Мы же вместе."},
+        insult = {"Тяжёлый день, {name}? Скажи, если могу помочь.", "Без обид, {name}. У всех бывают такие дни."},
+        other = {"Верно подмечено, {name}!", "Звучит хорошо, {name}. Я в деле."},
+      },
+    },
+    hector = {
+      greet = {"Hector. Тридцать лет в больницах. Давайте к делу.",
+          "Хм. Ещё одна игра. Ладно. Сначала терапевты, глупости потом.",
+          "Добрый день. Светских бесед не ждите."},
+      remark = {"Цветочки. Автоматы с напитками. В моё время хватало врача и стула.",
+          "Слишком много болтовни, слишком мало лечения.",
+          "Мои терапевты работают. Больнице больше ничего не нужно."},
+      replies = {
+        greet = {"{name}.", "Хм. Привет, {name}."},
+        how = {"Занят. Следующий вопрос, {name}.", "Нормально, {name}. Могло быть хуже. Обычно так и есть."},
+        thanks = {"Хм. Ладно, {name}.", "Не привыкай, {name}."},
+        insult = {"Слышал и похуже, {name}. От людей получше.", "В моё время, {name}, у людей были манеры."},
+        other = {"Как скажешь, {name}.", "Хм. За работу, {name}."},
+      },
+    },
+  },
+  words = {
+    list_and = "%s и %s",
+    list_comma = "%s, %s",
+    list_or = "%s или %s",
+    -- Nominative forms: the lines put {what} where its case does not change.
+    wish_room = "{room}",
+    wish_add = "{object} в комнате «{room}»",
+    wish_bigger = "{room} побольше",
+    wish_remove = "{room}",
+    wish_hire = "{staff}",
+    wish_land = "новый участок",
+    near_reception = "регистратура",
+    near_entrance = "вход",
+    terms_free = "бесплатно",
+    terms_price = "за {price}",
+    -- After "чтобы" / "смогу": infinitives.
+    purpose_room = "построить новую комнату «{what}»",
+    purpose_hire = "нанять сотрудника ({what})",
+    purpose_land = "купить ещё земли",
+    purpose_buy = "купить новую вещь ({object})",
+    purpose_repair = "починить аппарат в комнате «{what}»",
+    purpose_replace = "заменить аппарат в комнате «{what}»",
+    goal_value = "поднять стоимость больницы",
+    goal_reputation = "улучшить репутацию",
+    goal_num_cured = "вылечить больше пациентов",
+    goal_percentage_cured = "поднять процент излечения",
+    goal_percentage_killed = "спасать больше пациентов",
+    goal_staff_happiness = "порадовать персонал",
+    goal_patient_happiness = "порадовать пациентов",
+    goal_balance = "привести финансы в порядок",
+    goal_other = "вернуться в строй",
+    -- After "ушли на" / "потрачено на": accusative.
+    spent_room = "новую комнату «{what}» ({cost})",
+    spent_land = "новый участок земли ({cost})",
+    spent_repair = "ремонт в комнате «{what}» ({cost})",
+    spent_replace = "новый аппарат в комнату «{what}» ({cost})",
+    spent_add = "новую вещь: {what} ({cost})",
+    spent_bigger = "расширение комнаты «{what}» ({cost})",
+    spent_gift = "подарок игроку {name} ({cost})",
+    spent_loan = "погашение займа ({cost})",
+    spent_trick = "грязный приём ({cost})",
+    spent_buy = "новую вещь: {object} ({cost})",
+    -- ("чел." keeps the number free of case endings: "2 чел. (хирург)".)
+    staff_count = "{n} чел. ({staff})",
+    everybody = "народ",
+    lower_staff = 1,
+  },
+}
+
+-- Советы для сетевой игры (UITipOfTheDay "multiplayer")
+multiplayer_tips = {
+  title = "Совет для сетевой игры",
+  tips = {
+    "Нажмите N, чтобы посмотреть на следующую больницу (включая свою), и Shift+N, чтобы сразу вернуться к своей.",
+    "Нажмите Y, чтобы написать в чат. Клавиша Tab или поле \"Кому\" выбирают, кто прочтёт: все, ваша команда или союзники, либо один игрок.",
+    "Нажмите M, чтобы открыть первое сообщение внизу экрана, и ещё раз M, чтобы закрыть его.",
+    "В окне исследований в сетевой игре каждый щелчок меняет долю на 5 пунктов. С Ctrl на 20, с Ctrl+Shift на 100.",
+    "Чтобы продать скамейку или другой предмет в коридоре, поднимите его правой кнопкой мыши и нажмите Delete или Q: вернётся вся цена. Esc ставит его на место.",
+    "В окне сотрудника щёлкните правой кнопкой по имени, чтобы перейти к следующему сотруднику того же типа. Камера последует за ним.",
+    "В окне аппарата щёлкните правой кнопкой по названию вверху, чтобы перейти к следующему аппарату. Его прочность и число использований видны внизу экрана.",
+    "Грязные приёмы есть в гонках: МУЛЬТИПЛЕЕР, ГРЯЗНЫЕ ПРИЁМЫ. Щелчок по уровню показывает, что он делает, а перед покупкой игра спросит. Платите, только когда приём сработает, и соперник не узнает, кто его прислал.",
+    "Грязные приёмы: злой рабочий, эпидемия, экстренный случай, нашествие крыс, охотник за головами, сломанный котёл, клевета, шпионаж и мусорная бомба. Более сильные уровни большинства из них открываются месяц за месяцем.",
+    "Мусорная бомба в вашем коридоре? Щёлкните по ней, чтобы поднять, затем щёлкните по коридору в больнице соперника, чтобы бросить её туда. Если держать её слишком долго, она взорвётся у вас.",
+    "Злой рабочий похож на вашего, но его нет в списке персонала и он не работает. Более сильные мусорят и ломают аппараты. Щёлкните по нему и нажмите \"Уволить\": он вернётся к тому, кто его прислал.",
+    "Крысы от соперника отнимают репутацию каждый день, пока живы. Щёлкайте по ним, чтобы застрелить.",
+    "Охотник за головами заставляет одного из ваших сотрудников просить большую прибавку. Дайте её в течение 10 дней, иначе этот человек уйдёт работать к сопернику, который его прислал.",
+    "Сломанный котёл делает больницу слишком холодной или жаркой, пока ваши рабочие его не починят. Чем их больше, тем быстрее.",
+    "Клевета отправляет часть ваших новых пациентов к соперникам на срок от одного до трёх месяцев.",
+    "Шпионаж копирует исследования соперника: улучшение, открытие или два сразу. Самый сильный ещё и отбрасывает его текущее исследование назад.",
+    "Тепловая карта есть на карте города (F4): нажмите на ней кнопку батарей, и пол покажет тёплые и холодные места, так видно, где не хватает батарей.",
+  },
+}
+
+-- Internet radio (Jukebox): the radio window and the jukebox's radio row.
+radio_window.caption = "Интернет-радио"
+radio_window.play = "Слушать"
+radio_window.stop = "Стоп"
+radio_window.close = "Закрыть"
+radio_window.status_off = "Введите или вставьте (Ctrl+V) адрес станции выше и нажмите Слушать."
+radio_window.status_connecting = "Подключение..."
+radio_window.status_playing = "Играет"
+radio_window.status_paused = "Пауза"
+radio_window.error_open = "Не удалось воспроизвести этот адрес. Проверьте его или попробуйте другую ссылку станции."
+radio_window.error_https = "Эта игра не умеет открывать адреса https. Попробуйте http-адрес станции."
+radio_window.error_no_audio = "По этому адресу нет звука. Попробуйте ссылку на поток станции (.mp3, .aac, .pls или .m3u)."
+radio_window.error_device = "Звук не удалось воспроизвести на этом компьютере."
+radio_window.error_ended = "Станция перестала вещать."
+radio_window.not_supported = "Эта версия игры не умеет играть интернет-радио. Новейшая версия с openth.org умеет."
+radio_window.jukebox_row = "Интернет-радио"
+radio_window.jukebox_failed = "Интернет-радио: недоступно"
+tooltip.radio_window.address = "Адрес интернет-радиостанции: её поток (http или https) или ссылка .pls или .m3u на него. Ctrl+V вставляет. Игра его запомнит."
+tooltip.radio_window.play = "Слушать эту станцию вместо музыки игры"
+tooltip.radio_window.stop = "Выключить радио: снова играет музыка игры"
+tooltip.jukebox.radio = "Интернет-радио: выбрать станцию"
+tooltip.jukebox.radio_toggle = "Включить или выключить интернет-радио"
+
+-- OpenTH, 4 December 2026: the feedback of the players of 3 December
+multiplayer_window.colour_with = "%s (вместе с: %s)"
+multiplayer_window.show_password = "Показать"
+multiplayer_window.patients_caption = "Пациенты"
+multiplayer_window.patients_calm = "Спокойно"
+multiplayer_window.patients_busy = "Оживлённо"
+multiplayer_window.patients_battle = "Битва"
+multiplayer_window.patients_calm_short = "пациенты: спокойно"
+multiplayer_window.patients_busy_short = "пациенты: оживлённо"
+multiplayer_window.patients_battle_short = "пациенты: битва"
+multiplayer_window.saved_everywhere = "Игра сохранена у каждого игрока: %s."
+multiplayer_window.levels_map_facts = "%d x %d клеток, больниц: %d, участков на продажу: %d"
+multiplayer_window.not_in_multiplayer = "Не в сетевой игре: это изменило бы игру только на вашем компьютере, а у всех игроков игра должна оставаться одинаковой."
+multiplayer_window.object_room_busy = "Не сейчас: эту комнату строят или перестраивают."
+multiplayer_window.sabotage_pick = "Нажмите на уровень, чтобы увидеть, что он делает. Перед покупкой игра спросит."
+multiplayer_window.sabotage_confirm = "Применить %s (L%d) против %s за $%d? Вы платите, когда это произойдёт, а они никогда не узнают, кто это прислал."
+tooltip.multiplayer_window.colour = "Цвет вашей больницы: игроки с одним цветом строят одну больницу вместе. Щёлкните, чтобы выбрать (хозяин комнаты выбирает и ботам)"
+tooltip.multiplayer_window.team = "Ваша команда: одна команда побеждает вместе, разные команды наперегонки идут к целям и могут устраивать друг другу грязные приёмы. Щёлкните, чтобы сменить (хозяин комнаты меняет и ботам). Правый щелчок: предыдущая команда."
+tooltip.multiplayer_window.levels_players = "Карта для такого числа игроков. Щелчок: больше игроков, правый щелчок: меньше. У каждого числа своя карта: другой город или тот же город с большим числом участков на продажу."
+tooltip.multiplayer_window.show_password = "Показать пароль, как он набран. Иначе он виден звёздочками, чтобы его не выдали трансляции и видео."
+tooltip.multiplayer_window.patients = "Сколько пациентов приходит в каждую больницу"
+tooltip.multiplayer_window.patients_calm = "Столько же, сколько получает больница в одиночной игре (она делит город с тремя компьютерными больницами)"
+tooltip.multiplayer_window.patients_busy = "Вдвое больше, чем получает больница в одиночной игре"
+tooltip.multiplayer_window.patients_battle = "Вчетверо больше, чем получает больница в одиночной игре: бешеная гонка"
+tooltip.multiplayer_window.staff_note = "Каждый месяц каждая больница получает для найма тех же людей под другими именами, так что наём ни у кого не отнимает сотрудников."
+tooltip.toolbar.rooms_missing = "Видов комнат, нужных вашим пациентам, ещё не построено: %d (красные нули в окне строительства)"
+tooltip.build_room_window.count_have = "В вашей больнице таких: %d."
+tooltip.build_room_window.count_missing = "Пока ни одной, а пациентам она нужна. Красное число на кнопке строительства считает такие виды: это не предел."
+tooltip.build_room_window.count_optional = "Пока ни одной. Учебные комнаты и исследовательские отделы необязательны, поэтому их 0 остаётся зелёным."
+tooltip.town_map.radiators = "Батареи и тепловая карта: пол показывает тёплые и холодные места"
+multiplayer_window.staff_caption = "Персонал"
+multiplayer_window.staff_own = "Свои списки"
+multiplayer_window.staff_shared = "Один список"
+multiplayer_window.staff_shared_short = "один список персонала"
+tooltip.multiplayer_window.staff = "Откуда больницы нанимают персонал"
+tooltip.multiplayer_window.staff_shared = "Один список на все больницы: кто первым нанял человека, тот его и получил, остальные видят следующего"
+-- OpenTH, 5 December 2026: picking a saved hospital (Argus)
+multiplayer_window.saved_hospital = "%s: %s"
+tooltip.multiplayer_window.colour_saved = "Ваша больница в этой сохранённой игре. Щёлкните, чтобы выбрать другую, которую не занял другой игрок"
+-- OpenTH, 20 December 2026: touch screens (Android)
+touch_controls.menu = "МЕНЮ"
+touch_controls.size = "РАЗМЕР КНОПОК"
+touch_controls.single_player = "Одиночная игра"
+touch_controls.size_menu = "Размер кнопок"
+touch_controls.level_details = "Об этом уровне"
+touch_controls.hire = "Нанять"
+touch_controls.hint = "Чтобы двигаться по карте, ведите по ней пальцем; двумя пальцами меняется масштаб. Касание - щелчок; задержите палец - правая кнопка. Кнопки слева открывают меню и чат. Предмет передвигается касанием или перетаскиванием, а ставится ещё одним касанием по нему."
+-- OpenTH, 21 December 2026: slow start (ageekhere)
+multiplayer_window.slow_start_on = "Медленное начало: включено"
+multiplayer_window.slow_start_off = "Медленное начало: выключено"
+multiplayer_window.slow_start_short = "медленное начало"
+multiplayer_window.slow_start_left = "Медленное начало: %s ещё %s, потом %s"
+multiplayer_window.slow_start_held = "Медленное начало: скорость остаётся «%s» ещё %s."
+multiplayer_window.slow_start_warning = "Медленное начало: через %s секунд скорость вырастет до «%s»."
+multiplayer_window.slow_start_next = "Медленное начало: скорость теперь «%s», на %s."
+multiplayer_window.slow_start_over = "Медленное начало закончилось: скорость теперь «%s»."
+menu_options.minimap = "  МИНИ-КАРТА  "
+multiplayer_window.menu_scoreboard = "  ТАБЛИЦА ОЧКОВ  "
+multiplayer_window.scores_header = "Очки (1000: цели выполнены)"
+multiplayer_window.scores_title = "Итоговая таблица"
+multiplayer_window.scores_close = "Закрыть"
+tooltip.multiplayer_window.slow_start = "Игра начинается на самой медленной скорости на 5 минут, затем 5 минут идёт медленнее, а потом продолжается на обычной скорости. Все видят обратный отсчёт и получают предупреждение перед каждой сменой"
+-- OpenTH, 21 December 2026: touch controls and quick rooms in Settings (ageekhere, Argus)
+accessibility_window.touch_controls = "Сенсорный ввод"
+accessibility_window.quick_rooms_on = "Быстрые комнаты"
+tooltip.accessibility_window.touch_controls = "Вкл.: палец на сенсорном экране получает своё управление (касание: щелчок, долгое нажатие: правый щелчок, перетаскивание двигает карту, крупные кнопки и панель меню). Выкл.: палец работает как мышь."
+tooltip.accessibility_window.quick_rooms_on = "Вкл.: новая комната появляется наименьшего размера в центре экрана, с кнопками - и + для размера, а окна ставятся после установки двери. Выкл.: комнату рисуют мышью, как в оригинальной игре. По умолчанию включено только на Android."

@@ -144,7 +144,13 @@ local function new_config_defaults()
     play_music = true,
     play_own_music = false,
     music_volume = 0.5,
+    radio_on = false,
     prevent_edge_scrolling = false,
+    minimap = true,
+    quick_rooms_on = "android",
+    touch_controls = true,
+    touch_hint = true,
+    touch_size = 100,
     capture_mouse = true,
     right_mouse_scrolling = false,
     adviser_disabled = false,
@@ -155,6 +161,8 @@ local function new_config_defaults()
     movies = true,
     play_intro = true,
     play_demo = true,
+    professor_menu = true,
+    menu_font = "arcade",
     allow_user_actions_while_paused = false,
     volume_opens_casebook = false,
     alien_dna_only_by_emergency = true,
@@ -190,6 +198,8 @@ local function new_config_defaults()
     player_name = [[]],
     multiplayer_server = [[]],
     multiplayer_bot_chat = [[auto]],
+    multiplayer_colour_tags = [[off]],
+    multiplayer_scoreboard = false,
   }
 end
 
@@ -341,6 +351,7 @@ local function config_contents(config_values)
 --  Russian               / ru / rus
 --  Spanish               / es / spa
 --  Swedish               / sv / swe
+--  Turkish               / tr / tur
 --  Ukrainian             / uk / ukr
 --]=] .. '\n' ..
 param(config_values, 'language') .. [=[
@@ -437,9 +448,55 @@ param(config_values, 'play_music') ..
 param(config_values, 'music_volume') .. [=[
 
 -------------------------------------------------------------------------------
+-- Internet radio (Jukebox, Radio): the address of the station played last,
+-- and whether the radio plays instead of the music tracks (radio_on = true).
+--]=] .. '\n' ..
+param(config_values, 'radio_url', '[[http://example.org/stream.mp3]]') ..
+param(config_values, 'radio_on') .. [=[
+
+-------------------------------------------------------------------------------
 -- Edge scrolling: By default enabled (prevent_edge_scrolling = false).
 --]=] .. '\n' ..
 param(config_values, 'prevent_edge_scrolling') .. [=[
+
+-------------------------------------------------------------------------------
+-- The mini-map in the bottom left corner during a game: drag on it to move
+-- over the map. true (the default) or false. Also in the game's OPTIONS menu,
+-- MINI-MAP.
+--]=] .. '\n' ..
+param(config_values, 'minimap') .. [=[
+
+-------------------------------------------------------------------------------
+-- Quick rooms: a new room starts at its smallest size in the middle of the
+-- screen, with - and + buttons for each wall direction, and windows go into
+-- its walls once the door is placed (they can still be changed before
+-- confirming). Drawing an outline works as before.
+-- [[android]] (the default): on only on Android. true: on everywhere.
+-- false: off everywhere. Also in Settings > Accessibility.
+--]=] .. '\n' ..
+param(config_values, 'quick_rooms_on') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch controls: a finger on a touch screen gets its own controls (a tap
+-- clicks, a long press is a right click, a drag moves the map, bigger buttons
+-- and a menu bar). touch_controls = false: a finger works like the mouse.
+-- Also in Settings > Accessibility.
+--]=] .. '\n' ..
+param(config_values, 'touch_controls') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch hint: the first game on a touch screen, the adviser says how the
+-- fingers work (moving the map, zooming, right clicks, the menu); then this
+-- turns false by itself.
+---]=] .. '\n' ..
+param(config_values, 'touch_hint') .. [=[
+
+-------------------------------------------------------------------------------
+-- Touch size: how big the touch controls are, in percent (the buttons at the
+-- left, the rotate and room size buttons, the finger menu's rows); also in
+-- the finger menu, BUTTON SIZE.
+---]=] .. '\n' ..
+param(config_values, 'touch_size') .. [=[
 
 -------------------------------------------------------------------------------
 -- Capture mouse: By default enabled (capture mouse = true).
@@ -513,6 +570,19 @@ param(config_values, 'play_intro') .. [=[
 -- Demo movie (played on idle at main menu): Enabled by default
 --]=] .. '\n' ..
 param(config_values, 'play_demo') .. [=[
+
+-- Main menu: the original game's professor at his chart (true, the default,
+-- when the game files have his pictures), or the list of buttons (false).
+-- With the intro on, he comes to his chart after it.
+--]=] .. '\n' ..
+param(config_values, 'professor_menu') .. [=[
+
+-- The font of the menus (and the lobby) in languages written in the game's
+-- own letters: "arcade" (the default, a thinner Press Start 2P),
+-- "press_start" (Press Start 2P), "bungee_thin" (a thinner Bungee),
+-- "bungee_bold", "silkscreen" or "original" (Theme Hospital's own font).
+--]=] .. '\n' ..
+param(config_values, 'menu_font') .. [=[
 
 -------------------------------------------------------------------------------
 -- Allow user actions while game is paused
@@ -836,7 +906,23 @@ param(config_values, 'multiplayer_server') .. '\n' .. [=[
 -- without greetings and taunts) or [[off]]. Also in the game's MULTIPLAYER
 -- menu, BOT CHAT.
 --]=] .. '\n' ..
-param(config_values, 'multiplayer_bot_chat') .. '\n'
+param(config_values, 'multiplayer_bot_chat') .. '\n' .. [=[
+
+-------------------------------------------------------------------------------
+-- The colour tags under people in a multiplayer game with several hospitals:
+-- [[all]] (everybody's), [[others]] (other players' people) or [[off]] (the
+-- default: the patients' clothes show whose they are). Also in the game's
+-- MULTIPLAYER menu, PLAYER COLOURS.
+--]=] .. '\n' ..
+param(config_values, 'multiplayer_colour_tags') .. '\n' .. [=[
+
+-------------------------------------------------------------------------------
+-- The multiplayer scoreboard: each hospital's way to the level's goals (1000:
+-- every goal met), best first, in the bottom right corner during the game.
+-- false (the default) or true. Also in the game's MULTIPLAYER menu,
+-- SCOREBOARD. The final standings show at the end of a game either way.
+--]=] .. '\n' ..
+param(config_values, 'multiplayer_scoreboard') .. '\n'
 
   return table.concat(parts)
 end
