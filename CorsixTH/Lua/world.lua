@@ -1018,11 +1018,66 @@ local tick_rates = {
   ["Pause"]              = {0, 1},
   ["Slowest"]            = {1, 56}, -- 1 hour per s
   ["Slower"]             = {1, 12}, -- 1 hour per 216ms
-  ["Normal"]             = {1, 3}, -- 1 hour per 54 ms
-  ["Max speed"]          = {1, 2}, -- 1 hour per 36 ms
-  ["And then some more"] = {1, 1}, -- 1 hour per 18ms
+  ["Normal"]             = {1, 6}, -- 1 hour per 108 ms
+  ["Max speed"]          = {1, 3}, -- 1 hour per 54 ms
+  ["And then some more"] = {1, 2}, -- 1 hour per 36 ms
   ["Speed Up"]           = {8, 1},
 }
+
+--! The speed of a game saved before the speeds last changed. A save has the
+--! numbers of tick_rates, not the speed's name: find the name in the table of
+--! its time, and take today's numbers for it.
+--!param old (int) The savegame version of the save.
+function World:_convertOldSpeed(old)
+  local old_tick_rates
+  if old < 183 then
+    -- Save is using tick rates before 0.68.0 (PR2494)
+    old_tick_rates = {
+      ["Pause"]              = {0, 1},
+      ["Slowest"]            = {1, 9},
+      ["Slower"]             = {1, 5},
+      ["Normal"]             = {1, 3},
+      ["Max speed"]          = {1, 1},
+      ["And then some more"] = {3, 1},
+      ["Speed Up"]           = {8, 1},
+    }
+  elseif old < 208 then
+    -- Save is using tick rates introduced during development post 0.68.0 (PR2688)
+    old_tick_rates = {
+      ["Pause"]              = {0, 1},
+      ["Slowest"]            = {1, 28},
+      ["Slower"]             = {1, 6},
+      ["Normal"]             = {2, 3},
+      ["Max speed"]          = {1, 1},
+      ["And then some more"] = {2, 1},
+      ["Speed Up"]           = {4, 1},
+    }
+  else
+    -- Save is using tick rates from before Normal became slower (OpenTH issue 10)
+    old_tick_rates = {
+      ["Pause"]              = {0, 1},
+      ["Slowest"]            = {1, 56},
+      ["Slower"]             = {1, 12},
+      ["Normal"]             = {1, 3},
+      ["Max speed"]          = {1, 2},
+      ["And then some more"] = {1, 1},
+      ["Speed Up"]           = {8, 1},
+    }
+  end
+  for name, rate in pairs(old_tick_rates) do
+    if rate[1] == self.hours_per_tick and rate[2] == self.tick_rate then
+      -- Do not call setSpeed as the values are mapped to old tick rates.
+      -- Instead, update manually.
+      self.hours_per_tick = tick_rates[name][1]
+      self.tick_rate = tick_rates[name][2]
+      return
+    end
+  end
+  -- No conversion available; reset instead
+  self.hours_per_tick = tick_rates["Pause"][1]
+  self.tick_rate = tick_rates["Pause"][2]
+  self:setSpeed("Normal")
+end
 
 function World:speedUp()
   -- Not shared through the multiplayer server: everybody would have to hold
@@ -1276,10 +1331,10 @@ function World:onTick()
   self.tick_timer = self.tick_timer - 1
 end
 
--- Multiplayer lockstep steps (World:_mpTick). At Normal and faster one step
+-- Multiplayer lockstep steps (World:_mpTick). At Max speed and faster one step
 -- is one game hour, as in single player. Slower speeds and pause step every
--- MP_STEP_FRAMES world ticks (54 ms, like Normal) and an hour passes every so
--- many steps, so a click takes effect as quickly at Slowest as at Normal,
+-- MP_STEP_FRAMES world ticks (54 ms, like Max speed) and an hour passes every
+-- so many steps, so a click takes effect as quickly at Slowest as at Max speed,
 -- and even while the game is paused (a pause everybody chose; a window that
 -- pauses only this game still holds it, see World:_mpTick). The shared speed (world.mp_speed) only
 -- changes through the set_speed command, at the same step everywhere, and
@@ -4347,49 +4402,10 @@ function World:afterLoad(old, new)
     local Earthquake = _G["Earthquake"] ---@type Earthquake
     self.earthquake = Earthquake(self, true)
   end
-  if old < 208 then -- Adjust game speed and tick rates
-    local old_tick_rates
-    if old < 183 then
-      -- Save is using tick rates before 0.68.0 (PR2494)
-      old_tick_rates = {
-        ["Pause"]              = {0, 1},
-        ["Slowest"]            = {1, 9},
-        ["Slower"]             = {1, 5},
-        ["Normal"]             = {1, 3},
-        ["Max speed"]          = {1, 1},
-        ["And then some more"] = {3, 1},
-        ["Speed Up"]           = {8, 1},
-      }
-    else
-      -- Save is using tick rates introduced during development post 0.68.0 (PR2688)
-      old_tick_rates = {
-        ["Pause"]              = {0, 1},
-        ["Slowest"]            = {1, 28},
-        ["Slower"]             = {1, 6},
-        ["Normal"]             = {2, 3},
-        ["Max speed"]          = {1, 1},
-        ["And then some more"] = {2, 1},
-        ["Speed Up"]           = {4, 1},
-      }
-    end
-    local found_speed = false
-    for name, rate in pairs(old_tick_rates) do
-      if rate[1] == self.hours_per_tick and rate[2] == self.tick_rate then
-        found_speed = true
-        -- Do not call setSpeed as the values below are mapped to old tick rates.
-        -- Instead, update manually.
-        self.hours_per_tick = tick_rates[name][1]
-        self.tick_rate = tick_rates[name][2]
-        -- There is also no need to run it afterward either
-        break
-      end
-    end
-    -- No conversion available; reset instead
-    if not found_speed then
-      self.hours_per_tick = tick_rates["Pause"][1]
-      self.tick_rate = tick_rates["Pause"][2]
-      self:setSpeed("Normal")
-    end
+  -- Adjust game speed and tick rates (the Nursery's first builds, 274 to 276,
+  -- did not have the slower speeds of 273 yet)
+  if old < 273 or old > 273 and old < 277 then
+    self:_convertOldSpeed(old)
   end
   if old < 214 then
     self.animation_manager = nil -- Use self.app.animation_manager instead.
