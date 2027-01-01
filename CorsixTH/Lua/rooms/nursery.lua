@@ -20,6 +20,8 @@ SOFTWARE. --]]
 
 -- Mothers give birth here. The Nursery works as a ward (staff with a desk
 -- each, patients who stay in bed when a nurse goes), with a birth on top.
+-- Some births are complicated: then the room calls for a surgeon as well, who
+-- has to come in time. Nobody dies if none does.
 cth_require("rooms.ward")
 
 local room = {}
@@ -59,16 +61,24 @@ class "NurseryRoom" (WardRoom)
 
 ---@class NurseryRoom: WardRoom
 ---@field birth (table?) The birth going on: {patient, bed, helpers}. One at a time.
+---@field emergency (table?) A complicated birth: {patient, bed, time_left, surgeon, closed (none is wanted any more)}.
 ---@operator call: NurseryRoom
 local NurseryRoom = _G["NurseryRoom"] ---@type NurseryRoom
 
 local HELPERS = 2
--- How much there is to do, in rounds of the animation of a patient in bed:
+-- How much there is to do, in rounds of the animation of a patient in bed (one
+-- is about an hour, so 50 a day):
 -- a birth and a rest take one off each round, labour what the nurses manage.
 local LABOUR_MIN, LABOUR_MAX = 100, 300
 local BIRTH_WORK = 60
 local REST_WORK = 60
 local BUSY_EVERY = 6 -- rounds between two stars, and a move of the curtain
+-- A complicated birth, in the same rounds.
+local HALF_WORK = BIRTH_WORK / 2 -- what is left to do when it shows
+local SURGEON_TIME = 600 -- how long it waits for a surgeon
+local ALONE_WORK = 300 -- more to do for the nurses when none came
+local ADMIRE_WORK = 20 -- of her rest: the surgeon looks at the baby, then goes
+local SURGEON_CALL = "birth" -- (the call's key in the dispatcher)
 
 function NurseryRoom:NurseryRoom(...)
   self:WardRoom(...)
@@ -86,8 +96,41 @@ function NurseryRoom:roomFinished()
   self.maximum_patients = beds
   if self.hospital:countStaffOfCategory("Nurse", HELPERS) < HELPERS then
     self.hospital:giveAdvice({_A.room_requirements.nursery_need_two_nurses})
+  elseif self.hospital:countStaffOfCategory("Surgeon", 1) == 0 then
+    self.hospital:giveAdvice({_A.room_requirements.nursery_need_surgeon})
   end
   Room.roomFinished(self)
+end
+
+--! The nurses, and a surgeon while a birth needs one. (Not in required_staff:
+--! without one the nurses still do the other births.)
+function NurseryRoom:getMaximumStaffCriteria()
+  if self.emergency and not self.emergency.closed then
+    return { Nurse = self.maximum_staff.Nurse, Surgeon = 1 }
+  end
+  return self.maximum_staff
+end
+
+function NurseryRoom:commandEnteringStaff(staff)
+  local emergency = self.emergency
+  if class.is(staff, Nurse) or not emergency then
+    return WardRoom.commandEnteringStaff(self, staff)
+  end
+  -- The surgeon, called or brought by the player: straight to the bed.
+  self.staff_member_set[staff] = true
+  emergency.surgeon = staff
+  self.world.dispatcher:dropFromQueue(self, SURGEON_CALL)
+  local place = self:helperPlaces(staff, emergency.bed)[HELPERS + 1]
+  staff:setNextAction(WalkAction(place[1], place[2]))
+  staff:queueAction(AssistBirthAction(place[3]))
+  staff.dealing_with_patient = true
+  Room.commandEnteringStaff(self, staff, true)
+  staff:setDynamicInfoText(_S.dynamic_info.staff.actions.assisting_birth)
+end
+
+--! Enough nurses are here; a surgeon may still be on the way.
+function NurseryRoom:dropStaffCalls()
+  for i = 1, HELPERS do self.world.dispatcher:dropFromQueue(self, "Nurse" .. i) end
 end
 
 function NurseryRoom:commandEnteringPatient(patient)
@@ -121,6 +164,10 @@ end
 function NurseryRoom:motherInBed(patient, bed, action)
   local actions = _S.dynamic_info.patient.actions
   local stage = action.birth_stage
+  local emergency = self.emergency
+  if emergency and emergency.patient ~= patient then emergency = nil end
+  if emergency and not emergency.closed then self:waitForSurgeon(action) end
+
   if stage == "labour" then
     patient:setDynamicInfoText(actions.in_labour)
     action.remaining_work = action.remaining_work - self.healing_amount
@@ -135,10 +182,12 @@ function NurseryRoom:motherInBed(patient, bed, action)
     self:continueBirth(patient, bed, action)
   else
     action.remaining_work = action.remaining_work - 1
+    if emergency and action.remaining_work <= REST_WORK - ADMIRE_WORK then self:endEmergency() end
     if action.remaining_work <= 0 then action.prolonged_usage = false end
   end
 end
 
+--! Whether a nurse or surgeon is at a birth or on the way to the bed.
 local function isHelping(nurse)
   if nurse.fired then return false end
   for _, action in ipairs(nurse.action_queue) do
@@ -150,9 +199,10 @@ end
 
 --! The nurses who could help at a birth now, always in the same order.
 function NurseryRoom:freeNurses()
+  local surgeon = self.emergency and self.emergency.surgeon
   local nurses = {}
   for _, humanoid in ipairs(self:humanoidsInOrder()) do
-    if self.staff_member_set[humanoid] and not humanoid.fired and not humanoid:hasLeavingAction() and
+    if self.staff_member_set[humanoid] and humanoid ~= surgeon and not humanoid.fired and not humanoid:hasLeavingAction() and
         not humanoid.going_to_staffroom and not isHelping(humanoid) then
       nurses[#nurses + 1] = humanoid
     end
@@ -160,8 +210,8 @@ function NurseryRoom:freeNurses()
   return nurses
 end
 
---! Where the helpers stand: where the mother got into the bed, and another
---! tile beside it if there is one to walk on.
+--! Where the helpers stand: where the mother got into the bed, and other
+--! tiles beside it if there are some to walk on. The last place is the surgeon's.
 --!return (table) {{x, y, direction of the bed}, ...}
 function NurseryRoom:helperPlaces(nurse, bed)
   local front_x, front_y = bed:getPartTile("front")
@@ -173,21 +223,26 @@ function NurseryRoom:helperPlaces(nurse, bed)
   local use = bed.object_type.orientations[bed.direction].use_position
   local first = place(bed.tile_x + use[1], bed.tile_y + use[2])
   local map = self.world.map.th
-  for _, offset in ipairs({{0, 1}, {1, 0}, {-1, 1}, {1, -1}, {-2, 0}, {0, -2}, {-2, -1}, {-1, -2}}) do
+  local places = {first}
+  for _, offset in ipairs({{0, 1}, {1, 0}, {-1, 1}, {1, -1}, {-2, 0}, {0, -2}, {-2, -1}, {-1, -2},
+      {-2, 1}, {1, -2}, {1, 1}, {-2, -2}}) do -- (the corners last)
     local x, y = front_x + offset[1], front_y + offset[2]
-    if (x ~= first[1] or y ~= first[2]) and self.world:getRoom(x, y) == self and
+    if #places <= HELPERS and (x ~= first[1] or y ~= first[2]) and self.world:getRoom(x, y) == self and
         map:getCellFlags(x, y).passable and
         self.world:getPathDistance(nurse.tile_x, nurse.tile_y, x, y) then
-      return {first, place(x, y)}
+      places[#places + 1] = place(x, y)
     end
   end
-  return {first, first}
+  while #places <= HELPERS do places[#places + 1] = first end
+  return places
 end
 
 --! Send two nurses to the mother's bed.
 --!return (boolean) Whether they go: two are free and no other birth goes on.
 function NurseryRoom:startBirth(patient, bed)
   if self.birth then return false end
+  local emergency = self.emergency
+  if emergency and not emergency.closed and emergency.patient ~= patient then return false end
   local nurses = self:freeNurses()
   if #nurses < HELPERS then return false end
   local helpers = {}
@@ -211,7 +266,7 @@ function NurseryRoom:continueBirth(patient, bed, action)
   local all_there = true
   for _, nurse in ipairs(birth.helpers) do
     if not self.humanoids[nurse] or not isHelping(nurse) then
-      bed:setCurtain(false)
+      self:openCurtain(bed)
       self:endBirth()
       action.birth_stage = "ready"
       return
@@ -220,12 +275,35 @@ function NurseryRoom:continueBirth(patient, bed, action)
   end
   if not all_there then return end
 
-  patient:setDynamicInfoText(_S.dynamic_info.patient.actions.giving_birth)
+  local actions = _S.dynamic_info.patient.actions
   if not bed.curtain then
     bed:setCurtain(true)
     for _, nurse in ipairs(birth.helpers) do nurse.th:makeInvisible() end
   end
+  local emergency = self.emergency
+  if emergency and not emergency.closed then
+    local surgeon = self:surgeonAtBed()
+    if not surgeon then
+      patient:setDynamicInfoText(actions.needs_surgeon)
+      return
+    end
+    bed:setAlarm(false)
+    if surgeon.th:isVisible() then
+      -- (Nobody sees how surgeons get into their green clothes.)
+      surgeon.th:makeInvisible()
+      surgeon:setType("Surgeon")
+      surgeon:getCurrentAction():stand(surgeon)
+    end
+  end
+  patient:setDynamicInfoText(patient.unattended_birth and actions.no_surgeon_came or actions.giving_birth)
   action.remaining_work = action.remaining_work - 1
+  if action.remaining_work == HALF_WORK and action.baby == nil then
+    action.baby = patient:isTreatmentEffective()
+    if action.baby and self:isComplicated(patient) then
+      self:callSurgeon(patient, bed)
+      return
+    end
+  end
   if action.remaining_work > 0 then
     if action.remaining_work % BUSY_EVERY == 0 then
       bed:setCurtain(true)
@@ -234,18 +312,21 @@ function NurseryRoom:continueBirth(patient, bed, action)
     return
   end
 
-  bed:setCurtain(false)
-  -- (Decided here, so that the cot shows it; Patient:treatDisease uses it.)
-  patient.treatment_effective = patient:isTreatmentEffective()
+  self:openCurtain(bed)
+  -- (Decided before she gets up, so that the cot shows it; Patient:treatDisease uses it.
+  -- Not yet decided halfway in a save from before the surgeons.)
+  if action.baby == nil then action.baby = patient:isTreatmentEffective() end
+  patient.treatment_effective = action.baby
   if patient.treatment_effective then
     bed:setCot("baby")
     bed:showBaby()
-    patient:setDynamicInfoText(_S.dynamic_info.patient.actions.with_baby)
+    patient:setDynamicInfoText(actions.with_baby)
   else
     bed:showFalseAlarm()
-    patient:setDynamicInfoText(_S.dynamic_info.patient.actions.false_alarm)
+    patient:setDynamicInfoText(actions.false_alarm)
   end
   self:endBirth()
+  if emergency then emergency.closed = true end -- (the surgeon goes a little later)
   action.birth_stage = "rest"
   action.remaining_work = REST_WORK
 end
@@ -263,12 +344,110 @@ function NurseryRoom:endBirth()
   end
 end
 
+--! Whether a birth has complications. Decided once for each mother.
+function NurseryRoom:isComplicated(patient)
+  if patient.complicated_birth == nil then
+    patient.complicated_birth = math.random(1, 100) <=
+        corsixth.require("maternity").complicationRisk(self.hospital)
+  end
+  return patient.complicated_birth
+end
+
+--! Complications: call for a surgeon, and put up the sign over the curtain.
+function NurseryRoom:callSurgeon(patient, bed)
+  self.emergency = {patient = patient, bed = bed, time_left = SURGEON_TIME}
+  bed:setAlarm(true)
+  local employed = self.hospital:countStaffOfCategory("Surgeon", 1) > 0
+  self.hospital:giveAdvice({employed and _A.warnings.nursery_surgeon_needed or _A.warnings.nursery_no_surgeon})
+  self:lookForSurgeon()
+end
+
+--! Send the nearest free surgeon, if there is one now.
+function NurseryRoom:lookForSurgeon()
+  local dispatcher = self.world.dispatcher
+  local calls = dispatcher.call_queue[self]
+  local call = calls and calls[SURGEON_CALL]
+  if not call then
+    dispatcher:callForStaffEachRoom(self, "Surgeon", SURGEON_CALL)
+  elseif not call.assigned then
+    dispatcher:findSuitableStaff(call)
+  end
+end
+
+--! A round of a complicated birth: without a surgeon in the room the time runs
+--! out, and the nurses have to manage alone.
+--!param action (UseObjectAction) The mother's.
+function NurseryRoom:waitForSurgeon(action)
+  local emergency = self.emergency
+  local surgeon, bed = emergency.surgeon, emergency.bed
+  if surgeon and self.humanoids[surgeon] and isHelping(surgeon) then return end
+  emergency.surgeon = nil -- (or called away again)
+  emergency.time_left = emergency.time_left - 1
+  if emergency.time_left > 0 then
+    if emergency.time_left % BUSY_EVERY == 0 then
+      self:lookForSurgeon()
+      bed:setAlarm(true)
+      if bed.curtain then
+        bed:setCurtain(true)
+        bed:showBusy()
+      end
+    end
+    return
+  end
+  emergency.closed = true
+  bed:setAlarm(false)
+  self.world.dispatcher:dropFromQueue(self, SURGEON_CALL)
+  emergency.patient.unattended_birth = true -- (Patient:treatDisease)
+  action.remaining_work = action.remaining_work + ALONE_WORK
+  self.hospital:giveAdvice({_A.warnings.nursery_surgeon_too_late})
+end
+
+--!return (Staff) The surgeon who stands at the bed of a complicated birth, or nil.
+function NurseryRoom:surgeonAtBed()
+  local surgeon = self.emergency and self.emergency.surgeon
+  if surgeon and self.humanoids[surgeon] and surgeon:getCurrentAction().name == "assist_birth" then
+    return surgeon
+  end
+end
+
+--! Open the curtain: a surgeon behind it is seen again, in green.
+--! (The nurses are when they go on, AssistBirthAction.)
+function NurseryRoom:openCurtain(bed)
+  bed:setCurtain(false)
+  local surgeon = self:surgeonAtBed()
+  if surgeon and self.emergency.bed == bed then surgeon.th:makeVisible() end
+end
+
+--! The complicated birth is over, or its mother is gone: the surgeon goes.
+--! (Nobody in a room with patients counts as free, so the next call would not
+--! find a surgeon who stayed.)
+function NurseryRoom:endEmergency()
+  local emergency = self.emergency
+  self.emergency = nil
+  emergency.bed:setAlarm(false)
+  self.world.dispatcher:dropFromQueue(self, SURGEON_CALL)
+  local surgeon = emergency.surgeon
+  if surgeon and self.humanoids[surgeon] and isHelping(surgeon) then
+    surgeon.dealing_with_patient = nil
+    surgeon:setDynamicInfoText("")
+    surgeon:setNextAction(self:createLeaveAction())
+    surgeon:queueAction(MeanderAction())
+  end
+end
+
 --! The bed is free again (NurseryBed:removeUser).
 function NurseryRoom:motherLeftBed(bed)
   if self.birth and self.birth.bed == bed then self:endBirth() end
+  if self.emergency and self.emergency.bed == bed then self:endEmergency() end
 end
 
---! Whether a nurse may take a break now: not in the middle of a birth.
+function NurseryRoom:onHumanoidLeave(humanoid)
+  -- (Whoever was at a birth, and however they were called away.)
+  if class.is(humanoid, Staff) then humanoid.dealing_with_patient = nil end
+  WardRoom.onHumanoidLeave(self, humanoid)
+end
+
+--! Whether a nurse or surgeon may take a break now: not in the middle of a birth.
 function NurseryRoom:mayTakeBreak(staff)
   return not isHelping(staff)
 end

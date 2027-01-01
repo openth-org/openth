@@ -52,7 +52,7 @@ tooltip.rooms.fracture_clinic = "A Nurse uses the Fracture Clinic to repair Frac
 tooltip.rooms.hair_restoration = "A Doctor uses the Hair Restoration Room to cure Baldness"
 tooltip.rooms.decontamination = "A Doctor uses the Decontamination Shower to cure Serious Radiation"
 tooltip.rooms.ward = "Wards are useful for both diagnosis and treatment. Patients are sent here for observation and also prepare for operations in a Ward with a Nurse"
-tooltip.rooms.nursery = "Expectant mothers give birth in the Nursery. It needs two Nurses, each with a desk"
+tooltip.rooms.nursery = "Expectant mothers give birth in the Nursery. It needs two Nurses, each with a desk, and sometimes a Surgeon"
 tooltip.rooms.research_room = "Doctors with Research skills can discover new drugs and machines in the Research Dept"
 tooltip.objects.reception_desk = "Reception Desk: requires a Receptionist who directs patients to the GP's office"
 
@@ -90,19 +90,23 @@ diseases.slack_tongue.cure = "Cure - The tongue is placed in the Slicer Machine 
 diseases.the_squits.cure = "Cure - A glutinous mix of stringy pharmaceutical chemicals solidify the patient's innards."
 diseases.bloaty_head.cure = "Cure - The swollen head is popped, then re-inflated to the correct PSI using a clever machine."
 
-diseases.pregnancy.cure = "Cure - Two Nurses draw the curtain round the mother's bed in the Nursery. The baby is washed, put in a cot and presented to her."
+diseases.pregnancy.cure = "Cure - Two Nurses draw the curtain round the mother's bed in the Nursery. The baby is washed, put in a cot and presented to her. If there are complications, a Surgeon has to come quickly."
 
 -- OpenTH's own room
 rooms_short.nursery = "Nursery"
 rooms_long.nursery = "Nursery"
 room_descriptions.nursery = {
   [1] = "Nursery//",
-  [2] = "Expectant mothers come to the Nursery to have their babies. Every bed has a cot beside it. When her time comes, two Nurses go to the mother and draw the curtain, and a little later there is a baby in the cot.//",
-  [3] = "The Nursery requires two Nurses, each with a desk, and a sink. It must be at least 6x6 in size.",
+  [2] = "Expectant mothers come to the Nursery to have their babies. Every bed has a cot beside it. When her time comes, two Nurses go to the mother and draw the curtain, and a little later there is a baby in the cot. Some births are complicated: then a Surgeon has to hurry to the Nursery. Research on the bed makes this less common.//",
+  [3] = "The Nursery requires two Nurses, each with a desk, and a sink. Keep a Surgeon free for complicated births. It must be at least 6x6 in size.",
 }
 object.nursery_bed = "Bed with cot"
 tooltip.objects.nursery_bed = "Bed with cot: for a mother and her baby"
 adviser.room_requirements.nursery_need_two_nurses = "You need two Nurses in the Nursery before a baby can be born there."
+adviser.room_requirements.nursery_need_surgeon = "Hire a Surgeon too. Some births in the Nursery are complicated, and the Nurses will need help."
+adviser.warnings.nursery_surgeon_needed = "A complicated birth! A Surgeon is needed in the Nursery. If none comes, bring one there quickly."
+adviser.warnings.nursery_no_surgeon = "A complicated birth in the Nursery, and you have no Surgeon! Hire one quickly."
+adviser.warnings.nursery_surgeon_too_late = "No Surgeon came to the Nursery in time. The Nurses will manage, but the mother won't pay, and your reputation will suffer."
 
 -- Rooms overrides where there are typos
 room_descriptions.inflation[2] = "Patients with the painful-yet-humorous condition of Bloaty Head must come to the Inflation Clinic, where the overlarge cranium will be popped and instantly re-inflated to the correct pressure.//"
@@ -366,6 +370,9 @@ dynamic_info.patient.actions.no_gp_available = "Waiting for you to build a GP's 
 dynamic_info.patient.actions.in_labour = "In labour"
 dynamic_info.patient.actions.waiting_for_midwives = "Waiting for two Nurses"
 dynamic_info.patient.actions.giving_birth = "Giving birth"
+dynamic_info.patient.actions.needs_surgeon = "Complications: needs a Surgeon"
+dynamic_info.patient.actions.no_surgeon_came = "Giving birth without a Surgeon"
+dynamic_info.patient.actions.unattended_birth = "Going home with her baby, angry that no Surgeon came"
 dynamic_info.patient.actions.with_baby = "It's a baby!"
 dynamic_info.patient.actions.false_alarm = "False alarm: it was only wind"
 dynamic_info.staff.actions.assisting_birth = "Delivering a baby"

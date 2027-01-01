@@ -33,7 +33,7 @@ local SDL = require("sdl")
 -- Recommended: Also replace/Update the summary comment
 
 -- Vaccinate walking patients; drop the mark on patients leaving
-local SAVEGAME_VERSION = 274
+local SAVEGAME_VERSION = 275
 
 --- Controls the main CorsixTH application
 class "App"

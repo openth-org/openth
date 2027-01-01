@@ -68,6 +68,7 @@ ReputationAccount.event_vip_best = 10
 ReputationAccount.event_vip_middle = 11
 ReputationAccount.event_vip_poor = 12
 ReputationAccount.event_autopsy_discovered = 13
+ReputationAccount.event_unattended_birth = 14
 
 -- The neutral starting accounting. 20/20 gives 500, and the starting weight
 -- keeps the first events from dominating the rating.
@@ -103,6 +104,7 @@ local event_changes = {
   [ReputationAccount.event_vip_middle] = {percent = 2}, -- middle VIP outcome
   [ReputationAccount.event_vip_poor] = {percent = -4}, -- poor VIP outcome
   [ReputationAccount.event_autopsy_discovered] = {percent = -20}, -- an autopsy is discovered
+  [ReputationAccount.event_unattended_birth] = {credit = -1}, -- no surgeon came to a complicated birth
 }
 
 --- Truncate toward zero, as the original's integer division does.

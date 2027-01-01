@@ -32,12 +32,23 @@ Maternity.VISUALS_ID = 12
 Maternity.EXPERTISE_ID = 14
 Maternity.PRICE = 1000
 Maternity.ROOM_ID = "nursery"
+Maternity.BED_ID = "nursery_bed"
+-- Births with complications, in percent: at first, less for every time research
+-- improved the bed, and at least.
+Maternity.RISK, Maternity.RISK_STEP, Maternity.RISK_MIN = 25, 5, 5
 
 --! Whether pregnant patients come on the level.
 --!param level_config (table) Map.level_config
 function Maternity.isOn(level_config)
   local entry = level_config.visuals and level_config.visuals[Maternity.VISUALS_ID]
   return entry ~= nil and entry.Value ~= 0
+end
+
+--! How many births in a hundred have complications now.
+function Maternity.complicationRisk(hospital)
+  local progress = hospital.research.research_progress[TheApp.objects[Maternity.BED_ID]]
+  local improved = progress and progress.strength_imp or 0
+  return math.max(Maternity.RISK_MIN, Maternity.RISK - Maternity.RISK_STEP * improved)
 end
 
 --! A level without a price for a birth (none has one) gets the normal price:
@@ -97,6 +108,24 @@ function Maternity.updateOldWorld(world)
         end
       end
     end
+  end
+end
+
+--! A save from before research could improve the bed.
+function Maternity.updateOldResearch(world)
+  if not world.available_rooms[Maternity.ROOM_ID] then return end
+  local bed = TheApp.objects[Maternity.BED_ID]
+  local config = world.map.level_config.objects[bed.thob]
+  for _, hospital in ipairs(world.hospitals) do
+    local progress = hospital.research.research_progress
+    progress[bed] = progress[bed] or {
+      points = 0,
+      start_strength = config.StartStrength,
+      cost = world.free_build_mode and 0 or config.StartCost,
+      discovered = true,
+      strength_imp = 0,
+      cost_imp = 0,
+    }
   end
 end
 

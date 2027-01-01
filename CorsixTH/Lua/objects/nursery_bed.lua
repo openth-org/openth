@@ -30,6 +30,12 @@ object.class = "NurseryBed"
 object.name = _S.object.nursery_bed
 object.tooltip = _S.tooltip.objects.nursery_bed
 object.ticks = false
+-- Not a machine and never broken, but research improves it as one: fewer
+-- births have complications (Maternity.complicationRisk).
+object.research_category = "cure"
+object.research_fallback = 19 -- Kidney beans
+object.default_strength = 10
+object.only_with_pregnancy = true
 object.build_preview_animation = 910
 object.show_in_town_map = true
 object.idle_animations = {
@@ -88,6 +94,7 @@ object.orientations = {
 local COT = {empty = 1, baby = 2, x = -24, y = -24, width = 48}
 local CURTAIN = {first = 3, last = 5, x = -67, y = -75}
 local STAR, PUFF, HEART = 6, 7, 8
+local ALARM = {sprite = 9, x = -13, y = -116}
 
 local function newSprite(sprite, x, y)
   local list = TH.spriteList()
@@ -131,6 +138,7 @@ local NurseryBed = _G["NurseryBed"] ---@type NurseryBed
 function NurseryBed:NurseryBed(...)
   self.cot = "empty" -- "empty" or "baby"
   self.curtain = false -- false, or the picture of the closed curtain shown now
+  self.alarm = false -- false, or how high the sign "a surgeon is needed" is now
   self:Object(...)
 end
 
@@ -141,9 +149,9 @@ function NurseryBed:getPartTile(part)
   return self.tile_x + x, self.tile_y + y
 end
 
---! Draw the cot and the curtain as they are now.
+--! Draw the cot, the curtain and the alarm sign as they are now.
 function NurseryBed:updateExtras()
-  for _, name in ipairs({"cot_sprite", "curtain_sprite"}) do
+  for _, name in ipairs({"cot_sprite", "curtain_sprite", "alarm_sprite"}) do
     if self[name] then self[name]:setTile(nil) end
     self[name] = nil
   end
@@ -155,6 +163,10 @@ function NurseryBed:updateExtras()
   if self.curtain then
     self.curtain_sprite = newSprite(self.curtain, CURTAIN.x, CURTAIN.y)
     self.curtain_sprite:setTile(map, front_x, front_y, DrawingLayers.MachineSmoke)
+  end
+  if self.alarm then
+    self.alarm_sprite = newSprite(ALARM.sprite, ALARM.x, ALARM.y - self.alarm)
+    self.alarm_sprite:setTile(map, front_x, front_y, DrawingLayers.FloatingDollars)
   end
   if self.curtain and cot_x < front_x then
     -- A row of tiles is drawn from left to right: the cot left of the bed
@@ -198,6 +210,15 @@ function NurseryBed:setCurtain(closed)
   self:updateExtras()
 end
 
+--! Put up or take down the sign that a surgeon is needed; putting it up again
+--! makes it hop.
+function NurseryBed:setAlarm(on)
+  local height = on and (self.alarm == 0 and 4 or 0)
+  if (self.alarm or false) == height then return end
+  self.alarm = height
+  self:updateExtras()
+end
+
 -- (Only for show, so never the game's random numbers.)
 local function letFly(self, sprites, count)
   local world = self.world
@@ -221,6 +242,7 @@ function NurseryBed:showFalseAlarm() letFly(self, {PUFF}, 8) end
 function NurseryBed:removeUser(user)
   Object.removeUser(self, user)
   self:setCurtain(false)
+  self:setAlarm(false)
   self:setCot("empty")
   local room = self:getRoom()
   if room and room.motherLeftBed then room:motherLeftBed(self) end

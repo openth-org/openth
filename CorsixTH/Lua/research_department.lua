@@ -109,7 +109,8 @@ function ResearchDepartment:initResearch()
   -- Initialize object research
   for _, object in ipairs(TheApp.objects) do
     if cfg_objects[object.thob] and cfg_objects[object.thob].AvailableForLevel == 1 and
-        object.research_category then
+        object.research_category and (not object.only_with_pregnancy or
+        corsixth.require("maternity").isOn(self.world.map.level_config)) then
       self.research_progress[object] = {
         points = 0,
         start_strength = cfg_objects[object.thob].StartStrength,

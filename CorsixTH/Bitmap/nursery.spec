@@ -8,6 +8,7 @@ local SPEC = {
     "nursery_star.bmp",
     "nursery_puff.bmp",
     "nursery_heart.bmp",
+    "nursery_alarm.bmp",
   },
 
   -- Palette options

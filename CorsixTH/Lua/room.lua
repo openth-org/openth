@@ -531,8 +531,13 @@ function Room:commandEnteringStaff(staff, already_initialized)
   -- This variable is used to avoid multiple calls for staff (sound played only)
   self.sound_played = nil
   if self:testStaffCriteria(self:getRequiredStaffCriteria()) then
-    self.world.dispatcher:dropFromQueue(self)
+    self:dropStaffCalls()
   end
+end
+
+--- All required staff are in the room: nobody else has to come.
+function Room:dropStaffCalls()
+  self.world.dispatcher:dropFromQueue(self)
 end
 
 --- Activates and deactivates the staff waiting for patient mood icon
@@ -620,7 +625,9 @@ function Room:onHumanoidLeave(humanoid)
       -- In a rare case a handyman that just decided he wants to go to the staffroom
       -- could be in the room at the same time as a patient leaves.
       if class.is(room_humanoid, Staff) and not class.is(room_humanoid, Handyman) then
-        if room_humanoid.staffroom_needed then
+        -- (Nobody leaves in the middle of a birth in the nursery.)
+        if room_humanoid.staffroom_needed and
+            (not self.room_info.patients_stay_in_bed or self:mayTakeBreak(room_humanoid)) then
           room_humanoid.staffroom_needed = nil
           room_humanoid:goToStaffRoom()
           staff_leaving = true

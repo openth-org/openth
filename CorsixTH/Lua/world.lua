@@ -4463,6 +4463,7 @@ function World:afterLoad(old, new)
   if self.mp_coop then MultiplayerSession.checkPlots(self) end
 
   if old < 274 then corsixth.require("maternity").updateOldWorld(self) end
+  if old < 275 then corsixth.require("maternity").updateOldResearch(self) end
 
   -- Savegame version housekeeping
   if not self.original_savegame_version then

@@ -28,6 +28,7 @@ local function any_string()
   return setmetatable({}, {__index = function() return any_string() end})
 end
 _G["_S"] = _G["_S"] or any_string()
+_G["_A"] = _G["_A"] or any_string()
 
 require("room")
 require("rooms/nursery")
@@ -91,13 +92,15 @@ describe("Nursery", function()
 
   before_each(function()
     nurses = {newNurse("a"), newNurse("b")}
-    bed = {cot = "empty", curtain = false}
+    bed = {cot = "empty", curtain = false, alarm = false}
+    function bed:setAlarm(on) self.alarm = on end
     function bed:setCurtain(closed) self.curtain = closed end
     function bed:setCot(state) self.cot = state end
     function bed:showBusy() end
     function bed:showBaby() self.shown = "baby" end
     function bed:showFalseAlarm() self.shown = "false alarm" end
-    mother = {setDynamicInfoText = function() end, isTreatmentEffective = function() return true end}
+    mother = {setDynamicInfoText = function() end, isTreatmentEffective = function() return true end,
+        complicated_birth = false}
     action = {birth_stage = "labour", remaining_work = 10, prolonged_usage = true}
     room = setmetatable({humanoids = {}, staff_member_set = {}, healing_amount = 5,
         room_info = {patients_stay_in_bed = true}}, {__index = NurseryRoom})
@@ -152,6 +155,15 @@ describe("Nursery", function()
     assert.is_false(mother.treatment_effective)
   end)
 
+  it("still has a baby when it was saved before surgeons came", function()
+    action.birth_stage, action.remaining_work = "ready", 10
+    birthFor(1)
+    arrive()
+    birthFor(10)
+    assert.are.equal("baby", bed.cot)
+    assert.is_true(mother.treatment_effective)
+  end)
+
   it("waits for two free nurses", function()
     nurses[2].leaving = true
     birthFor(5)
@@ -195,6 +207,170 @@ describe("Nursery", function()
     room:motherLeftBed(bed)
     assert.is_nil(room.birth)
     assert.is_true(nurses[1].seen)
+  end)
+end)
+
+describe("A complicated birth", function()
+  local room, nurses, surgeon, bed, mother, action, calls, advice
+
+  local function person(name)
+    local who = {name = name, seen = true, action_queue = {{name = "use_object"}}}
+    who.th = {makeInvisible = function() who.seen = false end, makeVisible = function() who.seen = true end,
+        isVisible = function() return who.seen end}
+    function who:hasLeavingAction() return self.leaving == true end
+    function who:getCurrentAction() return self.action_queue[1] end
+    function who:setDynamicInfoText() end
+    function who:setType(kind) self.kind = kind end
+    function who:setNextAction(next_action) self.action_queue = {next_action} end
+    function who:queueAction(next_action) self.action_queue[#self.action_queue + 1] = next_action end
+    return who
+  end
+
+  local function rounds(count)
+    for _ = 1, count do room:motherInBed(mother, bed, action) end
+  end
+
+  --! The surgeon walks in and stands at the bed.
+  local function surgeonComes()
+    room.humanoids[surgeon], room.staff_member_set[surgeon] = true, true
+    room.emergency.surgeon = surgeon
+    surgeon.action_queue = {{name = "assist_birth", stand = function() end}}
+    calls.birth = nil
+  end
+
+  before_each(function()
+    nurses, surgeon = {person("a"), person("b")}, person("s")
+    calls, advice = {}, 0
+    bed = {cot = "empty", curtain = false, alarm = false}
+    function bed:setAlarm(on) self.alarm = on end
+    function bed:setCurtain(closed) self.curtain = closed end
+    function bed:setCot(state) self.cot = state end
+    function bed:showBusy() end
+    function bed:showBaby() end
+    function bed:showFalseAlarm() end
+    mother = {setDynamicInfoText = function() end, isTreatmentEffective = function() return true end,
+        complicated_birth = true}
+    action = {birth_stage = "ready", remaining_work = 60, prolonged_usage = true}
+    local dispatcher = {call_queue = {}}
+    function dispatcher:callForStaffEachRoom(at, _, key)
+      calls[key] = {}
+      self.call_queue[at] = calls
+    end
+    function dispatcher:findSuitableStaff(call) call.searched = (call.searched or 0) + 1 end
+    function dispatcher:dropFromQueue(_, key) calls[key] = nil end
+    room = setmetatable({humanoids = {}, staff_member_set = {}, healing_amount = 5, maximum_staff = {Nurse = 2},
+        room_info = {patients_stay_in_bed = true}, world = {dispatcher = dispatcher},
+        hospital = {countStaffOfCategory = function() return 1 end, giveAdvice = function() advice = advice + 1 end}},
+        {__index = NurseryRoom})
+    for _, nurse in ipairs(nurses) do
+      room.humanoids[nurse], room.staff_member_set[nurse] = true, true
+    end
+    room.humanoidsInOrder = function() return nurses end
+    room.doStaffUseCycle = function(_, nurse) nurse.action_queue = {{name = "meander"}} end
+    room.createLeaveAction = function() return {name = "walk", is_leaving = true} end
+    room.startBirth = function(self, patient, at)
+      if self.birth then return false end
+      for _, nurse in ipairs(nurses) do nurse.action_queue = {{name = "assist_birth"}} end
+      self.birth = {patient = patient, bed = at, helpers = {nurses[1], nurses[2]}}
+      return true
+    end
+    _G["MeanderAction"] = _G["MeanderAction"] or function() return {name = "meander"} end
+  end)
+
+  it("calls for a surgeon halfway, and wants one in the room only then", function()
+    rounds(30)
+    assert.is_false(bed.alarm)
+    assert.is_nil(room:getMaximumStaffCriteria().Surgeon)
+    rounds(1)
+    assert.is_truthy(bed.alarm)
+    assert.is_truthy(calls.birth)
+    assert.are.equal(1, room:getMaximumStaffCriteria().Surgeon)
+    assert.are.equal(2, room:getMaximumStaffCriteria().Nurse)
+    assert.are.equal(1, advice)
+    rounds(60) -- (nothing goes on without the surgeon, who is looked for again)
+    assert.are.equal(30, action.remaining_work)
+    assert.is_true(calls.birth.searched > 1)
+  end)
+
+  it("goes on with the surgeon, who leaves after a look at the baby", function()
+    rounds(40)
+    surgeonComes()
+    rounds(1)
+    assert.is_false(bed.alarm)
+    assert.is_false(surgeon.seen)
+    assert.are.equal("Surgeon", surgeon.kind)
+    rounds(29)
+    assert.are.equal("baby", bed.cot)
+    assert.is_true(surgeon.seen)
+    assert.is_nil(mother.unattended_birth)
+    assert.is_nil(room:getMaximumStaffCriteria().Surgeon)
+    assert.are.equal("assist_birth", surgeon:getCurrentAction().name)
+    rounds(20)
+    assert.is_true(surgeon:getCurrentAction().is_leaving)
+    assert.is_nil(room.emergency)
+  end)
+
+  it("takes the nurses much longer alone when no surgeon comes in time", function()
+    rounds(31 + 600)
+    assert.is_true(mother.unattended_birth)
+    assert.is_false(bed.alarm)
+    assert.is_nil(calls.birth)
+    assert.is_nil(room:getMaximumStaffCriteria().Surgeon)
+    assert.are.equal("birth", action.birth_stage)
+    rounds(330)
+    assert.are.equal("baby", bed.cot)
+  end)
+
+  it("calls again when the surgeon is taken away", function()
+    rounds(35)
+    surgeonComes()
+    rounds(10)
+    local left = action.remaining_work
+    room.humanoids[surgeon] = nil
+    surgeon.action_queue = {{name = "pickup"}}
+    rounds(12)
+    assert.is_truthy(bed.alarm)
+    assert.is_truthy(calls.birth)
+    assert.are.equal(left, action.remaining_work)
+  end)
+
+  it("is over when the mother leaves", function()
+    rounds(35)
+    surgeonComes()
+    rounds(2)
+    room:motherLeftBed(bed)
+    assert.is_nil(room.emergency)
+    assert.is_nil(room.birth)
+    assert.is_true(surgeon:getCurrentAction().is_leaving)
+  end)
+
+  it("never counts the surgeon as one of the nurses", function()
+    rounds(35)
+    surgeonComes()
+    surgeon.action_queue = {{name = "use_object"}}
+    room.humanoidsInOrder = function() return {surgeon, nurses[1], nurses[2]} end
+    for _, nurse in ipairs(nurses) do nurse.action_queue = {{name = "use_object"}} end
+    assert.are.same({nurses[1], nurses[2]}, room:freeNurses())
+  end)
+
+  it("is no more than a false alarm when there is no baby", function()
+    mother.isTreatmentEffective = function() return false end
+    rounds(61)
+    assert.is_nil(room.emergency)
+    assert.are.equal("rest", action.birth_stage)
+    assert.are.equal("empty", bed.cot)
+  end)
+
+  it("is rarer after research, and never stops", function()
+    local app = _G["TheApp"]
+    local bed_type = {}
+    _G["TheApp"] = {objects = {nursery_bed = bed_type}}
+    local function risk(improved)
+      return Maternity.complicationRisk({research = {research_progress = {[bed_type] = {strength_imp = improved}}}})
+    end
+    local risks = {risk(0), risk(1), risk(4), risk(9)}
+    _G["TheApp"] = app
+    assert.are.same({25, 20, 5, 5}, risks)
   end)
 end)
 

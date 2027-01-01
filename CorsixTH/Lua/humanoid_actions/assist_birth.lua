@@ -26,8 +26,8 @@ class "AssistBirthAction" (HumanoidAction)
 ---@operator call: AssistBirthAction
 local AssistBirthAction = _G["AssistBirthAction"] ---@type AssistBirthAction
 
---! A nurse stands at a mother's bed until the Nursery gives her something
---! else to do. Behind the closed curtain she is not seen.
+--! A nurse or surgeon stands at a mother's bed until the Nursery gives them
+--! something else to do. Behind the closed curtain they are not seen.
 --!param direction (string) Where the bed is.
 function AssistBirthAction:AssistBirthAction(direction)
   self:HumanoidAction("assist_birth")
@@ -36,6 +36,8 @@ end
 
 local action_assist_birth_interrupt = permanent"action_assist_birth_interrupt"( function(action, humanoid, high_priority)
   humanoid.th:makeVisible()
+  -- (A surgeon in green walks away in the usual white.)
+  if humanoid.resetSurgeonState then humanoid:resetSurgeonState() end
   if high_priority then
     humanoid:setTimer(nil)
     humanoid:finishAction(action)
@@ -44,9 +46,10 @@ local action_assist_birth_interrupt = permanent"action_assist_birth_interrupt"( 
   end
 end)
 
-local function action_assist_birth_start(action, humanoid)
+--! Show the humanoid standing there, in what they wear now.
+function AssistBirthAction:stand(humanoid)
   local anims = humanoid.walk_anims
-  local direction = action.direction
+  local direction = self.direction
   if direction == "north" then
     humanoid:setAnimation(anims.idle_north, 0)
   elseif direction == "east" then
@@ -56,6 +59,10 @@ local function action_assist_birth_start(action, humanoid)
   else
     humanoid:setAnimation(anims.idle_north, 1)
   end
+end
+
+local function action_assist_birth_start(action, humanoid)
+  action:stand(humanoid)
   humanoid:setTilePositionSpeed(humanoid.tile_x, humanoid.tile_y)
   -- (Must happen: whatever comes next asks the interrupt above first, so a
   -- nurse never stays unseen.)

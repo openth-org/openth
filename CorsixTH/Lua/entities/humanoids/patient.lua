@@ -19,6 +19,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 local Humanoid = _G['Humanoid'] ---@type Humanoid
+local ReputationAccount = cth_require("reputation")
 
 --! A `Humanoid` who is in the hospital for diagnosis and/or treatment.
 class "Patient" (Humanoid)
@@ -324,7 +325,8 @@ end
 function Patient:treatDisease()
   local hospital = self.hospital
 
-  hospital:receiveMoneyForTreatment(self)
+  -- (A mother whose surgeon never came does not pay.)
+  if not self.unattended_birth then hospital:receiveMoneyForTreatment(self) end
 
   -- Remove visual effects of disease.
   self.th:setPatientEffect(AnimationEffect.None)
@@ -333,7 +335,9 @@ function Patient:treatDisease()
   -- (At a birth this was known before the patient got up: NurseryRoom.)
   local effective = self.treatment_effective
   if effective == nil then effective = self:isTreatmentEffective() end
-  if effective then
+  if effective and self.unattended_birth then
+    self:goHome("unattended_birth")
+  elseif effective then
     self:cure()
     self.treatment_history[#self.treatment_history + 1] = _S.dynamic_info.patient.actions.cured
     self:goHome("cured")
@@ -574,6 +578,13 @@ function Patient:goHome(reason, disease_id)
     self:changeAttribute("happiness", -0.3)
     hosp:updateNotCuredCounts(self, reason)
     self:setDynamicInfoText(_S.dynamic_info.patient.actions.false_alarm)
+  elseif reason == "unattended_birth" then
+    -- Mother and baby are well, but she will tell everybody.
+    self:setMood("exit", "activate")
+    self:changeAttribute("happiness", -0.5)
+    hosp:updateNotCuredCounts(self, reason)
+    hosp:reputationEvent(ReputationAccount.event_unattended_birth, self.disease)
+    self:setDynamicInfoText(_S.dynamic_info.patient.actions.unattended_birth)
   elseif reason == "over_priced" then
     self:setMood("sad_money", "activate")
     self:changeAttribute("happiness", -0.5)

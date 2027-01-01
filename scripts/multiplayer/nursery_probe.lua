@@ -5,7 +5,10 @@ the config needs pregnancy = true)
 Plays pregnancy on level 1 (single player): the price, mothers from the door to
 the GP, the Nursery and home again, a nurse picked up in the middle of a birth,
 a mother sent home in the middle of one, the room edited, a false alarm, a
-game saved and loaded while the curtain is closed. Prints "NURSERY OK ..."
+game saved and loaded while the curtain is closed. Then complicated births:
+without a surgeon, with one who is called, picked up, brought by hand, saved and
+loaded, and the mother or the room going away meanwhile. MP_PART=births or
+surgeon plays only one half. Prints "NURSERY OK ..."
 and exits 0, else "NURSERY FAILED". ]]
 
 local args = {...}
@@ -58,8 +61,10 @@ local function tickUntil(what, limit, done)
   fail("waited too long: " .. what .. (watched and ": " .. describe(watched) or ""))
 end
 
-local function newMother(diagnosed)
+--!param complicated (boolean) Whether she needs a surgeon (never by chance here).
+local function newMother(diagnosed, complicated)
   local mother = world:newEntity("Patient", 2, 1)
+  mother.complicated_birth = complicated or false
   mother:setDisease(TheApp.diseases.pregnant)
   mother:setNextAction(SpawnAction("spawn", world.spawn_points[1]))
   mother:setHospital(hospital)
@@ -124,6 +129,178 @@ local function allNursesSeen(why)
   end
 end
 
+local function isNursery(r) return r.room_info.id == "nursery" end
+
+local function newSurgeon(x, y)
+  builder.hire(world, "Doctor", x, y)
+  local surgeon = hospital.staff[#hospital.staff]
+  surgeon.profile.is_surgeon = 1.0
+  return surgeon
+end
+
+--! The surgeon is out of the nursery, in white, seen, and nobody calls for one.
+local function surgeonFree(surgeon, why)
+  for _ = 1, 400 do TheApp:onTick() end
+  check(surgeon:getRoom() ~= room, "the surgeon stays in the nursery " .. why)
+  check(surgeon.humanoid_class == "Doctor", "the surgeon stays green " .. why)
+  check(surgeon.th:isVisible(), "the surgeon stays unseen " .. why)
+  check(not surgeon.dealing_with_patient, "the surgeon still has a patient " .. why)
+  check(not room.emergency, "an emergency goes on " .. why)
+  local calls = world.dispatcher.call_queue[room]
+  check(not (calls and calls.birth), "a surgeon is still called " .. why)
+end
+
+local function alarm(mother)
+  watched = mother
+  return tickUntil("the alarm", 20000, function()
+    return room.emergency and room.emergency.patient == mother and bedOf(mother).alarm and bedOf(mother)
+  end)
+end
+
+local function atBed(surgeon)
+  return tickUntil("the surgeon behind the curtain", 20000, function()
+    return surgeon:getCurrentAction().name == "assist_birth" and not surgeon.th:isVisible()
+  end)
+end
+
+local function surgeonBirths(x0, y0)
+  for _, staff in ipairs(hospital.staff) do
+    if staff.profile.is_surgeon then staff.profile.is_surgeon = 0 end
+  end
+  local maternity = corsixth.require("maternity")
+  check(maternity.complicationRisk(hospital) == 25, "the risk is not 25% at first")
+  local bed_type = TheApp.objects.nursery_bed
+  local progress = hospital.research.research_progress[bed_type]
+  check(progress, "the bed cannot be researched")
+  for _ = 1, 3 do hospital.research:improveMachine(bed_type) end -- (strength, cost, strength)
+  check(maternity.complicationRisk(hospital) == 15, "research does not lower the risk")
+  for _ = 1, 9 do hospital.research:improveMachine(bed_type) end
+  check(maternity.complicationRisk(hospital) == 5, "the risk is not 5% at last")
+
+  -- Nobody can come: the nurses manage alone.
+  local casebook = hospital.disease_casebook.pregnant
+  local deaths, not_cured = hospital.num_deaths, hospital.not_cured
+  local mother = newMother(true, true)
+  local credit = casebook.reputation_account.credit -- (after her diagnosis counted)
+  mother.diagnosis_progress = 1.2
+  closedCurtain(mother)
+  local start = world:date():clone()
+  local bed = alarm(mother)
+  print("alarm after " .. start:tostring() .. " to " .. world:date():tostring())
+  check(bed.curtain, "the curtain is open at the alarm")
+  for _ = 1, 12 do TheApp:onTick() end
+  shot("s1-alarm")
+  local earned, called = casebook.money_earned, world:date():clone()
+  tickUntil("the time to run out", 20000, function() return mother.unattended_birth end)
+  print("no surgeon: " .. called:tostring() .. " to " .. world:date():tostring())
+  check(not bed.alarm, "the sign stays when nobody is waited for")
+  check(not (world.dispatcher.call_queue[room] or {}).birth, "a surgeon is still called too late")
+  tickUntil("the baby without a surgeon", 20000, function() return bed.cot == "baby" end)
+  print("the baby: " .. world:date():tostring())
+  tickUntil("the mother going home", 5000, function() return mother.going_home end)
+  check(casebook.money_earned == earned, "she paid without a surgeon")
+  check(not mother.cured and hospital.not_cured == not_cured + 1 and hospital.num_deaths == deaths,
+      "a birth without a surgeon is not counted as not cured")
+  check(casebook.reputation_account.credit == credit - 1, "the reputation does not suffer")
+  checkBump(mother, false, "after a birth without a surgeon")
+
+  -- A surgeon is called from the corridor.
+  local surgeon = newSurgeon(x0 + 1, y0 + 4)
+  mother = newMother(true, true)
+  mother.diagnosis_progress = 1.2
+  bed = alarm(mother)
+  called = world:date():clone()
+  tickUntil("the surgeon in the nursery", 20000, function()
+    check(room.emergency and not room.emergency.closed, "the surgeon is not waited for any more")
+    return room.emergency.surgeon == surgeon
+  end)
+  for _ = 1, 10 do TheApp:onTick() end
+  shot("s2-surgeon")
+  atBed(surgeon)
+  print("the surgeon came: " .. called:tostring() .. " to " .. world:date():tostring())
+  check(not bed.alarm, "the sign stays with the surgeon at the bed")
+  check(surgeon.humanoid_class == "Surgeon", "the surgeon is not in green")
+  shot("s3-behind")
+  earned = casebook.money_earned
+  tickUntil("the baby with a surgeon", 20000, function() return bed.cot == "baby" end)
+  check(surgeon.th:isVisible() and surgeon.humanoid_class == "Surgeon", "the surgeon is not seen in green")
+  shot("s4-baby")
+  tickUntil("the mother going home", 5000, function() return mother.going_home end)
+  check(mother.cured and casebook.money_earned > earned, "the mother is not cured, or did not pay")
+  surgeonFree(surgeon, "after the birth")
+
+  -- Picked up in the middle, and brought back by hand.
+  mother = newMother(true, true)
+  mother.diagnosis_progress = 1.2
+  bed = alarm(mother)
+  atBed(surgeon)
+  surgeon:setNextAction(PickupAction(world.ui), true)
+  tickUntil("the alarm again", 2000, function() return bed.alarm end)
+  check(surgeon.humanoid_class == "Doctor", "a surgeon in the hand is green")
+  local hand = world.ui:getWindow(UIPlaceStaff)
+  check(hand, "the surgeon is not in the player's hand")
+  hand.tile_x, hand.tile_y = room:getEntranceXY(true)
+  hand:onMouseUp("left", 0, 0)
+  atBed(surgeon)
+
+  -- Saved and loaded with the surgeon behind the curtain.
+  local function saveAndLoad()
+    local path = (shot_dir or os.getenv("TMPDIR") or ".") .. "/surgeon-probe.sav"
+    local mother_id, surgeon_id
+    for i, e in ipairs(world.entities) do
+      if e == mother then mother_id = i end
+      if e == surgeon then surgeon_id = i end
+    end
+    world.spawnPatient = nil
+    SaveGameFile(path)
+    LoadGameFile(path)
+    world = TheApp.world
+    hospital = world.hospitals[1]
+    world.spawnPatient = function() end
+    mother, surgeon = world.entities[mother_id], world.entities[surgeon_id]
+    for _, r in pairs(world.rooms) do if isNursery(r) then room = r end end
+  end
+  saveAndLoad()
+  check(room.emergency and room.emergency.surgeon == surgeon, "no surgeon after loading")
+  tickUntil("the mother going home after loading", 20000, function() return mother.going_home end)
+  check(mother.cured, "the mother is not cured after loading")
+  surgeonFree(surgeon, "after loading")
+
+  -- Saved and loaded while the surgeon is on the way.
+  mother = newMother(true, true)
+  mother.diagnosis_progress = 1.2
+  alarm(mother)
+  check(surgeon.on_call and surgeon:getRoom() ~= room, "the surgeon is not on the way")
+  saveAndLoad()
+  check(surgeon.on_call and bedOf(mother).alarm, "the call is gone after loading")
+  atBed(surgeon)
+  tickUntil("the mother going home after the call was loaded", 20000, function() return mother.going_home end)
+  check(mother.cured, "the mother is not cured after the call was loaded")
+  surgeonFree(surgeon, "after the call was loaded")
+
+  -- The mother goes home while the surgeon is on the way.
+  mother = newMother(true, true)
+  alarm(mother)
+  mother:goHome("kicked")
+  for _ = 1, 60 do TheApp:onTick() end
+  surgeonFree(surgeon, "after the mother left")
+
+  -- The room is edited with the surgeon at the bed.
+  mother = newMother(true, true)
+  mother.diagnosis_progress = 1.2
+  alarm(mother)
+  atBed(surgeon)
+  room:tryToEdit()
+  tickUntil("the room to empty", 20000, function() return not next(room.humanoids) end)
+  surgeonFree(surgeon, "after the room was edited")
+  local edit = world.ui:getWindow(UIEditRoom)
+  check(edit, "the editor did not open")
+  edit:confirm(true)
+  tickUntil("the mother going home after the edit", 30000, function() return mother.going_home end)
+  check(mother.cured, "the mother is not cured after the edit")
+  surgeonFree(surgeon, "at the end")
+end
+
 local ok, err = pcall(function()
   TheApp:loadLevel(1, "full")
   world = TheApp.world
@@ -167,6 +344,8 @@ local ok, err = pcall(function()
   world:setSpeed("Max speed")
   world.spawnPatient = function() end
   shot("1-empty")
+  local part = os.getenv("MP_PART")
+  if part == "surgeon" then return surgeonBirths(x0, y0) end
 
   -- From the door by the GP to the nursery and home.
   local first = newMother(false)
@@ -340,6 +519,7 @@ local ok, err = pcall(function()
   end
   print(("busy: %d deaths, %d not cured"):format(hospital.num_deaths, hospital.not_cured))
   check(hospital.num_cured >= before + 8, "the nursery does not keep up")
+  if part ~= "births" then surgeonBirths(x0, y0) end
 end)
 if not ok then
   print("NURSERY FAILED: " .. tostring(err))
