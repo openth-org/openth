@@ -1,4 +1,4 @@
-# Playing CorsixTH multiplayer
+# Playing OpenTH in Multiplayer
 
 This fork adds network multiplayer to CorsixTH: two to eight players run one
 game together over the internet, either in **one shared hospital**, in
