@@ -45,6 +45,7 @@ room.minimum_size = 6
 room.wall_type = "white"
 room.floor_tile = 21
 room.swing_doors = true
+room.patients_stay_in_bed = true -- (when the staff leave)
 room.required_staff = {
   Nurse = 1,
 }

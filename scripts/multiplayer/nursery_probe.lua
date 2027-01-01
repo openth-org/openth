@@ -1,0 +1,349 @@
+--[[ Usage: corsix-th --interpreter=scripts/multiplayer/nursery_probe.lua --config-file=...
+(CORSIXTH_SOURCE: the checkout; MP_SHOT_DIR: folder for screenshots, optional;
+the config needs pregnancy = true)
+
+Plays pregnancy on level 1 (single player): the price, mothers from the door to
+the GP, the Nursery and home again, a nurse picked up in the middle of a birth,
+a mother sent home in the middle of one, the room edited, a false alarm, a
+game saved and loaded while the curtain is closed. Prints "NURSERY OK ..."
+and exits 0, else "NURSERY FAILED". ]]
+
+local args = {...}
+local unpack_args = table.unpack or unpack
+local source_dir = assert(os.getenv("CORSIXTH_SOURCE"), "Missing CORSIXTH_SOURCE")
+local shot_dir = os.getenv("MP_SHOT_DIR")
+assert(loadfile(source_dir .. "/CorsixTH/CorsixTH.lua"))(unpack_args(args))
+assert(TheApp.good_install_folder, "Game data was not accepted")
+local builder = assert(loadfile(source_dir .. "/scripts/multiplayer/probe_builder.lua"))()
+
+local function fail(why) error("NURSERY: " .. tostring(why), 0) end
+local function check(ok, why) if not ok then fail(why) end end
+
+local world, hospital, room, zoom_done
+local describe, watched
+
+local function closeWindows()
+  local ui = TheApp.ui
+  for i = #(ui.windows or {}), 1, -1 do
+    local win = ui.windows[i]
+    if class.is(win, UIInformation) or class.is(win, UIFax) or class.is(win, UIWatch) or
+        class.is(win, UIAnnualReport) then win:close() end
+  end
+end
+
+local function shot(name)
+  if not shot_dir then return end
+  local ui = TheApp.ui
+  closeWindows()
+  if not zoom_done then ui:setZoom(2, false); zoom_done = true end
+  ui:scrollMapTo(ui.app.map:WorldToScreen(room.x + room.width / 2, room.y + room.height / 2))
+  TheApp:drawFrame()
+  TheApp:drawFrame()
+  local ok, err = TheApp.video:takeScreenshot(("%s/%s.png"):format(shot_dir, name))
+  print(ok and ("SHOT " .. name) or ("SHOT FAILED " .. tostring(err)))
+end
+
+--! Tick until `done` returns something, at most `limit` ticks.
+local function tickUntil(what, limit, done)
+  for n = 1, limit do
+    local result = done()
+    if result then return result, n end
+    TheApp:onTick()
+    if n % 200 == 0 then
+      closeWindows()
+      -- (Nobody answers their pay requests here: unhappy staff would all quit.)
+      for _, staff in ipairs(hospital.staff) do staff.attributes.happiness = 1 end
+    end
+  end
+  fail("waited too long: " .. what .. (watched and ": " .. describe(watched) or ""))
+end
+
+local function newMother(diagnosed)
+  local mother = world:newEntity("Patient", 2, 1)
+  mother:setDisease(TheApp.diseases.pregnant)
+  mother:setNextAction(SpawnAction("spawn", world.spawn_points[1]))
+  mother:setHospital(hospital)
+  if diagnosed then
+    mother.diagnosis_progress = 1
+    mother:setDiagnosed()
+    mother.action_queue[2] = nil
+    mother:queueAction(SeekRoomAction("nursery"):enableTreatmentRoom())
+  end
+  return mother
+end
+
+local function bedOf(mother)
+  return mother.user_of
+end
+
+local function stage(mother)
+  local action = mother.action_queue[1]
+  return action and action.birth_stage
+end
+
+function describe(mother)
+  local names = {}
+  for i, action in ipairs(mother.action_queue) do
+    names[i] = action.name .. (action.birth_stage and (":" .. action.birth_stage .. ":" .. action.remaining_work) or "")
+  end
+  local inside = 0
+  for _ in pairs(room.humanoids) do inside = inside + 1 end
+  for _, staff in ipairs(hospital.staff) do
+    if staff.humanoid_class == "Nurse" then
+      local todo = {}
+      for i, action in ipairs(staff.action_queue) do todo[i] = action.name .. (action.is_leaving and "(leaving)" or "") end
+      local where = staff:getRoom()
+      print("  nurse", staff.tile_x, staff.tile_y, where and where.room_info.id or "-", table.concat(todo, " "),
+          "fatigue " .. tostring(staff.attributes.fatigue), "on_call " .. tostring(staff.on_call ~= nil),
+          "dealing " .. tostring(staff.dealing_with_patient), "resting " .. tostring(staff.going_to_staffroom),
+          "idle " .. tostring(staff:isIdle()))
+    end
+  end
+  return ("%s at %s,%s, queue %d, inside %d, nurses %d, birth %s, home %s"):format(table.concat(names, " "),
+      tostring(mother.tile_x), tostring(mother.tile_y), room.door.queue:size(), inside, room:getStaffMember() and 1 or 0,
+      tostring(room.birth), tostring(mother.going_home))
+end
+
+--! Her bump is seen until the baby is there, and nothing of it stays behind.
+local function checkBump(mother, seen, why)
+  check((mother.bump ~= nil) == seen, (seen and "no bump " or "still a bump ") .. why)
+end
+
+local function closedCurtain(mother)
+  watched = mother
+  return tickUntil("the curtain", 20000, function()
+    return stage(mother) == "birth" and bedOf(mother) and bedOf(mother).curtain and bedOf(mother)
+  end)
+end
+
+local function allNursesSeen(why)
+  for _, nurse in ipairs(hospital.staff) do
+    if nurse.humanoid_class == "Nurse" and nurse:getCurrentAction().name ~= "assist_birth" then
+      check(nurse.th:isVisible(), "a nurse stays unseen " .. why)
+    end
+  end
+end
+
+local ok, err = pcall(function()
+  TheApp:loadLevel(1, "full")
+  world = TheApp.world
+  hospital = world.hospitals[1]
+  hospital.balance = 500000
+  local disease = world.available_diseases.pregnant
+  check(disease, "no pregnancy on the level")
+  check(disease.cure_price == 1000, "a birth costs " .. tostring(disease.cure_price))
+  local x0, y0 = builder.setup_scenario(world, "busy")
+  check(hospital.room_discoveries.nursery, "the nursery cannot be built")
+  local x, y = builder.find_free_rect(world, x0, y0, 9, 7, 40)
+  check(x, "no space for a nursery")
+  local why
+  room, why = builder.build_room(world, "nursery", x, y, 9, 7)
+  check(room, "the nursery was not built: " .. tostring(why))
+  -- (Two more beds, each standing another way.)
+  local free = {north = "east", east = "south", south = "west", west = "north"}
+  local count, turn = 1, "south"
+  for ty = y, y + 6 do
+    for tx = x, x + 8 do
+      if count < 3 then
+        local ui = world.ui
+        local placer = UIPlaceObjects(ui, {{object = TheApp.objects.nursery_bed, qty = 1}}, false)
+        placer.room = room
+        ui:addWindow(placer)
+        placer:setActiveIndex(1)
+        placer:setOrientation(turn)
+        placer.anims = placer.anims or TheApp.anims
+        placer:setBlueprintCell(tx, ty)
+        if placer.object_blueprint_good and world:getRoom(tx, ty) == room then
+          placer:placeObject()
+          count, turn = count + 1, free[turn]
+        end
+        if not placer.closed then placer:close() end
+      end
+    end
+  end
+  room:roomFinished()
+  print("beds " .. room.maximum_patients .. ", nurses " .. room.maximum_staff.Nurse)
+  for i = 1, 3 do builder.hire(world, "Nurse", x0 + i, y0 + 4) end
+  world:setSpeed("Max speed")
+  world.spawnPatient = function() end
+  shot("1-empty")
+
+  -- From the door by the GP to the nursery and home.
+  local first = newMother(false)
+  local _, n = tickUntil("a mother in bed", 60000, function() return stage(first) end)
+  checkBump(first, true, "in bed")
+  local date0 = world:date():clone()
+  print(("in bed after %d ticks, diagnosed %.2f"):format(n, first.diagnosis_progress))
+  shot("2-labour")
+  tickUntil("labour in bed", 20000, function() return first.action_queue[1].remaining_work < 90 or stage(first) ~= "labour" end)
+  shot("2-labour")
+  tickUntil("nurses on their way", 20000, function() return stage(first) == "birth" end)
+  tickUntil("the first nurse at the bed", 2000, function()
+    return room.birth and room.birth.helpers[1]:getCurrentAction().name == "assist_birth"
+  end)
+  shot("3-nurses")
+  local bed = closedCurtain(first)
+  for _ = 1, 40 do TheApp:onTick() end
+  shot("4-curtain")
+  first.diagnosis_progress = 1.2 -- (a sure success)
+  tickUntil("the baby", 5000, function() return bed.cot == "baby" end)
+  allNursesSeen("after a birth")
+  for _ = 1, 8 do TheApp:onTick() end
+  checkBump(first, false, "after the birth")
+  shot("5-baby")
+  local casebook = hospital.disease_casebook.pregnant
+  local earned, cured = casebook.money_earned, hospital.num_cured
+  tickUntil("the mother going home", 5000, function() return first.going_home end)
+  check(first.cured and hospital.num_cured > cured, "the mother is not cured")
+  check(bed.cot == "empty" and not bed.curtain, "the cot is not free again")
+  print(("home after %s to %s, paid %d"):format(date0:tostring(), world:date():tostring(), casebook.money_earned - earned) ..
+      (first.insurance_company and " (insured)" or ""))
+
+  -- A nurse is picked up in the middle of a birth.
+  local second = newMother(true)
+  bed = closedCurtain(second)
+  local work = second.action_queue[1].remaining_work
+  local nurse = room.birth.helpers[1]
+  nurse:setNextAction(PickupAction(world.ui), true)
+  for _ = 1, 30 do TheApp:onTick() end
+  check(not room.birth or room.birth.helpers[1] ~= nurse and room.birth.helpers[2] ~= nurse,
+      "the birth goes on with the nurse in the player's hand")
+  check(room.birth or not bed.curtain, "the curtain stays closed without a birth")
+  local hand = world.ui:getWindow(UIPlaceStaff)
+  check(hand, "the nurse is not in the player's hand")
+  hand.tile_x, hand.tile_y = x0 + 1, y0 + 4
+  hand:onMouseUp("left", 0, 0)
+  for _ = 1, 30 do TheApp:onTick() end
+  check(not nurse.pickup and nurse.th:isVisible(), "the nurse put down is unseen")
+  allNursesSeen("after one was picked up")
+  bed = closedCurtain(second)
+  check(second.action_queue[1].remaining_work <= work, "the birth began again from nothing")
+
+  -- Saved and loaded with the curtain closed.
+  local path = (shot_dir or os.getenv("TMPDIR") or ".") .. "/nursery-probe.sav"
+  local id
+  for i, e in ipairs(world.entities) do if e == second then id = i end end
+  world.spawnPatient = nil -- (a test's function cannot be saved)
+  SaveGameFile(path)
+  LoadGameFile(path)
+  world = TheApp.world
+  hospital = world.hospitals[1]
+  world.spawnPatient = function() end
+  second = world.entities[id]
+  for _, r in pairs(world.rooms) do if r.room_info.id == "nursery" then room = r end end
+  check(stage(second) == "birth" and bedOf(second).curtain, "the birth is not going on after loading")
+  checkBump(second, true, "after loading")
+  shot("6-loaded")
+  second.diagnosis_progress = 1.2
+  tickUntil("the second mother going home", 20000, function() return second.going_home end)
+  check(second.cured, "the second mother is not cured")
+
+  -- A false alarm: nobody dies.
+  local deaths, not_cured = hospital.num_deaths, hospital.not_cured
+  local third = newMother(true)
+  closedCurtain(third)
+  third.isTreatmentEffective = function() return false end
+  tickUntil("the false alarm", 20000, function() return third.going_home end)
+  checkBump(third, false, "after a false alarm")
+  check(hospital.num_deaths == deaths and not third.cured and hospital.not_cured == not_cured + 1,
+      "a false alarm is not counted as not cured")
+
+  -- Sent home in the middle of a birth.
+  local fourth = newMother(true)
+  bed = closedCurtain(fourth)
+  fourth:goHome("kicked")
+  for _ = 1, 60 do TheApp:onTick() end
+  check(not bed.curtain and bed.cot == "empty", "the curtain stays closed for a mother who left")
+  checkBump(fourth, true, "on the way home without a birth")
+  allNursesSeen("after the mother left")
+
+  -- The room edited in the middle of a birth: everybody goes out.
+  local fifth = newMother(true)
+  bed = closedCurtain(fifth)
+  room:tryToEdit()
+  tickUntil("the room to empty", 20000, function() return not next(room.humanoids) end)
+  check(not bed.curtain, "the curtain stays closed in an edited room")
+  check(not room.birth, "a birth goes on in an empty room")
+  for _ = 1, 10 do TheApp:onTick() end
+  allNursesSeen("after the room was edited")
+  local edit = world.ui:getWindow(UIEditRoom)
+  check(edit, "the editor did not open")
+  -- A bed is picked up, turned and put down again: its cot goes with it.
+  local moved
+  for object in pairs(world:findAllObjectsNear(room:getEntranceXY(true))) do
+    if object.object_type.id == "nursery_bed" and object ~= bed and (not moved or object.tile_y > moved.tile_y) then
+      moved = object
+    end
+  end
+  check(moved and moved.cot_sprite, "no bed to move")
+  moved:onClick(world.ui, "right")
+  check(moved.picked_up and not moved.cot_sprite, "the cot stays when its bed is picked up")
+  shot("7-hand")
+  local placed
+  for _, turn_to in ipairs({"west", "north", "east", "south"}) do
+    if turn_to ~= moved.direction and not placed then
+      edit:setOrientation(turn_to)
+      for ty = room.y, room.y + room.height - 1 do
+        for tx = room.x, room.x + room.width - 1 do
+          if not placed then
+            edit:setBlueprintCell(tx, ty)
+            if edit.object_blueprint_good then
+              edit:placeObject()
+              placed = turn_to
+            end
+          end
+        end
+      end
+    end
+  end
+  check(placed and moved.direction == placed and moved.cot_sprite and not moved.picked_up,
+      "the bed was not put down turned with its cot")
+  shot("8-moved")
+  edit:confirm(true)
+  check(room.is_active, "the edited room is not open again")
+  fifth.diagnosis_progress = 1.2
+  tickUntil("the fifth mother going home", 30000, function() return fifth.going_home end)
+  check(fifth.cured, "the fifth mother is not cured")
+
+  -- Ill for too long outside: she goes home too.
+  deaths = hospital.num_deaths
+  local sixth = newMother(false)
+  for _ = 1, 20 do TheApp:onTick() end
+  sixth:setToDying()
+  tickUntil("the sixth mother going home", 3000, function() return sixth.going_home end)
+  check(hospital.num_deaths == deaths, "a mother died")
+
+  -- A busy time: many mothers, nurses who get tired.
+  local before = hospital.num_cured
+  local mothers = {}
+  for i = 1, 8 do mothers[i] = newMother(true); mothers[i].diagnosis_progress = 1.2 end
+  local started, reported = world:date(), 0
+  for n = 1, 60000 do
+    TheApp:onTick()
+    if n % 200 == 0 then
+      closeWindows()
+      for _, staff in ipairs(hospital.staff) do staff.attributes.happiness = 1 end
+    end
+    if n % 1000 == 0 and os.getenv("MP_VERBOSE") then print(world:date():tostring(), describe(mothers[1])) end
+    local cured_now = hospital.num_cured - before
+    if cured_now > reported then
+      reported = cured_now
+      print(("  %d cured by %s (from %s)"):format(cured_now, world:date():tostring(), started:tostring()))
+    end
+    if cured_now >= 8 then break end
+  end
+  for i, mother in ipairs(mothers) do
+    if not mother.cured then
+      print("not cured: mother", i, mother.going_home, mother.diagnosis_progress, mother.attributes and
+          mother.attributes.health, describe(mother))
+    end
+  end
+  print(("busy: %d deaths, %d not cured"):format(hospital.num_deaths, hospital.not_cured))
+  check(hospital.num_cured >= before + 8, "the nursery does not keep up")
+end)
+if not ok then
+  print("NURSERY FAILED: " .. tostring(err))
+  os.exit(1)
+end
+print("NURSERY OK")
+os.exit(0)

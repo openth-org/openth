@@ -1,0 +1,25 @@
+local SPEC = {
+  sprites = { -- one bmp per line, the numbers used in Lua/objects/nursery_bed.lua
+    "nursery_cot_empty.bmp",
+    "nursery_cot_baby.bmp",
+    "nursery_curtain_1.bmp",
+    "nursery_curtain_2.bmp",
+    "nursery_curtain_3.bmp",
+    "nursery_star.bmp",
+    "nursery_puff.bmp",
+    "nursery_heart.bmp",
+  },
+
+  -- Palette options
+  palette = "from bitmap",
+
+  -- Compression options
+  complex = true,
+  rnc = false,
+
+  -- Output filenames
+  output_tab = "nursery.tab",
+  output_dat = "nursery.dat",
+}
+
+return SPEC

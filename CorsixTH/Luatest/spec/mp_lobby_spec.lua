@@ -445,7 +445,7 @@ describe("MultiplayerLobby", function()
       return {
         config = {grant_wage_increase = true, free_build_mode = false, player_name = "Boku",
           disable_fractured_bones_females = false, alien_dna_only_by_emergency = false,
-          alien_dna_must_stand = false, alien_dna_can_knock_on_doors = true},
+          alien_dna_must_stand = false, alien_dna_can_knock_on_doors = true, pregnancy = true},
         diseases = {alien_dna = {must_stand = false, only_emergency = false}},
       }
     end
@@ -457,6 +457,7 @@ describe("MultiplayerLobby", function()
       assert.is_true(app.config.alien_dna_only_by_emergency)
       assert.is_true(app.config.alien_dna_must_stand)
       assert.is_false(app.config.alien_dna_can_knock_on_doors)
+      assert.is_false(app.config.pregnancy)
       assert.is_false(app.config.grant_wage_increase)
       assert.are.same({must_stand = true, only_emergency = true}, app.diseases.alien_dna)
       assert.are.equal("Boku", app.config.player_name)

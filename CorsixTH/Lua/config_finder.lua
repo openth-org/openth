@@ -170,6 +170,7 @@ local function new_config_defaults()
     alien_dna_must_stand = true,
     alien_dna_can_knock_on_doors = false,
     disable_fractured_bones_females = true,
+    pregnancy = false,
     enable_avg_contents = false,
     remove_destroyed_rooms = false,
     machine_menu_button = true,
@@ -624,6 +625,11 @@ param(config_values, 'alien_dna_can_knock_on_doors') .. [=[
 -- disabled due to poor animation that skips and jumps a bit
 --]=] .. '\n' ..
 param(config_values, 'disable_fractured_bones_females') .. [=[
+
+-- Pregnant patients, and a Nursery where they give birth, in new single-player
+-- games. Levels that have pregnant patients by themselves keep them.
+--]=] .. '\n' ..
+param(config_values, 'pregnancy') .. [=[
 
 -------------------------------------------------------------------------------
 -- By default the player selects any extra objects they want for each room they

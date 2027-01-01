@@ -71,7 +71,7 @@ globals = { -- Globals
             "UIUpdate", "UIWatch", "UIWindowSize", "UIZoomSpeed",
 
             -- Actions
-            "AnswerCallAction", "CallCheckPointAction", "CheckWatchAction",
+            "AnswerCallAction", "AssistBirthAction", "CallCheckPointAction", "CheckWatchAction",
             "DieAction", "FallingAction", "GetUpAction", "HumanoidAction",
             "IdleAction", "IdleSpawnAction", "KnockDoorAction", "MeanderAction",
             "MultiUseObjectAction", "OnGroundAction", "PeeAction",

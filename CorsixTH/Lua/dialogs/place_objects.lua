@@ -529,6 +529,8 @@ function UIPlaceObjects:setOrientation(orient)
   px = object.orientations[orient].animation_offset[1] + px
   py = object.orientations[orient].animation_offset[2] + py
   self.object_anim:setPosition(px, py)
+  -- (More of the object than its animation shows: the nursery bed's cot.)
+  self.object_extra = object.blueprintExtra and object.blueprintExtra(orient)
   if object.slave_type then
     px, py = unpack(object.slave_type.orientations[orient].render_attach_position)
     if type(px) == "table" then
@@ -722,6 +724,7 @@ function UIPlaceObjects:draw(canvas, x, y)
         ypos = math.floor(ypos / zoom)
       end
       self.object_anim:draw(canvas, xpos, ypos)
+      if self.object_extra then self.object_extra:draw(canvas, xpos, ypos) end
       if self.objects[self.active_index].object.slave_type then
         self.object_slave_anim:draw(canvas, xpos, ypos)
       end

@@ -24,9 +24,11 @@ disease.name = _S.diseases.pregnancy.name
 disease.cause = _S.diseases.pregnancy.cause
 disease.symptoms = _S.diseases.pregnancy.symptoms
 disease.cure = _S.diseases.pregnancy.cure
-disease.cure_price = 200
+disease.cure_price = 1000
 disease.emergency_sound = "emerg021.wav"
-disease.emergency_number = 8
+disease.emergency_number = 4
+-- Nobody dies of it: see Patient:treatDisease and Patient:tick.
+disease.non_fatal = true
 disease.contagious = false
 disease.initPatient = function(patient)
   patient:setType("Standard Female Patient")
@@ -40,22 +42,18 @@ end
 -- Diagnosis rooms are the rooms other than the GPs office which can be visited
 -- to aid in diagnosis. They need not be visited, and if they are visited, the
 -- order in which they are visited is not fixed.
+-- (No treadmill and no X-ray for her.)
 disease.diagnosis_rooms = {
   "general_diag",
-  "cardiogram",
   "scanner",
   "ultrascan",
   "blood_machine",
-  "x_ray",
-  "psych",
-  "ward",
 }
 
 -- Treatment rooms are the rooms which must be visited, in the given order, to
 -- cure the disease.
 disease.treatment_rooms = {
-  "ward",
-  "operating_theatre",
+  "nursery",
 }
 
 return disease

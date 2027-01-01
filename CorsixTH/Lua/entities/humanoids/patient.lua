@@ -330,10 +330,15 @@ function Patient:treatDisease()
   self.th:setPatientEffect(AnimationEffect.None)
 
   -- Either the patient is no longer sick, or he/she dies.
-  if self:isTreatmentEffective() then
+  -- (At a birth this was known before the patient got up: NurseryRoom.)
+  local effective = self.treatment_effective
+  if effective == nil then effective = self:isTreatmentEffective() end
+  if effective then
     self:cure()
     self.treatment_history[#self.treatment_history + 1] = _S.dynamic_info.patient.actions.cured
     self:goHome("cured")
+  elseif self.disease.non_fatal then
+    self:goHome("false_alarm")
   else
     self:die()
   end
@@ -564,6 +569,11 @@ function Patient:goHome(reason, disease_id)
   elseif reason == "kicked" then
     self:setMood("exit", "activate")
     hosp:updateNotCuredCounts(self, reason)
+  elseif reason == "false_alarm" then
+    self:setMood("exit", "activate")
+    self:changeAttribute("happiness", -0.3)
+    hosp:updateNotCuredCounts(self, reason)
+    self:setDynamicInfoText(_S.dynamic_info.patient.actions.false_alarm)
   elseif reason == "over_priced" then
     self:setMood("sad_money", "activate")
     self:changeAttribute("happiness", -0.5)
@@ -653,12 +663,23 @@ end
 
 function Patient:tick()
   Humanoid.tick(self)
+  corsixth.require("maternity").onPatientTick(self)
   if self.set_to_die and
     not self:getRoom() and
     not self:getCurrentAction().is_leaving and
     not self:isKnockingDoor() and
     not self:isEnteringRoom() then
-      self:die()
+      if self.disease.non_fatal then
+        -- She has waited too long and goes elsewhere.
+        self.set_to_die = false
+        if not self.going_home then
+          self:setMood("dying5", "deactivate")
+          self:goHome("kicked")
+          self:setDynamicInfoText(_S.dynamic_info.patient.actions.fed_up)
+        end
+      else
+        self:die()
+      end
   end
 end
 

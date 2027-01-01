@@ -33,7 +33,7 @@ local SDL = require("sdl")
 -- Recommended: Also replace/Update the summary comment
 
 -- Vaccinate walking patients; drop the mark on patients leaving
-local SAVEGAME_VERSION = 272
+local SAVEGAME_VERSION = 274
 
 --- Controls the main CorsixTH application
 class "App"
@@ -2299,6 +2299,10 @@ function App:afterLoad()
   -- could not plant a bomb (Argus). (The same on every computer.)
   if self.objects.litter_bomb and not self.world.object_types.litter_bomb then
     self.world:newObjectType(self.objects.litter_bomb)
+  end
+  -- (And the nursery's bed, 2027-01-01.)
+  if self.objects.nursery_bed and not self.world.object_types.nursery_bed then
+    self.world:newObjectType(self.objects.nursery_bed)
   end
 
   --[[Information only:

@@ -52,6 +52,7 @@ tooltip.rooms.fracture_clinic = "A Nurse uses the Fracture Clinic to repair Frac
 tooltip.rooms.hair_restoration = "A Doctor uses the Hair Restoration Room to cure Baldness"
 tooltip.rooms.decontamination = "A Doctor uses the Decontamination Shower to cure Serious Radiation"
 tooltip.rooms.ward = "Wards are useful for both diagnosis and treatment. Patients are sent here for observation and also prepare for operations in a Ward with a Nurse"
+tooltip.rooms.nursery = "Expectant mothers give birth in the Nursery. It needs two Nurses, each with a desk"
 tooltip.rooms.research_room = "Doctors with Research skills can discover new drugs and machines in the Research Dept"
 tooltip.objects.reception_desk = "Reception Desk: requires a Receptionist who directs patients to the GP's office"
 
@@ -88,6 +89,20 @@ diseases.slack_tongue.cause = "Cause - Chronic over-discussion of soap operas."
 diseases.slack_tongue.cure = "Cure - The tongue is placed in the Slicer Machine and removed quickly, efficiently, and painfully."
 diseases.the_squits.cure = "Cure - A glutinous mix of stringy pharmaceutical chemicals solidify the patient's innards."
 diseases.bloaty_head.cure = "Cure - The swollen head is popped, then re-inflated to the correct PSI using a clever machine."
+
+diseases.pregnancy.cure = "Cure - Two Nurses draw the curtain round the mother's bed in the Nursery. The baby is washed, put in a cot and presented to her."
+
+-- OpenTH's own room
+rooms_short.nursery = "Nursery"
+rooms_long.nursery = "Nursery"
+room_descriptions.nursery = {
+  [1] = "Nursery//",
+  [2] = "Expectant mothers come to the Nursery to have their babies. Every bed has a cot beside it. When her time comes, two Nurses go to the mother and draw the curtain, and a little later there is a baby in the cot.//",
+  [3] = "The Nursery requires two Nurses, each with a desk, and a sink. It must be at least 6x6 in size.",
+}
+object.nursery_bed = "Bed with cot"
+tooltip.objects.nursery_bed = "Bed with cot: for a mother and her baby"
+adviser.room_requirements.nursery_need_two_nurses = "You need two Nurses in the Nursery before a baby can be born there."
 
 -- Rooms overrides where there are typos
 room_descriptions.inflation[2] = "Patients with the painful-yet-humorous condition of Bloaty Head must come to the Inflation Clinic, where the overlarge cranium will be popped and instantly re-inflated to the correct pressure.//"
@@ -348,6 +363,12 @@ adviser = {
 }
 
 dynamic_info.patient.actions.no_gp_available = "Waiting for you to build a GP's office"
+dynamic_info.patient.actions.in_labour = "In labour"
+dynamic_info.patient.actions.waiting_for_midwives = "Waiting for two Nurses"
+dynamic_info.patient.actions.giving_birth = "Giving birth"
+dynamic_info.patient.actions.with_baby = "It's a baby!"
+dynamic_info.patient.actions.false_alarm = "False alarm: it was only wind"
+dynamic_info.staff.actions.assisting_birth = "Delivering a baby"
 dynamic_info.staff.actions.heading_for = "Heading for %s"
 dynamic_info.staff.actions.fired = "Fired"
 dynamic_info.staff.actions.vaccine = "Vaccinating a patient"
@@ -1498,6 +1519,7 @@ customise_window = {
   allow_user_actions_while_paused = "Build While Paused",
   alien_dna_only_by_emergency = "Alien Patients",
   disable_fractured_bones_females = "Fractured Bones",
+  pregnancy = "Pregnancy",
   enable_avg_contents = "Average Contents",
   remove_destroyed_rooms = "Remove destroyed rooms",
   machine_menu_button = "Machine menu button",
@@ -1512,6 +1534,7 @@ tooltip.customise_window = {
   allow_user_actions_while_paused = "In the original Theme Hospital, the player could only use the top menu while the game was paused. This is the default behaviour in CorsixTH, but turning this option on will allow you to build rooms and pick up objects while the game is paused",
   alien_dna_only_by_emergency = "Due to incomplete animations, patients with Alien DNA will only appear via Emergencies by default. To allow patients with Alien DNA to visit your hospital normally, set this option to Regular Patients",
   disable_fractured_bones_females = "Due to poor animation, female patients with Fractured Bones will not appear by default. To allow female patients with Fractured Bones to visit your hospital, set this option to Male and Female",
+  pregnancy = "In new single-player games, expectant mothers come to your hospital and give birth in a Nursery. Not in multiplayer yet. Levels that have them by themselves keep them",
   enable_avg_contents = "If you would like the game to remember which extra objects you usually add while building rooms, turn this option on",
   remove_destroyed_rooms = "In the original Theme Hospital, exploded machines made rooms permanently unusable. If you would like to be able to remove destroyed rooms for a fee, turn this option on",
   machine_menu_button = "If you would like to have a machine menu button in bottom panel, turn this option on. Keep in mind that this button will not be available in small screen resolutions",

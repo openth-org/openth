@@ -343,7 +343,8 @@ function World:getAvailableRooms()
     -- TODO: Change the whole build process so that this value is
     -- the room cost only? (without objects)
     local build_cost = cfg_rooms[room.level_config_id].Cost
-    local available = true
+    local available = not room.only_with_pregnancy or
+        corsixth.require("maternity").isOn(self.map.level_config)
     local is_discovered = true
     -- Make sure that all objects needed for this room are available
     for name, no in pairs(room.objects_needed) do
@@ -1443,6 +1444,7 @@ function World:_advanceHours(hours, tick_earthquake)
     end
     self.current_tick_entity = nil
     self:_flushDestroyedEntities()
+    corsixth.require("maternity").updateBumps(self)
     if self.mp_coop then
       self:_tickCoopOpenings()
       self:_tickCoopTransfers()
@@ -4459,6 +4461,8 @@ function World:afterLoad(old, new)
   -- Multiplayer: each hospital's own plots, and no handyman on another's
   -- land (games saved before 2026-11-24 had plot 1 in every hospital's list).
   if self.mp_coop then MultiplayerSession.checkPlots(self) end
+
+  if old < 274 then corsixth.require("maternity").updateOldWorld(self) end
 
   -- Savegame version housekeeping
   if not self.original_savegame_version then

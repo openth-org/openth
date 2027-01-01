@@ -58,6 +58,8 @@ function UICustomise:UICustomise(ui, mode)
         custom_labels = true, err = true },
     -- Allow female patients with Fractured Bones
     { name = "disable_fractured_bones_females", custom_labels = true, err = true },
+    -- Pregnant patients and the Nursery in new single-player games
+    { name = "pregnancy" },
     -- Allow average contents when building rooms
     { name = "enable_avg_contents" },
     -- Allow removal of destroyed rooms

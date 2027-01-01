@@ -70,7 +70,14 @@ function makeSheet(file)
 
   for i = 0, #spec.sprites do
     local filename = spec.sprites[i]
-    if not filename then
+    if type(filename) == "table" then
+      -- A part of the spec's one bitmap: {x, y, width, height}
+      local bitmap = assert(bmp.open(spec.bitmap))
+      local x, y, width, height = filename[1], filename[2], filename[3], filename[4]
+      assert(width <= 0xFF and height <= 0xFF, "Image too big (maximum size is 255x255)")
+      spritesheet.write(ss, width, height, bmp.getSubPixels(bitmap, x, y, width, height))
+      bitmap.file:close()
+    elseif not filename then
       spritesheet.writeDummy(ss)
     else
       local function err(msg, ...)

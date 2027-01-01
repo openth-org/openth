@@ -1698,17 +1698,12 @@ end
 --! (Green used to turn the mustard shades of the body sprites green, colour
 --! 1's shirt; blonde hair has the same shades and turned green too: Argus,
 --! 2026-11-07.)
---!return true if the maps are set
-local shirt_colours_set = setmetatable({}, {__mode = "k"}) -- anims -> done (true/false)
-function MultiplayerSession.setupShirtColours(app, anims)
-  if not anims or not anims.setLayerAltPalette then return false end
-  if shirt_colours_set[anims] ~= nil then return shirt_colours_set[anims] end
-  local ok, data = pcall(app.readDataFile, app, "Data", "MPalette.dat")
-  if not ok or type(data) ~= "string" or #data ~= 768 then
-    shirt_colours_set[anims] = false
-    return false
-  end
-  local pal = {}
+--!
+--! The maps themselves, from the game's palette.
+--!param data (string) MPalette.dat
+--!return (table) colour (5 to 8) -> the map, a string of 256 palette entries
+function MultiplayerSession.shirtMaps(data)
+  local pal, maps = {}, {}
   for i = 0, 255 do
     local r, g, b = data:byte(i * 3 + 1, i * 3 + 3)
     pal[i] = {r * 4, g * 4, b * 4}
@@ -1744,8 +1739,26 @@ function MultiplayerSession.setupShirtColours(app, anims)
       end
       bytes[i + 1] = string.char(to)
     end
+    maps[colour] = table.concat(bytes)
+  end
+  return maps
+end
+
+--! Gives the shirts of colours 5 to 8 their maps.
+--!return true if the maps are set
+local shirt_colours_set = setmetatable({}, {__mode = "k"}) -- anims -> done (true/false)
+function MultiplayerSession.setupShirtColours(app, anims)
+  if not anims or not anims.setLayerAltPalette then return false end
+  if shirt_colours_set[anims] ~= nil then return shirt_colours_set[anims] end
+  local ok, data = pcall(app.readDataFile, app, "Data", "MPalette.dat")
+  if not ok or type(data) ~= "string" or #data ~= 768 then
+    shirt_colours_set[anims] = false
+    return false
+  end
+  local maps = MultiplayerSession.shirtMaps(data)
+  for colour = 5, 8 do
     local slot = colour == 5 and 2 or 3
-    local n = anims:setLayerAltPalette(1, MultiplayerSession.CLOTHES[colour], table.concat(bytes), 0, slot)
+    local n = anims:setLayerAltPalette(1, MultiplayerSession.CLOTHES[colour], maps[colour], 0, slot)
     print(string.format("multiplayer: shirts of colour %d: %d sprites recoloured", colour, n))
   end
   -- The map is kept per sprite, and a few sprites of the shirts are also
@@ -1762,6 +1775,15 @@ function MultiplayerSession.setupShirtColours(app, anims)
   end
   shirt_colours_set[anims] = true
   return true
+end
+
+--! The colour 5 to 8 a patient's shirt is redrawn in, or nil (it is drawn as
+--! it is: layer 1). Only during a multiplayer game, like setFloorMarkers.
+function MultiplayerSession.redrawnShirt(patient)
+  local world = patient.world
+  if not (TheApp.mp_session and world and world.mp_coop and patient.hospital) then return nil end
+  local colour = MultiplayerSession.hospitalColour(world, patient.hospital) or 1
+  return colour > 4 and MultiplayerSession.setupShirtColours(TheApp, world.anims) and colour or nil
 end
 
 --! A patient drawn outside the map (the queue window, UIQueue:drawPatient,

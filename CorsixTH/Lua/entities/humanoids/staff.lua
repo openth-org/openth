@@ -409,9 +409,7 @@ function Staff:checkIfNeedRest()
     end
 
     local room = self:getRoom()
-    -- Nurses can leave a ward with patients remaining in their beds,
-    -- nurses in other rooms and other staff must leave after all patients exit
-    local may_leave = room and (room.room_info.id == "ward" or not room:getPatient())
+    local may_leave = room and room:mayTakeBreak(self)
     if (self.staffroom_needed and (may_leave or not room)) or
         (room and self.going_to_staffroom) then
       if self:getCurrentAction().name ~= "walk" and self:getCurrentAction().name ~= "queue" then

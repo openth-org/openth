@@ -307,6 +307,9 @@ function Map:load(level, difficulty, level_name, map_file, level_intro, map_edit
   end
 
   self:_fixTiles()
+  if not map_editor then
+    corsixth.require("maternity").setUpLevel(self.level_config, self.app.config.pregnancy)
+  end
   if self.level_config.mp_level then
     corsixth.require("mp_levels").setValueGoal(self)
   end
@@ -1063,5 +1066,9 @@ function Map:afterLoad(old, new)
     gbv.AllocTotalRep = gbv.AllocTotalRep or 1
     gbv.AllocIndRep   = gbv.AllocIndRep or 2
     gbv.AllocRand     = gbv.AllocRand or 4
+  end
+  if old < 274 then
+    corsixth.require("maternity").updateOldLevel(level_config,
+        loadfile(self.app:getFullPath({"Lua", "base_config.lua"}))())
   end
 end

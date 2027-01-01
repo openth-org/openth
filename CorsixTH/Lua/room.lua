@@ -387,7 +387,7 @@ function Room:onHumanoidEnter(humanoid)
         if staff_in_room.profile.is_researcher and self.room_info.id == "research" then
           self.hospital:giveAdvice(researcher_desks)
         end
-        if class.is(staff_in_room, Nurse) and self.room_info.id == "ward" then
+        if class.is(staff_in_room, Nurse) and self.room_info.patients_stay_in_bed then
           self.hospital:giveAdvice(nurse_desks)
         end
         if not staff_in_room.dealing_with_patient or staff_in_room:isMeandering() then
@@ -647,13 +647,13 @@ function Room:onHumanoidLeave(humanoid)
   end
 
   if class.is(humanoid, Staff) then
-    -- Make patients leave the room (except wards) if there are no longer enough staff
+    -- Make patients leave the room (except wards and nurseries) if there are no longer enough staff
     if not self:testStaffCriteria(self:getRequiredStaffCriteria()) or self:getStaffMember() == nil then
       local call_for_new_staff = self.door.queue:patientSize() > 0
       for _, room_humanoid in ipairs(self:humanoidsInOrder()) do
         if class.is(room_humanoid, Patient) and self:shouldHavePatientReenter(room_humanoid) then
           call_for_new_staff = true
-          if self.room_info.id ~= "ward" then
+          if not self.room_info.patients_stay_in_bed then
             self:makeHumanoidLeave(room_humanoid)
             room_humanoid:queueAction(self:createEnterAction(room_humanoid))
           end
@@ -1179,6 +1179,15 @@ function Room:isDiagnosisRoomForPatient(patient)
   else
     return true
   end
+end
+
+--- Whether a staff member may go and rest now. Nurses can leave a ward or a
+--- nursery with patients remaining in their beds; nurses in other rooms and
+--- other staff must wait until all patients have left.
+--- @param staff (Staff) The staff member, who is in the room.
+--- @return (boolean) Whether they may leave.
+function Room:mayTakeBreak(staff) -- luacheck: ignore 212
+  return self.room_info.patients_stay_in_bed or not self:getPatient()
 end
 
 --- Function to check is the humanoid is attached as the serving patients in the room.

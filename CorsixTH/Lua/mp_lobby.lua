@@ -2344,6 +2344,7 @@ MultiplayerLobby.PATIENT_RULES = {
   alien_dna_only_by_emergency = true,
   alien_dna_must_stand = true,
   alien_dna_can_knock_on_doors = false,
+  pregnancy = false, -- (not ready for several hospitals and bots yet)
 }
 
 --! The alien patients' rules are copied from the settings when the game

@@ -1429,6 +1429,32 @@ function Graphics:loadTeamStaffSprites(shade)
   return self:loadSpriteTable("QData", "Staff02V", true, self:getTeamStaffPalette(shade))
 end
 
+--- The pictures of an expectant mother's bump (maternity_bump.lua), in the
+--- colour of her clothes.
+--- @param clothes (integer) what she wears (layer 1: 0, 2, 4 or 6)
+--- @param colour (integer) the colour 5 to 8 her hospital has it redrawn in
+--- (MultiplayerSession.shirtMaps), or nil
+--- @return (sheet) # The sprite sheet
+function Graphics:loadBump(clothes, colour)
+  return self:loadSpriteTable("Bitmap", "mother_bump", true, self:getBumpPalette(clothes, colour))
+end
+
+--- The palette of Graphics:loadBump (made once for each colour).
+--- @return (palette) # The palette
+function Graphics:getBumpPalette(clothes, colour)
+  self.cache.bump_palette = self.cache.bump_palette or {}
+  local key = clothes .. ":" .. (colour or 0)
+  local palette = self.cache.bump_palette[key]
+  if not palette then
+    local data = self.app:readDataFile("Data", "MPalette.dat")
+    palette = TH.palette(corsixth.require("maternity").bumpPalette(data, clothes, colour), false)
+    palette:setEntry(255, 0xFF, 0x00, 0xFF)
+    self.cache.bump_palette[key] = palette
+    self.load_info[palette] = {self.getBumpPalette, self, clothes, colour}
+  end
+  return palette
+end
+
 --- Load a sprite table, optionally with a palette of its own.
 --- @param dir (string) The directory of the sheet relative to the HOSPITAL directory
 --- @param name (string) The name of the sheet file

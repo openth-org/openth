@@ -191,7 +191,7 @@ local configuration = {
     {StartPrice = 700, Known = 0, RschReqd = 40000, MaxDiagDiff = 700}, --  DISCRETE_ITCHING
     {StartPrice = 1000, Known = 0, RschReqd = 40000, MaxDiagDiff = 1000}, --  JELLYITUS
     {StartPrice = 750, Known = 0, RschReqd = 40000, MaxDiagDiff = 700}, --  SLEEPING_ILLNESS
-    {StartPrice = 0, Known = 0, RschReqd = 5000, MaxDiagDiff = 400}, --  PREGNANT
+    {StartPrice = 1000, Known = 0, RschReqd = 5000, MaxDiagDiff = 400}, --  PREGNANT
     {StartPrice = 800, Known = 0, RschReqd = 40000, MaxDiagDiff = 350}, --  TRANSPARENCY
     {StartPrice = 300, Known = 0, RschReqd = 20000, MaxDiagDiff = 350}, --  UNCOMMON_COLD
     {StartPrice = 1300, Known = 0, RschReqd = 60000, MaxDiagDiff = 1000}, --  BROKEN_WIND
@@ -287,6 +287,8 @@ local configuration = {
     {StartCost = 0, StartAvail = 1, WhenAvail = 0, StartStrength = 10, AvailableForLevel = 1}, --  59 Entrance Right Door
     {StartCost = 450, StartAvail = 1, WhenAvail = 0, StartStrength = 10, AvailableForLevel = 1}, --  60 Skeleton
     {StartCost = 100, StartAvail = 1, WhenAvail = 0, StartStrength = 10, AvailableForLevel = 1}, --  61 Comfy Chair
+    -- (62 to 64 are things on the floor and the helicopter, never bought.)
+    [65] = {StartCost = 300, StartAvail = 1, WhenAvail = 0, StartStrength = 10, AvailableForLevel = 1}, --  65 Bed with Cot (OpenTH)
   },
   -- Cost for the room itself without any objects.
   -- For some reason it starts at 7,
@@ -316,6 +318,7 @@ local configuration = {
     [28] = {Cost = 800}, -- RESEARCH
     [29] = {Cost = 1170}, -- TOILETS
     [30] = {Cost = 5500}, -- DECON_SHOWER
+    [31] = {Cost = 2000}, -- NURSERY (OpenTH)
   },
   visuals = {
     [0] = {Value = 0}, -- I_BLOATY_HEAD
