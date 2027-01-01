@@ -73,14 +73,10 @@ The pull request form provides a default layout to help you fill out this inform
 Submitting or managing a pull request, making review decisions, and
 communicating with reviewers are your responsibility.
 
-If you use AI tools, they must not submit, manage, approve, or merge pull requests,
-communicate on the your behalf, or draft or make review decisions. You must decide
-what to say and write yourself.
-
-AI tools can help you understand review feedback, find the relevant code or
-behaviour, consider possible technical changes, and identify points to
-address. You can always use an AI tool to translate something you have written
-into English.
+You may use AI tools for all of this, including to write and open a pull request
+or to draft a reply to a reviewer. Read what they write before it goes out: it
+is sent in your name, and reviewers will ask you about it. Approving and merging
+a pull request is decided by a person.
 
 **Failure to follow these practices may result in your pull request being rejected**
 
@@ -126,22 +122,20 @@ before starting your work. CorsixTH may use styles different to your previous ex
 and ``C++``. The [Wiki](https://github.com/CorsixTH/CorsixTH/wiki/) also contains other useful information
 that could be beneficial before contributing code.
 
-### AI-Assisted Contributions ###
-  
-AI tools can be used to help develop, review, document, test, or refactor
-CorsixTH, but must not be used to generate creative assets.
+### AI-Generated Contributions ###
 
-Any AI-assisted work is still your responsibility. Make sure you understand and
-are able to explain the changes you submit.
+OpenTH welcomes AI-generated work: code, tests, documentation, translations,
+artwork, sounds and music. It is reviewed like any other contribution, by whether
+it works, fits the game and is good.
 
-Before submitting your changes, check that any AI-assisted work follows the
-project conventions and standards. Additionally, check the
-tool's assumptions, the effect of the change, the validation carried out, and
-any known limitations.
+This differs from CorsixTH, which does not accept AI-generated creative assets.
+If you also want to offer your change to CorsixTH, follow its own guidelines there.
 
-Generated tests or successful local checks do not on their own prove that a
-change is correct or suitable for inclusion.
-
+Whatever tools you used, the contribution is your responsibility:
+- understand the change and be able to explain it;
+- check that it follows the project's conventions, and try it in the game.
+  Generated tests or successful local checks do not on their own prove that a
+  change is correct.
 
 ### Development Workflow ###
 *NB: If you're using GitHub Desktop ignore the git specific commands and follow
