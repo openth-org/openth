@@ -302,6 +302,11 @@ alien_dna_can_knock_on_doors = false
 --
 disable_fractured_bones_females = true
 
+-- Pregnant patients, and a Nursery where they give birth, in new single-player
+-- games. Levels that have pregnant patients by themselves keep them.
+--
+pregnancy = false
+
 -------------------------------------------------------------------------------
 -- By default the player selects any extra objects they want for each room they
 -- build. If you would like the game to remember what you usually add, then

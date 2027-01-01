@@ -5,10 +5,12 @@ the config needs pregnancy = true)
 Plays pregnancy on level 1 (single player): the price, mothers from the door to
 the GP, the Nursery and home again, a nurse picked up in the middle of a birth,
 a mother sent home in the middle of one, the room edited, a false alarm, a
-game saved and loaded while the curtain is closed. Then complicated births:
+game saved and loaded while the curtain is closed. Midwives: always some to
+hire, called to the Nursery and kept from a ward where others can go, while
+other nurses are sent out of the Nursery. Then complicated births:
 without a surgeon, with one who is called, picked up, brought by hand, saved and
-loaded, and the mother or the room going away meanwhile. MP_PART=births or
-surgeon plays only one half. Prints "NURSERY OK ..."
+loaded, and the mother or the room going away meanwhile. MP_PART=births,
+midwives or surgeon plays only one part. Prints "NURSERY OK ..."
 and exits 0, else "NURSERY FAILED". ]]
 
 local args = {...}
@@ -161,6 +163,82 @@ local function atBed(surgeon)
   return tickUntil("the surgeon behind the curtain", 20000, function()
     return surgeon:getCurrentAction().name == "assist_birth" and not surgeon.th:isVisible()
   end)
+end
+
+local function isMidwife(profile) return profile.is_midwife == 1.0 end
+
+local function midwives(x0, y0)
+  -- To be hired: one nurse in four, but two at least in every month.
+  local found = 0
+  for _ = 1, 2000 do
+    local profile = StaffProfile(world, "Nurse", _S.staff_class.nurse)
+    profile:randomise(1)
+    if isMidwife(profile) then found = found + 1 end
+  end
+  print(("%d of 2000 nurses are midwives"):format(found))
+  check(found > 420 and found < 580, "too many or too few midwives")
+  for month = 1, 60 do
+    world:makeAvailableStaff(month)
+    local here = 0
+    for _, profile in ipairs(world.available_staff.Nurse) do
+      if isMidwife(profile) then
+        here = here + 1
+        local wage = profile.wage
+        profile.is_midwife = nil
+        check(wage == profile:getFairWage() + 20, "a midwife earns " .. wage)
+        profile.is_midwife = 1.0
+      end
+    end
+    check(here >= 2, "only " .. here .. " midwives to hire in month " .. month)
+  end
+  world:makeAvailableStaff(1)
+  local missing = hospital:checkDiseaseRequirements("pregnant")
+  check(missing and missing.staff.Midwife == 2, "no midwives are asked for")
+  local _, _, title = world:getRoomNameAndRequiredStaffName("nursery")
+  check(tostring(title):find("Midwife"), "they are called " .. tostring(title))
+
+  -- Others are not called, and cannot stay.
+  local plain = {}
+  for i = 1, 2 do plain[i] = builder.hire(world, "Nurse", x0 + i, y0 + 4) end
+  local mother = newMother(true)
+  mother.diagnosis_progress = 1.2
+  watched = mother
+  -- (She waits, and the player is told whom to hire.)
+  local fax = tickUntil("the fax", 20000, function() return mother.message end)
+  check(tostring(fax[3].text):find("Midwife"), "the fax says " .. tostring(fax[3].text))
+  print("fax: " .. tostring(fax[3].text):gsub("^.*value:", ""))
+  for _ = 1, 600 do TheApp:onTick() end
+  check(not stage(mother) and not plain[1].on_call and not plain[2].on_call, "other nurses are called")
+  builder.ui_hire(world, x0, y0, "Nurse@nursery", print, function(profile) return not isMidwife(profile) and 1 or nil end)
+  local hired = hospital.staff[#hospital.staff]
+  check(hired.humanoid_class == "Nurse" and not isMidwife(hired.profile), "no other nurse was hired")
+  check(hired:getRoom() == room, "the nurse is not in the nursery")
+  tickUntil("the other nurse to leave", 2000, function() return not hired:getRoom() end)
+
+  -- Two of them come by themselves, in rose.
+  local own = {}
+  for i = 1, 2 do own[i] = builder.hire(world, "Midwife", x0 + i, y0 + 4) end
+  tickUntil("the mother going home", 30000, function() return mother.going_home end)
+  check(mother.cured, "no baby with two midwives")
+  for i = 1, 2 do
+    check(own[i]:getRoom() == room, "a midwife left the nursery")
+    check(flag_isset(own[i].animation_flags, DrawFlags.AltPalette2), "a midwife is not in rose")
+    check(not flag_isset(plain[i].animation_flags, DrawFlags.AltPalette2), "another nurse is in rose")
+  end
+
+  -- On a ward: a midwife may work there, but others who are free go first.
+  local x, y = builder.find_free_rect(world, x0, y0, 6, 6, 40)
+  local ward = x and builder.build_room(world, "ward", x, y, 6, 6)
+  check(ward, "no ward")
+  local third = builder.hire(world, "Midwife", x + 6, y + 6)
+  for _ = 1, 50 do TheApp:onTick() end
+  local dispatcher = CallsDispatcher
+  check(dispatcher.verifyStaffForRoom(ward, "Nurse", third), "a midwife cannot be called to a ward")
+  check(not dispatcher.verifyStaffForRoom(room, "Midwife", plain[1]), "another nurse can be called to the nursery")
+  check(dispatcher.getPriorityForRoom(ward, "Nurse", third) > dispatcher.getPriorityForRoom(ward, "Nurse", plain[1]),
+      "a midwife goes to a ward first")
+  check(ward:staffFitsInRoom(third) and ward:staffFitsInRoom(plain[1]), "a nurse does not fit on a ward")
+  check(room:staffMeetsRoomRequirements(third) and not room:staffFitsInRoom(plain[1]), "who fits in the nursery")
 end
 
 local function surgeonBirths(x0, y0)
@@ -339,12 +417,13 @@ local ok, err = pcall(function()
     end
   end
   room:roomFinished()
-  print("beds " .. room.maximum_patients .. ", nurses " .. room.maximum_staff.Nurse)
-  for i = 1, 3 do builder.hire(world, "Nurse", x0 + i, y0 + 4) end
+  print("beds " .. room.maximum_patients .. ", nurses " .. room.maximum_staff.Midwife)
   world:setSpeed("Max speed")
   world.spawnPatient = function() end
   shot("1-empty")
   local part = os.getenv("MP_PART")
+  if part == "midwives" then return midwives(x0, y0) end
+  for i = 1, 3 do builder.hire(world, "Midwife", x0 + i, y0 + 4) end
   if part == "surgeon" then return surgeonBirths(x0, y0) end
 
   -- From the door by the GP to the nursery and home.
@@ -519,7 +598,10 @@ local ok, err = pcall(function()
   end
   print(("busy: %d deaths, %d not cured"):format(hospital.num_deaths, hospital.not_cured))
   check(hospital.num_cured >= before + 8, "the nursery does not keep up")
-  if part ~= "births" then surgeonBirths(x0, y0) end
+  if part ~= "births" then
+    surgeonBirths(x0, y0)
+    print("(the midwives: with MP_PART=midwives)")
+  end
 end)
 if not ok then
   print("NURSERY FAILED: " .. tostring(err))

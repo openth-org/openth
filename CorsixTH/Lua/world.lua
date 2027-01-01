@@ -732,6 +732,10 @@ function World:makeAvailableStaff(month)
     if num < 1 and info.class == "Handyman" and (self.mp_coop or self.app and self.app.mp_session) then
       num = 1
     end
+    -- (A Nursery needs two midwives.)
+    if info.class == "Nurse" and corsixth.require("maternity").isOn(self.map.level_config) then
+      num = math.max(num, 2)
+    end
 
     local StaffProfile = _G["StaffProfile"] ---@type StaffProfile
     local group = {}
@@ -739,6 +743,7 @@ function World:makeAvailableStaff(month)
       group[i] = StaffProfile(self, info.class, _S.staff_class[info.name])
       group[i]:randomise(month)
     end
+    if info.class == "Nurse" then corsixth.require("maternity").ensureMidwives(self, group) end
     self.available_staff[info.class] = group
   end
   -- (Multiplayer with a hospital each: every hospital's own list is made
@@ -4464,6 +4469,7 @@ function World:afterLoad(old, new)
 
   if old < 274 then corsixth.require("maternity").updateOldWorld(self) end
   if old < 275 then corsixth.require("maternity").updateOldResearch(self) end
+  if old < 276 then corsixth.require("maternity").updateOldStaff(self) end
 
   -- Savegame version housekeeping
   if not self.original_savegame_version then

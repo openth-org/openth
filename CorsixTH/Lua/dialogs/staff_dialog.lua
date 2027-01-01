@@ -115,7 +115,10 @@ function UIStaff:UIStaff(ui, staff)
     self:addPanel(303,   0, 226) -- View circle midpiece
     self:addPanel(304,   6, 274) -- View circle bottom
 
-    if not class.is(staff, Doctor) then
+    if profile.is_midwife == 1.0 then
+      self:addColourPanel(32, 141, 80, 39, 85, 202, 219)  -- Hides a doctor's seniority
+      self:makeTooltip(_S.tooltip.staff_window.midwife, 111, 146, 202, 179)
+    elseif not class.is(staff, Doctor) then
       self:addColourPanel(32, 141, 171, 39, 85, 202, 219)  -- Hides Skills
     end
     self:addPanel(307, 106, 226):makeButton(0, 0, 50, 50, 308, self.fireStaff):setTooltip(_S.tooltip.staff_window.sack):setSound("selectx.wav")
@@ -326,6 +329,8 @@ function UIStaff:draw(canvas, x_, y_)
     if profile.is_researcher >= 1.0 then
       self.panel_sprites:draw(canvas, 346, x + 178 * s, y + 153 * s, { scaleFactor = s })
     end
+  elseif profile.is_midwife == 1.0 then
+    corsixth.require("maternity").drawMidwife(canvas, x + 166 * s, y + 151 * s, s)
   end
 
   profile:drawFace(canvas, x + 38 * s, y + 54 * s, self.face_parts, s) -- Portrait

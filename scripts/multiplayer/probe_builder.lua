@@ -230,11 +230,14 @@ function builder.hire(world, class, x, y, skill)
       if found then break end
     end
   end
+  local midwife = class == "Midwife" -- (a nurse who may work in the Nursery)
+  if midwife then class = "Nurse" end
   local profile = StaffProfile(world, class, _S.staff_class[class:lower()])
   if class == "Doctor" then
     profile:initDoctor(0, 0, 0, nil, nil, skill or 0.5)
   else
     profile:init(skill or 0.5)
+    if midwife then profile:setMidwife() end
   end
   local staff = world:newEntity(profile.humanoid_class, 2, 2)
   staff:setProfile(profile)

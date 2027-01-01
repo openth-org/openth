@@ -280,6 +280,7 @@ function PlayerHospital:_warnForLongQueues()
   chosen_room = chosen_room.room_info
   -- Required staff that is not nurse is doctor, researcher, surgeon or psych
   if chosen_room.required_staff and not chosen_room.required_staff["Nurse"]
+      and not chosen_room.required_staff["Midwife"]
       and math.random(1, 3) > 1 then
     local warn_msgs = {
       _A.warnings.queue_too_long_send_doctor:format(chosen_room.name),

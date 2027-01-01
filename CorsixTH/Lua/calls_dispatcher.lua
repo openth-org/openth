@@ -631,8 +631,12 @@ function CallsDispatcher.getPriorityForRoom(room, attribute, staff)
   -- TODO: Assign doctor with higher ability
 
   -- Room requires specilitist trumps over normal rooms
-  if attribute == "Researcher" or attribute == "Psychiatrist" or attribute == "Surgeon" then
+  if attribute == "Researcher" or attribute == "Psychiatrist" or attribute == "Surgeon" or
+      attribute == "Midwife" then
     score = score - 100000
+  elseif attribute == "Nurse" and staff:fulfillsCriterion("Midwife") then
+    -- Any other nurse who is free goes first.
+    score = score + 10000
   end
 
   return score

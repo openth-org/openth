@@ -91,7 +91,7 @@ object.orientations = {
 }
 
 -- The pictures in the sheet, with their place from the top corner of a tile.
-local COT = {empty = 1, baby = 2, x = -24, y = -24, width = 48}
+local COT = {empty = 1, baby = 2, x = -24, y = -22, width = 48}
 local CURTAIN = {first = 3, last = 5, x = -67, y = -75}
 local STAR, PUFF, HEART = 6, 7, 8
 local ALARM = {sprite = 9, x = -13, y = -116}

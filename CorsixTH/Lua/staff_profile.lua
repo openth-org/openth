@@ -51,6 +51,13 @@ function StaffProfile:initDoctor(psychiatrist, surgeon, researcher, junior, cons
   self:init(skill)
 end
 
+--! Make a nurse a midwife: a nurse who may work in the Nursery too.
+function StaffProfile:setMidwife()
+  self.is_midwife = 1.0
+  self.profession = _S.staff_title.midwife
+  self.wage = self:getFairWage()
+end
+
 function StaffProfile:init(skill)
   self:setSkill(skill)
   self.wage = self:getFairWage()
@@ -144,6 +151,10 @@ function StaffProfile:randomise(month)
         self.skill = jr_limit + ((cons_limit - jr_limit) * self.skill)
       end
     end
+  elseif self:isType("Nurse") and corsixth.require("maternity").isOn(level_config) then
+    -- (Only there, so that other levels keep their random numbers.)
+    local rate = level_config.staff_levels[0].MidwRate
+    if rate > 0 and math.random() < 1 / rate then self:setMidwife() end
   end
   self.wage = self:getFairWage()
   self:parseSkillLevel()
@@ -244,6 +255,7 @@ local ability_conf_id = {
   is_consultant   = 7,
   is_researcher   = 8,
 }
+local midwife_conf_id = 9
 
 function StaffProfile:getFairWage()
   if self.world.free_build_mode then
@@ -262,6 +274,8 @@ function StaffProfile:getFairWage()
     if not self.is_junior and not self.is_consultant then
       wage = wage + level_config.gbv.SalaryAdd[ability_conf_id.is_doctor]
     end
+  elseif self.is_midwife == 1.0 then
+    wage = wage + level_config.gbv.SalaryAdd[midwife_conf_id]
   end
   return math.max(math.floor(wage), level_config.staff[conf_id[self.humanoid_class]].MinSalary)
 end
@@ -281,6 +295,7 @@ end
 function StaffProfile.translateStaffClass(staff_class)
   local staffclass_to_string = {
     Nurse        = _S.staff_title.nurse,
+    Midwife      = _S.staff_title.midwife,
     Doctor       = _S.staff_title.doctor,
     Surgeon      = _S.staff_title.surgeon,
     Psychiatrist = _S.staff_title.psychiatrist,

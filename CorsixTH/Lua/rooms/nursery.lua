@@ -19,7 +19,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE. --]]
 
 -- Mothers give birth here. The Nursery works as a ward (staff with a desk
--- each, patients who stay in bed when a nurse goes), with a birth on top.
+-- each, patients who stay in bed when a nurse goes), with a birth on top. Its
+-- nurses are midwives (StaffProfile:setMidwife).
 -- Some births are complicated: then the room calls for a surgeon as well, who
 -- has to come in time. Nobody dies if none does.
 cth_require("rooms.ward")
@@ -52,7 +53,7 @@ room.patients_stay_in_bed = true
 room.only_with_pregnancy = true
 -- (No call_sound: there is no announcement for it.)
 room.required_staff = {
-  Nurse = 2,
+  Midwife = 2,
 }
 
 local WardRoom = _G["WardRoom"] ---@type WardRoom
@@ -92,10 +93,10 @@ function NurseryRoom:roomFinished()
     if id == "nursery_bed" then beds = beds + 1 end
     if id == "desk" then desks = desks + 1 end
   end
-  self.maximum_staff = { Nurse = desks }
+  self.maximum_staff = { Midwife = desks }
   self.maximum_patients = beds
-  if self.hospital:countStaffOfCategory("Nurse", HELPERS) < HELPERS then
-    self.hospital:giveAdvice({_A.room_requirements.nursery_need_two_nurses})
+  if self.hospital:countStaffOfCategory("Midwife", HELPERS) < HELPERS then
+    self.hospital:giveAdvice({_A.room_requirements.nursery_need_two_midwives})
   elseif self.hospital:countStaffOfCategory("Surgeon", 1) == 0 then
     self.hospital:giveAdvice({_A.room_requirements.nursery_need_surgeon})
   end
@@ -106,7 +107,7 @@ end
 --! without one the nurses still do the other births.)
 function NurseryRoom:getMaximumStaffCriteria()
   if self.emergency and not self.emergency.closed then
-    return { Nurse = self.maximum_staff.Nurse, Surgeon = 1 }
+    return { Midwife = self.maximum_staff.Midwife, Surgeon = 1 }
   end
   return self.maximum_staff
 end
@@ -130,7 +131,7 @@ end
 
 --! Enough nurses are here; a surgeon may still be on the way.
 function NurseryRoom:dropStaffCalls()
-  for i = 1, HELPERS do self.world.dispatcher:dropFromQueue(self, "Nurse" .. i) end
+  for i = 1, HELPERS do self.world.dispatcher:dropFromQueue(self, "Midwife" .. i) end
 end
 
 function NurseryRoom:commandEnteringPatient(patient)

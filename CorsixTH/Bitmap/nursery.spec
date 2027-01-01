@@ -9,6 +9,8 @@ local SPEC = {
     "nursery_puff.bmp",
     "nursery_heart.bmp",
     "nursery_alarm.bmp",
+    "nursery_midwife.bmp", -- (Maternity.drawMidwife)
+    "nursery_midwife_card.bmp",
   },
 
   -- Palette options

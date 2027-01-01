@@ -582,7 +582,9 @@ function Staff:adviseWrongPersonForThisRoom()
   local room_name = room.room_info.long_name
   local required = (room.room_info.maximum_staff or room.room_info.required_staff)
   if required then
-    if required.Nurse then
+    if required.Midwife then
+      self.hospital:giveAdvice({ _A.staff_place_advice.only_midwives_in_room:format(room_name) })
+    elseif required.Nurse then
       self.hospital:giveAdvice({ _A.staff_place_advice.only_nurses_in_room:format(room_name) })
     elseif required.Surgeon then
       self.hospital:giveAdvice({ _A.staff_place_advice.only_surgeons })

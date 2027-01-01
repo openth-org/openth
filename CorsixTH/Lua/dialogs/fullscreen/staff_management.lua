@@ -168,6 +168,8 @@ function UIStaffManagement:UIStaffManagement(ui, hospital, shade)
     self:makeTooltip(_S.tooltip.staff_list.doctor_seniority, 230, 367, 310, 407)
   self.skills_tooltip =
     self:makeTooltip(_S.tooltip.staff_list.skills, 146, 406, 186, 460)
+  self.midwife_tooltip =
+    self:makeTooltip(_S.tooltip.staff_list.midwife, 146, 406, 310, 460)
 
   -- Multiplayer co-op: a team mate's staff, to ask them for someone (Jan,
   -- 2026-12-12: "see what doctors the other allies have and choose which
@@ -460,6 +462,8 @@ function UIStaffManagement:draw(canvas, x, y)
   self.qualified_researcher.visible = false
   self.arrow.visible = false
   self.portrait_back.visible = false
+  self.skill_blanker.visible = self.category ~= "Doctor"
+  if self.midwife_tooltip then self.midwife_tooltip.enabled = false end
   -- If a staff member is selected, draw picture, skill etc
   if self.selected_staff then
     local staff = self.staff_members[self.category][self.selected_staff]
@@ -543,6 +547,12 @@ function UIStaffManagement:draw(canvas, x, y)
       else
       self.arrow.x = self.arrow_position
       end
+    elseif profile.is_midwife == 1.0 then
+      self.skill_blanker.visible = false
+      corsixth.require("maternity").drawMidwife(canvas, x + 191 * s, y + 410 * s, s, true)
+      titles:draw(canvas, _S.staff_title.midwife, x + 234 * s, y + 428 * s)
+      -- (A window in a save from before the midwives has no tooltip for it.)
+      if self.midwife_tooltip then self.midwife_tooltip.enabled = true end
     end
   end
   if mate then self:drawAskBox(canvas, x, y, s) end

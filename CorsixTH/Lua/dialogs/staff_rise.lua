@@ -101,7 +101,11 @@ function UIStaffRise:UIStaffRise(ui, staff, rise_amount)
     end
   else
     -- Hide doctor specific information
-    self:addColourPanel(10, 130, 160, 40, 60, 174, 203)
+    if profile.is_midwife == 1.0 then
+      self:makeTooltip(_S.tooltip.staff_window.midwife, 14, 132, 167, 164)
+    else
+      self:addColourPanel(10, 130, 160, 40, 60, 174, 203)
+    end
     self:addColourPanel(89, 198, 81, 45, 60, 174, 203)
   end
 end
@@ -150,6 +154,9 @@ function UIStaffRise:draw(canvas, x, y)
   local Doctor = cth_require("entities.humanoids.staff.doctor")
   if class.is(self.staff, Doctor) then
     self:drawDoctorAttributes(canvas)
+  elseif profile.is_midwife == 1.0 then
+    corsixth.require("maternity").drawMidwife(canvas, x + 60 * s, y + 136 * s, s)
+    font:draw(canvas, _S.staff_title.midwife, x + 79 * s, y + 143 * s)
   end
 
   -- Complaint text

@@ -36,6 +36,7 @@ Maternity.BED_ID = "nursery_bed"
 -- Births with complications, in percent: at first, less for every time research
 -- improved the bed, and at least.
 Maternity.RISK, Maternity.RISK_STEP, Maternity.RISK_MIN = 25, 5, 5
+Maternity.MIDWIVES = 2 -- a birth needs them, so that many can always be hired
 
 --! Whether pregnant patients come on the level.
 --!param level_config (table) Map.level_config
@@ -127,6 +128,94 @@ function Maternity.updateOldResearch(world)
       cost_imp = 0,
     }
   end
+end
+
+--! Enough of the nurses to be hired are midwives.
+--!param nurses (table) Their profiles.
+function Maternity.ensureMidwives(world, nurses)
+  if not Maternity.isOn(world.map.level_config) then return end
+  local missing = Maternity.MIDWIVES
+  for _, profile in ipairs(nurses) do
+    if profile.is_midwife == 1.0 then missing = missing - 1 end
+  end
+  for i = #nurses, 1, -1 do
+    if missing <= 0 then return end
+    if nurses[i].is_midwife ~= 1.0 then
+      nurses[i]:setMidwife()
+      missing = missing - 1
+    end
+  end
+end
+
+--! A save from before the midwives: the nurses who work in a Nursery are
+--! some, and others can be hired.
+function Maternity.updateOldStaff(world)
+  local level_config = world.map.level_config
+  level_config.gbv.SalaryAdd[9] = level_config.gbv.SalaryAdd[9] or 20
+  level_config.staff_levels[0].MidwRate = level_config.staff_levels[0].MidwRate or 4
+  if not world.available_rooms[Maternity.ROOM_ID] then return end
+  Maternity.ensureMidwives(world, world.available_staff.Nurse)
+  for _, hospital in ipairs(world.hospitals) do
+    for _, staff in ipairs(hospital.staff) do
+      local room = staff.in_room or staff.last_room
+      if class.is(staff, Nurse) and room and room.room_info.id == Maternity.ROOM_ID then
+        local wage = staff.profile.wage
+        staff.profile:setMidwife()
+        staff.profile.wage = wage -- (as agreed)
+        staff:updateDynamicInfo()
+      end
+    end
+  end
+  for _, room in pairs(world.rooms) do
+    if room.room_info.id == Maternity.ROOM_ID then
+      local nurses = room.maximum_staff and room.maximum_staff.Nurse
+      if nurses then room.maximum_staff = {Midwife = nurses} end
+      -- (Calls for plain nurses, who could not stay.)
+      for i = 1, Maternity.MIDWIVES do world.dispatcher:dropFromQueue(room, "Nurse" .. i) end
+    end
+  end
+end
+
+-- A midwife is drawn as a nurse with the teal of the uniform turned rose:
+-- palette entry -> palette entry. No door, desk or sofa has these shades.
+local UNIFORM = {[82] = 1, [83] = 1, [84] = 2, [85] = 3, [86] = 5, [87] = 7, [88] = 57}
+-- The pharmacy cabinet has them too, and is drawn together with the nurse:
+-- there a midwife is seen in teal.
+local AT_CABINET = {}
+for _, animation in ipairs({1590, 1594, 1598, 1630, 1638, 1662, 1666, 1686, 1694, 1700, 1704,
+    3104, 3108, 3112, 3120, 3124}) do AT_CABINET[animation] = true end
+local uniform_of = setmetatable({}, {__mode = "k"}) -- animations -> the world they were set up for
+
+--! Get the rose uniform ready to be drawn. (Once for each game: one in
+--! multiplayer uses the same place for its patients' shirts.)
+--!return (boolean) Whether this engine can.
+function Maternity.setUpUniform(world)
+  local anims = world.anims
+  if not anims.setLayerAltPalette then return false end
+  if uniform_of[anims] ~= world then
+    local map = {}
+    for i = 0, 255 do map[i + 1] = string.char(UNIFORM[i] or i) end
+    map = table.concat(map)
+    anims:setLayerAltPalette(0, 0, map, 0, 2)
+    anims:setLayerAltPalette(5, 2, map, 0, 2) -- (her back at a desk, drawn with the arms)
+    MultiplayerSession.forgetShirtColours(anims)
+    uniform_of[anims] = world
+  end
+  return true
+end
+
+--! How a midwife is drawn.
+--!param animation (integer) What the midwife does, or nil
+--!return (integer) The flag to add
+function Maternity.uniformFlag(world, animation)
+  if AT_CABINET[animation or 0] or not Maternity.setUpUniform(world) then return 0 end
+  return DrawFlags.AltPalette2
+end
+
+--! The sign of a midwife in a window: a baby's bottle.
+--!param card (boolean) On a card, as in the list of staff
+function Maternity.drawMidwife(canvas, x, y, scale, card)
+  TheApp.gfx:loadSpriteTable("Bitmap", "nursery", true):draw(canvas, card and 11 or 10, x, y, {scaleFactor = scale})
 end
 
 -- What is seen of a mother's bump lies over her animation as a picture of its

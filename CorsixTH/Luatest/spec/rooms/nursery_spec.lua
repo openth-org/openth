@@ -32,6 +32,10 @@ _G["_A"] = _G["_A"] or any_string()
 
 require("room")
 require("rooms/nursery")
+require("entity")
+require("entities.humanoid")
+require("entities.humanoids.staff.nurse")
+require("staff_profile")
 local Maternity = require("maternity")
 require("mp_session")
 local NurseryRoom = _G["NurseryRoom"]
@@ -258,7 +262,7 @@ describe("A complicated birth", function()
     end
     function dispatcher:findSuitableStaff(call) call.searched = (call.searched or 0) + 1 end
     function dispatcher:dropFromQueue(_, key) calls[key] = nil end
-    room = setmetatable({humanoids = {}, staff_member_set = {}, healing_amount = 5, maximum_staff = {Nurse = 2},
+    room = setmetatable({humanoids = {}, staff_member_set = {}, healing_amount = 5, maximum_staff = {Midwife = 2},
         room_info = {patients_stay_in_bed = true}, world = {dispatcher = dispatcher},
         hospital = {countStaffOfCategory = function() return 1 end, giveAdvice = function() advice = advice + 1 end}},
         {__index = NurseryRoom})
@@ -285,7 +289,7 @@ describe("A complicated birth", function()
     assert.is_truthy(bed.alarm)
     assert.is_truthy(calls.birth)
     assert.are.equal(1, room:getMaximumStaffCriteria().Surgeon)
-    assert.are.equal(2, room:getMaximumStaffCriteria().Nurse)
+    assert.are.equal(2, room:getMaximumStaffCriteria().Midwife)
     assert.are.equal(1, advice)
     rounds(60) -- (nothing goes on without the surgeon, who is looked for again)
     assert.are.equal(30, action.remaining_work)
@@ -406,5 +410,93 @@ describe("A mother's bump", function()
         assert.are.equal(greys[maps[colour]:byte(shade + 1) + 1], palette:sub(i * 3 + 1, i * 3 + 3))
       end
     end
+  end)
+end)
+
+local Nurse, Room, StaffProfile = _G["Nurse"], _G["Room"], _G["StaffProfile"]
+
+describe("Midwives", function()
+  local world
+  local function nurse(midwife)
+    local profile = StaffProfile(world, "Nurse", "Nurse")
+    profile.skill = 0.5
+    profile.wage = profile:getFairWage()
+    if midwife then profile:setMidwife() end
+    return profile
+  end
+  local function inRoom(required, people)
+    local humanoids = {}
+    for _, one in ipairs(people) do humanoids[one] = true end
+    return setmetatable({humanoids = humanoids, room_info = {required_staff = required},
+        isRoomStaffMember = function() return true end}, {__index = Room})
+  end
+  local function person(midwife)
+    local staff = setmetatable({humanoid_class = "Nurse", profile = nurse(midwife), action_queue = {}}, {__index = Nurse})
+    staff.isLeaving = function() return false end
+    return staff
+  end
+
+  before_each(function()
+    world = {app = {config = {language = "English"}}, map = {level_config = {
+      visuals = {[12] = {Value = 1}},
+      staff = {[0] = {MinSalary = 60}},
+      staff_levels = {[0] = {MidwRate = 4}},
+      gbv = {SalaryAdd = {{}, {}, -30, 30, 40, 30, 100, 20, 20}, SalaryAbilityDivisor = 10,
+          DoctorThreshold = 250, ConsultantThreshold = 750},
+    }}}
+  end)
+
+  it("earn more than other nurses", function()
+    assert.are.equal(110, nurse(false).wage)
+    assert.are.equal(130, nurse(true).wage)
+  end)
+
+  it("can always be hired where there is pregnancy, and only there", function()
+    local list = {nurse(false), nurse(true), nurse(false)}
+    Maternity.ensureMidwives(world, list)
+    assert.is_nil(list[1].is_midwife)
+    assert.are.equal(1.0, list[3].is_midwife)
+    world.map.level_config.visuals[12].Value = 0
+    list = {nurse(false), nurse(false)}
+    Maternity.ensureMidwives(world, list)
+    assert.is_nil(list[1].is_midwife or list[2].is_midwife)
+  end)
+
+  it("count as nurses too, but other nurses not as midwives", function()
+    local one, other = person(true), person(false)
+    assert.is_true(Nurse.fulfillsCriterion(one, "Nurse"))
+    assert.is_true(Nurse.fulfillsCriterion(one, "Midwife"))
+    assert.is_true(Nurse.fulfillsCriterion(other, "Nurse"))
+    assert.is_false(Nurse.fulfillsCriterion(other, "Midwife"))
+    assert.is_false(Nurse.fulfillsCriterion(one, "Surgeon"))
+    local nursery = inRoom({Midwife = 2}, {})
+    assert.is_true(nursery:testStaffCriteria({Midwife = 2}, one))
+    assert.is_false(nursery:testStaffCriteria({Midwife = 2}, other))
+    assert.is_true(nursery:testStaffCriteria({Nurse = 1}, one))
+  end)
+
+  it("are made of the nurses in a Nursery of an old save", function()
+    local config = world.map.level_config
+    config.staff_levels[0].MidwRate, config.gbv.SalaryAdd[9] = nil, nil
+    local nursery = {room_info = {id = "nursery"}, maximum_staff = {Nurse = 3}}
+    local ward = {room_info = {id = "ward"}, maximum_staff = {Nurse = 1}}
+    local one, resting, other = person(false), person(false), person(false)
+    one.in_room, resting.last_room, other.in_room = nursery, nursery, ward
+    for _, staff in ipairs({one, resting, other}) do staff.updateDynamicInfo = function() end end
+    world.available_rooms = {nursery = {}}
+    world.available_staff = {Nurse = {nurse(false), nurse(false)}}
+    world.hospitals = {{staff = {one, resting, other}}}
+    world.rooms = {nursery, ward}
+    local dropped = {}
+    world.dispatcher = {dropFromQueue = function(_, room, key) dropped[key] = room end}
+    Maternity.updateOldStaff(world)
+    assert.are.same({Midwife = 3}, nursery.maximum_staff)
+    assert.are.same({Nurse = 1}, ward.maximum_staff)
+    assert.are.equal(1.0, one.profile.is_midwife)
+    assert.are.equal(110, one.profile.wage)
+    assert.are.equal(1.0, resting.profile.is_midwife)
+    assert.is_nil(other.profile.is_midwife)
+    assert.are.equal(1.0, world.available_staff.Nurse[1].is_midwife)
+    assert.are.equal(nursery, dropped.Nurse2)
   end)
 end)

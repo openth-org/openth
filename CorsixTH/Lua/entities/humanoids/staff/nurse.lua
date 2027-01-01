@@ -38,14 +38,30 @@ function Nurse:Nurse(...)
 end
 
 -- Helper function to decide if Staff fulfills a criterion
--- (one of "Doctor", "Nurse", "Psychiatrist", "Surgeon", "Researcher" and "Handyman", "Receptionist", "Junior", "Consultant")
+-- (one of "Doctor", "Nurse", "Midwife", "Psychiatrist", "Surgeon", "Researcher" and "Handyman", "Receptionist", "Junior", "Consultant")
 function Nurse:fulfillsCriterion(criterion)
-  return criterion == "Nurse"
+  return criterion == "Nurse" or criterion == "Midwife" and self:isMidwife()
+end
+
+--! Whether this nurse is a midwife as well (StaffProfile:setMidwife).
+function Nurse:isMidwife()
+  return self.profile ~= nil and self.profile.is_midwife == 1.0
+end
+
+--! A midwife's uniform is rose.
+function Nurse:setAnimation(animation, flags)
+  if self:isMidwife() then
+    flags = (flags or 0) + corsixth.require("maternity").uniformFlag(self.world, animation)
+  end
+  return Staff.setAnimation(self, animation, flags)
 end
 
 function Nurse:adviseWrongPersonForThisRoom()
   local room = self:getRoom()
   local room_name = room.room_info.long_name
+  if room.room_info.required_staff and room.room_info.required_staff.Midwife then
+    return Staff.adviseWrongPersonForThisRoom(self)
+  end
   self.hospital:giveAdvice({ _A.staff_place_advice.nurses_cannot_work_in_room:format(room_name) })
 end
 
@@ -54,6 +70,8 @@ function Nurse:afterLoad(old, new)
     self.leave_priority = AnnouncementPriority.High
     self.leave_sounds = {"sack004.wav", "sack005.wav"}
   end
+  -- (The colour of the uniform is not part of a saved game.)
+  if self:isMidwife() then corsixth.require("maternity").setUpUniform(self.world) end
   Staff.afterLoad(self, old, new)
 end
 

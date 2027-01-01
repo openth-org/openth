@@ -97,8 +97,17 @@ function UIHireStaff:UIHireStaff(ui)
   self:makeTooltip(_S.tooltip.hire_staff_window.psychiatrist, 137, 136, 164, 167)
   self:makeTooltip(_S.tooltip.hire_staff_window.researcher, 164, 136, 191, 167)
 
+  self:makeTooltip(_S.tooltip.hire_staff_window.midwife, 107, 134, 227, 164)
+
   self:updateTooltips()
   self:registerKeyHandlers()
+end
+
+--! The midwife shown, or nil: the box of a doctor's qualifications shows it.
+function UIHireStaff:shownMidwife()
+  local pool = self.category == "Nurse" and self.world:staffPool(self.ui.hospital).Nurse
+  local profile = pool and pool[self.current_index]
+  return profile and profile.is_midwife == 1.0 and profile or nil
 end
 
 function UIHireStaff:registerKeyHandlers()
@@ -118,6 +127,10 @@ function UIHireStaff:updateTooltips()
   self.tooltip_regions[4].enabled = cond and cond.is_surgeon >= 1.0
   self.tooltip_regions[5].enabled = cond and cond.is_psychiatrist >= 1.0
   self.tooltip_regions[6].enabled = cond and cond.is_researcher >= 1.0
+  local midwife = self:shownMidwife() ~= nil
+  -- (A window in a save from before the midwives has no tooltip for it.)
+  if self.tooltip_regions[7] then self.tooltip_regions[7].enabled = midwife end
+  self.abilities_blanker.visible = self.category ~= "Doctor" and not midwife
 end
 
 function UIHireStaff:onMouseUp(button, x, y)
@@ -273,6 +286,9 @@ function UIHireStaff:draw(canvas, x, y)
       if profile.is_researcher >= 1.0 then
         self.panel_sprites:draw(canvas, 294, px + 109 * s, py + 27 * s, { scaleFactor = s })
       end
+    elseif self:shownMidwife() then
+      corsixth.require("maternity").drawMidwife(canvas, x + 117 * s, y + 138 * s, s)
+      font:draw(canvas, _S.staff_title.midwife, x + 136 * s, y + 145 * s)
     end
   end
 end
@@ -331,7 +347,6 @@ function UIHireStaff:setCategory(name)
   end
   self.skill_bg_panel.visible = not not name
   self.complete_blanker.visible = not name
-  self.abilities_blanker.visible = name ~= "Doctor"
   self.category = name
   for _, btn in ipairs(self.tabs) do
     local should_be_toggled = btn.on_click_self == name

@@ -245,6 +245,7 @@ local profile_attributes = {
   Psychiatrist = "is_psychiatrist",
   Surgeon = "is_surgeon",
   Researcher = "is_researcher",
+  Midwife = "is_midwife",
 }
 
 -- Given any type of staff criteria (required/maximum), subtract the staff in the room and return the result
@@ -288,7 +289,7 @@ function Room:testStaffCriteria(criteria, extra_humanoid)
     if missing[class] then
       return true
     end
-    if class == "Doctor" then
+    if class == "Doctor" or class == "Nurse" then
       -- check for special proficiencies
       for attribute, profile_attribute in pairs(profile_attributes) do
         if extra_humanoid.profile and extra_humanoid.profile[profile_attribute] == 1.0 and missing[attribute] then
