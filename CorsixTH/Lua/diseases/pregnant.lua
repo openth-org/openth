@@ -50,6 +50,13 @@ disease.diagnosis_rooms = {
   "blood_machine",
 }
 
+-- She is always examined before she is sent to have her baby, in one room of
+-- each of these groups that the hospital has (Patient:getNextCheckUp).
+disease.check_up = {
+  {"general_diag"},
+  {"ultrascan", "scanner"},
+}
+
 -- Treatment rooms are the rooms which must be visited, in the given order, to
 -- cure the disease.
 disease.treatment_rooms = {

@@ -38,6 +38,10 @@ Maternity.BED_ID = "nursery_bed"
 Maternity.RISK, Maternity.RISK_STEP, Maternity.RISK_MIN = 25, 5, 5
 Maternity.MIDWIVES = 2 -- a birth needs them, so that many can always be hired
 
+-- A hospital with a Nursery gets more mothers than others: one new patient in
+-- so many, but not while this many are there for each Nursery.
+Maternity.MOTHER_RATE, Maternity.MOTHERS_AT_ONCE = 5, 3
+
 --! Whether pregnant patients come on the level.
 --!param level_config (table) Map.level_config
 function Maternity.isOn(level_config)
@@ -130,6 +134,29 @@ function Maternity.updateOldResearch(world)
   end
 end
 
+--! Whether the next patient is a mother because the hospital has a Nursery.
+--! Otherwise pregnancy is as likely as every other disease, and with more than
+--! thirty of them a Nursery would stand empty. The first new patient after it
+--! is built is a mother. (She does not wait for the hospital's first visitors,
+--! as visual diseases do, but for the month the level itself may set.)
+--!return (boolean)
+function Maternity.motherComesNext(world, hospital)
+  if not world.available_diseases.pregnant then return false end
+  local from_month = world.map.level_config.visuals_available[Maternity.VISUALS_ID]
+  if from_month and from_month.Value >= world:date():monthOfGame() then return false end
+  local free = 0
+  for _, room in pairs(world.rooms) do
+    if room.room_info.id == Maternity.ROOM_ID and room.hospital == hospital and room.is_active then
+      free = free + Maternity.MOTHERS_AT_ONCE
+    end
+  end
+  if free == 0 then return false end
+  for _, patient in ipairs(hospital.patients) do
+    if patient.disease and patient.disease.id == "pregnant" and not patient.going_home then free = free - 1 end
+  end
+  return free > 0 and (not hospital.had_mother or math.random(1, Maternity.MOTHER_RATE) == 1)
+end
+
 --! Enough of the nurses to be hired are midwives.
 --!param nurses (table) Their profiles.
 function Maternity.ensureMidwives(world, nurses)
@@ -218,11 +245,19 @@ function Maternity.drawMidwife(canvas, x, y, scale, card)
   TheApp.gfx:loadSpriteTable("Bitmap", "nursery", true):draw(canvas, card and 11 or 10, x, y, {scaleFactor = scale})
 end
 
+--! Whether a mother, and so her baby, is dark-skinned.
+function Maternity.isDark(patient)
+  return patient.layers[0] == 8
+end
+
 -- What is seen of a mother's bump lies over her animation as a picture of its
--- own. That is only for show: nothing in the game depends on it.
+-- own, and so does the baby she takes home in a sling. That is only for show:
+-- nothing in the game depends on it.
 
 local carrying = setmetatable({}, {__mode = "k"}) -- the mothers being drawn with one
-local steps_of = {} -- animation -> its frame -> where the bump is in it
+-- What she carries (the script with its steps) -> animation -> its frame ->
+-- where it is in it
+local steps_of = {maternity_bump = {}, maternity_sling = {}}
 
 --! The palette of the bump's pictures: her jacket's own shades, so that the
 --! bump is a part of it (maternity_bump.lua tells its entries).
@@ -254,9 +289,9 @@ function Maternity.bumpPalette(data, clothes, colour)
   return table.concat(entries) .. string.rep("\0", 768 - #entries * 3)
 end
 
-local function findSteps(anims, animation)
+local function findSteps(anims, load, animation)
   local steps, frame = {}, anims:getFirstFrame(animation)
-  for _, run in ipairs(corsixth.require("maternity_bump").steps[animation] or {}) do
+  for _, run in ipairs(corsixth.require(load).steps[animation] or {}) do
     for _ = 1, run[1] do
       if steps[frame] ~= nil then return steps end
       steps[frame] = run[2] > 0 and run
@@ -266,10 +301,13 @@ local function findSteps(anims, animation)
   return steps
 end
 
---! Whether the baby is still to come. (At a false alarm it was only wind.)
-local function isCarrying(patient)
-  return patient.disease and patient.disease.id == "pregnant" and
-      not patient.cured and patient.treatment_effective == nil
+--! What she carries: the baby still to come, or the one she takes home from
+--! its cot. (At a false alarm it was only wind.)
+--!return (string) The script with its steps, or nil
+local function getLoad(patient)
+  if not patient.disease or patient.disease.id ~= "pregnant" then return nil end
+  if patient.treatment_effective == nil then return not patient.cured and "maternity_bump" or nil end
+  return patient.treatment_effective and not patient.user_of and "maternity_sling" or nil
 end
 
 --! Who she is drawn with: in some machines she is part of the doctor's
@@ -298,13 +336,14 @@ local function getBumpTile(shower)
 end
 
 local function updateBump(patient)
-  local shower = patient.tile_x and isCarrying(patient) and getShower(patient)
+  local load = patient.tile_x and getLoad(patient)
+  local shower = load and getShower(patient)
   local step
   if shower and shower.tile_x and shower.animation_idx then
-    local steps = steps_of[shower.animation_idx]
+    local steps = steps_of[load][shower.animation_idx]
     if not steps then
-      steps = findSteps(patient.world.anims, shower.animation_idx)
-      steps_of[shower.animation_idx] = steps
+      steps = findSteps(patient.world.anims, load, shower.animation_idx)
+      steps_of[load][shower.animation_idx] = steps
     end
     step = steps[shower.th:getFrame()]
   end
@@ -316,17 +355,22 @@ local function updateBump(patient)
   end
 
   local picture = step[2]
+  local sling = load == "maternity_sling"
+  if sling and Maternity.isDark(patient) then
+    picture = picture + corsixth.require("maternity_sling").pictures
+  end
   local clothes = patient.layers[1] or 0
   local colour = MultiplayerSession.redrawnShirt(patient)
   local mirrored = flag_isset(shower.animation_flags, DrawFlags.FlipHorizontal)
   local early = flag_isset(shower.animation_flags, DrawFlags.EarlyList)
   local tile_x, tile_y = getBumpTile(shower)
-  if not bump or bump.picture ~= picture or bump.x ~= step[3] or bump.y ~= step[4] or
+  if not bump or bump.load ~= load or bump.picture ~= picture or bump.x ~= step[3] or bump.y ~= step[4] or
       bump.mirrored ~= mirrored or bump.early ~= early or
       bump.clothes ~= clothes or bump.colour ~= colour then
     if bump then bump.list:setTile(nil) end
-    local sheet = TheApp.gfx:loadBump(clothes, colour)
-    bump = {list = TH.spriteList(), picture = picture, x = step[3], y = step[4],
+    local gfx = TheApp.gfx
+    local sheet = sling and gfx:loadSpriteTable("Bitmap", "mother_sling", true) or gfx:loadBump(clothes, colour)
+    bump = {list = TH.spriteList(), load = load, picture = picture, x = step[3], y = step[4],
         mirrored = mirrored, early = early, clothes = clothes, colour = colour}
     bump.list:setSheet(sheet)
     bump.list:append(picture, mirrored and -step[3] - sheet:size(picture) or step[3], step[4])
@@ -342,16 +386,16 @@ local function updateBump(patient)
   bump.list:setPosition(x + dx, y + dy)
 end
 
---! A patient lives on: if it is a mother, draw her with her bump from now on.
+--! A patient lives on: if it is a mother, draw her with what she carries from now on.
 function Maternity.onPatientTick(patient)
-  if patient.bump or isCarrying(patient) then carrying[patient] = true end
+  if patient.bump or getLoad(patient) then carrying[patient] = true end
 end
 
---! Everybody has moved: the bumps follow.
+--! Everybody has moved: the bumps and babies follow.
 function Maternity.updateBumps(world)
   for patient in pairs(carrying) do
     if patient.world == world then updateBump(patient) end
-    if patient.world ~= world or not patient.bump and not isCarrying(patient) or not patient.tile_x then
+    if patient.world ~= world or not patient.bump and not getLoad(patient) or not patient.tile_x then
       carrying[patient] = nil
     end
   end

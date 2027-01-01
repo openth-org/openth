@@ -178,6 +178,7 @@ function NurseryRoom:motherInBed(patient, bed, action)
     end
   elseif stage == "ready" then
     patient:setDynamicInfoText(actions.waiting_for_midwives)
+    if bed.curtain then bed:pullCurtain(false) end -- (the midwives were called away)
     if self:startBirth(patient, bed) then action.birth_stage = "birth" end
   elseif stage == "birth" then
     self:continueBirth(patient, bed, action)
@@ -267,7 +268,12 @@ function NurseryRoom:continueBirth(patient, bed, action)
   local all_there = true
   for _, nurse in ipairs(birth.helpers) do
     if not self.humanoids[nurse] or not isHelping(nurse) then
-      self:openCurtain(bed)
+      self:showHelpers(bed)
+      if action.remaining_work <= 0 then -- (only the curtain was left to do)
+        bed:setCurtain(false)
+        self:finishBirth(patient, bed, action)
+        return
+      end
       self:endBirth()
       action.birth_stage = "ready"
       return
@@ -276,9 +282,13 @@ function NurseryRoom:continueBirth(patient, bed, action)
   end
   if not all_there then return end
 
+  if action.remaining_work <= 0 then
+    if bed:pullCurtain(false) then self:finishBirth(patient, bed, action) end
+    return
+  end
   local actions = _S.dynamic_info.patient.actions
-  if not bed.curtain then
-    bed:setCurtain(true)
+  if not bed:isCurtainClosed() then
+    if not bed:pullCurtain(true) then return end
     for _, nurse in ipairs(birth.helpers) do nurse.th:makeInvisible() end
   end
   local emergency = self.emergency
@@ -312,14 +322,20 @@ function NurseryRoom:continueBirth(patient, bed, action)
     end
     return
   end
-
-  self:openCurtain(bed)
+  -- It is over, and the curtain is folded back from now on.
+  self:showHelpers(bed)
+  if emergency then emergency.closed = true end -- (the surgeon goes a little later)
   -- (Decided before she gets up, so that the cot shows it; Patient:treatDisease uses it.
   -- Not yet decided halfway in a save from before the surgeons.)
   if action.baby == nil then action.baby = patient:isTreatmentEffective() end
   patient.treatment_effective = action.baby
+  if action.baby then bed:setCot("baby", patient) end
+end
+
+--! The curtain is open again: there is a baby, or it was a false alarm.
+function NurseryRoom:finishBirth(patient, bed, action)
+  local actions = _S.dynamic_info.patient.actions
   if patient.treatment_effective then
-    bed:setCot("baby")
     bed:showBaby()
     patient:setDynamicInfoText(actions.with_baby)
   else
@@ -327,7 +343,6 @@ function NurseryRoom:continueBirth(patient, bed, action)
     patient:setDynamicInfoText(actions.false_alarm)
   end
   self:endBirth()
-  if emergency then emergency.closed = true end -- (the surgeon goes a little later)
   action.birth_stage = "rest"
   action.remaining_work = REST_WORK
 end
@@ -388,7 +403,7 @@ function NurseryRoom:waitForSurgeon(action)
     if emergency.time_left % BUSY_EVERY == 0 then
       self:lookForSurgeon()
       bed:setAlarm(true)
-      if bed.curtain then
+      if bed:isCurtainClosed() then
         bed:setCurtain(true)
         bed:showBusy()
       end
@@ -411,10 +426,10 @@ function NurseryRoom:surgeonAtBed()
   end
 end
 
---! Open the curtain: a surgeon behind it is seen again, in green.
---! (The nurses are when they go on, AssistBirthAction.)
-function NurseryRoom:openCurtain(bed)
-  bed:setCurtain(false)
+--! Those behind the curtain are seen again before it is folded back: a
+--! surgeon in green, and the nurses who did not go (AssistBirthAction).
+function NurseryRoom:showHelpers(bed)
+  for _, nurse in ipairs(self.birth and self.birth.helpers or {}) do nurse.th:makeVisible() end
   local surgeon = self:surgeonAtBed()
   if surgeon and self.emergency.bed == bed then surgeon.th:makeVisible() end
 end

@@ -91,8 +91,11 @@ object.orientations = {
 }
 
 -- The pictures in the sheet, with their place from the top corner of a tile.
-local COT = {empty = 1, baby = 2, x = -24, y = -22, width = 48}
+local COT = {empty = 1, baby = 2, dark_baby = 23, x = -24, y = -22, width = 48}
 local CURTAIN = {first = 3, last = 5, x = -67, y = -75}
+-- On its way round the bed, from its two ends to the corner: each picture is
+-- there for some rounds of the mother's animation.
+local PULLED = {first = 12, count = 11, rounds = 4}
 local STAR, PUFF, HEART = 6, 7, 8
 local ALARM = {sprite = 9, x = -13, y = -116}
 
@@ -137,7 +140,7 @@ local NurseryBed = _G["NurseryBed"] ---@type NurseryBed
 
 function NurseryBed:NurseryBed(...)
   self.cot = "empty" -- "empty" or "baby"
-  self.curtain = false -- false, or the picture of the closed curtain shown now
+  self.curtain = false -- false, or the picture of the curtain shown now
   self.alarm = false -- false, or how high the sign "a surgeon is needed" is now
   self:Object(...)
 end
@@ -159,7 +162,7 @@ function NurseryBed:updateExtras()
   local map = self.world.map.th
   local cot_x, cot_y = self:getPartTile("cot")
   local front_x, front_y = self:getPartTile("front")
-  self.cot_sprite = newCot(self.cot, self.direction)
+  self.cot_sprite = newCot(self.cot == "baby" and self.dark_baby and "dark_baby" or self.cot, self.direction)
   if self.curtain then
     self.curtain_sprite = newSprite(self.curtain, CURTAIN.x, CURTAIN.y)
     self.curtain_sprite:setTile(map, front_x, front_y, DrawingLayers.MachineSmoke)
@@ -192,13 +195,40 @@ function NurseryBed:setInvisible(invisible)
 end
 
 --!param state (string) "empty" or "baby"
-function NurseryBed:setCot(state)
+--!param mother (Patient) The baby's mother, or nil
+function NurseryBed:setCot(state, mother)
   if self.cot == state then return end
   self.cot = state
+  self.dark_baby = mother and corsixth.require("maternity").isDark(mother)
   self:updateExtras()
 end
 
---! Close or open the curtain round the bed; closing it again moves its folds.
+--! Whether the curtain is all the way round the bed.
+function NurseryBed:isCurtainClosed()
+  return self.curtain and self.curtain <= CURTAIN.last
+end
+
+--! Pull the curtain a little further round the bed, or fold it back.
+--!param closing (boolean)
+--!return (boolean) Whether that is done: it is closed, or gone.
+function NurseryBed:pullCurtain(closing)
+  local most = PULLED.count * PULLED.rounds
+  local pulled = self:isCurtainClosed() and most + 1 or self.curtain and self.curtain_pulled or 0
+  pulled = pulled + (closing and 1 or -1)
+  if pulled > most or pulled <= 0 then
+    if not closing or not self:isCurtainClosed() then self:setCurtain(closing) end
+    return true
+  end
+  self.curtain_pulled = pulled
+  local sprite = PULLED.first + math.ceil(pulled / PULLED.rounds) - 1
+  if self.curtain ~= sprite then
+    self.curtain = sprite
+    self:updateExtras()
+  end
+  return false
+end
+
+--! Close or open the curtain round the bed at once; closing it again moves its folds.
 function NurseryBed:setCurtain(closed)
   local sprite = false
   if closed then

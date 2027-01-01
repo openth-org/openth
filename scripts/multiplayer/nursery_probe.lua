@@ -113,14 +113,39 @@ end
 
 --! Her bump is seen until the baby is there, and nothing of it stays behind.
 local function checkBump(mother, seen, why)
-  check((mother.bump ~= nil) == seen, (seen and "no bump " or "still a bump ") .. why)
+  check((mother.bump ~= nil and mother.bump.load == "maternity_bump") == seen,
+      (seen and "no bump " or "still a bump ") .. why)
+end
+
+--! She walks home with her baby in a sling, or without one.
+local function checkSling(mother, seen, why)
+  local found = false
+  for _ = 1, 150 do
+    TheApp:onTick()
+    if mother.bump and mother.bump.load == "maternity_sling" then found = true end
+  end
+  check(found == seen, (seen and "no baby in a sling " or "a baby in a sling ") .. why)
 end
 
 local function closedCurtain(mother)
   watched = mother
   return tickUntil("the curtain", 20000, function()
-    return stage(mother) == "birth" and bedOf(mother) and bedOf(mother).curtain and bedOf(mother)
+    return stage(mother) == "birth" and bedOf(mother) and bedOf(mother):isCurtainClosed() and bedOf(mother)
   end)
+end
+
+--! The curtain is pulled, or folded back, picture by picture.
+local function pulledCurtain(bed, closing)
+  local pictures, last = 0, nil
+  tickUntil(closing and "the curtain to be pulled" or "the curtain to be folded back", 20000, function()
+    if bed.curtain and not bed:isCurtainClosed() and bed.curtain ~= last then
+      check(not last or (bed.curtain > last) == closing, "the curtain goes the wrong way")
+      pictures, last = pictures + 1, bed.curtain
+    end
+    if closing then return bed:isCurtainClosed() end
+    return not bed.curtain
+  end)
+  check(pictures == 11, "the curtain moved in " .. pictures .. " pictures")
 end
 
 local function allNursesSeen(why)
@@ -281,6 +306,7 @@ local function surgeonBirths(x0, y0)
       "a birth without a surgeon is not counted as not cured")
   check(casebook.reputation_account.credit == credit - 1, "the reputation does not suffer")
   checkBump(mother, false, "after a birth without a surgeon")
+  checkSling(mother, true, "after a birth without a surgeon")
 
   -- A surgeon is called from the corridor.
   local surgeon = newSurgeon(x0 + 1, y0 + 4)
@@ -440,11 +466,13 @@ local ok, err = pcall(function()
     return room.birth and room.birth.helpers[1]:getCurrentAction().name == "assist_birth"
   end)
   shot("3-nurses")
-  local bed = closedCurtain(first)
+  local bed = bedOf(first)
+  pulledCurtain(bed, true)
   for _ = 1, 40 do TheApp:onTick() end
   shot("4-curtain")
   first.diagnosis_progress = 1.2 -- (a sure success)
   tickUntil("the baby", 5000, function() return bed.cot == "baby" end)
+  pulledCurtain(bed, false)
   allNursesSeen("after a birth")
   for _ = 1, 8 do TheApp:onTick() end
   checkBump(first, false, "after the birth")
@@ -454,6 +482,7 @@ local ok, err = pcall(function()
   tickUntil("the mother going home", 5000, function() return first.going_home end)
   check(first.cured and hospital.num_cured > cured, "the mother is not cured")
   check(bed.cot == "empty" and not bed.curtain, "the cot is not free again")
+  checkSling(first, true, "after a birth")
   print(("home after %s to %s, paid %d"):format(date0:tostring(), world:date():tostring(), casebook.money_earned - earned) ..
       (first.insurance_company and " (insured)" or ""))
 
@@ -466,7 +495,7 @@ local ok, err = pcall(function()
   for _ = 1, 30 do TheApp:onTick() end
   check(not room.birth or room.birth.helpers[1] ~= nurse and room.birth.helpers[2] ~= nurse,
       "the birth goes on with the nurse in the player's hand")
-  check(room.birth or not bed.curtain, "the curtain stays closed without a birth")
+  check(room.birth or not bed:isCurtainClosed(), "the curtain stays closed without a birth")
   local hand = world.ui:getWindow(UIPlaceStaff)
   check(hand, "the nurse is not in the player's hand")
   hand.tile_x, hand.tile_y = x0 + 1, y0 + 4
@@ -493,6 +522,19 @@ local ok, err = pcall(function()
   checkBump(second, true, "after loading")
   shot("6-loaded")
   second.diagnosis_progress = 1.2
+  tickUntil("the second baby", 20000, function() return bedOf(second).cot == "baby" end)
+  for _ = 1, 40 do TheApp:onTick() end
+  check(bedOf(second).curtain and not bedOf(second):isCurtainClosed(), "the curtain is not being folded back")
+  -- Saved and loaded again while it is folded back.
+  for i, e in ipairs(world.entities) do if e == second then id = i end end
+  world.spawnPatient = nil
+  SaveGameFile(path)
+  LoadGameFile(path)
+  world = TheApp.world
+  hospital = world.hospitals[1]
+  world.spawnPatient = function() end
+  second = world.entities[id]
+  for _, r in pairs(world.rooms) do if r.room_info.id == "nursery" then room = r end end
   tickUntil("the second mother going home", 20000, function() return second.going_home end)
   check(second.cured, "the second mother is not cured")
 
@@ -503,6 +545,7 @@ local ok, err = pcall(function()
   third.isTreatmentEffective = function() return false end
   tickUntil("the false alarm", 20000, function() return third.going_home end)
   checkBump(third, false, "after a false alarm")
+  checkSling(third, false, "after a false alarm")
   check(hospital.num_deaths == deaths and not third.cured and hospital.not_cured == not_cured + 1,
       "a false alarm is not counted as not cured")
 

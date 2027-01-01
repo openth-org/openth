@@ -208,7 +208,7 @@ function GPRoom:sendPatientToNextDiagnosisRoom(patient)
     patient:setDynamicInfoText(_S.dynamic_info.patient.actions.no_diagnoses_available)
   else
     self.staff_member:setMood("reflexion", "activate") -- Show the uncertainty mood over the doctor
-    local next_room_id = math.random(1, #patient.available_diagnosis_rooms)
+    local next_room_id = patient:getNextCheckUp() or math.random(1, #patient.available_diagnosis_rooms)
     local next_room = patient.available_diagnosis_rooms[next_room_id]
     if patient:agreesToPay("diag_" .. next_room) then
       patient:queueAction(SeekRoomAction(next_room):setDiagnosisRoom(next_room_id))

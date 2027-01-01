@@ -251,6 +251,27 @@ function Patient:completeDiagnosticStep(room)
     diagnosis_bonus = (attn_detail + 0.4) * skill
   end
   self:modifyDiagnosisProgress(diagnosis_base + (diagnosis_bonus * multiplier))
+  -- (No diagnosis is certain before the last check-up.)
+  if self.diagnosis_progress > 0.9 and self:getNextCheckUp() then self.diagnosis_progress = 0.9 end
+end
+
+--! The next check-up of a disease that always needs some (disease.check_up),
+--! in the best room of its group that the hospital has.
+--!return (integer) The room's place in available_diagnosis_rooms, or nil
+function Patient:getNextCheckUp()
+  for _, group in ipairs(self.disease.check_up or {}) do
+    local to_visit = {}
+    for i, id in ipairs(self.available_diagnosis_rooms) do to_visit[id] = i end
+    local done, place = false, nil
+    for _, id in ipairs(group) do
+      if not to_visit[id] then
+        done = true
+      elseif not place and self.world:findRoomNear(self, id, nil, "advanced") then
+        place = to_visit[id]
+      end
+    end
+    if place and not done then return place end
+  end
 end
 
 --! Sets the hospital for the patient - additionally removing them from a

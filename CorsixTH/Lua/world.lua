@@ -664,6 +664,7 @@ function World:spawnPatient(hospital)
   patient:setDisease(disease)
   patient:setNextAction(SpawnAction("spawn", spawn_point))
   patient:setHospital(hospital)
+  if disease.id == "pregnant" then hospital.had_mother = true end
   return patient
 end
 
@@ -4579,6 +4580,9 @@ end
 function World:getNewPatientDisease(hospital)
   -- Construct disease, take a random guess first, as a quick clear-sky attempt.
   hospital = hospital or self:getLocalPlayerHospital()
+  if corsixth.require("maternity").motherComesNext(self, hospital) then
+    return self.available_diseases.pregnant
+  end
   local disease = self.available_diseases[math.random(1, #self.available_diseases)]
   if not isDiseaseUsableForNewPatient(self, disease, hospital) then
     -- Lucky shot failed, do a proper calculation.

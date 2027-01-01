@@ -35,10 +35,15 @@ require("rooms/nursery")
 require("entity")
 require("entities.humanoid")
 require("entities.humanoids.staff.nurse")
+require("entities.humanoids.patient")
 require("staff_profile")
+require("entities.object")
+require("objects/nursery_bed")
 local Maternity = require("maternity")
 require("mp_session")
 local NurseryRoom = _G["NurseryRoom"]
+local NurseryBed = _G["NurseryBed"]
+local Nurse, Patient, Room, StaffProfile = _G["Nurse"], _G["Patient"], _G["Room"], _G["StaffProfile"]
 
 describe("Pregnancy on a level", function()
   local function config(value, price)
@@ -99,6 +104,8 @@ describe("Nursery", function()
     bed = {cot = "empty", curtain = false, alarm = false}
     function bed:setAlarm(on) self.alarm = on end
     function bed:setCurtain(closed) self.curtain = closed end
+    function bed:isCurtainClosed() return self.curtain end
+    function bed:pullCurtain(closing) self.curtain = closing; return true end
     function bed:setCot(state) self.cot = state end
     function bed:showBusy() end
     function bed:showBaby() self.shown = "baby" end
@@ -137,8 +144,13 @@ describe("Nursery", function()
     assert.is_true(bed.curtain)
     assert.is_false(nurses[1].seen)
     birthFor(59)
-    assert.are.equal("rest", action.birth_stage)
+    assert.is_true(bed.curtain) -- (they are seen again, and fold it back)
+    assert.is_true(nurses[1].seen and nurses[2].seen)
     assert.are.equal("baby", bed.cot)
+    assert.is_nil(bed.shown)
+    birthFor(1)
+    assert.are.equal("rest", action.birth_stage)
+    assert.are.equal("baby", bed.shown)
     assert.is_true(mother.treatment_effective)
     assert.is_false(bed.curtain)
     assert.is_true(nurses[1].seen and nurses[2].seen)
@@ -152,7 +164,7 @@ describe("Nursery", function()
     mother.isTreatmentEffective = function() return false end
     birthFor(3)
     arrive()
-    birthFor(60)
+    birthFor(61)
     assert.are.equal("rest", action.birth_stage)
     assert.are.equal("empty", bed.cot)
     assert.are.equal("false alarm", bed.shown)
@@ -163,7 +175,7 @@ describe("Nursery", function()
     action.birth_stage, action.remaining_work = "ready", 10
     birthFor(1)
     arrive()
-    birthFor(10)
+    birthFor(11)
     assert.are.equal("baby", bed.cot)
     assert.is_true(mother.treatment_effective)
   end)
@@ -191,9 +203,21 @@ describe("Nursery", function()
     birthFor(1)
     assert.are.equal("ready", action.birth_stage)
     assert.are.equal(left, action.remaining_work)
-    assert.is_false(bed.curtain)
     assert.is_nil(room.birth)
+    birthFor(1)
+    assert.is_false(bed.curtain)
     assert.is_true(nurses[2].seen)
+  end)
+
+  it("is over when a nurse is called away while the curtain is folded back", function()
+    birthFor(3)
+    arrive()
+    birthFor(60)
+    nurses[1].action_queue = {{name = "pickup"}}
+    birthFor(1)
+    assert.are.equal("rest", action.birth_stage)
+    assert.are.equal("baby", bed.shown)
+    assert.is_false(bed.curtain)
   end)
 
   it("lets a nurse rest with mothers in bed, but not during a birth", function()
@@ -248,6 +272,8 @@ describe("A complicated birth", function()
     bed = {cot = "empty", curtain = false, alarm = false}
     function bed:setAlarm(on) self.alarm = on end
     function bed:setCurtain(closed) self.curtain = closed end
+    function bed:isCurtainClosed() return self.curtain end
+    function bed:pullCurtain(closing) self.curtain = closing; return true end
     function bed:setCot(state) self.cot = state end
     function bed:showBusy() end
     function bed:showBaby() end
@@ -303,7 +329,7 @@ describe("A complicated birth", function()
     assert.is_false(bed.alarm)
     assert.is_false(surgeon.seen)
     assert.are.equal("Surgeon", surgeon.kind)
-    rounds(29)
+    rounds(30)
     assert.are.equal("baby", bed.cot)
     assert.is_true(surgeon.seen)
     assert.is_nil(mother.unattended_birth)
@@ -359,7 +385,7 @@ describe("A complicated birth", function()
 
   it("is no more than a false alarm when there is no baby", function()
     mother.isTreatmentEffective = function() return false end
-    rounds(61)
+    rounds(62)
     assert.is_nil(room.emergency)
     assert.are.equal("rest", action.birth_stage)
     assert.are.equal("empty", bed.cot)
@@ -390,6 +416,18 @@ describe("A mother's bump", function()
     end
   end)
 
+  it("gives way to a baby in a sling, light or dark", function()
+    local sling = require("maternity_sling")
+    local tab = assert(io.open("../Bitmap/mother_sling.tab", "rb"))
+    assert.are.equal(2 * sling.pictures, tab:seek("end") / 6 - 1)
+    tab:close()
+    for animation, runs in pairs(sling.steps) do
+      for _, run in ipairs(runs) do
+        assert.is_true(run[1] > 0 and run[2] <= sling.pictures, "animation " .. animation)
+      end
+    end
+  end)
+
   it("has the colours of her jacket, also those of multiplayer", function()
     local greys = {} -- a game palette of greys, 0 to 63
     for i = 0, 255 do greys[i + 1] = string.rep(string.char(math.floor(i / 4)), 3) end
@@ -413,7 +451,108 @@ describe("A mother's bump", function()
   end)
 end)
 
-local Nurse, Room, StaffProfile = _G["Nurse"], _G["Room"], _G["StaffProfile"]
+describe("The curtain of a bed", function()
+  local bed, pictures
+  before_each(function()
+    pictures = {}
+    bed = setmetatable({curtain = false, updateExtras = function(self) pictures[#pictures + 1] = self.curtain end},
+        {__index = NurseryBed})
+  end)
+
+  it("is pulled round it, and folded back", function()
+    local rounds = 1
+    while not bed:pullCurtain(true) do rounds = rounds + 1 end
+    assert.are.equal(45, rounds)
+    assert.is_true(bed:isCurtainClosed())
+    assert.are.same({12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 3}, pictures)
+    bed:setCurtain(true)
+    assert.are.equal(4, bed.curtain)
+    rounds, pictures = 1, {}
+    while not bed:pullCurtain(false) do rounds = rounds + 1 end
+    assert.are.equal(45, rounds)
+    assert.are.same({22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, false}, pictures)
+    assert.is_true(bed:pullCurtain(false))
+  end)
+
+  it("can change its way", function()
+    for _ = 1, 10 do bed:pullCurtain(true) end
+    for _ = 1, 9 do assert.is_false(bed:pullCurtain(false)) end
+    assert.is_true(bed:pullCurtain(false))
+    assert.is_false(bed.curtain)
+  end)
+end)
+
+describe("Check-ups of a mother", function()
+  local mother, built
+  before_each(function()
+    built = {}
+    mother = setmetatable({available_diagnosis_rooms = {"general_diag", "scanner", "ultrascan", "blood_machine"},
+        disease = require("diseases/pregnant"),
+        world = {findRoomNear = function(_, _, id) return built[id] end}}, {__index = Patient})
+  end)
+  local function visit(place) return table.remove(mother.available_diagnosis_rooms, place) end
+
+  it("are a general diagnosis and one scan", function()
+    built.general_diag, built.scanner, built.ultrascan, built.blood_machine = true, true, true, true
+    assert.are.equal("general_diag", visit(mother:getNextCheckUp()))
+    assert.are.equal("ultrascan", visit(mother:getNextCheckUp()))
+    assert.is_nil(mother:getNextCheckUp())
+  end)
+
+  it("are only in the rooms there are", function()
+    assert.is_nil(mother:getNextCheckUp())
+    built.scanner = true
+    assert.are.equal("scanner", visit(mother:getNextCheckUp()))
+    assert.is_nil(mother:getNextCheckUp())
+    mother.disease = {}
+    assert.is_nil(mother:getNextCheckUp())
+  end)
+end)
+
+describe("Mothers", function()
+  local world, hospital, nursery
+  before_each(function()
+    hospital = {patients = {}}
+    nursery = {room_info = {id = "nursery"}, hospital = hospital, is_active = true}
+    world = {available_diseases = {pregnant = {}}, rooms = {nursery},
+        map = {level_config = {visuals_available = {[12] = {Value = 0}}}},
+        date = function() return {monthOfGame = function() return 3 end} end}
+  end)
+  local function often(n)
+    local count = 0
+    for _ = 1, n do
+      if Maternity.motherComesNext(world, hospital) then count = count + 1 end
+    end
+    return count
+  end
+
+  it("come to a hospital with an open Nursery, at once and then often", function()
+    assert.are.equal(20, often(20))
+    hospital.had_mother = true
+    local count = often(4000)
+    assert.is_true(count > 680 and count < 920)
+  end)
+
+  it("are no more than others without one", function()
+    nursery.is_active = false
+    assert.are.equal(0, often(100))
+    nursery.is_active, nursery.hospital = true, {}
+    assert.are.equal(0, often(100))
+    nursery.hospital, world.available_diseases = hospital, {}
+    assert.are.equal(0, often(100))
+    world.available_diseases = {pregnant = {}}
+    world.map.level_config.visuals_available[12].Value = 3 -- (from the fourth month)
+    assert.are.equal(0, often(100))
+  end)
+
+  it("do not crowd the Nursery", function()
+    for i = 1, 3 do hospital.patients[i] = {disease = {id = "pregnant"}} end
+    hospital.patients[4] = {disease = {id = "gut_rot"}}
+    assert.are.equal(0, often(100))
+    hospital.patients[1].going_home = true
+    assert.are.equal(20, often(20))
+  end)
+end)
 
 describe("Midwives", function()
   local world

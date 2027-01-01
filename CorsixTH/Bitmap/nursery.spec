@@ -11,6 +11,18 @@ local SPEC = {
     "nursery_alarm.bmp",
     "nursery_midwife.bmp", -- (Maternity.drawMidwife)
     "nursery_midwife_card.bmp",
+    "nursery_curtain_pull_1.bmp", -- (pulled round the bed, or folded back)
+    "nursery_curtain_pull_2.bmp",
+    "nursery_curtain_pull_3.bmp",
+    "nursery_curtain_pull_4.bmp",
+    "nursery_curtain_pull_5.bmp",
+    "nursery_curtain_pull_6.bmp",
+    "nursery_curtain_pull_7.bmp",
+    "nursery_curtain_pull_8.bmp",
+    "nursery_curtain_pull_9.bmp",
+    "nursery_curtain_pull_10.bmp",
+    "nursery_curtain_pull_11.bmp",
+    "nursery_cot_baby_dark.bmp",
   },
 
   -- Palette options
