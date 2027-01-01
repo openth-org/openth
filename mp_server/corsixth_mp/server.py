@@ -166,7 +166,7 @@ KEEP_PLACES = os.environ.get("CORSIXTH_MP_KEEP_PLACES", "1") != "0"
 # every player from the host's game).
 OWNER_SEATS_ALL = os.environ.get("CORSIXTH_MP_OWNER_SEATS", "0") == "1"
 # The speed a game starts at (pacing.start_speed: Slower unless set; the test
-# scripts' servers start at Normal).
+# scripts' servers start at Max speed, a step an hour).
 START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPEED)
 # The game options the room owner may set (OPTION <name>=<value>): land
 # auctions (1 plots near other hospitals, 2 every plot, 0 off), dirty tricks

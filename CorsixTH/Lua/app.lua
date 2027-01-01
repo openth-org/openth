@@ -32,8 +32,8 @@ local SDL = require("sdl")
 -- and add compatibility code in afterLoad functions
 -- Recommended: Also replace/Update the summary comment
 
--- Vaccinate walking patients; drop the mark on patients leaving
-local SAVEGAME_VERSION = 272
+-- Normal, Max speed and And then some more are slower (OpenTH issue 10)
+local SAVEGAME_VERSION = 273
 
 --- Controls the main CorsixTH application
 class "App"

@@ -295,7 +295,9 @@ local function run()
   local hour, first_mismatch, compared, reports_closed = 0, nil, 0, 0
   local level_ended, peer_ended
   local pending, seq, issued, applied, rejected = {}, 0, 0, 0, 0
-  for i = 1, callbacks do
+  -- (MP_CALLBACKS counts game hours at this speed: the fastest one took a tick
+  -- an hour, and takes two since it became slower.)
+  for i = 1, callbacks * world.tick_rate do
     tick_no = i
     TheApp:onTick()
     if TheApp.world ~= world then

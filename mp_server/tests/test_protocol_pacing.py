@@ -37,7 +37,7 @@ def test_game_line_helpers():
 
 
 def test_pacing_loopback():
-    # Delay 2 leaves one step (18 ms at the fastest speed) for the network:
+    # Delay 2 leaves one step (36 ms at the fastest speed) for the network:
     # enough on a loopback connection.
     p = pacing.recommend([1.0, 1.0])
     assert p.delay == 2 and p.max_speed == "And then some more"
@@ -45,18 +45,28 @@ def test_pacing_loopback():
 
 def test_pacing_internet_needs_more_delay():
     # Two players with 40 ms round trips: 40 ms one way through the relay.
-    # Normal would fit with delay 2, but delay 3 allows Max speed.
+    # Max speed would fit with delay 2, but delay 3 allows the fastest.
     p = pacing.recommend([40.0, 40.0])
     assert pacing.speed_ok(54, 2, p.one_way_ms)
     assert not pacing.speed_ok(36, 2, p.one_way_ms)
-    assert p.delay == 3 and p.max_speed == "Max speed"
+    assert p.delay == 3 and p.max_speed == "And then some more"
 
 
-def test_pacing_helsinki_jitter_keeps_max_speed():
+def test_pacing_normal_steps_like_max_speed():
+    # Normal is two steps of 54 ms an hour (World:_mpTick), so it needs the
+    # same connection as Max speed, and a click is as quick at both.
+    for rtt in range(0, 600, 5):
+        p = pacing.recommend([float(rtt), float(rtt)])
+        assert p.max_speed != "Normal"
+        if p.max_speed == "Max speed":
+            assert p.command_latency_ms["Normal"] == p.command_latency_ms["Max speed"] == p.delay * 54
+
+
+def test_pacing_helsinki_jitter_keeps_the_fastest_speed():
     # Pings seen from Prague to Helsinki: about 40 ms with some spread.
     rtts = [pacing.effective_rtt([38, 43, 41, 52, 40]), pacing.effective_rtt([36, 39, 44, 39, 37])]
     p = pacing.recommend(rtts)
-    assert p.delay == 3 and p.max_speed == "Max speed"
+    assert p.delay == 3 and p.max_speed == "And then some more"
 
 
 def test_pacing_slow_link_caps_speed():
