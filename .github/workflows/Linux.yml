@@ -183,6 +183,10 @@ jobs:
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
+        with:
+          # Only the one in the root: android/deps has its own, and the action
+          # finds no baseline when its search matches more than one file.
+          vcpkgConfigurationJsonGlob: 'vcpkg-configuration.json'
 
       # (lpeg's own site may not answer: the same tarball from a mirror, checked.)
       - name: lpeg source for vcpkg
