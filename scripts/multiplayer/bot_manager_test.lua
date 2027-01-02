@@ -1114,7 +1114,92 @@ do
   p.mp_in_transit = nil
   m.referrals = {[5] = {patient = p, to = 2, day = 1, seen = true}}
   m:checkReferrals({day = 8, hosp = hosp})
-  eq(m.refer_refused[2], true, "still here: a no")
+  eq(m.refer_refused[2], 8, "still here: a no")
+
+  -- How often a patient is referred: every 14 days and never again to one who
+  -- said no; in SPECIALISTS every 3 days, and again a month after a no.
+  local saved_session, saved_role = rawget(_G, "MultiplayerSession"), M.hasRole
+  rawset(_G, "MultiplayerSession", {referable = function() return true end})
+  local ally = {name = "B", countRoomOfType = function() return 1 end}
+  local rw = {ui = {hospital = hosp}, hospitals = {hosp, ally}, mp_coop = {players = 2},
+      mpMayTrade = function() return true end, mpRivals = function() return false end}
+  local r = setmetatable({bot = {world = rw}, refer_refused = {}, referred_day = {}, last_referral = 10}, {__index = M})
+  local function target(n) return (r:referTarget({mp_id = 1}, {"nursery"}, n)) end
+  M.hasRole = function() return false end
+  eq(target(13), nil, "3 days after the last one: not yet")
+  eq(target(24), ally, "14 days after: again")
+  M.hasRole = function() return true end
+  eq(target(12), nil, "SPECIALISTS, 2 days after: not yet")
+  eq(select(3, r:referTarget({mp_id = 1}, {"nursery"}, 12)), true, "the patient waits for it")
+  eq(target(13), ally, "SPECIALISTS, 3 days after: again")
+  -- The fax of such a patient stays open, and is answered with the referral.
+  local told, today = {}, 12
+  local icon = {hospital = hosp, mp_id = 77, type = "information", owner = {mp_id = 1,
+      disease = {treatment_rooms = {"nursery"}}}, message = {choices = {{choice = "send_home"}, {choice = "wait"}}}}
+  rw.ui.bottom_panel = {allMessageIcons = function() return {icon} end}
+  r.answered, r.demand, r.referrals, r.research_need, r.rand = {}, {}, {}, {}, function() return 0 end
+  r.available = function() return false end
+  r.note = function() end
+  r.issue = function(_, c) told[#told + 1] = c.kind .. ":" .. tostring(c.to or c.choice) return true end
+  r.bot.say = function(_, _, _, _, fn) fn() end
+  hosp.room_discoveries = {}
+  local function answer() r:answerFaxes({day = today, hosp = hosp, rooms = {}, balance = 50000}) end
+  answer()
+  eq(#told, 0, "2 days after the last referral: the fax waits")
+  today = 13
+  answer()
+  eq(table.concat(told, " "), "offer_patient:2 fax_choice:2", "a day later: referred, and the patient stays")
+  r.last_referral, r.answered, told, today = 10, {}, {}, 12
+  M.hasRole = function() return false end
+  answer()
+  eq(table.concat(told, " "), "fax_choice:1", "elsewhere: home")
+  M.hasRole = function() return true end
+  r.last_referral = 10
+  r.refer_refused[2] = 20
+  eq(target(49), nil, "SPECIALISTS, 29 days after a no: not yet")
+  eq(target(50), ally, "SPECIALISTS, 30 days after a no: asked again")
+  M.hasRole = function() return false end
+  eq(target(400), nil, "elsewhere never again")
+  M.hasRole = saved_role
+  rawset(_G, "MultiplayerSession", saved_session)
+
+  -- Midwives in trades: a team mate asks for one.
+  rawset(_G, "TheApp", {rooms = {nursery.room_info}})
+  w.rooms, w.ui = {nursery}, {hospital = hosp}
+  local ann = {mp_id = 21, hospital = hosp, humanoid_class = "Nurse", profile = {is_midwife = 1.0, skill = 0.1,
+      getFullName = function() return "A" end}}
+  ann.fulfillsCriterion = function(_, cat) return cat == "Nurse" or cat == "Midwife" end
+  local bob = {mp_id = 22, hospital = hosp, humanoid_class = "Nurse", profile = {skill = 0.9,
+      getFullName = function() return "B" end}}
+  bob.fulfillsCriterion = function(_, cat) return cat == "Nurse" end
+  hosp.staff, hosp.balance = {ann, bob}, 50000
+  function w.getEntityById(_, id) return id == 21 and ann or bob end
+  local on_list = false
+  local t = setmetatable({bot = {world = w, gameDay = function() return 100 end, canHire = function() return on_list end,
+      peopleOfHospital = function() return {}, {} end},
+      asked_staff = {}, blocked_spec = {}, gave = {}, note = function() end}, {__index = M})
+  count = {Nurse = 3, Midwife = 2}
+  eq(t:staffAskAnswer({entity = 21, cat = "Midwife"}), false, "its two midwives are kept")
+  eq(t:staffAskAnswer({entity = 21, cat = "Nurse"}), false, "nor does one go as a nurse")
+  eq(t:staffAskAnswer({entity = 22, cat = "Nurse"}), true, "the third nurse goes")
+  on_list = true
+  eq(t:staffAskAnswer({entity = 21, cat = "Midwife"}), true, "another midwife on the list: sent")
+  count = {Nurse = 3, Midwife = 3}
+  on_list = false
+  eq(t:staffAskAnswer({entity = 21, cat = "Midwife"}), true, "a third midwife goes")
+  -- A nurse promised to a team mate: not a midwife its Nursery needs.
+  local offered
+  t.issue = function(_, c) offered = c.staff return true end
+  count = {Nurse = 3, Midwife = 2}
+  t.hire_for = {Nurse = {index = 2, until_day = 200}}
+  t:sendAskedStaff({day = 100, hosp = hosp})
+  eq(offered, 22, "the other nurse, though more skilled")
+  -- A Nursery short of a midwife is lent one, as a theatre a surgeon.
+  local lacks = t:lackedStaff({hosp = hosp, day = 100, short = {{room = "nursery", cat = "Midwife", need = 2, have = 1,
+      built = true, building = false}, {room = "ward", cat = "Nurse", need = 1, have = 0, built = true, building = false}}})
+  eq(#lacks, 1, "asked for: one kind")
+  eq(lacks[1].cat, "Midwife", "the midwife, not the nurse")
+  rawset(_G, "TheApp", saved)
 end
 print("nursery ok")
 

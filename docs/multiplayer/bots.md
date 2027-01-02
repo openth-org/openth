@@ -223,7 +223,12 @@ best project it can afford is done, one every one to four game days.
   midwife. With no operating theatre it keeps one surgeon for the births with
   complications. A birth that has waited 2 days for a surgeon gets one who is
   free, after 5 days one from another room or a break, never from a theatre
-  with patients (`M:birthSurgeons`). Allies lend no midwives.
+  with patients (`M:birthSurgeons`). Midwives are lent, asked for and sold as
+  specialists are; a midwife its Nursery needs is not sent as a nurse.
+- **Referrals in SPECIALISTS** (Jan, 2027-01-02): one every 3 days instead of
+  14 (`REFER_GAP_SPECIALISTS`), and an ally who said no is asked again after
+  30 days, as often only one hospital has the room. A patient who comes before
+  the 3 days are over waits for the next referral (elsewhere they go home).
 - **Fewer staff than the rooms need** (2026-12-10): the hire scores 8, 2 for
   each one missing, and 2 for each patient waiting at the rooms of that kind
   (up to 40; `M.shortStaffScore`). Before, it scored 10 whatever the queues,

@@ -67,7 +67,7 @@ local SKIP_ROOMS = {}
 local SPECIALISTS = {Psychiatrist = true, Surgeon = true, Researcher = true}
 -- Staff with a skill a room needs, and whose work they can do besides: a
 -- doctor's, a nurse's (a Midwife, for the Nursery: nurses and midwives are on
--- one hiring list, and allies lend no midwives).
+-- one hiring list).
 local BASE_CLASS = {Psychiatrist = "Doctor", Surgeon = "Doctor", Researcher = "Doctor", Midwife = "Nurse"}
 -- Kept in the bank for wages and repairs.
 local RESERVE = 3000
@@ -80,6 +80,10 @@ local RESERVE = 3000
 -- goes to an ally who can, one referral in this many game days, the allies
 -- in turn; an ally who said no is not asked again, M:checkReferrals.)
 local REFER_GAP_DAYS = 14
+-- SPECIALISTS: referring is how the level works, and often only one ally has
+-- the room: a referral every few days, and one who said no is asked again
+-- after a month (Jan, 2027-01-02: Mind and Lab bots lost their mothers).
+local REFER_GAP_SPECIALISTS, REFER_AGAIN_SPECIALISTS = 3, 30
 -- A room nobody has used for this many game days (about 5 months) is taken
 -- down for its floor (Jan, eu2), and none of the kind is built again for
 -- REMOVED_REBUILD_DAYS unless patients keep asking for it. While the level's
@@ -1052,6 +1056,12 @@ end
 local function specialistsRules()
   local cth = rawget(_G, "corsixth")
   return cth and cth.require("mp_specialists") or nil
+end
+
+--! Is it a game of SPECIALISTS, with a role for `hosp`?
+function M.hasRole(world, hosp)
+  local sp = specialistsRules()
+  return sp ~= nil and sp.role(world, hosp) ~= nil
 end
 
 --! TRIAGE (mp_triage): a room `hosp` may not build (false outside TRIAGE,
@@ -3227,8 +3237,16 @@ function M:answerFaxes(s)
         local rooms = patient and patient.disease and patient.disease.treatment_rooms or {}
         local missing, buildable = false, true
         for _, r in ipairs(rooms) do
+          if not s.rooms[r] then missing = true end
+        end
+        -- A team mate whose hospital has the rooms gets the patient first
+        -- (M:referTarget: one referral in REFER_GAP_DAYS, the allies in turn,
+        -- none to one who said no); else it waits while the room is built,
+        -- or goes home.
+        local mate, mate_index, soon
+        if missing then mate, mate_index, soon = self:referTarget(patient, rooms, s.day) end
+        for _, r in ipairs(soon and {} or rooms) do
           if not s.rooms[r] then
-            missing = true
             self.demand[r] = (self.demand[r] or 0) + 2
             if not self:available(r) then
               buildable = false
@@ -3238,13 +3256,11 @@ function M:answerFaxes(s)
         end
         -- (Never "research": that is an autopsy, and it costs the hospital
         -- a lot of reputation when it comes out.)
-        -- A team mate whose hospital has the rooms gets the patient first
-        -- (M:referTarget: one referral in REFER_GAP_DAYS, the allies in turn,
-        -- none to one who said no); else it waits while the room is built,
-        -- or goes home.
-        local mate, mate_index
-        if missing then mate, mate_index = self:referTarget(patient, rooms, s.day) end
-        if not missing then
+        if soon then
+          -- (SPECIALISTS: the fax stays open for the day or two until the
+          -- next referral; the patient was sent home. 2027-01-02.)
+          pick = nil
+        elseif not missing then
           pick, why = index.wait, "the room is there"
         elseif mate and index.wait then
           pick, why = index.wait, "referred to " .. tostring(mate.name)
@@ -3391,12 +3407,21 @@ end
 
 --! A team mate's hospital to refer a patient to: one that has every room in
 --! `rooms`, is still in the race and had no referral from this hospital in
---! the last REFER_GAP_DAYS game days. Its index, or nil.
+--! the last REFER_GAP_DAYS game days (SPECIALISTS: fewer). Its index, or nil.
+--!return the hospital and its index; or nil, nil and true: soon (SPECIALISTS:
+--! it has an ally for the patient, only the last referral was too recent)
 function M:referTarget(patient, rooms, day)
   local world = self.bot.world
   local mine = world.ui.hospital
   if not (patient and patient.mp_id and MultiplayerSession.referable(patient)) then return nil end
-  if self.last_referral and day - self.last_referral < REFER_GAP_DAYS then return nil end
+  local roles = M.hasRole(world, mine)
+  local gap = roles and REFER_GAP_SPECIALISTS or REFER_GAP_DAYS
+  local recent = self.last_referral ~= nil and day - self.last_referral < gap
+  if recent and not roles then return nil end
+  local function refused(i)
+    local since = self.refer_refused[i]
+    return since ~= nil and not (roles and day - since >= REFER_AGAIN_SPECIALISTS)
+  end
   local n = world.mp_coop and world.mp_coop.players or 0
   local best, best_i
   for i = 1, n do
@@ -3404,7 +3429,7 @@ function M:referTarget(patient, rooms, day)
     -- (Allies only: in a race everyone for themselves the rivals may trade,
     -- but a bot does not hand its patients to them. Not one who said no.)
     if h and h ~= mine and not h.mp_place and world:mpMayTrade(mine, h) and not world:mpRivals(mine, h) and
-        not self.refer_refused[i] then
+        not refused(i) then
       local has = true
       for _, r in ipairs(rooms) do
         if h:countRoomOfType(r, 1) == 0 then has = false break end
@@ -3415,12 +3440,14 @@ function M:referTarget(patient, rooms, day)
       end
     end
   end
+  if recent then return nil, nil, best ~= nil end
   return best, best_i
 end
 
 --! Its referrals answered: once the offer is closed, a patient still in its
 --! hospital was refused (or the fax was left unanswered), and that ally is
---! not asked again; one who walked over was taken. (Every game day.)
+--! not asked again (SPECIALISTS: for a month); one who walked over was
+--! taken. (Every game day.)
 function M:checkReferrals(s)
   for id, r in pairs(self.referrals) do
     local p = r.patient
@@ -3433,10 +3460,10 @@ function M:checkReferrals(s)
       -- (On the way is a yes: the ally accepted that day, and until the
       -- patient arrives it is still this hospital's. 2027-01-02.)
       if p.hospital == s.hosp and not p.mp_in_transit and not p.going_home and p.tile_x then
-        self.refer_refused[r.to] = true
+        self.refer_refused[r.to] = s.day
         local h = self.bot.world.hospitals[r.to]
-        self:note(fmt("day %d: %s said no to a referred patient: no more referrals there", s.day,
-            tostring(h and h.name)))
+        self:note(fmt("day %d: %s said no to a referred patient: no more referrals there%s", s.day,
+            tostring(h and h.name), M.hasRole(self.bot.world, s.hosp) and " for a month" or ""))
       end
     end
   end
@@ -4137,12 +4164,12 @@ end
 
 -- (Specialists for the rooms patients use: a research room waits.)
 -- (A consultant too, for the training room: Jan, 2026-11-12.)
---! A shortage allies lend for: a specialist or a consultant, not a research
---! room's researcher, except in SPECIALISTS for a hospital whose role never
+--! A shortage allies lend for: a specialist, a midwife or a consultant, not a
+--! research room's researcher, except in SPECIALISTS for a hospital whose role never
 --! hires researchers (Mind, Body): the Lab sends them. (`world`, `hosp`: the
 --! hospital that lacks them.)
 local function lends(sh, world, hosp)
-  if not (SPECIALISTS[sh.cat] or sh.cat == "Consultant") then return false end
+  if not (BASE_CLASS[sh.cat] or sh.cat == "Consultant") then return false end
   if sh.room ~= "research" then return true end
   return world ~= nil and M.specialistsMayHire(world, hosp, sh.cat) == false
 end
@@ -4182,7 +4209,8 @@ end
 --! GIVE_DAYS per ally and kind. (A bot sharing a person's hospital leaves
 --! its staff to the person.)
 --! The room a specialist of kind `cat` works in, for the line that offers one.
-local SPECIALIST_ROOM = {Surgeon = "operating_theatre", Psychiatrist = "psych", Researcher = "research"}
+local SPECIALIST_ROOM = {Surgeon = "operating_theatre", Psychiatrist = "psych", Researcher = "research",
+    Midwife = "nursery"}
 
 --! A specialist an ally asked this bot for (M:wish): offered to them as
 --! soon as it has one beyond what its own rooms need (the one it hired for
@@ -4199,6 +4227,9 @@ function M:sendAskedStaff(s)
       for _, st in ipairs(mine.staff) do
         if not st.fired and not st.mp_saboteur and not st.mp_in_transit and not st.mp_offer and st.mp_id and
             st.fulfillsCriterion and st:fulfillsCriterion(cat) and
+            -- (A nurse asked for: no midwife its Nursery needs.)
+            not (cat == "Nurse" and st:fulfillsCriterion("Midwife") and
+                M.spareStaff(world, mine, "Midwife", s.emergency and s.emergency.rooms) <= 0) and
             (not pick or (st.profile.skill or 0) < (pick.profile.skill or 0)) then
           pick = st
         end
@@ -4295,7 +4326,7 @@ function M:lackedStaff(s)
   table.sort(cats)
   for _, cat in ipairs(cats) do
     local b = self.blocked_spec[cat]
-    if s.day - b.day <= 5 and not have_cat[cat] and SPECIALISTS[cat] then
+    if s.day - b.day <= 5 and not have_cat[cat] and BASE_CLASS[cat] then
       local need = 1
       for _, rt in ipairs(TheApp.rooms) do
         if rt.id == b.room then need = (rt.required_staff or {})[cat] or 1 end
@@ -4520,6 +4551,8 @@ function M:staffAskAnswer(offer)
   if not st or st.hospital ~= mine or st.fired or st.mp_in_transit then return false end
   local cat = offer.cat
   if not (cat and st.fulfillsCriterion and st:fulfillsCriterion(cat)) then cat = st.humanoid_class end
+  -- (A nurse who is a midwife is as good as the Nursery needs her.)
+  if cat == "Nurse" and st.fulfillsCriterion and st:fulfillsCriterion("Midwife") then cat = "Midwife" end
   -- (Each answer with its reason in the log: Clive's refusals of surgeons
   -- left no trace of why. eu2 2026-12-13.)
   local who = plain(st.profile and st.profile:getFullName() or "?")
@@ -5227,7 +5260,7 @@ function M:botRequest(peer, name, text)
     end
   elseif ask.set == "staff_ask_rival" then
     local cat
-    for _, c in ipairs({"Surgeon", "Psychiatrist", "Researcher", "Consultant"}) do
+    for _, c in ipairs({"Surgeon", "Psychiatrist", "Researcher", "Midwife", "Consultant"}) do
       if c:lower() == ask.kind then cat = c end
     end
     if not cat then return end

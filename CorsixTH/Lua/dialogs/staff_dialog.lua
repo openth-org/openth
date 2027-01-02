@@ -219,13 +219,8 @@ function UIStaff:askForStaff()
     ui:playSound("wrong2.wav")
     return
   end
-  local cat = staff.humanoid_class
+  local cat = MultiplayerSession.staffKind(staff)
   local profile = staff.profile
-  if cat == "Doctor" and profile then
-    if (profile.is_surgeon or 0) >= 1 then cat = "Surgeon"
-    elseif (profile.is_psychiatrist or 0) >= 1 then cat = "Psychiatrist"
-    elseif (profile.is_researcher or 0) >= 1 then cat = "Researcher" end
-  end
   local S = _S.multiplayer_window
   local to = world:getHospitalIndex(staff.hospital)
   local name = profile and profile:getFullName() or "?"

@@ -459,7 +459,7 @@ function UIMultiplayerHeadhunt.rowText(staff, fits)
   local p = staff.profile
   local kinds = {}
   if p.humanoid_class == "Nurse" then
-    kinds[1] = T.nurse
+    kinds[1] = p.is_midwife == 1.0 and T.midwife or T.nurse
   else
     kinds[1] = has(p.is_consultant) and T.consultant or has(p.is_junior) and T.junior or T.doctor
     if has(p.is_surgeon) then kinds[#kinds + 1] = T.surgeon end

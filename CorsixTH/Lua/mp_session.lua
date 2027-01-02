@@ -3420,8 +3420,22 @@ function MultiplayerSession.gameDay(world)
 end
 
 -- The kinds of staff an offer of a member of staff is recorded under.
-local OFFER_KINDS = {"Surgeon", "Psychiatrist", "Researcher", "Consultant", "Doctor", "Nurse", "Handyman",
+local OFFER_KINDS = {"Surgeon", "Psychiatrist", "Researcher", "Consultant", "Doctor", "Midwife", "Nurse", "Handyman",
     "Receptionist"}
+
+--! The kind of staff a player asks for by asking for `staff`: a doctor's
+--! first special skill, a nurse's (Midwife), else the class.
+function MultiplayerSession.staffKind(staff)
+  local class_name, profile = staff.humanoid_class, staff.profile
+  if class_name == "Doctor" and profile then
+    if (profile.is_surgeon or 0) >= 1 then return "Surgeon" end
+    if (profile.is_psychiatrist or 0) >= 1 then return "Psychiatrist" end
+    if (profile.is_researcher or 0) >= 1 then return "Researcher" end
+  elseif class_name == "Nurse" and profile and profile.is_midwife == 1.0 then
+    return "Midwife"
+  end
+  return class_name
+end
 
 --! Create an offer of `entity` (staff or patient) from one hospital to
 --! another, for `price` (optional, staff only).
@@ -3482,7 +3496,7 @@ end
 
 --! Ask another player for one of their staff: {to (the hospital asked), staff
 --! (entity id, theirs), cat (the kind wanted: Surgeon, Psychiatrist,
---! Researcher, Consultant), room (optional: the room type id they are
+--! Researcher, Midwife, Consultant), room (optional: the room type id they are
 --! for)}. The other way round from an offer: the message goes to the
 --! hospital asked, and on "send" the member of staff goes over, free or for
 --! `price` (MultiplayerSession.resolveOffer); a rival is offered at least

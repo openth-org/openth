@@ -55,6 +55,7 @@ local function describe(entity, offer)
   if offer.kind == "staff" then
     local profile = entity.profile
     local job = StaffProfile.translateStaffClass(entity.humanoid_class) or entity.humanoid_class
+    if profile.is_midwife == 1.0 then job = _S.staff_title.midwife end
     -- A doctor's special skills, or that there are none.
     local skills
     if entity.humanoid_class == "Doctor" then

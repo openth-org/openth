@@ -866,3 +866,22 @@ describe("Asking another player for their research", function()
     end)
   end)
 end)
+
+describe("The kind of staff asked for", function()
+  local function kind(class_name, profile)
+    return MultiplayerSession.staffKind({humanoid_class = class_name, profile = profile})
+  end
+
+  it("is a doctor's special skill", function()
+    assert.equal("Surgeon", kind("Doctor", {is_surgeon = 1, is_researcher = 1}))
+    assert.equal("Psychiatrist", kind("Doctor", {is_surgeon = 0.5, is_psychiatrist = 1}))
+    assert.equal("Researcher", kind("Doctor", {is_researcher = 1}))
+    assert.equal("Doctor", kind("Doctor", {is_surgeon = 0}))
+  end)
+
+  it("is a nurse's too", function()
+    assert.equal("Midwife", kind("Nurse", {is_midwife = 1.0}))
+    assert.equal("Nurse", kind("Nurse", {}))
+    assert.equal("Handyman", kind("Handyman", {}))
+  end)
+end)

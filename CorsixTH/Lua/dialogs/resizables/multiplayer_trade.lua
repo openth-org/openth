@@ -167,6 +167,7 @@ function UIMultiplayerTrade:UIMultiplayerTrade(ui, target, staff)
     if not member.fired then
       -- Names are localised strings; concatenating keeps them displayable.
       local profession = _S.staff_class[member.humanoid_class:lower()] or member.humanoid_class
+      if member.profile.is_midwife == 1.0 then profession = _S.staff_title.midwife end
       local entry = {staff = member, index = i,
           label = member.profile:getFullName() .. "  (" .. profession .. ", $" .. member.profile.wage .. ")"}
       self.staff_list[#self.staff_list + 1] = entry

@@ -707,13 +707,8 @@ function UIStaffManagement:askForStaff()
     self.ui:playSound("wrong2.wav")
     return
   end
-  local cat = staff.humanoid_class
+  local cat = MultiplayerSession.staffKind(staff)
   local profile = staff.profile
-  if cat == "Doctor" and profile then
-    if (profile.is_surgeon or 0) >= 1 then cat = "Surgeon"
-    elseif (profile.is_psychiatrist or 0) >= 1 then cat = "Psychiatrist"
-    elseif (profile.is_researcher or 0) >= 1 then cat = "Researcher" end
-  end
   -- (Asked first, in the game's green box: Jan, 2026-12-12.)
   local S = _S.multiplayer_window
   local price, to = self.ask_price, world:getHospitalIndex(self.hospital)
