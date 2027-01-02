@@ -551,7 +551,7 @@ mothers than others. A hospital without one can refer them to an ally.
 - **TRIAGE:** the Nursery belongs to the surgery side. The front hospital gets
   the mothers and they go on by themselves, as its other patients do.
 - Emergencies, the dirty trick too, never bring mothers.
-- Bots cannot run a Nursery yet.
+- Bots build a Nursery and hire its Midwives too.
 
 ## Winning and losing
 

@@ -1025,6 +1025,99 @@ do
 end
 print("spare doctors ok")
 
+-- The Nursery (a game with pregnancy): its midwives and the surgeon of a birth
+-- with complications.
+do
+  local theatre = {id = 1, room_info = {id = "operating_theatre", required_staff = {Surgeon = 2}}}
+  local gp = {id = 2, room_info = {id = "gp", required_staff = {Doctor = 1}}}
+  local nursery = {id = 3, is_active = true, room_info = {id = "nursery", required_staff = {Midwife = 2}}}
+  local patients, where = {[theatre] = 1, [gp] = 1}, {}
+  for _, rm in ipairs({theatre, gp, nursery}) do
+    rm.getPatientCount = function() return patients[rm] or 0 end
+  end
+  local hosp = {staff = {}}
+  nursery.hospital = hosp
+  local function surgeon(id, class, room)
+    local st = {humanoid_class = class, mp_id = id, tile_x = id, tile_y = 1, profile = {getFullName = function() return "S" .. id end}}
+    st.fulfillsCriterion = function(_, cat) return cat == "Surgeon" end
+    where[id] = room
+    hosp.staff[#hosp.staff + 1] = st
+    return st
+  end
+  local operating = surgeon(1, "Surgeon", theatre)
+  local at_gp = surgeon(2, "Doctor", gp)
+  local w = {rooms = {nursery}, getRoom = function(_, x) return where[x] end, dispatcher = {call_queue = {}}}
+  eq(M.birthSurgeon(w, hosp, false, {}), nil, "nobody from a room with a patient at first")
+  eq(M.birthSurgeon(w, hosp, true, {}), at_gp, "later the one in the GP's office")
+  eq(M.birthSurgeon(w, hosp, true, {[at_gp] = true}), nil, "never one from a theatre with a patient")
+  patients[theatre] = 0
+  eq(M.birthSurgeon(w, hosp, false, {}), operating, "one in an empty theatre, in the green clothes")
+  patients[theatre] = 1
+  local sent = {}
+  local bot = {world = w, moveStaffInto = function(_, st, rm) sent[#sent + 1] = {st, rm} return true end}
+  local m = setmetatable({bot = bot, note = function() end}, M)
+  local function day(n) m:birthSurgeons({day = n, hosp = hosp, rooms = {nursery = 1}}) end
+  day(10)
+  eq(#sent, 0, "no birth, nobody sent")
+  nursery.emergency = {patient = "Ann"}
+  day(11)
+  day(13)
+  eq(#sent, 0, "after two days only one who is free")
+  local free = surgeon(3, "Doctor", nil)
+  w.dispatcher.call_queue[nursery] = {birth = {assigned = free}}
+  day(14)
+  eq(#sent, 0, "one is on the way")
+  w.dispatcher.call_queue[nursery] = nil
+  day(14)
+  eq(sent[1] and sent[1][1], free, "the one in the corridor is sent")
+  nursery.emergency = {patient = "Bea"}
+  day(15)
+  eq(#sent, 1, "another birth waits its own two days")
+  nursery.emergency.surgeon = at_gp
+  day(30)
+  eq(#sent, 1, "a surgeon is there")
+  nursery.emergency = {patient = "Cat", closed = true}
+  day(31)
+  day(40)
+  eq(#sent, 1, "no surgeon is wanted any more")
+
+  -- Spare for an ally: not the midwives, nor the last surgeon.
+  local count = {Nurse = 3, Surgeon = 1}
+  hosp.countStaffOfCategory = function(_, cat) return count[cat] or 0 end
+  local saved = rawget(_G, "TheApp")
+  rawset(_G, "TheApp", {rooms = {nursery.room_info, theatre.room_info, gp.room_info}})
+  eq(M.spareStaff(w, hosp, "Nurse"), 1, "the two midwives stay")
+  eq(M.spareStaff(w, hosp, "Surgeon"), 0, "the only surgeon stays for the births")
+  w.rooms = {}
+  eq(M.spareStaff(w, hosp, "Nurse"), 3, "no Nursery: as before")
+  eq(M.spareStaff(w, hosp, "Surgeon"), 1, "no Nursery: a surgeon to spare")
+  rawset(_G, "TheApp", saved)
+
+  -- A midwife is replaced by a better midwife while there is a Nursery.
+  local hired = {}
+  bot.canHireSkilled = function() return true end
+  bot.hireCategory = function(_, cat) hired[#hired + 1] = cat return true end
+  m.issue = function() return true end
+  hosp.staff = {{humanoid_class = "Nurse", mp_id = 9,
+      profile = {skill = 0.2, is_midwife = 1.0, getFullName = function() return "N" end}}}
+  m:skilledStaff({day = 200, hosp = hosp, balance = 50000, rooms = {nursery = 1}})
+  eq(hired[1], "Midwife", "a midwife for a midwife")
+  m:skilledStaff({day = 300, hosp = hosp, balance = 50000, rooms = {}})
+  eq(hired[2], "Nurse", "any nurse without a Nursery")
+
+  -- A referred patient on the way was taken, not refused.
+  local p = {hospital = hosp, tile_x = 1, mp_in_transit = {to = 2}}
+  m.referrals, m.refer_refused = {[5] = {patient = p, to = 2, day = 1, seen = true}}, {}
+  w.hospitals = {hosp, {name = "B"}}
+  m:checkReferrals({day = 8, hosp = hosp})
+  eq(m.refer_refused[2], nil, "on the way: a yes")
+  p.mp_in_transit = nil
+  m.referrals = {[5] = {patient = p, to = 2, day = 1, seen = true}}
+  m:checkReferrals({day = 8, hosp = hosp})
+  eq(m.refer_refused[2], true, "still here: a no")
+end
+print("nursery ok")
+
 -- Fewer staff than the rooms need (2026-12-10: one nurse for a pharmacy, a
 -- ward and a cardiogram for nine months, her hire at 10 below the benches):
 -- the patients waiting at those rooms raise the hire.

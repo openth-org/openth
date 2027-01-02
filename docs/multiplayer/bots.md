@@ -215,6 +215,15 @@ best project it can afford is done, one every one to four game days.
 - **A spare nurse** (Jan, 2026-11-14: Clive's two wards stood without a nurse
   while his were on a break): once two rooms or more need a nurse, a bot
   hires 1 nurse more than they need, and 1 more for every 8 places.
+- **The Nursery** (2027-01-02, in a game with pregnancy only): built (7 x 7,
+  two beds) when a mother waits for one, or from the 3rd month once the basics
+  stand, with no loan and over $20,000 (`M.NURSERY_FROM`). Two midwives, and a
+  third for the breaks (`M.MIDWIVES_PER_NURSERY`); any other nurse is hired
+  before a midwife for the other rooms, and a midwife is only replaced by a
+  midwife. With no operating theatre it keeps one surgeon for the births with
+  complications. A birth that has waited 2 days for a surgeon gets one who is
+  free, after 5 days one from another room or a break, never from a theatre
+  with patients (`M:birthSurgeons`). Allies lend no midwives.
 - **Fewer staff than the rooms need** (2026-12-10): the hire scores 8, 2 for
   each one missing, and 2 for each patient waiting at the rooms of that kind
   (up to 40; `M.shortStaffScore`). Before, it scored 10 whatever the queues,

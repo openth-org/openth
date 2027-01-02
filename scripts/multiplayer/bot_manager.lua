@@ -65,6 +65,10 @@ end
 local SKIP_ROOMS = {}
 -- Doctors with a skill a room needs.
 local SPECIALISTS = {Psychiatrist = true, Surgeon = true, Researcher = true}
+-- Staff with a skill a room needs, and whose work they can do besides: a
+-- doctor's, a nurse's (a Midwife, for the Nursery: nurses and midwives are on
+-- one hiring list, and allies lend no midwives).
+local BASE_CLASS = {Psychiatrist = "Doctor", Surgeon = "Doctor", Researcher = "Doctor", Midwife = "Nurse"}
 -- Kept in the bank for wages and repairs.
 local RESERVE = 3000
 -- A patient it has no room for (and cannot build one now): this share is
@@ -106,7 +110,7 @@ local KEEP_ROOMS = {gp = true, toilets = true}
 local COPIES = {gp = 14, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, toilets = 3, staff_room = 4,
     cardiogram = 2, scanner = 2, ultrascan = 2, blood_machine = 2, x_ray = 2, inflation = 2,
     fracture_clinic = 2, hair_restoration = 2, slack_tongue = 2, electrolysis = 2, dna_fixer = 1,
-    jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1}
+    jelly_vat = 1, decontamination = 1, operating_theatre = 2, research = 1, nursery = 2}
 -- Big rooms whose second (third) copy waits while the floor is scarce (no
 -- land left to buy): only for patients queueing for the ones it has, and only
 -- while FLOOR_KEEP tiles stay free for the small rooms every patient goes
@@ -116,7 +120,7 @@ local COPIES = {gp = 14, pharmacy = 2, general_diag = 3, psych = 2, ward = 2, to
 -- plots, found no floor for a GP's office from month 18 and lost: queues of
 -- 20, 139 deaths, $200,000 unspent. The bot with the plans, on the same land,
 -- built two theatres, one ward and eight GP's offices.)
-local BIG_COPIES = {operating_theatre = true, ward = true}
+local BIG_COPIES = {operating_theatre = true, ward = true, nursery = true}
 local FLOOR_KEEP = 50
 M.FLOOR_KEEP = FLOOR_KEEP
 -- Staff rooms: one for every this many staff, up to COPIES.staff_room
@@ -311,7 +315,7 @@ local WISH_FIRST = 100
 -- An X-ray room one more too: at its smallest, 6 x 6, the radiation shield
 -- found no place beside the machine in 12 of 16 rooms (a 2-year race on
 -- level 6, 2026-11-12).
-local SIZES = {ward = 7, staff_room = 6, toilets = 5, research = 6, training = 5, x_ray = 7}
+local SIZES = {ward = 7, nursery = 7, staff_room = 6, toilets = 5, research = 6, training = 5, x_ray = 7}
 -- The training room: 3 lecture chairs, at most 3 students at once (more
 -- learn slower each: 2/(n-1) of the rate; Argus, 2026-11-13: with 4 to 6
 -- the students learned very slowly, so no more than 3 even where an older
@@ -332,6 +336,8 @@ local EXTRAS = {
   toilets = {loo = 1, sink = 1, radiator = 1},
   -- (Four beds in all: Jan, 2026-11-11.)
   ward = {bed = 3, radiator = 1, plant = 1},
+  -- (Two beds in all: a mother rests in hers while the next one is in labour.)
+  nursery = {nursery_bed = 1, radiator = 1, plant = 1},
   psych = {radiator = 1, plant = 1, bookcase = 1},
   -- (A second desk: room for a second researcher.)
   research = {desk = 1, radiator = 1, plant = 1},
@@ -993,9 +999,12 @@ function M.spareStaff(world, hosp, cat, emergency_rooms)
     if r.hospital == hosp then
       local rt = types[r.room_info.id]
       need = need + (rt and rt.required_staff and rt.required_staff[cat] or 0)
+      -- (The midwives of a Nursery are no nurses to spare.)
+      if cat == "Nurse" then need = need + (rt and rt.required_staff and rt.required_staff.Midwife or 0) end
       counted[r.room_info.id] = true
     end
   end
+  if cat == "Surgeon" and counted.nursery then need = math.max(need, 1) end
   for id in pairs(emergency_rooms or {}) do
     local rt = types[id]
     if not counted[id] and rt and rt.required_staff then need = need + (rt.required_staff[cat] or 0) end
@@ -1194,8 +1203,10 @@ function M:projects(s)
     -- of its own left it is wanted now, built, and a researcher asked of
     -- the Lab, M:askAllies. Jan, 2026-12-12: his assistant never built one.)
     if id == "research" and M.specialistsMayHire(world, hosp, "Researcher") == false then wanted_now = true end
-    for cat in pairs(rt.required_staff or {}) do
-      if SPECIALISTS[cat] and hosp:countStaffOfCategory(cat, 1) == 0 and not bot:canHire(cat) then
+    for cat, k in pairs(rt.required_staff or {}) do
+      -- (A Nursery needs both its midwives: no room for one of them.)
+      local least = cat == "Midwife" and k or 1
+      if BASE_CLASS[cat] and hosp:countStaffOfCategory(cat, least) < least and not bot:canHire(cat) then
         if wanted_now then self.blocked_spec[cat] = {day = s.day, room = id} end
         if not wanted_now then return end
       end
@@ -1425,13 +1436,21 @@ function M:projects(s)
   if s.rooms.operating_theatre == 1 and (surgery_q >= 1 or s.balance > RICH) then
     room("operating_theatre", 6 + surgery_q * 2)
   end
+  -- A Nursery before anybody asks for one, once the basics stand and it can
+  -- pay for it (pregnancy is a game option): without one a mother is as rare
+  -- as any of some thirty diseases; with one, one patient in five or so is a
+  -- mother (Maternity.motherComesNext).
+  if not s.rooms.nursery and not opening and not destroyed.nursery and s.rooms.staff_room and
+      s.day >= 60 and (hosp.loan or 0) == 0 and s.balance > M.NURSERY_FROM then
+    room("nursery", 12)
+  end
 
   -- Staff: rooms that nobody works in, then busy ones.
   local want = {Doctor = 0, Nurse = 0}
   for id, n in pairs(s.rooms) do
     for cat, k in pairs(rooms_by_id[id] and rooms_by_id[id].required_staff or {}) do
       want[cat] = (want[cat] or 0) + k * n
-      if SPECIALISTS[cat] then want.Doctor = want.Doctor + k * n end
+      if BASE_CLASS[cat] then want[BASE_CLASS[cat]] = want[BASE_CLASS[cat]] + k * n end
     end
   end
   -- (A room without its doctor for a moment is not short of staff: the
@@ -1448,12 +1467,15 @@ function M:projects(s)
   -- are not free for the others. Jan, 2026-11-28: his assistant hired four
   -- consultants in a month for a theatre, a psychiatry and a research room
   -- while no specialist was for hire, then the specialists too.)
-  local plain, busy_specialists = 0, 0
+  -- (And so the nurses: the midwives are in the Nursery.)
+  local plain, busy_specialists = {Doctor = 0, Nurse = 0}, {Doctor = 0, Nurse = 0}
   for id, n in pairs(s.rooms) do
-    plain = plain + ((rooms_by_id[id] and rooms_by_id[id].required_staff or {}).Doctor or 0) * n
+    local required = rooms_by_id[id] and rooms_by_id[id].required_staff or {}
+    for class in pairs(plain) do plain[class] = plain[class] + (required[class] or 0) * n end
   end
   for cat, k in pairs(want) do
-    if SPECIALISTS[cat] then busy_specialists = busy_specialists + math.min(staff(cat), k) end
+    local class = BASE_CLASS[cat]
+    if class then busy_specialists[class] = busy_specialists[class] + math.min(staff(cat), k) end
   end
   -- (Patients waiting at the rooms each kind works in: M.shortStaffScore.)
   local queued_for = {}
@@ -1464,7 +1486,7 @@ function M:projects(s)
   end
   for cat, k in pairs(want) do
     local have = staff(cat)
-    if cat == "Doctor" then k, have = plain, have - busy_specialists end
+    if plain[cat] then k, have = plain[cat], have - busy_specialists[cat] end
     if have < k then hire(cat, M.shortStaffScore(k - have, queued_for[cat])) end
   end
   -- A spare nurse once two rooms need one (M.nurseSlack): a ward whose only
@@ -1477,6 +1499,15 @@ function M:projects(s)
   local surgeons = staff("Surgeon")
   if theatres > 0 and surgeons >= (want.Surgeon or 0) and surgeons < theatres * M.SURGEONS_PER_THEATRE then
     hire("Surgeon", 9)
+  end
+  -- A Nursery: a third midwife for the breaks (M.MIDWIVES_PER_NURSERY), once
+  -- it has its two, and a surgeon for the births with complications, if no
+  -- theatre has any (it works as a doctor between them).
+  local nurseries = s.rooms.nursery or 0
+  if nurseries > 0 then
+    local midwives = staff("Midwife")
+    if midwives >= (want.Midwife or 0) and midwives < nurseries * M.MIDWIVES_PER_NURSERY then hire("Midwife", 9) end
+    if theatres == 0 and surgeons == 0 then hire("Surgeon", 20) end
   end
   -- A room that cannot work for want of a specialist (or of anybody of a
   -- kind) comes before new rooms, and an emergency's rooms before all but
@@ -1510,7 +1541,7 @@ function M:projects(s)
     if per > BUSY_QUEUE then
       for cat in pairs(rooms_by_id[id] and rooms_by_id[id].required_staff or {}) do
         local have = staff(cat)
-        local base = SPECIALISTS[cat] and "Doctor" or cat
+        local base = BASE_CLASS[cat] or cat
         if have < (want[cat] or 0) + 2 and staff(base) < (cap[base] or 99) then
           hire(cat, per - BUSY_QUEUE)
         end
@@ -1933,7 +1964,7 @@ function M:projects(s)
       local kind, what = key:match("^(%a+):(.+)$")
       local score = math.min(0, URGENT - 5 - b)
       if kind == "hire" then
-        local base = SPECIALISTS[what] and "Doctor" or what
+        local base = BASE_CLASS[what] or what
         if staff(base) < math.min(cap[base] or 99, need[base] or 0) then hire(what, score) end
       elseif kind == "room" then
         -- (Not while the opening rooms are still to come.)
@@ -2197,6 +2228,79 @@ function M:staffGPs(s)
   end
 end
 
+-- A birth with complications waits for a surgeon some twelve days, and the
+-- game calls one who is free. None came in this many days: one is taken from
+-- the corridor, the training room or an empty room, and later from a room
+-- with a patient or a break, as a person would carry one over. (Bots with
+-- six surgeons, all in theatres and GP's offices, had half of their births
+-- with complications without one; 2027-01-02.)
+local BIRTH_WAIT_DAYS, BIRTH_WAIT_LONG = 2, 5
+
+--! The surgeon to send to a birth (M:birthSurgeons), or nil: never one from
+--! an operating theatre with patients. `long`: from any other room as well.
+function M.birthSurgeon(world, hosp, long, taken)
+  local best, best_key
+  for _, st in ipairs(hosp.staff or {}) do
+    -- (Of the class "Surgeon" while it wears the green clothes.)
+    if (st.humanoid_class == "Doctor" or st.humanoid_class == "Surgeon") and st.mp_id and st.tile_x and not st.fired and not st.pickup and
+        not st.on_call and not st.mp_in_transit and not taken[st] and st:fulfillsCriterion("Surgeon") then
+      local rm = world:getRoom(st.tile_x, st.tile_y)
+      local key = 0
+      if rm then
+        local id = rm.room_info.id
+        local waiting = rm.door and rm.door.queue and rm.door.queue:reportedSize() or 0
+        local busy = rm:getPatientCount() > 0 or waiting > 0
+        if id == "nursery" or (id == "operating_theatre" and busy) then key = nil
+        elseif id == "staff_room" then key = 4
+        elseif busy then key = 3
+        elseif id == "operating_theatre" then key = 2
+        else key = 1 end
+      elseif st.going_to_staffroom then
+        key = 4
+      end
+      if key and (key < 3 or long) and
+          (not best_key or key < best_key or (key == best_key and st.mp_id < best.mp_id)) then
+        best, best_key = st, key
+      end
+    end
+  end
+  return best
+end
+
+--! Once a day: a surgeon for each birth of its own that has waited for one.
+function M:birthSurgeons(s)
+  if (s.rooms.nursery or 0) == 0 then return end
+  local world, hosp = self.bot.world, s.hosp
+  local nurseries = {}
+  for _, rm in pairs(world.rooms) do
+    local e = rm.hospital == hosp and rm.is_active and not rm.crashed and rm.room_info.id == "nursery" and rm.emergency
+    if e and not e.closed and not e.surgeon then
+      nurseries[#nurseries + 1] = rm
+    end
+  end
+  table.sort(nurseries, function(a, b) return a.id < b.id end)
+  local taken, calls = {}, self.birth_calls or {}
+  self.birth_calls = calls -- (room id -> {the mother, since when it knows})
+  for _, rm in ipairs(nurseries) do
+    local mother = rm.emergency.patient
+    if not calls[rm.id] or calls[rm.id].mother ~= mother then calls[rm.id] = {mother = mother, day = s.day} end
+    local waited = s.day - calls[rm.id].day
+    local coming = false
+    for _, call in pairs(world.dispatcher and world.dispatcher.call_queue[rm] or {}) do
+      if call.assigned and call.assigned.humanoid_class ~= "Nurse" then coming = true end
+    end
+    local surgeon = not coming and waited >= BIRTH_WAIT_DAYS and
+        M.birthSurgeon(world, hosp, waited >= BIRTH_WAIT_LONG, taken)
+    if surgeon then
+      taken[surgeon] = true
+      if self.bot:moveStaffInto(surgeon, rm) then
+        self:note(fmt("day %d: %s to the birth in nursery #%d", s.day,
+            tostring(surgeon.profile:getFullName()), rm.id))
+      end
+    end
+  end
+end
+
 -- Doctors with nothing to do (Jan, 2026-11-14: Bot Bertie had 24 doctors
 -- for rooms that need about 19, standing about in the corridors; students
 -- who finished their training come back to work and nobody asked whether a
@@ -2209,6 +2313,10 @@ local SURPLUS_FROM, SURPLUS_EVERY = 90, 7
 -- should be 6 surgeons in the hospital at least; 3 with one"). Hired after
 -- the ones a theatre lacks, and never let go as spare doctors.
 M.SURGEONS_PER_THEATRE = 3
+-- Midwives a bot keeps for each Nursery (it needs 2), one for the breaks.
+M.MIDWIVES_PER_NURSERY = 3
+-- What it has in the bank before it builds one that no patient waits for.
+M.NURSERY_FROM = 20000
 
 --! How many doctors more than its rooms need (`n`) a hospital keeps, for
 --! those on a break: 1, and 1 more for every 8 places (19 places: 3).
@@ -2291,6 +2399,8 @@ function M:spareDoctors(s)
       end
     end
   end
+  -- (A Nursery keeps one for its births with complications.)
+  if need.Surgeon == 0 and s.rooms and (s.rooms.nursery or 0) > 0 then need.Surgeon = 1 end
   local doctors = {}
   for _, st in ipairs(hosp.staff or {}) do
     if st.humanoid_class == "Doctor" and not st.fired and st.mp_id and st.profile and
@@ -2366,6 +2476,11 @@ function M:skilledStaff(s)
           (not worst or skill < worst.profile.skill) then
         worst = st
       end
+    end
+    -- (A midwife of a Nursery by a midwife.)
+    if worst and category == "Nurse" and worst.profile.is_midwife == 1.0 and s.rooms and
+        (s.rooms.nursery or 0) > 0 then
+      category = "Midwife"
     end
     if worst and s.balance >= RESERVE + 5000 and bot:canHireSkilled(category, STAFF_MIN_SKILL) and
         bot:hireCategory(category) then
@@ -2833,6 +2948,7 @@ function M:daily(s)
     return
   end
   self:surplusDoctors(s)
+  self:birthSurgeons(s)
   self:staffGPs(s)
   -- A decontamination room built for the value (M.valuePush): nobody
   -- queues for it (Argus, 2026-11-30: its queue limit 0).
@@ -3314,7 +3430,9 @@ function M:checkReferrals(s)
       self.referrals[id] = nil -- (the offer never opened: refused by the game)
     elseif r.seen then
       self.referrals[id] = nil
-      if p.hospital == s.hosp and not p.going_home and p.tile_x then
+      -- (On the way is a yes: the ally accepted that day, and until the
+      -- patient arrives it is still this hospital's. 2027-01-02.)
+      if p.hospital == s.hosp and not p.mp_in_transit and not p.going_home and p.tile_x then
         self.refer_refused[r.to] = true
         local h = self.bot.world.hospitals[r.to]
         self:note(fmt("day %d: %s said no to a referred patient: no more referrals there", s.day,
@@ -3680,12 +3798,15 @@ end
 --! The projects a plan may name (for the model's menu).
 function M.menu()
   local rooms = {}
+  local level_config = TheApp.world and TheApp.world.map and TheApp.world.map.level_config
+  local pregnancy = level_config and corsixth.require("maternity").isOn(level_config)
   for _, rt in ipairs(TheApp.rooms) do
-    if not SKIP_ROOMS[rt.id] then rooms[#rooms + 1] = "room:" .. rt.id end
+    if not SKIP_ROOMS[rt.id] and (pregnancy or not rt.only_with_pregnancy) then rooms[#rooms + 1] = "room:" .. rt.id end
   end
   local items = {"hire:Doctor", "hire:Nurse", "hire:Handyman", "hire:Receptionist", "hire:Psychiatrist",
       "hire:Surgeon", "hire:Researcher", "buy:bench", "buy:drinks_machine", "buy:radiator", "buy:plant",
       "buy:bin", "buy:reception_desk", "buy:extinguisher"}
+  if pregnancy then items[#items + 1] = "hire:Midwife" end
   for _, r in ipairs(rooms) do items[#items + 1] = r end
   return items
 end

@@ -465,6 +465,16 @@ local SKIP_ROOMS = {}
 -- Doctors with a skill a room needs: how they are hired.
 local SPECIALISTS = {Psychiatrist = "psychiatrist", Surgeon = "surgeon", Researcher = "researcher",
     Consultant = "consultant"}
+-- A nurse with a skill a room needs (the Nursery).
+local NURSE_SKILLS = {Midwife = "midwife"}
+
+--! The hiring list a category is on (Doctor, Nurse, Handyman, Receptionist)
+--! and the skill it needs there, if any ("surgeon", "midwife").
+local function list_of(category)
+  if SPECIALISTS[category] then return "Doctor", SPECIALISTS[category] end
+  if NURSE_SKILLS[category] then return "Nurse", NURSE_SKILLS[category] end
+  return category, nil
+end
 
 --! Is this staff profile flag set (1, true; not 0 or nil)?
 local function flag(profile, name)
@@ -844,7 +854,7 @@ local ASSISTANT_SKILLED = {Doctor = true, Nurse = true, Handyman = true}
 --! assistant, that is a bot sharing the hospital with a person in the game.
 function Bot:hireFloor(category)
   if #self:hospitalMates() == 0 then return nil end
-  local class = SPECIALISTS[category] and "Doctor" or category
+  local class = list_of(category)
   return ASSISTANT_SKILLED[class] and ASSISTANT_MIN_SKILL or nil
 end
 
@@ -1854,7 +1864,8 @@ end
 -- the largest rooms, research, the operating theatre and the ward, then the
 -- smaller ones; the first room built is still a GP's office). The places are
 -- kept free of smaller rooms (Bot:reservedTiles) until those rooms are built.
-local PLANNED_ROOMS = {"research", "operating_theatre", "ward"}
+-- (A Nursery too, in a game with pregnancy.)
+local PLANNED_ROOMS = {"research", "operating_theatre", "ward", "nursery"}
 -- The plan is made again after this many game days (land bought, rooms built).
 local PLAN_DAYS = 30
 -- Places are kept only while the free floor is this many times what they take.
@@ -1885,7 +1896,7 @@ function Bot:plannedPlaces()
   for _, id in ipairs(PLANNED_ROOMS) do
     pause()
     local rt = TheApp.rooms[id]
-    if rt and not have[id] then
+    if rt and not have[id] and (not rt.only_with_pregnancy or self.manager:available(id)) then
       local min = math.max(rt.minimum_size or 4, 4)
       local size = math.max(min, (Manager.roomPlan(id)))
       if free >= PLAN_FLOOR_SHARE * (area + size * size) then
@@ -4496,6 +4507,9 @@ function Bot:staffWanted()
         if SPECIALISTS[category] then
           want[category] = (want[category] or 0) + n
           want.Doctor = want.Doctor + n
+        elseif NURSE_SKILLS[category] then
+          want[category] = (want[category] or 0) + n
+          want.Nurse = want.Nurse + n
         else
           want[category] = (want[category] or 0) + n
         end
@@ -4507,11 +4521,11 @@ function Bot:staffWanted()
 end
 
 --! Can it hire somebody of this category (Doctor, Nurse, Handyman,
---! Receptionist, or a specialist: Psychiatrist, Surgeon, Researcher) now?
+--! Receptionist, or a specialist: Psychiatrist, Surgeon, Researcher, Midwife)
+--! now?
 --!param min (number) optional; only somebody with a skill above it (0 to 1)
 function Bot:canHire(category, hospital, min)
-  local class, skill = category, SPECIALISTS[category]
-  if skill then class = "Doctor" end
+  local class, skill = list_of(category)
   -- (Its hospital's own list; a game without World:staffPool has one list.
   -- Another hospital's list is only looked at, not made: World:staffPool
   -- would make it in this game only.)
@@ -4539,8 +4553,7 @@ end
 function Bot:hireCategory(category, any_skill)
   local floor = not any_skill and self:hireFloor(category) or nil
   if self.world.ui.hospital.balance < RESERVE or not self:canHire(category, nil, floor) then return false end
-  local class, skill = category, SPECIALISTS[category]
-  if skill then class = "Doctor" end
+  local class, skill = list_of(category)
   local dx, dy = self:anchor()
   local what = skill and (class .. ":" .. skill) or class
   -- A researcher goes straight into the research room (else the room may
@@ -4552,19 +4565,22 @@ function Bot:hireCategory(category, any_skill)
   local ok, err = pcall(builder.ui_hire, self.world, dx, dy, what, log, function(p)
     local v = (p.skill or 0) - (flag(p, "is_junior") and 2 or 0)
     if floor and (p.skill or 0) <= floor then v = v - 10 end
+    -- (A midwife is for a Nursery: any other nurse before her, for the rest.)
+    if category == "Nurse" and flag(p, "is_midwife") then v = v - 5 end
     return v
   end)
   if not ok then log("could not hire a " .. category .. ": " .. tostring(err)) end
   return ok
 end
 
---! Is somebody of this category (Nurse, Handyman, Receptionist) on its list
---! with a skill above `min` (0 to 1)?
+--! Is somebody of this category (Nurse, Midwife, Handyman, Receptionist) on
+--! its list with a skill above `min` (0 to 1)?
 function Bot:canHireSkilled(category, min)
+  local class, skill = list_of(category)
   local world = self.world
   local pools = world.staffPool and world:staffPool() or world.available_staff
-  for _, profile in ipairs(pools[category] or {}) do
-    if (profile.skill or 0) > min then return true end
+  for _, profile in ipairs(pools[class] or {}) do
+    if (profile.skill or 0) > min and (not skill or flag(profile, "is_" .. skill)) then return true end
   end
   return false
 end
@@ -4572,8 +4588,7 @@ end
 --! Is somebody of this category (see Bot:canHire) on its list who is not a
 --! junior?
 function Bot:canHireSenior(category)
-  local class, skill = category, SPECIALISTS[category]
-  if skill then class = "Doctor" end
+  local class, skill = list_of(category)
   local world = self.world
   local pools = world.staffPool and world:staffPool() or world.available_staff
   for _, profile in ipairs(pools[class] or {}) do
@@ -4643,7 +4658,7 @@ function Bot:hireOne()
   local hospital = self.world.ui.hospital
   if hospital.balance < RESERVE then return false end
   local want = self:staffWanted()
-  local order = {"Receptionist", "Psychiatrist", "Surgeon", "Researcher", "Doctor", "Nurse", "Handyman"}
+  local order = {"Receptionist", "Psychiatrist", "Surgeon", "Researcher", "Doctor", "Midwife", "Nurse", "Handyman"}
   for _, category in ipairs(order) do
     local need = want[category] or 0
     if need > 0 and hospital:countStaffOfCategory(category, need) < need and self:canHire(category) then
