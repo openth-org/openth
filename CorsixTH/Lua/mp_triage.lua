@@ -85,7 +85,8 @@ M.RETRY_TICKS = 100
 --! and died waiting.)
 M.ROOM_RETRY_TICKS = 4
 --! The side's own treatment rooms, before the others are dealt.
-M.FIXED = {psych = "mind", operating_theatre = "body", pharmacy = "both"}
+-- (The Nursery: a complicated birth needs a surgeon, whom only Body hires.)
+M.FIXED = {psych = "mind", operating_theatre = "body", nursery = "body", pharmacy = "both"}
 --! The doctors' specialties a hospital keeps on its hiring list (StaffProfile
 --! fields): the front hospital's, and each side's.
 M.KEEP = {
@@ -124,7 +125,7 @@ local EVERYWHERE = {gp = true}
 --! The treatment rooms of the world's level, dealt to the two sides: groups
 --! of rooms (the ward goes with the operating theatre, the room a surgery
 --! patient goes on to), weighed by the level's diseases that end in them.
---! Psychiatry is Mind's, the theatre Body's, the pharmacy both sides'
+--! Psychiatry is Mind's, the theatre and the Nursery Body's, the pharmacy both sides'
 --! ("both"); the others, the most used first (equal ones by name), each to
 --! the side with fewer patients so far (Mind when equal).
 --!param rooms (table) the level's rooms (world.available_rooms: a list)

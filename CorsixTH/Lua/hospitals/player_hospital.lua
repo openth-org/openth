@@ -668,7 +668,11 @@ function PlayerHospital:makeNoTreatmentRoomFax(patient)
   if req then
     research_enabled = (self:countRoomOfType("research", 1) > 0 and
                         self:countStaffOfCategory("Researcher", 1) > 0)
-    if #req.rooms == 1 then
+    local discovery = self.room_discoveries[req.rooms[1]]
+    if discovery and discovery.mp_forbidden then
+      -- (Multiplayer: only another hospital of the team may build it. Refer them.)
+      output_text = strings.can_not_cure
+    elseif #req.rooms == 1 then
       local room_name, required_staff, staff_name = self.world:getRoomNameAndRequiredStaffName(req.rooms[1])
       if req.staff[required_staff] or 0 > 0 then
         output_text = strings.need_to_build_and_employ:format(room_name, staff_name)

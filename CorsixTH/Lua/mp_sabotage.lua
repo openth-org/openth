@@ -633,7 +633,8 @@ function sabotage.sendEmergency(world, target, level)
     local disease = TheApp.diseases[available.id]
     local known = target.disease_casebook[available.id] and target.disease_casebook[available.id].discovered
     -- Level 3 may bring a disease they have not discovered (they cannot cure it).
-    if disease and disease.emergency_number and (known or level >= 3) then
+    if disease and disease.emergency_number and (known or level >= 3) and
+        corsixth.require("maternity").mayBeEmergency(world, disease) then
       candidates[#candidates + 1] = disease
     end
   end

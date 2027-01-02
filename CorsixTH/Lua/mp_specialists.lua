@@ -133,6 +133,25 @@ function M.role(world, hospital)
   return spec.roles[index]
 end
 
+--! The rooms only one role may build: a complicated birth in the Nursery
+--! needs a surgeon at once, whom only Body hires. The others refer their
+--! expectant mothers to Body.
+M.ROOM_OF = {nursery = "body"}
+
+--! The rooms another role builds stay hidden from `hospital` (never
+--! discovered: not in the build window). Called by Hospital() once its
+--! room_discoveries are made.
+function M.limitRooms(hospital)
+  local role = M.role(hospital.world, hospital)
+  if not role then return end
+  for id, disc in pairs(hospital.room_discoveries) do
+    if M.ROOM_OF[id] and M.ROOM_OF[id] ~= role then
+      disc.is_discovered = false
+      disc.mp_forbidden = true
+    end
+  end
+end
+
 --! The doctor's specialty field (StaffProfile) of a staff category.
 M.CATEGORY_FIELD = {Psychiatrist = "is_psychiatrist", Surgeon = "is_surgeon", Researcher = "is_researcher"}
 
@@ -170,12 +189,14 @@ function M.mayDiscover(hospital, object)
   return not owner or owner == M.role(hospital.world, hospital)
 end
 
---! Is room `room_id` one that another role researches, not discovered yet by
+--! Is room `room_id` one that another role builds, or researches, not discovered yet by
 --! `hospital` (so it cannot concentrate its research on it)?
 function M.othersRoom(hospital, room_id)
   local spec = hospital and M.settings(hospital.world)
   local room = spec and hospital.world.available_rooms[room_id]
   if not room then return false end
+  local disc = hospital.room_discoveries and hospital.room_discoveries[room_id]
+  if disc and disc.mp_forbidden then return true end
   local progress = hospital.research.research_progress
   for name in pairs(room.objects_needed) do
     local object = TheApp.objects[name]
@@ -273,6 +294,10 @@ function M.onEndDay(world)
       end
       tell(hospital, plain(S.specialists_your_role):format(plain(M.roleName(role)), roomNames(world, role)))
       if #team > 0 then tell(hospital, plain(S.specialists_team):format(join(team))) end
+      if world.available_rooms.nursery then
+        tell(hospital, role == M.ROOM_OF.nursery and S.specialists_nursery_yours or
+            plain(S.specialists_nursery):format(plain(M.roleName(M.ROOM_OF.nursery))))
+      end
     end
   end
 end

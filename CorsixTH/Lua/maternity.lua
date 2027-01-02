@@ -37,6 +37,8 @@ Maternity.BED_ID = "nursery_bed"
 -- improved the bed, and at least.
 Maternity.RISK, Maternity.RISK_STEP, Maternity.RISK_MIN = 25, 5, 5
 Maternity.MIDWIVES = 2 -- a birth needs them, so that many can always be hired
+-- One nurse for hire in so many is a midwife, and what she earns more (base_config.lua).
+Maternity.MIDWIFE_RATE, Maternity.MIDWIFE_SALARY = 4, 20
 
 -- A hospital with a Nursery gets more mothers than others: one new patient in
 -- so many, but not while this many are there for each Nursery.
@@ -71,6 +73,30 @@ function Maternity.setUpLevel(level_config, switch_on)
   if switch_on and level_config.visuals and not Maternity.isOn(level_config) then
     level_config.visuals[Maternity.VISUALS_ID] = {Value = 1}
   end
+  if Maternity.isOn(level_config) then Maternity.setUpStaff(level_config) end
+end
+
+--! The midwives' settings, where a level has none: a save from before them,
+--! or a multiplayer level with hiring lists of its own (mp_levels.lua).
+function Maternity.setUpStaff(level_config)
+  local add, first = level_config.gbv and level_config.gbv.SalaryAdd, level_config.staff_levels and level_config.staff_levels[0]
+  if add then add[9] = add[9] or Maternity.MIDWIFE_SALARY end
+  if first then first.MidwRate = first.MidwRate or Maternity.MIDWIFE_RATE end
+end
+
+--! Whether `disease` may be the one of an emergency. Multiplayer: not
+--! pregnancy. An emergency brings up to ten patients at once, and a Nursery
+--! has one birth at a time.
+function Maternity.mayBeEmergency(world, disease)
+  return not (world.mp_coop and disease.id == "pregnant")
+end
+
+--! How many midwives the month's hiring list has at least: enough for a birth
+--! in every hospital that hires from it (multiplayer: the room's option of one
+--! list for all; otherwise each hospital has a copy of its own).
+function Maternity.midwivesToHire(world)
+  local coop = world.mp_coop
+  return Maternity.MIDWIVES * (coop and coop.staff_shared and coop.players or 1)
 end
 
 --! Settings a save from before the Nursery lacks.
@@ -134,6 +160,14 @@ function Maternity.updateOldResearch(world)
   end
 end
 
+local function countMothers(hospital)
+  local count = 0
+  for _, patient in ipairs(hospital.patients) do
+    if patient.disease and patient.disease.id == "pregnant" and not patient.going_home then count = count + 1 end
+  end
+  return count
+end
+
 --! Whether the next patient is a mother because the hospital has a Nursery.
 --! Otherwise pregnancy is as likely as every other disease, and with more than
 --! thirty of them a Nursery would stand empty. The first new patient after it
@@ -144,16 +178,20 @@ function Maternity.motherComesNext(world, hospital)
   if not world.available_diseases.pregnant then return false end
   local from_month = world.map.level_config.visuals_available[Maternity.VISUALS_ID]
   if from_month and from_month.Value >= world:date():monthOfGame() then return false end
-  local free = 0
+  -- (Multiplayer TRIAGE: the front hospital gets every new patient and sends
+  -- the mothers on to those with a Nursery.)
+  local triage = world.mp_triage and corsixth.require("mp_triage").settings(world)
+  local free, mothers = 0, 0
   for _, room in pairs(world.rooms) do
-    if room.room_info.id == Maternity.ROOM_ID and room.hospital == hospital and room.is_active then
+    if room.room_info.id == Maternity.ROOM_ID and (triage or room.hospital == hospital) and room.is_active then
       free = free + Maternity.MOTHERS_AT_ONCE
     end
   end
   if free == 0 then return false end
-  for _, patient in ipairs(hospital.patients) do
-    if patient.disease and patient.disease.id == "pregnant" and not patient.going_home then free = free - 1 end
+  for i, one in ipairs(triage and world.hospitals or {hospital}) do
+    if not triage or i <= triage.players then mothers = mothers + countMothers(one) end
   end
+  free = free - mothers
   return free > 0 and (not hospital.had_mother or math.random(1, Maternity.MOTHER_RATE) == 1)
 end
 
@@ -161,7 +199,7 @@ end
 --!param nurses (table) Their profiles.
 function Maternity.ensureMidwives(world, nurses)
   if not Maternity.isOn(world.map.level_config) then return end
-  local missing = Maternity.MIDWIVES
+  local missing = Maternity.midwivesToHire(world)
   for _, profile in ipairs(nurses) do
     if profile.is_midwife == 1.0 then missing = missing - 1 end
   end
@@ -178,8 +216,7 @@ end
 --! some, and others can be hired.
 function Maternity.updateOldStaff(world)
   local level_config = world.map.level_config
-  level_config.gbv.SalaryAdd[9] = level_config.gbv.SalaryAdd[9] or 20
-  level_config.staff_levels[0].MidwRate = level_config.staff_levels[0].MidwRate or 4
+  Maternity.setUpStaff(level_config)
   if not world.available_rooms[Maternity.ROOM_ID] then return end
   Maternity.ensureMidwives(world, world.available_staff.Nurse)
   for _, hospital in ipairs(world.hospitals) do

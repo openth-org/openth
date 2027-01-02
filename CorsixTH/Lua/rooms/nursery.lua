@@ -299,9 +299,11 @@ function NurseryRoom:continueBirth(patient, bed, action)
       return
     end
     bed:setAlarm(false)
-    if surgeon.th:isVisible() then
-      -- (Nobody sees how surgeons get into their green clothes.)
-      surgeon.th:makeInvisible()
+    -- (Nobody sees how surgeons get into their green clothes. What they wear
+    -- tells whether they did, not whether they are seen: a multiplayer game
+    -- may hide them on one computer only, MultiplayerSession:hideLocally.)
+    surgeon.th:makeInvisible()
+    if not surgeon:isType("Surgeon") then
       surgeon:setType("Surgeon")
       surgeon:getCurrentAction():stand(surgeon)
     end

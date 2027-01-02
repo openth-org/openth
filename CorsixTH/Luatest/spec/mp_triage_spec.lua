@@ -91,6 +91,13 @@ describe("Multiplayer TRIAGE", function()
         inflation = "body", fracture_clinic = "mind"}, triage.deal(ROOMS, DISEASES))
   end)
 
+  it("gives the Nursery to surgery's side, however few come to it", function()
+    local rooms = {{id = "nursery", categories = {treatment = 1}}}
+    for i, other in ipairs(ROOMS) do rooms[i + 1] = other end
+    assert.equal("body", triage.deal(rooms, DISEASES).nursery)
+    assert.equal("body", triage.deal(rooms, {}).nursery)
+  end)
+
   it("lets fewer patients come, never more than for four hospitals", function()
     assert.equal(6, triage.spawns(10, 3))
     assert.equal(6, triage.spawns(10, 4))

@@ -179,7 +179,8 @@ START_SPEED = os.environ.get("CORSIXTH_MP_START_SPEED", pacing.DEFAULT_START_SPE
 # World:_prepareSpawnDates) and the staff to hire (1: every hospital a list
 # of its own with the same people, 2: one list for all: World:staffPool)
 # and the slow start (0 off, 1 on: five minutes at Slowest, five at Slower,
-# then Normal, MultiplayerSession.SLOW_START; Jan, 2026-12-21).
+# then Normal, MultiplayerSession.SLOW_START; Jan, 2026-12-21), and
+# pregnancy (0 off, 1 on: expectant mothers and the Nursery).
 # The first value is the default; any other is sent as <name>=<value> in
 # LOBBY and START, and those of ALWAYS_SENT always are (a game of another
 # default, or a test server's: CORSIXTH_MP_PATIENTS, still plays the same).
@@ -187,7 +188,8 @@ _PATIENTS = os.environ.get("CORSIXTH_MP_PATIENTS", "2")
 GAME_OPTIONS = {"auctions": ("1", "2", "0"), "tricks": ("1", "0", "2"), "sharing": ("1", "0"),
                 "helpers": ("1", "0"), "rats": ("0", "1"),
                 "patients": (_PATIENTS,) + tuple(v for v in ("2", "1", "4") if v != _PATIENTS),
-                "staff": ("1", "2"), "slowstart": ("0", "1")}
+                "staff": ("1", "2"), "slowstart": ("0", "1"),
+                "pregnancy": ("0", "1")}
 ALWAYS_SENT = ("patients", "staff")
 
 

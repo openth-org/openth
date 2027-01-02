@@ -69,6 +69,25 @@ describe("Multiplayer SPECIALISTS", function()
     assert.same({[4] = "mind", [5] = "body", [1] = "lab", [2] = "mind", [3] = "mind"}, items)
   end)
 
+  it("lets only Body build a Nursery", function()
+    local config = {objects = CONFIG.objects, expertise = {}}
+    specialists.configure(config, {team_hospitals = {{1, 2, 3}}})
+    local world = {mp_coop = {players = 3}, map = {level_config = config}, available_rooms = {nursery = {}}}
+    for index = 1, 3 do
+      local hospital = {player_index = index, world = world,
+          room_discoveries = {nursery = {is_discovered = true}, gp = {is_discovered = true}}}
+      specialists.limitRooms(hospital)
+      assert.equal(index == 2, hospital.room_discoveries.nursery.is_discovered)
+      assert.equal(index ~= 2, hospital.room_discoveries.nursery.mp_forbidden == true)
+      assert.is_true(hospital.room_discoveries.gp.is_discovered)
+      if index ~= 2 then assert.is_true(specialists.othersRoom(hospital, "nursery")) end
+    end
+    config.mp_specialists = nil -- (any other level)
+    local hospital = {player_index = 1, world = world, room_discoveries = {nursery = {is_discovered = true}}}
+    specialists.limitRooms(hospital)
+    assert.is_true(hospital.room_discoveries.nursery.is_discovered)
+  end)
+
   it("gives each team's hospitals the roles in order", function()
     local config = {objects = CONFIG.objects, expertise = {}}
     specialists.configure(config, {team_hospitals = {{1, 2, 3}}})

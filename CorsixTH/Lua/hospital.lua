@@ -198,6 +198,8 @@ function Hospital:Hospital(world, avail_rooms, name)
   end
   -- (Multiplayer TRIAGE: the rooms this hospital may not build stay hidden.)
   corsixth.require("mp_triage").limitRooms(self)
+  -- (SPECIALISTS: only Body builds Nurseries.)
+  corsixth.require("mp_specialists").limitRooms(self)
 
   local gbv = level_config.gbv
   self.policies = {
@@ -1182,7 +1184,11 @@ end
 -- to cure them and the fax.
 --!return (optional string) Textual reason for failure, else nil
 function Hospital:createEmergency(emergency)
-  local random_disease = self.world.available_diseases[math.random(1, #self.world.available_diseases)]
+  local diseases = {}
+  for _, one in ipairs(self.world.available_diseases) do
+    if corsixth.require("maternity").mayBeEmergency(self.world, one) then diseases[#diseases + 1] = one end
+  end
+  local random_disease = diseases[math.random(1, #diseases)]
   local disease = TheApp.diseases[random_disease.id]
   local number = math.random(2, disease.emergency_number)
   if self:getHeliportSpawnPosition() and self:hasReceptionDesk(true) then

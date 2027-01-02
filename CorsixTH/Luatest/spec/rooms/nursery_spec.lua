@@ -249,6 +249,7 @@ describe("A complicated birth", function()
     function who:getCurrentAction() return self.action_queue[1] end
     function who:setDynamicInfoText() end
     function who:setType(kind) self.kind = kind end
+    function who:isType(kind) return self.kind == kind end
     function who:setNextAction(next_action) self.action_queue = {next_action} end
     function who:queueAction(next_action) self.action_queue[#self.action_queue + 1] = next_action end
     return who
@@ -545,6 +546,23 @@ describe("Mothers", function()
     assert.are.equal(0, often(100))
   end)
 
+  it("come to the front hospital of TRIAGE when another one has a Nursery", function()
+    local back = {patients = {}}
+    nursery.hospital = back
+    world.hospitals = {hospital, back}
+    world.mp_coop, world.mp_triage = {players = 2}, {front = 1, players = 2, owners = {}}
+    assert.are.equal(20, often(20))
+    for i = 1, 3 do back.patients[i] = {disease = {id = "pregnant"}} end
+    assert.are.equal(0, often(100))
+  end)
+
+  it("are never an emergency in multiplayer", function()
+    assert.is_true(Maternity.mayBeEmergency(world, {id = "pregnant"}))
+    world.mp_coop = {players = 2}
+    assert.is_false(Maternity.mayBeEmergency(world, {id = "pregnant"}))
+    assert.is_true(Maternity.mayBeEmergency(world, {id = "gut_rot"}))
+  end)
+
   it("do not crowd the Nursery", function()
     for i = 1, 3 do hospital.patients[i] = {disease = {id = "pregnant"}} end
     hospital.patients[4] = {disease = {id = "gut_rot"}}
@@ -599,6 +617,26 @@ describe("Midwives", function()
     list = {nurse(false), nurse(false)}
     Maternity.ensureMidwives(world, list)
     assert.is_nil(list[1].is_midwife or list[2].is_midwife)
+  end)
+
+  it("can be hired by every hospital when all share one list", function()
+    world.mp_coop = {players = 2, staff_shared = true}
+    local list = {nurse(false), nurse(true), nurse(false), nurse(false), nurse(false)}
+    Maternity.ensureMidwives(world, list)
+    local midwives = 0
+    for _, profile in ipairs(list) do if profile.is_midwife == 1.0 then midwives = midwives + 1 end end
+    assert.are.equal(4, midwives)
+    world.mp_coop.staff_shared = nil
+    assert.are.equal(2, Maternity.midwivesToHire(world))
+  end)
+
+  it("have their settings on a level with hiring lists of its own", function()
+    local config = {visuals = {[12] = {Value = 0}}, staff_levels = {[0] = {Nurses = 3}}, gbv = {SalaryAdd = {}}}
+    Maternity.setUpLevel(config, false)
+    assert.is_nil(config.staff_levels[0].MidwRate)
+    Maternity.setUpLevel(config, true)
+    assert.are.equal(4, config.staff_levels[0].MidwRate)
+    assert.are.equal(20, config.gbv.SalaryAdd[9])
   end)
 
   it("count as nurses too, but other nurses not as midwives", function()

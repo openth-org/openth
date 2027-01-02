@@ -538,6 +538,21 @@ exact figure. A hospital fails a year end if it is more than $20,000 in debt,
 more than half of its patients have died, or its reputation is below 100
 (warnings from $15,000 in debt, 40% died, a reputation below 200).
 
+## Pregnancy (a game option)
+
+The host can switch on **Pregnancy** in the room's game options (off at
+first). Then expectant mothers come to the hospitals, and a new room can be
+built: the **Nursery**. It needs two Midwives (nurses with a baby's bottle
+among their skills; every month at least two are for hire) and sometimes, for
+a complicated birth, a Surgeon. A hospital with an open Nursery gets more
+mothers than others. A hospital without one can refer them to an ally.
+- **SPECIALISTS:** only the Body hospital can build a Nursery, because only it
+  hires Surgeons. Mind and Lab refer their mothers to it.
+- **TRIAGE:** the Nursery belongs to the surgery side. The front hospital gets
+  the mothers and they go on by themselves, as its other patients do.
+- Emergencies, the dirty trick too, never bring mothers.
+- Bots cannot run a Nursery yet.
+
 ## Winning and losing
 
 The level's goals are checked at the end of every month (single player:

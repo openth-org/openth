@@ -735,7 +735,7 @@ function World:makeAvailableStaff(month)
     end
     -- (A Nursery needs two midwives.)
     if info.class == "Nurse" and corsixth.require("maternity").isOn(self.map.level_config) then
-      num = math.max(num, 2)
+      num = math.max(num, corsixth.require("maternity").midwivesToHire(self))
     end
 
     local StaffProfile = _G["StaffProfile"] ---@type StaffProfile
@@ -1796,7 +1796,7 @@ function World:onEndDay()
         -- Find out which disease the emergency patients have.
         local disease
         for _, dis in ipairs(self.available_diseases) do
-          if dis.expertise_id == next_em.Illness then
+          if dis.expertise_id == next_em.Illness and corsixth.require("maternity").mayBeEmergency(self, dis) then
             disease = dis
             break
           end

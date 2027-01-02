@@ -955,6 +955,9 @@ MultiplayerLobby.OPTIONS = {
   -- attack: Argus, 2026-12-23.
   {name = "slowstart", default = "0", on = "slow_start_on", off = "slow_start_off", short = "slow_start_short",
     tooltip = "slow_start"},
+  -- Expectant mothers and the Nursery (maternity.lua). Off by default.
+  {name = "pregnancy", default = "0", on = "pregnancy_on", off = "pregnancy_off", short = "pregnancy_short",
+    tooltip = "pregnancy"},
   -- How many patients come (World:_prepareSpawnDates): a single player
   -- hospital shares the campaign level's with its 3 computer rivals and gets
   -- a quarter; "1" gives each hospital that, "2" twice (the default, Jan,
@@ -2344,7 +2347,6 @@ MultiplayerLobby.PATIENT_RULES = {
   alien_dna_only_by_emergency = true,
   alien_dna_must_stand = true,
   alien_dna_can_knock_on_doors = false,
-  pregnancy = false, -- (not ready for several hospitals and bots yet)
 }
 
 --! The alien patients' rules are copied from the settings when the game
@@ -2364,9 +2366,11 @@ function MultiplayerLobby:shareRules(app, f)
   self.saved_config = {
     grant_wage_increase = config.grant_wage_increase,
     free_build_mode = config.free_build_mode,
+    pregnancy = config.pregnancy,
   }
   config.grant_wage_increase = f.grant_wage_increase == "1"
   config.free_build_mode = f.free_build_mode == "1"
+  config.pregnancy = f.pregnancy == "1" -- (the room's game option)
   for name, value in pairs(MultiplayerLobby.PATIENT_RULES) do
     self.saved_config[name] = config[name]
     config[name] = value
